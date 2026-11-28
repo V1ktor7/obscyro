@@ -150,6 +150,8 @@ export interface ShownForecast {
   likely: Cell[];
   high: Cell[];
   record: { overall: Score; why: string; windowDays: number };
+  /** What the model was shown to make it: how much history of the measure, and which companion series. */
+  shown: { historySteps: number; companions: { name: string; kind: "past" | "known" }[] };
 }
 
 const enc = (s: string): string => encodeURIComponent(s);

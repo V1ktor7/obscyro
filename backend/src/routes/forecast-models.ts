@@ -266,8 +266,10 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "For the unit `unit`, the latest frozen forecast of each model the display rule lets through, and nothing " +
           "for any other. A forecast is not a measurement: each one says which model made it (`model`), when " +
           "(`issuedAt`), for which instant (`origin` is the start of the first step; `low`, `likely` and `high` have " +
-          "one value per step after it) and what its record is (`record.overall`: the model's error beside the two " +
-          "rules' over the last days, and `record.why`, the sentence of the rule). A model that is not on trial, has " +
+          "one value per step after it), what its record is (`record.overall`: the model's error beside the two " +
+          "rules' over the last days, and `record.why`, the sentence of the rule) and what it was made from " +
+          "(`shown`: how many steps of the measure's history the model was shown, and its companion series, each " +
+          "`past` or `known` ahead). A model that is not on trial, has " +
           "too few of its forecasts measured, or does not do strictly better than the better of the two rules gives " +
           "nothing here, and neither does the reference: an empty list means no model has earned its place, not " +
           "that nothing is expected to change. Reads only. Aggregate values about a unit, never about a person.",

@@ -7,11 +7,13 @@ import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
+import type { ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
 import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
+import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
@@ -34,6 +36,14 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 //   kept by unit   the change and the mean are read from the one unit the site
 //                  counts. A site that counts several says so instead of adding
 //                  up histories that were not kept together.
+//
+// And one block that is not a reading at all: the forecast of an imported
+// model, when the display rule lets one through for this unit (C6). It comes
+// right after the measure it forecasts and looks like nothing else in the
+// panel: its own colour, its own title, "not a measurement". It says the
+// instant aimed at, the likely value and its range, which model made it and
+// when, how that model has done against the two rules, and what it was not
+// shown. No forecast, no block: a model the rule removed leaves no trace here.
 //
 // An overlay on the map, never a side panel: it folds to its title.
 // ---------------------------------------------------------------------------
@@ -64,6 +74,7 @@ export default function SiteInspector({
   flows,
   area,
   reading,
+  forecasts = [],
   onClose,
   onEditLocation,
   onDrillIn,
@@ -82,6 +93,12 @@ export default function SiteInspector({
   /** The site's drawn shape, when it has one: what it is and how large. */
   area: { kind: string; text: string } | null;
   reading: UnitReading;
+  /**
+   * The forecasts the display rule lets through for the unit this site counts.
+   * Empty for a site that counts several units, and whenever no model has
+   * earned its place: nothing is drawn then.
+   */
+  forecasts?: ShownForecast[];
   onClose: () => void;
   onEditLocation: () => void;
   onDrillIn: () => void;
@@ -119,6 +136,8 @@ export default function SiteInspector({
   const band = bandFor(badgeValue, rule);
   const badgeAge = m.valueAges?.[badgeMetric] ?? null;
   const notes = sourceNotes(metricDefs, new Set(lines.map((l) => l.key)), reading.detail?.typeNotes);
+  // The forecast of the measure the map paints comes first: it is the one being asked about.
+  const forecastsShown = [...forecasts.filter((f) => f.metric === badgeMetric), ...forecasts.filter((f) => f.metric !== badgeMetric)];
 
   return (
     <aside className={cn(OVERLAY_BAR, "flex max-h-full w-[328px] flex-col", className ?? "shrink-0")} aria-label={`${site.name}, inspector`}>
@@ -210,6 +229,17 @@ export default function SiteInspector({
                 {badge?.withheld ? <p className="m-0 text-[10.5px] text-ink-faint">{badge.withheld}</p> : null}
               </div>
             ) : null}
+
+            {/* What a model says comes after what was measured, and never looks like it. */}
+            {forecastsShown.map((f) => (
+              <Forecast
+                key={`${f.model.key}|${f.origin}`}
+                forecast={f}
+                measure={metricDefs.find((d) => d.key === f.metric) ?? null}
+                rule={ruleForMetric(rules, f.metric)}
+                now={Date.parse(nowIso)}
+              />
+            ))}
 
             {hourly.length > 0 ? (
               <Section title="Also reports" open={!!open.reports} onToggle={() => toggle("reports")}>
@@ -337,6 +367,76 @@ export default function SiteInspector({
 }
 
 const valueOf = (v: number | null | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/**
+ * The forecast of one model for one measure. Not a reading: nothing in it
+ * borrows the colours of a measure, and the alert threshold is a sentence.
+ */
+function Forecast({ forecast: f, measure, rule, now }: { forecast: ShownForecast; measure: TwinMetric | null; rule: BandRule | null; now: number }) {
+  const aims = aimsOf(f, now);
+  const [picked, setPicked] = useState<string | null>(null);
+  const aim = aims.find((a) => a.label === picked) ?? defaultAim(aims);
+  const unit = measure?.unit ?? "number";
+  const label = measure?.label ?? f.metric;
+  const record = recordOf(f);
+  const said = saidText(f);
+  return (
+    <section aria-label={`Forecast of ${label}`} className="mb-2.5 rounded border border-scenario-line bg-scenario-soft px-2 py-2">
+      <p className="m-0 text-[10px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
+      {aim ? (
+        <>
+          <div className="mt-1 flex items-baseline justify-between gap-2 text-[10.5px] text-ink-muted">
+            <span className="min-w-0">{label}</span>
+            <span className="shrink-0">{whenText(aim.point.at, f.step)}</span>
+          </div>
+          <p className="m-0 text-[26px] font-light leading-[1.15] tabular-nums text-scenario">{formatMetricValue(aim.point.likely, unit)}</p>
+          <p className="m-0 text-[10.5px] text-ink-body">
+            Likely value in {aim.label}. Range: {rangeText(aim.point, unit)}.
+          </p>
+          {aims.length > 1 ? (
+            <div role="group" aria-label="Instant aimed at" className="mt-1.5 flex flex-wrap gap-1">
+              {aims.map((a) => (
+                <button
+                  key={a.label}
+                  type="button"
+                  aria-pressed={a === aim}
+                  onClick={() => setPicked(a.label)}
+                  className={cn(
+                    "rounded border px-1.5 py-0.5 text-[10px] tabular-nums",
+                    a === aim ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line-soft text-ink-muted hover:text-ink",
+                  )}
+                >
+                  in {a.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {againstRule(aim.point, rule, { unit }) ? <p className="m-0 mt-1.5 text-[10.5px] leading-snug text-ink-body">{againstRule(aim.point, rule, { unit })}</p> : null}
+        </>
+      ) : (
+        <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{overText(f)}</p>
+      )}
+
+      <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
+      {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
+
+      <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">Its record</p>
+      {record.lines.map((l) => (
+        <div key={l.who} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+          <span className="min-w-0 text-ink-muted">{l.who}</span>
+          <span className={cn("shrink-0 tabular-nums", l.best ? "font-medium text-ink" : "text-ink-muted")}>
+            {l.value}
+            {l.best ? " · lowest" : ""}
+          </span>
+        </div>
+      ))}
+      <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{record.says}</p>
+
+      <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
+      <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{blindText(f, label)}</p>
+    </section>
+  );
+}
 
 /** Where the value stands against its threshold: one scale, one mark. */
 function Gauge({ value, rule, band }: { value: number; rule: BandRule; band: string }) {

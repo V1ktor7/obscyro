@@ -260,7 +260,7 @@ test("a screen is given the latest frozen forecast of a model the rule lets thro
   const base = { ...modelDraft.parse({ label: "x", source: "service", serviceModel: "chronos-2", metric: "occupancy", step: "hour", historySteps: 336, horizonSteps: 3 }) };
   const row = (key: string, source: string, standing: unknown) => ({
     id: key, project_id: "p1", key, label: `Model ${key}`, source, service_model: base.serviceModel, endpoint_url: null, endpoint_key_env: null, metric: "occupancy", units: null, step: "hour",
-    history_steps: 336, horizon_steps: 3, hold_hours: null, min_history_days: 14, companions: [], time_zone: null, state: "on_trial", verified_at: null, tried_at: null, backtest: null, last_error: null,
+    history_steps: 336, horizon_steps: 3, hold_hours: null, min_history_days: 14, companions: [{ name: "hour", kind: "known", series: "calendar:hour", entity: null }], time_zone: "America/Toronto", state: "on_trial", verified_at: null, tried_at: null, backtest: null, last_error: null,
     trial_every_hours: 6, trial_started_at: null, last_run_at: null, standing, created_at: NOW, updated_at: NOW,
     f_origin: new Date("2026-11-27T12:00:00.000Z"), f_issued_at: new Date("2026-11-27T12:26:00.000Z"), f_low: [90, 91, 92], f_likely: [100, 101, 102], f_high: [110, 111, 112], f_said: { name: "chronos-2" },
   });
@@ -289,5 +289,7 @@ test("a screen is given the latest frozen forecast of a model the rule lets thro
     likely: [100, 101, 102],
     high: [110, 111, 112],
     record: { overall: score(), why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    // What it was made from: the history it was shown and its companions, by the name the model knows them under.
+    shown: { historySteps: 336, companions: [{ name: "hour", kind: "known" }] },
   });
 });

@@ -14,7 +14,9 @@ vi.mock("next/link", () => ({
 
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
+import type { ShownForecast } from "../forecast-models-api";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
+import { whenText } from "./site-forecast";
 
 afterEach(cleanup);
 
@@ -209,5 +211,100 @@ describe("the age of each figure in the inspector", () => {
     expect(within(hourly).getByText("Values read 15m ago.")).toBeTruthy();
     const daily = screen.getByRole("button", { name: /Yesterday/ }).parentElement!;
     expect(within(daily).getByText("published 15m ago")).toBeTruthy();
+  });
+});
+
+describe("the forecast of a model, in the inspector", () => {
+  const HOUR = 3_600_000;
+  // Made five hours before the reading, for the 72 hours after 18:00 UTC: 80 at the first hour, one more each hour.
+  const ORIGIN = Date.parse(AT) - 5 * HOUR;
+  const forecast = (over: Partial<ShownForecast> = {}): ShownForecast => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service", said: { name: "chronos-2", version: "chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766" } },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    origin: new Date(ORIGIN).toISOString(),
+    issuedAt: new Date(ORIGIN + 26 * 60_000).toISOString(),
+    low: Array.from({ length: 72 }, (_, h) => 60 + h),
+    likely: Array.from({ length: 72 }, (_, h) => 80 + h),
+    high: Array.from({ length: 72 }, (_, h) => 100 + h),
+    record: { overall: { n: 1284, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8 }, why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    shown: { historySteps: 336, companions: [] },
+    ...over,
+  });
+  const block = (name = "Forecast of Occupation des civières") => screen.getByRole("region", { name });
+
+  it("comes after the measure, says it is not one, and never borrows its colours", () => {
+    inspector({ forecasts: [forecast()] });
+    const text = document.body.textContent ?? "";
+    // What was measured first, then what a model says, then the rest of what the site reports.
+    expect(text.indexOf("209%")).toBeLessThan(text.indexOf("Forecast · not a measurement"));
+    expect(text.indexOf("Forecast · not a measurement")).toBeLessThan(text.indexOf("Also reports"));
+    const b = block();
+    expect(within(b).getByText("Forecast · not a measurement")).toBeTruthy();
+    // In 24 hours: the step that starts 29 hours after the origin.
+    const value = within(b).getByText("109%");
+    expect(value.className).toContain("text-scenario");
+    expect(within(b).getByText("Likely value in 24 h. Range: 89% to 129%.")).toBeTruthy();
+    expect(within(b).getByText(whenText(ORIGIN + 29 * HOUR))).toBeTruthy();
+    // Red and yellow mean a measure crossed something: a forecast has crossed nothing, and says so in a sentence.
+    expect(b.querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
+    expect(within(b).getByText("The likely value is past the alert threshold (alert when over 100%).")).toBeTruthy();
+  });
+
+  it("says which model made it and when, how it has done against the two rules, and what it does not see", () => {
+    inspector({ forecasts: [forecast()] });
+    const b = within(block());
+    expect(b.getByText(`Made ${whenText(ORIGIN + 26 * 60_000)} by Chronos-2, from what was known at ${whenText(ORIGIN)}.`)).toBeTruthy();
+    expect(b.getByText("chronos-2 · chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766")).toBeTruthy();
+    // Its record: the three errors side by side, the lowest marked.
+    expect(b.getByText("6.2 points · lowest")).toBeTruthy();
+    expect(b.getByText("“the last value holds”").nextElementSibling!.textContent).toBe("8.3 points");
+    expect(b.getByText("“the same hour a week before”").nextElementSibling!.textContent).toBe("29.4 points");
+    expect(b.getByText("Mean error over the 1,284 steps of its frozen forecasts measured in the last 14 days. 80% of them fell inside its range.")).toBeTruthy();
+    expect(b.getByText(/^The model was shown 14 days of Occupation des civières and nothing else\. Nothing that happened after it was made is in it\. Ward beds, staff and calls to 811 are not in the twin\./)).toBeTruthy();
+  });
+
+  it("aims at another instant when asked", () => {
+    inspector({ forecasts: [forecast()] });
+    const b = within(block());
+    const aims = within(b.getByRole("group", { name: "Instant aimed at" })).getAllByRole("button");
+    expect(aims.map((a) => [a.textContent, a.getAttribute("aria-pressed")])).toEqual([["in 6 h", "false"], ["in 24 h", "true"], ["in 48 h", "false"], ["in 66 h", "false"]]);
+    fireEvent.click(b.getByRole("button", { name: "in 6 h" }));
+    expect(b.getByText("91%")).toBeTruthy();
+    expect(b.getByText("Likely value in 6 h. Range: 71% to 111%.")).toBeTruthy();
+    expect(b.getByText("The range reaches the alert threshold (alert when over 100%); the likely value does not.")).toBeTruthy();
+    expect(b.getByRole("button", { name: "in 6 h" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("draws nothing when no model has earned its place", () => {
+    // The server only hands over a model the display rule lets through: an empty list is all a removed model leaves.
+    inspector({ forecasts: [] });
+    expect(screen.queryByText(/Forecast · not a measurement/)).toBeNull();
+    expect(screen.queryByRole("region", { name: /Forecast of/ })).toBeNull();
+    cleanup();
+    inspector();
+    expect(screen.queryByText(/Forecast · not a measurement/)).toBeNull();
+  });
+
+  it("says that a forecast is over, instead of showing it as if it still looked ahead", () => {
+    const old = forecast({ origin: new Date(ORIGIN - 96 * HOUR).toISOString(), issuedAt: new Date(ORIGIN - 96 * HOUR + 26 * 60_000).toISOString() });
+    inspector({ forecasts: [old] });
+    const b = within(block());
+    expect(b.getByText(/^The last forecast of Chronos-2 was made .* and stopped at .*\. Nothing ahead of now is forecast\.$/)).toBeTruthy();
+    expect(b.queryByRole("group", { name: "Instant aimed at" })).toBeNull();
+    expect(b.queryByText(/Likely value in/)).toBeNull();
+  });
+
+  it("puts the forecast of the painted measure first, and names the measure of any other", () => {
+    const present = forecast({ metric: "present", unit: "count", model: { key: "other", label: "Another model", source: "endpoint", said: null }, low: [100, 110], likely: [120, 130], high: [140, 150], origin: AT });
+    inspector({ forecasts: [present, forecast()] });
+    const regions = screen.getAllByRole("region", { name: /Forecast of/ }).map((r) => r.getAttribute("aria-label"));
+    expect(regions).toEqual(["Forecast of Occupation des civières", "Forecast of People in the emergency room"]);
+    const other = within(block("Forecast of People in the emergency room"));
+    // A count, in the unit of its own measure, with no threshold to hold it against.
+    expect(other.getByText("130")).toBeTruthy();
+    expect(other.getByText("Likely value in 1 h. Range: 110 to 150.")).toBeTruthy();
+    expect(other.queryByText(/alert threshold/)).toBeNull();
   });
 });

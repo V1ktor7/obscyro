@@ -283,6 +283,12 @@ export interface ShownForecast {
   high: Cell[];
   /** Its record: the three errors over the last days, and the sentence of the rule. */
   record: { overall: Score; why: string; windowDays: number };
+  /**
+   * What the model was shown to make it: how much history of the measure, and
+   * which companion series. A forecast says what it was made from, so that a
+   * screen can say what it does not see.
+   */
+  shown: { historySteps: number; companions: { name: string; kind: "past" | "known" }[] };
 }
 
 /**
@@ -326,6 +332,7 @@ export async function shownForecasts(db: DbClient, project: Project, unitId: str
       likely: numbers(r.f_likely),
       high: numbers(r.f_high),
       record: { overall: standing.overall, why: standing.why ?? "", windowDays: standing.windowDays ?? DISPLAY_WINDOW_DAYS },
+      shown: { historySteps: model.historySteps, companions: model.companions.map((c) => ({ name: c.name, kind: c.kind })) },
     });
   }
   return out;

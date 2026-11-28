@@ -7,6 +7,7 @@ import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { Investigated } from "../analyst-api";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
+import type { LaneForecast } from "./site-forecast";
 
 afterEach(() => {
   cleanup();
@@ -127,5 +128,64 @@ describe("the timeline under the network map", () => {
     expect(screen.queryByText(/Undated notice/)).toBeNull();
     expect(screen.getByText(/A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more\./)).toBeTruthy();
     expect(screen.getByText(/3 events of the investigation/)).toBeTruthy();
+  });
+});
+
+describe("a forecast on the timeline of the network page", () => {
+  const HOUR = 3_600_000;
+  const forecast = (over: Partial<LaneForecast> = {}): LaneForecast => ({
+    modelLabel: "Chronos-2",
+    issuedAt: hoursAgo(5),
+    stepMs: HOUR,
+    points: Array.from({ length: 24 }, (_, h) => ({ at: NOW.getTime() + h * HOUR, low: 100 + h, likely: 120 + h, high: 140 + h })),
+    beyond: 43,
+    ...over,
+  });
+  const timeline = (s: TimelineSeries | null) =>
+    render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+
+  it("draws the measure, then the forecast after the mark of now, and says it is not a measurement", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const { container } = timeline(series({ history: history([[20, 141], [6, 124]]), forecast: forecast() }));
+    const svg = container.querySelector('svg[role="img"]')!;
+    expect(svg.getAttribute("aria-label")).toBe("Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 24 h, then the forecast of Chronos-2 over the next 24 h");
+    // A range and a likely line, in the role of what a model says: never the ink of the measure.
+    const drawn = svg.querySelector('[data-forecast="true"]')!;
+    expect(drawn.querySelector("polygon")!.getAttribute("class")).toBe("fill-scenario");
+    expect(drawn.querySelector("polyline")!.getAttribute("class")).toBe("stroke-scenario");
+    expect(drawn.querySelector("title")!.textContent).toMatch(/^Forecast of Chronos-2, made .*: its range\. Not a measurement\.$/);
+    // The axis says where now is, and how far the forecast is drawn.
+    expect(Array.from(svg.querySelectorAll("text")).map((t) => t.textContent)).toEqual(expect.arrayContaining(["now", "+24 h · forecast"]));
+    // As far ahead as behind: now stands in the middle of the lane, and the measure stops there.
+    const staircase = svg.querySelector("polyline.stroke-ink-body")!.getAttribute("points")!;
+    expect(staircase.endsWith("480.0,116.0") || /480\.0,[\d.]+$/.test(staircase)).toBe(true);
+    expect(screen.getByText(/Past the mark of now: the forecast of Chronos-2, made .*, its likely value inside its range\. A forecast, not a measurement\. It goes 43 steps further than this window shows: widen the window to see them\./)).toBeTruthy();
+  });
+
+  it("draws nothing ahead when no model is shown: the lane ends at now, as before", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const { container } = timeline(series({ forecast: null }));
+    const svg = container.querySelector('svg[role="img"]')!;
+    expect(svg.querySelector("[data-forecast]")).toBeNull();
+    expect(svg.getAttribute("aria-label")).toBe("Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 24 h");
+    expect(Array.from(svg.querySelectorAll("text")).map((t) => t.textContent)).not.toContain("+24 h · forecast");
+    expect(screen.queryByText(/A forecast, not a measurement/)).toBeNull();
+  });
+
+  it("puts an alert where it was raised on the wider axis", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const recent = { ...ALERT, createdAt: hoursAgo(12) } as TwinAlert;
+    const cx = (s: TimelineSeries) => {
+      const { container } = render(<NetworkTimeline alerts={[recent]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+      const x = Number(container.querySelector("circle")!.getAttribute("cx"));
+      cleanup();
+      return x;
+    };
+    // Twelve hours ago is the middle of a lane that ends at now, and a quarter of one that runs a day past it.
+    expect(cx(series())).toBeCloseTo(480, 0);
+    expect(cx(series({ forecast: forecast() }))).toBeCloseTo(275, 0);
   });
 });

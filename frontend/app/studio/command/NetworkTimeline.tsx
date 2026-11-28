@@ -13,6 +13,11 @@
  * solid one is already in the calendar. That an event stands before an episode
  * is all the drawing says: the two are close in time.
  *
+ * When a model's forecast is shown for that unit and that measure, the whole
+ * timeline runs past now: the measure stops at a mark, and the forecast comes
+ * after it, in the colour of what a model says. It is drawn as far ahead as
+ * the window looks behind, at most.
+ *
  * Folded to its counts on arrival, like every panel on the map.
  */
 
@@ -27,6 +32,7 @@ import { OVERLAY_BAR } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
 import { SPANS, spanLabel, type Pairing } from "./investigation";
 import { seriesLane } from "./series-lane";
+import { whenText, type LaneForecast } from "./site-forecast";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
@@ -39,7 +45,15 @@ export interface TimelineSeries {
   threshold: number | null;
   state: "reading" | "read" | "failed";
   history: TwinUnitHistory | null;
+  /** The forecast of a model the display rule lets through, for this unit and this measure. Null when there is none. */
+  forecast?: LaneForecast | null;
 }
+
+/** "18 h", "3 d": a stretch of time ahead, as short as the buttons say theirs. */
+const aheadLabel = (ms: number): string => {
+  const hours = Math.round(ms / 3_600_000);
+  return hours >= 96 && hours % 24 === 0 ? `${hours / 24} d` : `${hours} h`;
+};
 
 const W = 900;
 const LEFT = 70;
@@ -73,10 +87,15 @@ export default function NetworkTimeline({
 }) {
   const now = Date.now();
   const start = now - windowHours * 3_600_000;
+  // With a forecast, the axis runs to the end of what is drawn of it. Without one, it ends at now.
+  const forecast = series?.forecast && series.forecast.points.length > 0 ? series.forecast : null;
+  const lastPoint = forecast ? forecast.points[forecast.points.length - 1]! : null;
+  const end = forecast && lastPoint ? Math.max(now, lastPoint.at + forecast.stepMs) : now;
   const x = (iso: string) => {
     const t = new Date(iso).getTime();
-    return LEFT + (RIGHT - LEFT) * Math.max(0, Math.min(1, (t - start) / (now - start)));
+    return LEFT + (RIGHT - LEFT) * Math.max(0, Math.min(1, (t - start) / (end - start)));
   };
+  const nowX = LEFT + (RIGHT - LEFT) * ((now - start) / (end - start));
 
   const alertEvents = alerts.filter((a) => a.createdAt && new Date(a.createdAt).getTime() >= start).slice(0, 60);
   const feeds = feedEvents.filter((e) => new Date(e.receivedAt).getTime() >= start);
@@ -84,20 +103,22 @@ export default function NetworkTimeline({
   const readings = series?.history?.readings;
   const lane = useMemo(
     () =>
-      readings
+      readings || forecast
         ? seriesLane({
-            readings,
+            readings: readings ?? [],
             start,
-            end: now,
+            end,
+            now,
             box: BOX,
             threshold: series?.threshold ?? null,
             episodes: investigation?.episodes ?? [],
             events: investigation?.compared ?? [],
+            forecast,
           })
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation],
+    [readings, windowHours, series?.threshold, investigation, forecast],
   );
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   const height = series ? 150 : 64;
@@ -139,7 +160,9 @@ export default function NetworkTimeline({
             role="img"
             aria-label={
               series
-                ? `Timeline: alerts, feed events, and ${series.label} at ${series.unitName} over the last ${spanLabel(windowHours)}`
+                ? `Timeline: alerts, feed events, and ${series.label} at ${series.unitName} over the last ${spanLabel(windowHours)}${
+                    forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""
+                  }`
                 : "Timeline lanes for alerts and feed events"
             }
           >
@@ -192,6 +215,21 @@ export default function NetworkTimeline({
                 {lane?.segments.map((points, i) => (
                   <polyline key={i} points={points} fill="none" className="stroke-ink-body" strokeWidth="1.4" strokeLinejoin="round" />
                 ))}
+                {/* What a model says, after the mark of now: a range and a likely line, in the colour of what is not the network. */}
+                {forecast && lane?.forecast ? (
+                  <g data-forecast="true">
+                    <polygon points={lane.forecast.range} className="fill-scenario" opacity="0.22" strokeWidth="0">
+                      <title>
+                        Forecast of {forecast.modelLabel}, made {whenText(forecast.issuedAt)}: its range. Not a measurement.
+                      </title>
+                    </polygon>
+                    <polyline points={lane.forecast.likely} fill="none" className="stroke-scenario" strokeWidth="1.4" strokeLinejoin="round">
+                      <title>
+                        Forecast of {forecast.modelLabel}, made {whenText(forecast.issuedAt)}: its likely value. Not a measurement.
+                      </title>
+                    </polyline>
+                  </g>
+                ) : null}
                 {lane?.marks.map((m) => (
                   <g key={m.ref} className={MARK[m.pairing]}>
                     <line x1={m.x} y1={BOX.y0 - 4} x2={m.x} y2={EVENTS_Y} strokeWidth="1" strokeDasharray={m.from === "candidate" ? "2 3" : undefined} fill="none" />
@@ -211,9 +249,24 @@ export default function NetworkTimeline({
             <text x={LEFT} y={height - 2} fontSize="8.5" fill="#a8a8a8">
               −{spanLabel(windowHours)}
             </text>
-            <text x={RIGHT} y={height - 2} textAnchor="end" fontSize="8.5" fill="#a8a8a8">
-              now
-            </text>
+            {forecast ? (
+              <>
+                {/* Where what was measured stops. Everything to its right is said by a model. */}
+                <line x1={nowX} y1={10} x2={nowX} y2={height - 12} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />
+                {/* "now" sits left of its mark, so that it never runs into the label of what is ahead. */}
+                <text x={nowX - 3} y={height - 2} textAnchor="end" fontSize="8.5" fill="#a8a8a8">
+                  now
+                </text>
+                <text x={RIGHT} y={height - 2} textAnchor="end" fontSize="8.5" className="fill-scenario">
+                  +{aheadLabel(end - now)}
+                  {RIGHT - nowX >= 120 ? " · forecast" : ""}
+                </text>
+              </>
+            ) : (
+              <text x={RIGHT} y={height - 2} textAnchor="end" fontSize="8.5" fill="#a8a8a8">
+                now
+              </text>
+            )}
           </svg>
 
           {series ? (
@@ -229,6 +282,11 @@ export default function NetworkTimeline({
                       : `No reading of ${series.label} has been kept at ${series.unitName} yet.`}
               {series.state === "read" && lane && series.threshold !== null && lane.thresholdY === null && lane.low !== null
                 ? ` The alert threshold (${format(series.threshold)}) is far from what was read, and is not drawn.`
+                : ""}
+              {forecast
+                ? ` Past the mark of now: the forecast of ${forecast.modelLabel}, made ${whenText(forecast.issuedAt)}, its likely value inside its range. A forecast, not a measurement.${
+                    forecast.beyond > 0 ? ` It goes ${forecast.beyond} step${forecast.beyond === 1 ? "" : "s"} further than this window shows: widen the window to see them.` : ""
+                  }`
                 : ""}
               {investigation
                 ? ` Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.${

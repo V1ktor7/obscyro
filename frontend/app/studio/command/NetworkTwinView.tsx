@@ -106,6 +106,8 @@ import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
+import { laneForecast } from "./site-forecast";
+import { fetchShownForecasts, type ShownForecast } from "../forecast-models-api";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -317,6 +319,8 @@ function arcCoords(a: [number, number], b: [number, number]): [number, number][]
 /** The window of history the inspector draws, and how often it reads it again. */
 const INSPECTOR_HISTORY_HOURS = 24;
 const INSPECTOR_EVERY_MS = 60_000;
+/** How often the forecasts of the chosen unit are asked again: a model forecasts every few hours, not every minute. */
+const FORECASTS_EVERY_MS = 5 * 60_000;
 
 export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }) {
   const { hasKey, selectedEnv } = useStudio();
@@ -1596,10 +1600,35 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     };
   }, [env, readUnitId, badgeMetric, windowHours, laneKey, timelineOpen]);
 
+  // What an imported model forecasts for that unit, when the display rule lets
+  // one through (C6). Forecasts are frozen by unit, like what was kept: a site
+  // that counts several units has none to show. The server decides which
+  // models are shown; an empty answer draws nothing.
+  const [forecastsHeld, setForecastsHeld] = useState<{ unitId: string; forecasts: ShownForecast[] } | null>(null);
+  useEffect(() => {
+    if (!env || !readUnitId) return;
+    let cancelled = false;
+    const read = () =>
+      fetchShownForecasts(env, readUnitId)
+        .then((r) => !cancelled && setForecastsHeld({ unitId: readUnitId, forecasts: r.forecasts }))
+        // A read that fails keeps what was last read for this unit, and shows nothing for another.
+        .catch(() => !cancelled && setForecastsHeld((held) => (held && held.unitId === readUnitId ? held : { unitId: readUnitId, forecasts: [] })));
+    void read();
+    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(again);
+    };
+  }, [env, readUnitId]);
+  // Kept with the unit they were read for: one unit's forecast never shows under another's name.
+  const unitForecasts = useMemo(() => (forecastsHeld && forecastsHeld.unitId === readUnitId ? forecastsHeld.forecasts : []), [forecastsHeld, readUnitId]);
+
   const timelineSeries: TimelineSeries | null = useMemo(() => {
     if (!selected || !laneKey) return null;
     // Kept with what it was read for: one unit's series never shows under another's name.
     const held = laneHeld && laneHeld.key === laneKey ? laneHeld : null;
+    // The lane draws the forecast of the measure it draws, and of no other.
+    const forecast = unitForecasts.find((f) => f.metric === badgeMetric) ?? null;
     return {
       unitName: selected.contributingUnits[0]?.name || selected.name,
       label: badgeLabel,
@@ -1607,8 +1636,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       threshold: badgeRule?.threshold ?? null,
       state: !held ? "reading" : held.history ? "read" : "failed",
       history: held?.history ?? null,
+      forecast: forecast ? laneForecast(forecast, Date.now(), windowHours * 3_600_000) : null,
     };
-  }, [selected, laneKey, laneHeld, badgeLabel, badgeUnit, badgeRule]);
+  }, [selected, laneKey, laneHeld, badgeLabel, badgeUnit, badgeRule, unitForecasts, badgeMetric, windowHours]);
   // An investigation is drawn only on the series it was made of.
   const investigationHere =
     investigation && investigation.unitId === readUnitId && investigation.metric === badgeMetric ? (investigation.result.answer?.investigation ?? null) : null;
@@ -2375,6 +2405,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             flows={selectedFlows}
             area={selectedShape ? { kind: selectedShape.kind, text: formatArea(selectedShape.areaM2) } : null}
             reading={unitReading}
+            forecasts={unitForecasts}
             onClose={() => {
               setPicked(null);
               setSelectedId(null);

@@ -64,6 +64,13 @@ sur son propre fond `-soft`. Sur un fond `-soft`, le texte est en `-ink`.
 **`scenario` n'est pas une gravité.** Elle veut dire « tu ne regardes pas la
 réalité », ce qui est un autre axe que « c'est grave ».
 
+Elle porte aussi ce qu'un modèle de prévision importé annonce, sur la page
+Network : le bloc « Forecast · not a measurement » de l'inspecteur d'un site, et
+la prévision sur la frise, après le repère de maintenant. Une prévision n'y
+prend jamais `danger` ni `warn`, même quand elle dépasse un seuil d'alerte :
+ces deux couleurs disent qu'une mesure a franchi quelque chose, et une prévision
+n'a rien franchi. Le seuil s'y dit par une phrase.
+
 ### Le bleu a trois valeurs
 
 Sur un fond sombre, un seul bleu ne peut pas tout faire. La classe reste `brand`
