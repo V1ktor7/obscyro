@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "ce6ac8954dd92383"
+translatedFrom: "4e61e533ba0f14db"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,7 +15,8 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 28 November 2026
 
-- **Change · Models.** Four pages leave the Models section: Causality, Signal model (ARX), Simulate vs reality and Feed simulator, which was also listed under Data. They all worked on data channels, and a project fed by Sources and Syncs has none: they showed empty tables whatever was done on them. The “Entity / Data fluxes” bar, which served only them, no longer shows above the five pages that remain. An address kept from before to one of the four opens Models. The causal lab, which only the first three called, is removed from the API. The simulator's streams stay on the server: the Workspace's “Feed simulator” node still reads what they have sent, but no page of the Studio starts one any more.
+- **Change · Studio.** The feed simulator is removed in full, after its page: the Workspace's “Feed simulator” node, and on the server its routes and the scheduler that ran the streams. No page could start one any more, so the node had nothing left to read. A Workspace flow saved with that node opens without it and without its links, and the page writes what was removed. The tables stay in the database.
+- **Change · Models.** Four pages leave the Models section: Causality, Signal model (ARX), Simulate vs reality and Feed simulator, which was also listed under Data. They all worked on data channels, and a project fed by Sources and Syncs has none: they showed empty tables whatever was done on them. The “Entity / Data fluxes” bar, which served only them, no longer shows above the five pages that remain. An address kept from before to one of the four opens Models. The causal lab, which only the first three called, is removed from the API.
 - **New feature · Models.** A model service, with Chronos-2 as its first open model. The service hosts forecasting models that are already trained, each under its own name, behind the same contract; it is not named after a model, and another one is added to it without touching the Studio. At import, an open model is no longer typed by hand: it is picked from the list of what the service hosts, and the screen says where its weights come from, its licence and what its range means (for Chronos-2, the 10th to 90th percentile). The service keeps nothing of what it is sent and has access to no database. It is available once an administrator has turned it on; until then, the screen says so and everything works with the reference rule.
 
 ## 27 November 2026

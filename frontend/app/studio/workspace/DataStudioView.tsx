@@ -34,7 +34,6 @@ import {
   Languages,
   Loader2,
   Play,
-  RadioTower,
   Ruler,
   ScanSearch,
   Search,
@@ -58,10 +57,10 @@ import {
   updateEnvObject,
 } from "@/lib/platform-api";
 import { numericColumns, parseCsvRows } from "../csv-parse";
-import { listFeedSends } from "../feed-sim";
 import { defaultSourceRequest, type KeyValue } from "../source-schema";
 import { pathD, type Geom } from "../studio-graph";
 import { useStudio } from "../StudioShell";
+import { droppedNotice, keepKnownNodes } from "./saved-flow";
 
 // ---------------------------------------------------------------------------
 // Model
@@ -70,7 +69,6 @@ import { useStudio } from "../StudioShell";
 type StudioNodeType =
   | "dataset"
   | "text"
-  | "feedSim"
   | "ontologySource"
   | "extractMap"
   | "crosswalk"
@@ -125,7 +123,6 @@ const NODE_META: Record<
 > = {
   dataset: { label: "Dataset (CSV)", menuHint: "manual file import", category: "Inputs", icon: Database, block: "bg-brand-soft text-brand-deep" },
   text: { label: "Text input", menuHint: "paste clinical text", category: "Inputs", icon: FileText, block: "bg-brand-soft text-brand-deep" },
-  feedSim: { label: "Feed simulator", menuHint: "objects sent by simulator streams", category: "Inputs", icon: RadioTower, block: "bg-brand-soft text-brand-deep" },
   ontologySource: { label: "Ontology source", menuHint: "fetch instances by type", category: "Inputs", icon: Boxes, block: "bg-brand-soft text-brand-deep" },
   extractMap: { label: "Extract + map to SNOMED", menuHint: "NLP concepts + contexts", category: "Mapping", icon: ScanSearch, block: "bg-scenario-soft text-scenario" },
   crosswalk: { label: "Crosswalk (terminology)", menuHint: "SNOMED → ICD-10 · ICD-O · CTV3", category: "Mapping", icon: Languages, block: "bg-scenario-soft text-scenario" },
@@ -141,14 +138,15 @@ const NODE_META: Record<
 
 const CATEGORIES = ["Inputs", "Mapping", "Filter + clean", "Act + serve"];
 
+/** The kinds of node the Studio draws. A saved flow that names another kind loses that node on the way in. */
+const KNOWN_TYPES: ReadonlySet<string> = new Set(Object.keys(NODE_META));
+
 function defaultConfig(type: StudioNodeType): Record<string, string> {
   switch (type) {
     case "dataset":
       return { csvText: "", csvFileName: "" };
     case "text":
       return { text: "62yo with chest pain. Father had an MI. Rule out pulmonary embolism." };
-    case "feedSim":
-      return { streamName: "", limit: "200" };
     case "ontologySource":
       return { objectType: "ClinicalFinding", where: "", limit: "100" };
     case "extractMap":
@@ -226,8 +224,6 @@ function nodeIssue(node: StudioNode, incomingCount: number): string | null {
       return node.config.csvText.trim() ? null : "no CSV imported";
     case "text":
       return node.config.text.trim() ? null : "no text";
-    case "feedSim":
-      return null;
     case "ontologySource":
       return node.config.objectType.trim() ? null : "no object type";
     case "filter":
@@ -277,6 +273,8 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
   const [menuSearch, setMenuSearch] = useState("");
   const [menuCat, setMenuCat] = useState("Mapping");
   const [error, setError] = useState<string | null>(null);
+  // Said once, on arrival, when a saved flow named a kind of node that no longer exists.
+  const [notice, setNotice] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const loadedRef = useRef(false);
@@ -288,13 +286,17 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
   // Load / persist per environment.
   useEffect(() => {
     loadedRef.current = false;
+    setNotice(null);
     try {
       const raw = env ? localStorage.getItem(`${STORE_PREFIX}${env}`) : null;
       if (raw) {
         const parsed = JSON.parse(raw) as { name: string; nodes: StudioNode[]; edges: StudioEdge[] };
+        // A flow saved before a kind of node was removed: that node has no drawing any more.
+        const kept = keepKnownNodes(parsed.nodes, parsed.edges, KNOWN_TYPES);
         setName(parsed.name || "lab-interop-flow");
-        setNodes(parsed.nodes ?? []);
-        setEdges(parsed.edges ?? []);
+        setNodes(kept.nodes);
+        setEdges(kept.edges);
+        setNotice(droppedNotice(kept.dropped));
       } else {
         const d = defaultFlow();
         setName(d.name);
@@ -563,6 +565,15 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
         <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[11px] text-danger-ink">
           <span className="min-w-0 flex-1 truncate">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div role="status" className="flex items-center gap-2 border-b border-line bg-canvas-raised px-4 py-1.5 text-[11px] text-ink-body">
+          <span className="min-w-0 flex-1">{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notice">
             <X className="h-3 w-3" />
           </button>
         </div>
@@ -909,30 +920,6 @@ async function executeNode(
       const text = (c.text ?? "").trim();
       if (!text) throw new Error("Paste some text first.");
       return { status: "ok", text, summary: `${text.length} chars` };
-    }
-
-    case "feedSim": {
-      if (!env) throw new Error("Select an environment first.");
-      const limit = Math.max(1, Math.min(500, Number(c.limit) || 200));
-      const { sends } = await listFeedSends(env, { stream: c.streamName, limit });
-      if (sends.length === 0) {
-        throw new Error(
-          // The page that started streams is gone: say so, rather than send the reader to it.
-          "No simulator objects for this stream. The Feed simulator page was removed from the Studio: only a stream created through the API sends any.",
-        );
-      }
-      const rows: Row[] = sends.map((e) => {
-        const base =
-          e.payload && typeof e.payload === "object" && !Array.isArray(e.payload)
-            ? (e.payload as Row)
-            : { payload: e.payload };
-        return { ...base, _stream: e.streamName, _sent_at: e.createdAt };
-      });
-      return {
-        status: "ok",
-        rows,
-        summary: `${rows.length} objects from ${c.streamName.trim() ? `"${c.streamName.trim()}"` : "all streams"}`,
-      };
     }
 
     case "ontologySource": {
@@ -1438,39 +1425,6 @@ function NodeInspector({
               className={cn(FIELD, "resize-y")}
             />
           </label>
-        ) : null}
-
-        {node.type === "feedSim" ? (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className={LABEL}>Stream filter (optional)</span>
-                <input
-                  value={node.config.streamName}
-                  onChange={(e) => onPatchConfig("streamName", e.target.value)}
-                  placeholder="Lab results"
-                  className={FIELD}
-                />
-              </label>
-              <label className="block">
-                <span className={LABEL}>Max objects</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={node.config.limit}
-                  onChange={(e) => onPatchConfig("limit", e.target.value)}
-                  className={FIELD}
-                />
-              </label>
-            </div>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-ink-faint">
-              Reads the most recent objects sent by simulator streams (server-side send
-              log). The Studio no longer has a page to start one: a stream is created
-              through the API. Leave the filter empty for all streams; each row carries
-              _stream and _sent_at columns.
-            </p>
-          </>
         ) : null}
 
         {node.type === "ontologySource" ? (
