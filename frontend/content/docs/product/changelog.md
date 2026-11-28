@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "a05eb1fd3aafd017"
+translatedFrom: "9430877ce2e94ac5"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 28 November 2026
+
+- **New feature · Models.** A model service, with Chronos-2 as its first open model. The service hosts forecasting models that are already trained, each under its own name, behind the same contract; it is not named after a model, and another one is added to it without touching the Studio. At import, an open model is no longer typed by hand: it is picked from the list of what the service hosts, and the screen says where its weights come from, its licence and what its range means (for Chronos-2, the 10th to 90th percentile). The service keeps nothing of what it is sent and has access to no database. It is available once an administrator has turned it on; until then, the screen says so and everything works with the reference rule.
 
 ## 27 November 2026
 

@@ -1,0 +1,12 @@
+# Keep the build context to what the image actually needs.
+#
+# The weights are fetched inside the image, at the revision the catalog names:
+# a copy kept on a workstation must never be the one that ships.
+weights/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+tests/

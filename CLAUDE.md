@@ -15,6 +15,7 @@ La pièce en construction est la **boucle d'aide à la décision** : signal, sit
 | `frontend/` | Studio, Next.js 14 | Vercel |
 | `backend/` | API Fastify, TypeScript, Postgres | Railway, service `obscyro` |
 | `simulation-service/` | Moteur de simulation et laboratoire, Python | Railway |
+| `model-service/` | Service de modèles : des modèles de prévision déjà entraînés (Chronos-2), servis derrière le contrat, Python | Railway, sans adresse publique |
 | `nlp-service/` | Extraction clinique, Python | Railway |
 | `backend/scripts/migrations/` | Migrations SQL numérotées | appliquées au démarrage de l'API |
 | `docs/` | Documentation du fonctionnement | — |
@@ -33,6 +34,9 @@ npx vitest run
 npx next build
 
 # simulation-service/
+pytest
+
+# model-service/
 pytest
 ```
 
@@ -73,6 +77,7 @@ Elles ne se négocient pas, et elles s'appliquent à tout ce qui touche à la bo
 | La page Units (la liste, les tuiles, la fiche d'une unité) | [docs/units-page.md](docs/units-page.md) |
 | Une étape de la boucle de décision | La table d'état de [docs/decision-loop.md](docs/decision-loop.md) |
 | Le moteur d'événements | `simulation-service/app/events/README.md`, et les schémas de la partie B |
+| Le service de modèles (un modèle servi, un adaptateur, le contrat) | La section C6 et son schéma dans [docs/algorithms.md](docs/algorithms.md), et `model-service/README.md` |
 | Une route de l'API | Son `summary` et sa `description` dans le schéma de la route, et le document qui en parle |
 | Une variable d'environnement | `backend/.env.example` et `backend/DEPLOY.md` |
 | Le thème du Studio (un rôle de couleur, une rampe de carte, la navigation) | [design/PALETTE.md](design/PALETTE.md) |

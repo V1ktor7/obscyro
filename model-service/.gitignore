@@ -1,0 +1,6 @@
+# Weights are fetched, never committed: half a gigabyte, and the catalog says which revision.
+weights/
+__pycache__/
+.pytest_cache/
+.venv/
+venv/

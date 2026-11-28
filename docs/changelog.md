@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 28 novembre 2026
+
+- **Nouvelle fonction · Models.** Un service de modèles, avec Chronos-2 comme premier modèle ouvert. Le service héberge des modèles de prévision déjà entraînés, chacun sous son nom, derrière le même contrat ; il ne porte pas le nom d'un modèle, et un autre s'y ajoute sans toucher au Studio. À l'import, un modèle ouvert ne se tape plus à la main : il se choisit dans la liste de ce que le service héberge, et l'écran dit d'où viennent ses poids, sa licence et ce que veut dire sa fourchette (pour Chronos-2, du 10e au 90e centile). Le service ne garde rien de ce qu'il reçoit et n'a accès à aucune base de données. Il est disponible une fois allumé par un administrateur ; d'ici là, l'écran le dit et tout fonctionne avec la règle de référence.
+
 ## 27 novembre 2026
 
 - **Nouvelle fonction · Models.** Importer un modèle de prévision déjà entraîné. Sous Models › Imported models, on branche un modèle au lieu d'en entraîner un : la règle de référence intégrée, un modèle ouvert servi par le service de modèle, ou un modèle hébergé à une adresse. Chaque modèle suit le même chemin, dans l'ordre : son contrat est vérifié sur un échantillon, il est rejoué sur les 14 derniers jours avec ce qu'on savait alors, puis mis à l'essai, chaque prévision figée et impossible à modifier. Il n'est montré que tant qu'il fait mieux que deux règles simples : « même heure, la semaine passée » et « la dernière valeur tient ». L'écran dit où partent les séries avant que rien ne parte, et ne demande jamais de clé.

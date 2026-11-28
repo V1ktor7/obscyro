@@ -35,9 +35,9 @@ Chaque algorithme du produit a ici sa section : à quoi il sert, son schéma, se
 | [C1](#c1-boucle-de-prévision-quotidienne) | Boucle de prévision quotidienne | `backend/src/services/forecast-loops.ts` |
 | [C2](#c2-prévision-dune-série-et-apprentissage-sur-table) | Prévision d'une série, apprentissage sur table | `simulation-service/app/lab/timeseries.py` |
 | [C3](#c3-signaux-précurseurs) | Signaux précurseurs : décalage et réplication | `backend/src/services/lag-scan.ts` |
-| [C4](#c4-modèles-de-prévision-importés) | Modèles de prévision importés : le contrat, la référence, l'essai sur le passé, la mise à l'essai, la règle d'affichage | `backend/src/services/forecast-models.ts`, `forecast-contract.ts`, `forecast-trial.ts` |
 | [C4](#c4-laboratoire-causal) | Laboratoire causal | `backend/src/services/causal-lab.ts` |
 | [C5](#c5-simulation-hybride) | Simulation hybride, graphe de modèles | `simulation-service/app/runner.py` |
+| [C6](#c6-modèles-de-prévision-importés) | Modèles de prévision importés : le contrat, la référence, le service de modèles, l'essai sur le passé, la mise à l'essai, la règle d'affichage | `backend/src/services/forecast-models.ts`, `forecast-contract.ts`, `forecast-trial.ts`, `model-service/app/` |
 | **D** | **Données** | |
 | [D1](#d1-extraction-clinique) | Extraction clinique d'un texte | `nlp-service/app/main.py` |
 | [D2](#d2-pipelines-de-données) | Pipelines de données | `backend/src/services/pipeline.ts` |
@@ -1214,7 +1214,7 @@ flowchart TD
 
 # D. Données
 
-## C4. Modèles de prévision importés
+## C6. Modèles de prévision importés
 
 **But.** Brancher un modèle de prévision déjà entraîné, au lieu d'en entraîner un. Des modèles ouverts existent et font mieux qu'un modèle entraîné sur quelques semaines de données. La plateforme leur montre l'historique qu'elle garde (D12), reçoit leur prévision, la tient contre deux règles simples, et ne s'y fie qu'ensuite. Première cible : l'occupation des civières de chaque urgence, sur les 72 heures à venir, avec une fourchette.
 
@@ -1231,7 +1231,7 @@ flowchart TD
     F -->|"oui"| G["Une série sous une étiquette opaque (s1, s2…),<br/>ses séries compagnes,<br/>le calendrier donné aussi sur l'horizon"]
     G --> H{"D'où vient le modèle ?"}
     H -->|"la référence"| I["Même heure, la semaine passée ;<br/>la veille s'il n'y a pas une semaine.<br/>Aucun appel"]
-    H -->|"le service de modèle"| J["Au service : le modèle nommé<br/>et la requête"]
+    H -->|"le service de modèles"| J["Au service : le nom du modèle<br/>et la requête"]
     H -->|"une adresse"| K["À l'adresse : la requête seule.<br/>La clé est lue dans une variable MODEL_KEY_"]
     J --> L{"La réponse tient-elle le contrat ?<br/>Toutes les séries, une valeur par pas,<br/>basse, probable, haute dans l'ordre,<br/>une valeur que la mesure peut prendre"}
     K --> L
@@ -1266,6 +1266,29 @@ flowchart TD
     R["La référence, même à l'essai"] --> K
 ```
 
+**Le service de modèles.**
+
+```mermaid
+flowchart TD
+    A["models.json : chaque modèle servi, sous son nom.<br/>Son dépôt, une révision exacte, ses fichiers,<br/>son adaptateur, sa licence"] --> B{"La révision est-elle un commit entier ?<br/>Les fichiers sont-ils des .json et des .safetensors ?<br/>L'adaptateur existe-t-il ?"}
+    B -->|"non"| B1["Catalogue refusé :<br/>l'image ne se construit pas"]
+    B -->|"oui"| C["À la construction de l'image : les fichiers listés<br/>sont pris à cette révision, et rien d'autre"]
+    C --> D["Au démarrage : les poids sont lus sur le disque.<br/>Plus aucun réseau"]
+    D --> E{"Tous les modèles sont-ils prêts ?"}
+    E -->|"non"| E1["GET /health répond 503 : ce déploiement<br/>ne remplace pas le précédent"]
+    E -->|"oui"| F["GET /v1/models : ce qui est servi.<br/>L'écran d'import en fait sa liste"]
+    F --> G["POST /v1/forecast : le nom d'un modèle<br/>et une requête du contrat"]
+    G --> H{"Un champ que le contrat ne nomme pas ?<br/>Une longueur fausse ? Un modèle qui n'est pas servi ?"}
+    H -->|"oui"| H1["Refusé avec sa raison.<br/>Aucun modèle n'est appelé"]
+    H -->|"non"| I["L'adaptateur du modèle : un trou reste un trou,<br/>une série connue d'avance est coupée à l'origine,<br/>chaque série est prévue seule"]
+    I --> J["Le modèle rend ses 10e, 50e et 90e centiles"]
+    J --> K["Remis dans l'ordre, et ramenés dans<br/>ce que la mesure peut valoir"]
+    K --> L{"La réponse tient-elle le contrat ?"}
+    L -->|"non"| L1["Elle n'est pas transmise"]
+    L -->|"oui"| M["La réponse du contrat, avec le nom du modèle,<br/>la version du code et la révision des poids"]
+    M --> N["L'API la vérifie de nouveau, sans rien réparer"]
+```
+
 **Le contrat, version 1.** Un seul format pour tout modèle. Ce qu'un modèle reçoit, puis ce qu'il rend :
 
 ```json
@@ -1276,6 +1299,7 @@ flowchart TD
   "origin": "2026-11-27T12:00:00.000Z",
   "history": 336,
   "horizon": 72,
+  "bounds": { "min": 0, "max": null },
   "series": [
     {
       "id": "s1",
@@ -1290,21 +1314,32 @@ flowchart TD
 ```json
 {
   "contract": 1,
-  "model": { "name": "chronos-2", "version": "2025-10" },
+  "model": { "name": "chronos-2", "version": "chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766" },
   "series": [{ "id": "s1", "low": [118.0], "likely": [131.5], "high": [146.2] }]
 }
 ```
 
-`target` a une valeur par pas de l'historique, la plus ancienne d'abord ; un trou vaut `null`. `past` porte les séries compagnes connues jusqu'à l'origine, de la même longueur. `known` porte celles qui sont connues d'avance : l'historique, puis l'horizon. `low`, `likely` et `high` ont chacune une valeur par pas de l'horizon. Les tableaux de l'exemple sont raccourcis.
+`target` a une valeur par pas de l'historique, la plus ancienne d'abord ; un trou vaut `null`. `past` porte les séries compagnes connues jusqu'à l'origine, de la même longueur. `known` porte celles qui sont connues d'avance : l'historique, puis l'horizon. `bounds` dit ce que la mesure peut valoir, et manque quand aucune borne n'est connue. `low`, `likely` et `high` ont chacune une valeur par pas de l'horizon. `model` dit ce qui a répondu, dans ses propres mots : c'est gardé avec chaque prévision figée. Les tableaux de l'exemple sont raccourcis.
 
 **Règles.**
 - **Rien ne nomme un endroit.** Une série voyage sous une étiquette opaque (`s1`, `s2`). Seule la plateforme sait de quelle unité il s'agit : ni nom, ni identifiant du jumeau, ni rien sur une personne ne part. Un modèle hébergé ailleurs reçoit des comptes et des taux, et rien pour les rattacher.
 - **Refusé, jamais réparé.** Une réponse est refusée avec sa raison, la première trouvée : une autre version du contrat ; une série qui manque, en trop ou en double ; un nombre de valeurs qui n'est pas l'horizon ; une valeur qui n'est pas un nombre ; une fourchette dans le désordre ; une valeur que la mesure ne peut pas prendre. Une fourchette dans le désordre n'est pas triée, une valeur négative n'est pas remontée à zéro. Un champ que le contrat ne nomme pas est ignoré.
-- **Ce qu'une mesure peut valoir.** Un compte, une durée et un taux ne passent jamais sous zéro. Une occupation peut dépasser 100 % : les civières dans les corridors sont ce que la mesure sert à montrer. Un nombre sans unité n'a pas de borne.
+- **Ce qu'une mesure peut valoir.** Un compte, une durée et un taux ne passent jamais sous zéro. Une occupation peut dépasser 100 % : les civières dans les corridors sont ce que la mesure sert à montrer. Un nombre sans unité n'a pas de borne. La requête le dit au modèle (`bounds`), pour qu'il n'ait pas à deviner où est le zéro. Le lui dire n'est pas promettre de réparer : une réponse hors de ces bornes reste refusée.
 - **La référence.** « Même heure, la semaine passée. » Pour chaque pas de l'horizon, la valeur gardée à la même heure une semaine plus tôt ; si cette heure était un trou, deux semaines plus tôt, jusqu'à quatre. Quand aucune semaine ne donne de valeur (moins d'une semaine d'historique, une source muette), la même heure la veille, jusqu'à sept jours en arrière. Quand rien ne donne de valeur, la référence ne dit rien pour ce pas : elle n'invente pas. Au pas d'un jour : le même jour de la semaine passée, puis la veille. Sa fourchette n'est pas celle d'un modèle : la plus basse et la plus haute valeur gardées à cette heure sur ces quatre semaines.
 - **La référence ne demande aucun modèle.** Elle est calculée sur le serveur et tourne toujours.
 - **Deux règles à battre.** Un modèle est tenu contre la référence et contre « la dernière valeur tient » : la dernière valeur gardée dans l'historique, à plat sur tout l'horizon. C'est ce que fait une personne avec l'écran tel qu'il est, sans aucune règle. La seconde a été ajoutée après un rejeu sur quatorze jours d'occupation des civières : la semaine passée se trompait de 29 points en moyenne, la dernière valeur de 8 points à une heure et de 25 à vingt-quatre heures. Un modèle qui ne battrait que la première pourrait faire moins bien que ne rien calculer.
-- **Trois sources.** `reference` : la règle intégrée. `service` : un modèle ouvert servi par le service de modèle, un service à part qui ne touche jamais la base. `endpoint` : une adresse qui parle le contrat. Sans service de modèle (`MODEL_SERVICE_URL` vide), tout fonctionne avec la référence, et la réponse le dit.
+- **Trois sources.** `reference` : la règle intégrée. `service` : un modèle ouvert servi par le service de modèles, un service à part qui ne touche jamais la base. `endpoint` : une adresse qui parle le contrat. Sans service de modèles (`MODEL_SERVICE_URL` vide), tout fonctionne avec la référence, et la réponse le dit.
+- **Le service de modèles porte une liste, pas un nom.** `model-service/` n'est pas « le service de Chronos-2 » : il sert tous les modèles de son catalogue (`models.json`), chacun sous son nom. Un modèle importé en nomme un (`serviceModel`), et l'API envoie ce nom avec chaque requête. Premier modèle servi : Chronos-2 (Amazon, licence Apache-2.0), sous le nom `chronos-2`.
+- **Le service dit lui-même ce qu'il sert.** `GET /v1/models` rend, pour chaque modèle : son nom, d'où viennent ses poids et à quelle révision, sa licence, ce que veut dire sa fourchette, et s'il est prêt, en chargement ou en échec. L'écran d'import en fait sa liste : un modèle ouvert se choisit, il ne se tape pas. Un nom que le service ne sert pas est refusé avant l'import.
+- **Ajouter un modèle.** Trois cas, du plus simple au plus long. Un modèle hébergé ailleurs qui parle le contrat : rien à changer, il s'importe depuis le Studio comme une adresse. Un modèle ouvert d'une famille que le service connaît déjà : une entrée de plus dans `models.json`, puis un déploiement du service. Un modèle d'une autre famille : un fichier adaptateur dans `model-service/app/adapters/`, son nom dans la liste des adaptateurs, une entrée dans `models.json`, un déploiement. Dans les trois cas, ni l'API ni le Studio ne changent : le nouveau modèle apparaît dans la liste de l'écran d'import.
+- **Une révision exacte, jamais une branche.** Le catalogue nomme un commit entier du dépôt du modèle. Une branche bouge : une prévision ne pourrait plus dire quel modèle l'a faite. Les poids sont pris à la construction de l'image, et le service refuse de charger des poids qui ne sont pas à la révision que le catalogue nomme.
+- **Jamais de pickle.** Un modèle est fait de fichiers `.json` et `.safetensors` : des réglages et des nombres. Tout autre fichier est refusé par le catalogue, donc jamais pris, donc jamais ouvert. Un fichier pickle peut exécuter du code à l'ouverture.
+- **Le service ne détient rien.** Il n'a pas de base de données ni l'adresse d'une base. Il ne connaît du réseau que ce qu'une requête porte : des comptes et des taux sous des étiquettes opaques. Un champ que le contrat ne nomme pas fait refuser la requête entière, pour que rien d'autre ne puisse y voyager sans se voir. Il ne garde rien d'une requête à l'autre, et n'écrit dans ses journaux que la taille et la durée d'une demande, jamais une valeur. Une fois démarré, il n'appelle rien.
+- **Chronos-2, tel quel.** Rien n'est entraîné ni ajusté : le modèle prévoit une série qu'il n'a jamais vue, à partir de l'historique qu'on lui montre à cet instant. La même requête donne la même réponse. Un trou lui est donné comme un trou, qu'il ignore : jamais un zéro. Une série compagne du passé lui est donnée telle quelle ; une série connue d'avance est coupée à l'origine, son passé d'un côté, son horizon de l'autre. Chaque série est prévue seule, avec ses propres séries compagnes : la prévision d'une unité ne dépend pas des autres unités envoyées avec elle.
+- **La fourchette de Chronos-2.** La valeur basse et la valeur haute sont ses 10e et 90e centiles, la valeur probable sa médiane : huit mesures sur dix sont attendues dans la fourchette. Trois centiles estimés à part peuvent se croiser d'un cheveu : le service les remet dans l'ordre. Il les ramène aussi dans ce que la mesure peut valoir : le 10e centile d'une occupation ne passe pas sous zéro. C'est le modèle servi qui est adapté au contrat ; l'API, elle, ne répare rien.
+- **Une réponse fausse ne sort pas du service.** Avant de répondre, le service tient ce que le modèle a rendu contre le contrat : toutes les séries, une valeur par pas, un nombre partout, la fourchette dans l'ordre et dans les bornes. Sinon il répond par un refus qui nomme le modèle et la raison. Un modèle qui échoue sur une requête le dit, et la suivante est servie.
+- **Pas en bonne santé tant qu'un modèle n'est pas prêt.** `GET /health` répond 503 tant que tous les modèles du catalogue ne sont pas chargés : un déploiement qui ne peut pas prévoir ne remplace pas celui qui le peut. Pendant le chargement, une demande de prévision est refusée avec « still loading », et la liste des modèles répond déjà.
+- **Un service muet se dit.** Si le service est configuré mais ne répond pas, l'écran d'import l'écrit, avec la raison, et laisse taper le nom du modèle. La référence continue de tourner.
 - **Aucune clé n'est saisie, gardée ni affichée.** Une adresse qui demande une clé nomme une variable d'environnement qu'un administrateur a posée sur l'API. Ce nom doit commencer par `MODEL_KEY_` : aucune autre variable du serveur ne peut être envoyée. Sans cette variable, l'appel s'arrête avant que rien ne parte. L'adresse est en `https`, ne peut pas viser le réseau interne de la plateforme, et une redirection est refusée. De l'adresse, l'écran ne reçoit que l'hôte.
 - **Ce qu'on montre au modèle.** L'historique de la mesure, lu sur une grille régulière jusqu'à l'origine (D12), avec ses trous et la borne `holdHours` du modèle. Une unité dont l'historique est plus court que le seuil (14 jours par défaut, réglable) est laissée de côté avec sa raison, plutôt qu'envoyée avec un historique complété ; de même une unité sans aucune valeur sur la période. 300 séries au plus par requête, 2 160 pas d'historique, 336 pas d'horizon.
 - **Les séries compagnes.** Du passé : une autre mesure du jumeau, lue à la même unité, ou une entité d'une série déclarée (D12), la même pour toutes les unités. Connues d'avance : le calendrier, l'heure du jour ou le jour de la semaine, lu sur un fuseau déclaré et donné aussi sur l'horizon. Rien n'est reconnu par son nom : une série compagne doit être gardée par le projet.
@@ -1328,10 +1363,10 @@ flowchart TD
 - **Ce que le jumeau ne contient pas est écrit.** Les lits d'étage, le personnel et les appels au 811 ne sont pas dans le jumeau : l'écran le dit, parce qu'aucun modèle ne peut les voir. Sans service de modèle, il dit aussi que tout fonctionne avec la référence.
 - **Les états.** Importé, vérifié, essayé, à l'essai. « Montré » n'est pas un état rangé : c'est la règle ci-dessus.
 - **Importer, vérifier, essayer, mettre à l'essai et retirer sont gardés au journal d'audit**, avec ce qui est parti et vers où.
-- **Ce qui manque.** La prévision sur la page Network et le service de modèle lui-même ne sont pas encore là : un modèle qui a gagné sa place n'est montré sur aucune carte pour l'instant, et seuls la référence et un modèle hébergé à une adresse peuvent être appelés. L'écran ne laisse pas encore choisir une partie des unités : un modèle prévoit pour toutes celles qui portent la mesure. Un essai sur le passé a une origine par jour seulement. Une seule mesure d'erreur, l'écart absolu moyen, tirée vers le haut par les petites unités où une civière déplace beaucoup le pourcentage. Aucune série compagne connue d'avance en dehors du calendrier : ni jours fériés, ni météo prévue. Ce que le jumeau ne contient pas (les lits d'étage, le personnel, les appels au 811) ne peut pas être montré à un modèle.
+- **Ce qui manque.** La prévision sur la page Network n'est pas encore là : un modèle qui a gagné sa place n'est montré sur aucune carte pour l'instant. Le service de modèles ne tourne que là où un administrateur l'a créé et a posé `MODEL_SERVICE_URL` ; ailleurs, seuls la référence et un modèle hébergé à une adresse peuvent être appelés. Le service calcule sur processeur, sans carte graphique, une demande à la fois : une demande lourde (beaucoup d'unités, un long historique, plusieurs séries compagnes) peut dépasser le délai que l'API accorde à un modèle (`MODEL_TIMEOUT_MS`). Un modèle ne s'ajoute pas depuis le Studio : ni fichier téléversé, ni nom de dépôt tapé dans un champ. L'écran ne laisse pas encore choisir une partie des unités : un modèle prévoit pour toutes celles qui portent la mesure. Un essai sur le passé a une origine par jour seulement. Une seule mesure d'erreur, l'écart absolu moyen, tirée vers le haut par les petites unités où une civière déplace beaucoup le pourcentage. Aucune série compagne connue d'avance en dehors du calendrier : ni jours fériés, ni météo prévue. Ce que le jumeau ne contient pas (les lits d'étage, le personnel, les appels au 811) ne peut pas être montré à un modèle.
 
-**Code.** `backend/src/services/forecast-contract.ts` (`checkForecast`, `checkRequest`, `boundsOf`, `referenceOf`, `referenceForecast`, `tallyInto`, `scoreOf`, `beatsReference`), `forecast-models.ts` (`checkModelDraft`, `importModel`, `buildRequest`, `askModel`, `sentTo`, `verifyModel`, `originsOf`, `backtestModel`, `modelOffer`), `forecast-trial.ts` (`dueOrigin`, `setTrial`, `runTrial`, `displayRule`, `scoreFrozen`, `computeStanding`, `shownForecasts`, `runAllTrials`, `startForecastTrials`), routes `backend/src/routes/forecast-models.ts`, migrations `074_forecast_model.sql` et `075_forecast_issued.sql` ; `frontend/app/studio/lab/ImportedModelsTab.tsx`, `imported-models.ts`, `lab-tabs.ts`, `frontend/app/studio/forecast-models-api.ts`.
-**Tests.** `forecast-contract.unit.test.ts` (le contrat accepté et refusé avec sa raison, la référence, la dernière valeur, la notation), `forecast-models.unit.test.ts` (ce qui est déclaré, la clé, où part la requête, les étiquettes opaques, une unité à l'historique trop court, l'essai qui ne voit rien d'après l'origine, les trois erreurs, un contrat rompu), `forecast-trial.unit.test.ts` (l'origine due, une prévision figée une fois et jamais modifiée, aucune prévision en retard, la règle d'affichage, la référence jamais montrée, ce qu'un écran reçoit), `routes/forecast-models.unit.test.ts` ; `lab/imported-models.test.ts`, `lab/ImportedModelsTab.test.tsx` (l'import, aucune clé saisie, ce qui est parti et vers où, les trois erreurs, la mise à l'essai), `lab/lab-tabs.test.ts`.
+**Code.** `backend/src/services/forecast-contract.ts` (`checkForecast`, `checkRequest`, `boundsOf`, `referenceOf`, `referenceForecast`, `tallyInto`, `scoreOf`, `beatsReference`), `forecast-models.ts` (`checkModelDraft`, `importModel`, `buildRequest`, `askModel`, `sentTo`, `verifyModel`, `originsOf`, `backtestModel`, `modelOffer`), `forecast-trial.ts` (`dueOrigin`, `setTrial`, `runTrial`, `displayRule`, `scoreFrozen`, `computeStanding`, `shownForecasts`, `runAllTrials`, `startForecastTrials`), routes `backend/src/routes/forecast-models.ts`, migrations `074_forecast_model.sql` et `075_forecast_issued.sql` ; `frontend/app/studio/lab/ImportedModelsTab.tsx`, `imported-models.ts`, `lab-tabs.ts`, `frontend/app/studio/forecast-models-api.ts`. Le service de modèles : `model-service/models.json` (le catalogue), `app/catalog.py` (`parse_catalog`, `weights_problem`), `app/contract.py` (`read_request`, `check_forecast`, `answer_of`), `app/adapters/chronos2.py` (`Chronos2Adapter`), `app/main.py` (`Registry`, `create_app`), `scripts/fetch_weights.py`, `scripts/try_model.py` (le vrai modèle, lancé à la main) ; côté API, `outgoing` (`forecast-contract.ts`), `servedModels` et `serviceSays` (`forecast-models.ts`).
+**Tests.** `forecast-contract.unit.test.ts` (le contrat accepté et refusé avec sa raison, la référence, la dernière valeur, la notation), `forecast-models.unit.test.ts` (ce qui est déclaré, la clé, où part la requête, les étiquettes opaques, une unité à l'historique trop court, l'essai qui ne voit rien d'après l'origine, les trois erreurs, un contrat rompu), `forecast-trial.unit.test.ts` (l'origine due, une prévision figée une fois et jamais modifiée, aucune prévision en retard, la règle d'affichage, la référence jamais montrée, ce qu'un écran reçoit), `routes/forecast-models.unit.test.ts` ; `lab/imported-models.test.ts`, `lab/ImportedModelsTab.test.tsx` (l'import, un modèle ouvert choisi dans la liste du service, aucune clé saisie, ce qui est parti et vers où, les trois erreurs, la mise à l'essai), `lab/lab-tabs.test.ts`. Le service de modèles, dans `model-service/tests/` : `test_contract.py` (une requête acceptée, refusée avec sa raison, rien au-delà du contrat ; une réponse tenue avant de sortir), `test_catalog.py` (une révision exacte, jamais de pickle, des poids à la bonne révision), `test_chronos2.py` (un trou reste un trou, une série connue d'avance coupée à l'origine, les centiles remis dans l'ordre et dans les bornes, aucun modèle chargé à la lecture), `test_service.py` (ce qui est servi, un modèle inconnu, pas en bonne santé avant d'être prêt, une réponse fausse qui ne sort pas, aucune base). Aucun test ne charge le vrai modèle.
 
 ## D1. Extraction clinique
 

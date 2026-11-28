@@ -9,7 +9,8 @@
 //   what a model is sent    for each target series, its history on a regular
 //                           grid, gaps included; companion series of the past;
 //                           companion series known ahead, given over the
-//                           horizon too; the step; the horizon.
+//                           horizon too; the step; the horizon; what the
+//                           measure can be.
 //   what a model sends back for each series and each step of the horizon, a
 //                           low, a likely and a high value. Nothing else.
 //
@@ -71,6 +72,12 @@ export interface ForecastRequest {
   history: number;
   /** How many steps to forecast. */
   horizon: number;
+  /**
+   * What the measure can be, so that a model does not have to guess where zero
+   * is. Left out when no bound is known. An answer outside it is refused here
+   * all the same: saying it is not a promise to repair.
+   */
+  bounds?: Bounds;
   series: RequestSeries[];
 }
 
@@ -165,6 +172,18 @@ export function checkForecast(request: Pick<ForecastRequest, "horizon" | "series
       series,
     },
   };
+}
+
+/**
+ * The request as it leaves for a model: the same, with what the measure can be.
+ *
+ * A stretcher occupancy cannot go below zero, and an answer that does is
+ * refused. A model is told so rather than left to find out by being refused.
+ * A measure with no bound this side knows is sent as it is.
+ */
+export function outgoing(request: ForecastRequest, unit: string | null | undefined): ForecastRequest {
+  const bounds = boundsOf(unit);
+  return bounds.min === null && bounds.max === null ? request : { ...request, bounds };
 }
 
 /** A request held against the contract before it leaves: what this side must never send wrong. */

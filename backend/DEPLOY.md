@@ -6,6 +6,7 @@
 2. **Backend** (this folder) — deploy with `backend/Dockerfile` + `railway.json`.
 3. **NLP service** (`nlp-service/`) — deploy separately; set `NLP_SERVICE_URL` on the backend.
 4. **Simulation service** (`simulation-service/`) — deploy separately; set `SIM_SERVICE_URL` on the backend. Optional: when unset, the ML `/simulate` route falls back to the in-process mechanistic SEIR baseline.
+5. **Model service** (`model-service/`) — deploy separately; set `MODEL_SERVICE_URL` on the backend. Optional: when unset, imported forecasting models run on the built-in reference only, and the Studio says so. See [Model service](#model-service) below.
 
 ## Backend environment variables
 
@@ -36,7 +37,7 @@
 | `SIM_MAX_RUNS` | `200` | Monte-Carlo simulation run ceiling |
 | `SIM_SERVICE_URL` | _(unset)_ | Hybrid ML simulation-service base URL; falls back to mechanistic SEIR when unset |
 | `SIM_SERVICE_TIMEOUT_MS` | `300000` | Upstream timeout for simulation-service calls |
-| `MODEL_SERVICE_URL` | _(unset)_ | Base URL of the model service, which serves an open forecasting model behind the forecast contract. When unset, imported models run on the built-in reference only, and the Studio says so |
+| `MODEL_SERVICE_URL` | _(unset)_ | Base URL of the model service (`model-service/`), which serves open forecasting models behind the forecast contract, each under its own name. On Railway, its private address: `http://<service-name>.railway.internal:8080`. When unset, imported models run on the built-in reference only, and the Studio says so |
 | `MODEL_TIMEOUT_MS` | `60000` | How long one forecast asked of a model may take, served or hosted elsewhere |
 | `FORECAST_TRIALS_DISABLED` | _(unset)_ | Set to `1` to stop the clock that runs the imported models on trial every five minutes. Forecasts already frozen (`app.forecast_issued`) stay; no new one is made |
 | `MODEL_KEY_<NAME>` | _(unset)_ | The key of a model hosted at an outside address. An imported model names the variable (`MODEL_KEY_ACME`), never the key; no other variable of the server can be sent to a model. Set by an administrator |
@@ -49,6 +50,27 @@
 > Migrations: run `npm run migrate` after deploy to apply `019_production_hardening.sql`
 > (twin alert de-duplication index, incremental-scan cursor table, score-spec default
 > column, and hot-query indexes).
+
+## Model service
+
+`model-service/` serves open forecasting models that are already trained (first one: Chronos-2, under the name `chronos-2`). It is a service of its own: it has no database, is given no database address, and is only ever called by the backend.
+
+Creating it is an administrator's gesture, done once:
+
+1. Add a service to the Railway project, connected to this repository, branch `main`, with **root directory `model-service`**. Leave the config file path and the Dockerfile path empty: the `railway.json` and the `Dockerfile` of the folder are found on their own.
+2. Set its variables (table below). `PORT=8080` is the only one it needs.
+3. **Do not give it a public domain.** The backend reaches it on the private network, and nothing else should.
+4. On the backend service, set `MODEL_SERVICE_URL=http://<service-name>.railway.internal:8080`, then redeploy the backend.
+
+The first build fetches the weights of every model of `model-service/models.json` (about 480 MB for Chronos-2) and bakes them into the image; a container that starts fetches nothing. The service needs about 2 GB of memory with Chronos-2 loaded. Its health check (`/health`) answers 503 until every model is loaded, so a deploy that cannot forecast does not replace one that can.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | _(set by the host)_ | The port the service listens on. Set it to `8080` on Railway, so that the private address above is stable |
+| `MODEL_THREADS` | `4` | Processor threads a model computes with. A container sees every processor of its host but is given a few: raise it only to the number of processors the service really has |
+| `MODEL_DIR` | `/models` in the image | Where the weights are kept. Set by the image; there is no reason to change it on the host |
+
+It takes no key and no secret. To add a model, see `model-service/README.md`.
 
 ## Frontend (Vercel)
 

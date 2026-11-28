@@ -1,0 +1,23 @@
+# The model service: open forecasting models behind the forecast contract.
+#
+# Every version here is the one the service was tried with against the real
+# model (scripts/try_model.py). They are pinned exactly: a forecast has to say
+# which model made it, and that includes the code around the weights.
+#
+# torch is not listed: the image installs the processor-only build first
+# (see Dockerfile), and installing it from here would fetch the build that
+# carries the drivers of a graphics card the service does not have.
+#
+# No database driver, on purpose: this service holds no data and can reach none.
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+numpy==2.2.6
+pandas==2.3.3
+
+# Chronos-2 (Amazon, Apache-2.0), and what it loads its weights with.
+chronos-forecasting==2.3.2
+transformers==5.5.0
+accelerate==1.16.0
+einops==0.8.2
+huggingface_hub==1.9.0
+safetensors==0.6.2

@@ -16,6 +16,7 @@ import {
   checkRequest,
   emptyTally,
   lastValueOf,
+  outgoing,
   referenceForecast,
   scoreOf,
   tallyInto,
@@ -548,10 +549,10 @@ export async function askModel(
   if (model.source === "service") {
     if (!serviceUrl) return { ok: false, why: "The model service is not configured on this server (MODEL_SERVICE_URL): only the reference can run. An administrator sets it." };
     url = `${serviceUrl}/v1/forecast`;
-    body = { model: model.serviceModel, request };
+    body = { model: model.serviceModel, request: outgoing(request, unit) };
   } else {
     url = model.endpointUrl ?? "";
-    body = request;
+    body = outgoing(request, unit);
     try {
       await (deps.allow ?? assertFetchableUrl)(url);
     } catch (e) {
@@ -620,6 +621,7 @@ export async function unitOf(db: DbClient, project: Project, metric: string): Pr
 export async function verifyModel(db: DbClient, project: Project, model: ForecastModel, deps: CallDeps & { now?: () => Date } = {}): Promise<{ model: ForecastModel; verification: Verification }> {
   const origin = floorTo((deps.now ?? (() => new Date()))(), model.step);
   const built = await buildRequest(db, project, model, origin, null, SAMPLE_UNITS);
+  const unit = await unitOf(db, project, model.metric);
   const sent: Verification["sent"] = {
     to: sentTo(model, deps.serviceUrl),
     series: built.request.series.length,
@@ -627,7 +629,7 @@ export async function verifyModel(db: DbClient, project: Project, model: Forecas
     horizon: built.request.horizon,
     step: built.request.step,
     companions: model.companions.map((c) => c.name),
-    bytes: JSON.stringify(built.request).length,
+    bytes: JSON.stringify(outgoing(built.request, unit)).length,
   };
   let verification: Verification;
   if (built.request.series.length === 0) {
@@ -642,7 +644,7 @@ export async function verifyModel(db: DbClient, project: Project, model: Forecas
       ms: null,
     };
   } else {
-    const asked = await askModel(model, built.request, await unitOf(db, project, model.metric), deps);
+    const asked = await askModel(model, built.request, unit, deps);
     const firstSeries = asked.ok ? asked.series[0] : undefined;
     verification = {
       ok: asked.ok,
@@ -819,22 +821,107 @@ export async function backtestModel(
 
 // --- what can be imported ----------------------------------------------------------------------
 
+/** One model the model service serves, as the service describes it. Shown to whoever imports it; never interpreted. */
+export interface ServedModel {
+  /** The name an imported model gives as `serviceModel`. */
+  name: string;
+  label: string;
+  /** Where its weights come from, and which revision of them. */
+  source: string | null;
+  revision: string | null;
+  licence: string | null;
+  /** What its low and its high value mean, in the service's words. */
+  range: string | null;
+  state: "ready" | "loading" | "failed";
+  /** Why it could not be loaded. */
+  why: string | null;
+}
+
+/** How long the model service is given to say what it serves. It is asked each time the import screen opens. */
+export const SERVED_TIMEOUT_MS = 4_000;
+
+const short = (v: unknown, most = 200): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, most) : null);
+
+/**
+ * The models the model service serves, asked of the service itself.
+ *
+ * The service is not named after a model: it serves a list, and that list is
+ * its own to give. Nothing leaves for it here but the question.
+ */
+export async function servedModels(serviceUrl: string, deps: { fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<{ ok: true; models: ServedModel[] } | { ok: false; why: string }> {
+  const controller = new AbortController();
+  const timeoutMs = deps.timeoutMs ?? SERVED_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await (deps.fetch ?? fetch)(`${serviceUrl}/v1/models`, { method: "GET", signal: controller.signal, redirect: "error" });
+    if (!res.ok) return { ok: false, why: `it answered ${res.status}` };
+    const data = (await res.json()) as { models?: unknown };
+    if (!Array.isArray(data?.models)) return { ok: false, why: "its answer lists no model" };
+    const models: ServedModel[] = [];
+    for (const raw of data.models.slice(0, 50) as Record<string, unknown>[]) {
+      const name = short(raw?.name, 80);
+      if (!name) continue;
+      models.push({
+        name,
+        label: short(raw.label, 80) ?? name,
+        source: short(raw.source),
+        revision: short(raw.revision, 64),
+        licence: short(raw.licence, 80),
+        range: short(raw.range, 120),
+        state: raw.state === "ready" || raw.state === "failed" ? raw.state : "loading",
+        why: short(raw.why, 400),
+      });
+    }
+    return { ok: true, models };
+  } catch (e) {
+    if (controller.signal.aborted) return { ok: false, why: `it did not answer within ${Math.round(timeoutMs / 1000)} seconds` };
+    return { ok: false, why: (e as Error).message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What the import screen is told of the model service, in a sentence. */
+export function serviceSays(configured: boolean, served: { ok: true; models: ServedModel[] } | { ok: false; why: string } | null): string {
+  if (!configured || served === null) {
+    return "The model service is not configured on this server (MODEL_SERVICE_URL). Everything works with the built-in reference; an open model cannot be called until an administrator sets it.";
+  }
+  if (!served.ok) {
+    return `The model service is configured but cannot be reached (${served.why}). An open model cannot be called until it answers; everything else works with the built-in reference.`;
+  }
+  if (served.models.length === 0) return "The model service answers but serves no model. Everything works with the built-in reference.";
+  const names = served.models.map((m) => m.label).join(", ");
+  const notReady = served.models
+    .filter((m) => m.state !== "ready")
+    .map((m) => (m.state === "loading" ? `${m.label} is still loading.` : `${m.label} could not be loaded${m.why ? `: ${m.why}` : "."}`));
+  return [`The model service serves: ${names}.`, ...notReady].join(" ");
+}
+
 export interface ModelOffer {
   /** The measures of the twin that have readings: what a model can forecast. */
   measures: { key: string; label: string; unit: string | null; units: number; since: string | null }[];
   /** The series declared on datasets, with their entities: what a model can be shown beside the target. */
   series: { key: string; label: string; entities: string[] }[];
   calendar: readonly string[];
-  /** Whether an open model can be called at all. Without the service, only the reference runs. */
-  service: { configured: boolean; says: string };
+  /**
+   * Whether an open model can be called at all, and which ones the service
+   * serves. Without the service, only the reference runs.
+   */
+  service: { configured: boolean; reachable: boolean; says: string; models: ServedModel[] };
   /** The prefix a key's variable has to carry. */
   keyPrefix: string;
   contract: number;
   limits: { horizonMax: number; historyMax: number; seriesMax: number; sampleUnits: number; backtestDays: number };
 }
 
-export async function modelOffer(db: DbClient, project: Project, serviceUrl: string = config.modelServiceUrl): Promise<ModelOffer> {
-  const [metrics, kept, declared, entities] = await Promise.all([
+export async function modelOffer(
+  db: DbClient,
+  project: Project,
+  serviceUrl: string = config.modelServiceUrl,
+  deps: { fetch?: typeof fetch; timeoutMs?: number } = {},
+): Promise<ModelOffer> {
+  const [served, metrics, kept, declared, entities] = await Promise.all([
+    serviceUrl ? servedModels(serviceUrl, deps) : Promise.resolve(null),
     listTwinMetrics(db, project.organizationId),
     db.query<{ metric: string; units: number; since: Date | null }>(
       `SELECT metric, count(DISTINCT unit_instance_id)::int AS units, min(COALESCE(observed_at, recorded_at)) AS since
@@ -854,9 +941,12 @@ export async function modelOffer(db: DbClient, project: Project, serviceUrl: str
       .map((m) => ({ key: m.key, label: m.label, unit: m.unit ?? null, units: keptBy.get(m.key)!.units, since: iso(keptBy.get(m.key)!.since) })),
     series: declared.rows.map((s) => ({ key: s.key, label: s.label, entities: entities.rows.filter((e) => e.series_id === s.id).map((e) => e.entity) })),
     calendar: CALENDAR,
-    service: serviceUrl
-      ? { configured: true, says: "An open model can be called through the model service." }
-      : { configured: false, says: "The model service is not configured on this server (MODEL_SERVICE_URL). Everything works with the built-in reference; an open model cannot be called until an administrator sets it." },
+    service: {
+      configured: Boolean(serviceUrl),
+      reachable: Boolean(served?.ok),
+      says: serviceSays(Boolean(serviceUrl), served),
+      models: served?.ok ? served.models : [],
+    },
     keyPrefix: "MODEL_KEY_",
     contract: CONTRACT_VERSION,
     limits: { horizonMax: HORIZON_MAX, historyMax: HISTORY_MAX, seriesMax: SERIES_MAX, sampleUnits: SAMPLE_UNITS, backtestDays: BACKTEST_DAYS },

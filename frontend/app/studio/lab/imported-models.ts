@@ -1,4 +1,4 @@
-import type { Backtest, Companion, ForecastModel, ModelDraft, ModelOffer, ModelSource, Score, Standing, Verification } from "../forecast-models-api";
+import type { ServedModel, Backtest, Companion, ForecastModel, ModelDraft, ModelOffer, ModelSource, Score, Standing, Verification } from "../forecast-models-api";
 
 // ---------------------------------------------------------------------------
 // Imported models, as the Models section words them. No screen here.
@@ -213,11 +213,36 @@ export function companionChoices(offer: ModelOffer, metric: string): { value: st
   ];
 }
 
+/**
+ * What the screen says of the model service above the list, or nothing.
+ *
+ * Nothing needs saying when the service answers and every model it serves is
+ * ready. Otherwise the service's own sentence is shown: not configured, out of
+ * reach, or a model still loading.
+ */
+export function serviceNote(offer: Pick<ModelOffer, "service">): string | null {
+  const { configured, reachable, models, says } = offer.service;
+  return configured && reachable && models.length > 0 && models.every((m) => m.state === "ready") ? null : says;
+}
+
+/** One served model in a sentence: where it comes from, its licence, what its range means, and whether it can answer. */
+export function servedText(m: ServedModel): string {
+  const from = m.source ? ` Its weights come from ${m.source}${m.revision ? `, revision ${m.revision.slice(0, 8)}` : ""}.` : "";
+  const licence = m.licence ? ` Licence: ${m.licence}.` : "";
+  const range = m.range ? ` Its low and high values are its ${m.range}.` : "";
+  const state = m.state === "ready" ? "" : m.state === "loading" ? " It is still loading." : ` It could not be loaded${m.why ? `: ${m.why}` : "."}`;
+  return `Used as it is: nothing is trained here.${from}${licence}${range}${state}`;
+}
+
 /** Where a form's request would go, said before anything is imported. */
 export function leavesText(f: Pick<ModelForm, "source" | "endpointUrl">, offer: Pick<ModelOffer, "service">): string {
   if (f.source === "reference") return "Nothing leaves this server: the reference is computed here.";
   const what = "Counts and rates under opaque labels (s1, s2…) leave this server. No unit's name or identifier does, and nothing about a person.";
-  if (f.source === "service") return offer.service.configured ? `${what} They go to the model service.` : `${what} They would go to the model service, which is not configured: this model cannot be called yet.`;
+  if (f.source === "service") {
+    if (!offer.service.configured) return `${what} They would go to the model service, which is not configured: this model cannot be called yet.`;
+    if (!offer.service.reachable) return `${what} They would go to the model service, which cannot be reached for now.`;
+    return `${what} They go to the model service, which keeps nothing of them.`;
+  }
   let host = "the address you give";
   try {
     host = new URL(f.endpointUrl).host || host;
@@ -236,11 +261,18 @@ const whole = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.t
  * the project keeps, that the address is public, and that the key's variable
  * carries the right prefix.
  */
-export function draftOfModel(f: ModelForm, offer: Pick<ModelOffer, "keyPrefix" | "limits">): { draft: ModelDraft; problems: string[] } {
+export function draftOfModel(f: ModelForm, offer: Pick<ModelOffer, "keyPrefix" | "limits" | "service">): { draft: ModelDraft; problems: string[] } {
   const problems: string[] = [];
   if (!f.label.trim()) problems.push("Give the model a name.");
   if (!f.metric) problems.push("Pick the measure it forecasts.");
-  if (f.source === "service" && !f.serviceModel.trim()) problems.push("Name the open model the model service serves.");
+  if (f.source === "service") {
+    const served = offer.service.models;
+    if (!f.serviceModel.trim()) problems.push("Name the open model the model service serves.");
+    // When the service says what it serves, a name it does not know is caught here, before anything is imported.
+    else if (served.length && !served.some((m) => m.name === f.serviceModel.trim())) {
+      problems.push(`The model service does not serve “${f.serviceModel.trim()}”. It serves: ${served.map((m) => m.name).join(", ")}.`);
+    }
+  }
   if (f.source === "endpoint") {
     if (!/^https:\/\//.test(f.endpointUrl.trim())) problems.push("Give the model's address, starting with https://.");
     const keyEnv = f.endpointKeyEnv.trim();

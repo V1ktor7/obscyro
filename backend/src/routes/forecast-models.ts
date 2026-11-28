@@ -47,8 +47,12 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "`historySteps`, `horizonSteps`, `companions`, `holdHours`), its `state` (imported, verified, tried, " +
           "on_trial), its last replay on the past (`backtest`) and its last failure (`lastError`). `offer` says what " +
           "a model can be given: the measures that have readings, the series declared on datasets with their " +
-          "entities, what the calendar knows ahead, and whether the model service is configured. Without it, " +
-          "everything works with the reference, and `offer.service.says` says so. No key is ever listed: " +
+          "entities, what the calendar knows ahead, and what the model service serves: `offer.service.models` " +
+          "lists each open model by the `name` an imported model gives as `serviceModel`, with where its weights " +
+          "come from (`source`, `revision`), its `licence`, what its range means (`range`) and whether it is " +
+          "`ready`, `loading` or `failed`. The list is asked of the service each time. Without the service, or when " +
+          "it cannot be reached (`reachable`), everything works with the reference, and `offer.service.says` says " +
+          "so. No key is ever listed: " +
           "`endpointKeyEnv` is the name of an environment variable, not its value. Reads only.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
@@ -70,7 +74,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Import a forecasting model",
         description:
           "Plugs a model into the project. `source` says where it comes from: `reference` (nothing else to give), " +
-          "`service` (with `serviceModel`, the open model the model service serves) or `endpoint` (with " +
+          "`service` (with `serviceModel`, the name of one of the open models the model service serves) or `endpoint` (with " +
           "`endpointUrl`, an https address that speaks the contract, and optionally `endpointKeyEnv`). A key is " +
           "never sent here: `endpointKeyEnv` is the NAME of an environment variable an administrator set on the API, " +
           "and it has to start with MODEL_KEY_. `metric` is a measure of the twin; `units` narrows it to some units. " +

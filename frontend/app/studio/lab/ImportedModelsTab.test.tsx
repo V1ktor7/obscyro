@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/auth";
 
-import type { Backtest, ForecastModel, ModelOffer, Score, Standing, Verification } from "../forecast-models-api";
+import type { Backtest, ForecastModel, ModelOffer, Score, ServedModel, Standing, Verification } from "../forecast-models-api";
 
 const api = vi.hoisted(() => ({
   fetchForecastModels: vi.fn(),
@@ -32,11 +32,27 @@ const OFFER: ModelOffer = {
   ],
   series: [{ key: "virus_detections", label: "Virus detections", entities: ["Quebec | Influenza", "Quebec | RSV"] }],
   calendar: ["calendar:hour", "calendar:weekday"],
-  service: { configured: false, says: "The model service is not configured on this server (MODEL_SERVICE_URL). Everything works with the built-in reference; an open model cannot be called until an administrator sets it." },
+  service: {
+    configured: false,
+    reachable: false,
+    says: "The model service is not configured on this server (MODEL_SERVICE_URL). Everything works with the built-in reference; an open model cannot be called until an administrator sets it.",
+    models: [],
+  },
   keyPrefix: "MODEL_KEY_",
   contract: 1,
   limits: { horizonMax: 336, historyMax: 2160, seriesMax: 300, sampleUnits: 3, backtestDays: 14 },
 };
+const CHRONOS: ServedModel = {
+  name: "chronos-2",
+  label: "Chronos-2",
+  source: "amazon/chronos-2",
+  revision: "29ec3766d36d6f73f0696f85560a422f50e8498c",
+  licence: "Apache-2.0",
+  range: "10th to 90th percentile",
+  state: "ready",
+  why: null,
+};
+const SERVING: ModelOffer["service"] = { configured: true, reachable: true, says: "The model service serves: Chronos-2.", models: [CHRONOS] };
 const score = (over: Partial<Score> = {}): Score => ({ n: 100152, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8, ...over });
 const model = (over: Partial<ForecastModel> = {}): ForecastModel => ({
   id: "fm1",
@@ -97,10 +113,15 @@ describe("what is imported", () => {
     expect(screen.getByRole("note").textContent).toMatch(/The model service is not configured.*Everything works with the built-in reference/);
     expect(screen.getByText(/Ward beds, staff and calls to 811 are not in the twin\. No model can be shown them/)).toBeTruthy();
     expect(screen.getByText(/No model is imported yet\. The reference rule can be imported with nothing else to set up/)).toBeTruthy();
-    // With the service configured, nothing needs saying.
+    // With the service answering and its model ready, nothing needs saying.
     cleanup();
-    await page([], { ...OFFER, service: { configured: true, says: "An open model can be called through the model service." } });
+    await page([], { ...OFFER, service: SERVING });
     expect(screen.queryByRole("note")).toBeNull();
+    // A service that is set but silent is said, in the service's own sentence.
+    cleanup();
+    const silent = "The model service is configured but cannot be reached (it answered 503). An open model cannot be called until it answers; everything else works with the built-in reference.";
+    await page([], { ...OFFER, service: { configured: true, reachable: false, says: silent, models: [] } });
+    expect(screen.getByRole("note").textContent).toBe(silent);
   });
 
   it("shows each model with where it comes from, what it forecasts and how far it has come", async () => {
@@ -151,6 +172,35 @@ describe("importing a model", () => {
       { label: "Reference, occupancy", source: "reference", serviceModel: null, endpointUrl: null, endpointKeyEnv: null, metric: "occupancy", units: null, step: "hour", historySteps: 336, horizonSteps: 72, holdHours: 3, minHistoryDays: 14, companions: [], timeZone: null },
     ]);
     await waitFor(() => expect(api.fetchForecastModels).toHaveBeenCalledTimes(2));
+  });
+
+  it("picks an open model from what the service serves, and says where it comes from", async () => {
+    await page([], { ...OFFER, service: SERVING });
+    fireEvent.click(screen.getByRole("button", { name: "Import a model" }));
+    const f = within(screen.getByRole("form", { name: "Import a model" }));
+    fireEvent.click(f.getByLabelText("An open model served by the model service: Chronos-2."));
+    // A list, not a field to type in: the service is not named after a model, it serves several.
+    const pick = f.getByLabelText(/Model the service serves/) as HTMLSelectElement;
+    expect(pick.tagName).toBe("SELECT");
+    expect(Array.from(pick.options).map((o) => [o.value, o.textContent])).toEqual([["chronos-2", "Chronos-2"]]);
+    expect(f.getByText(/Used as it is: nothing is trained here\. Its weights come from amazon\/chronos-2, revision 29ec3766\. Licence: Apache-2\.0\. Its low and high values are its 10th to 90th percentile\./)).toBeTruthy();
+    expect(f.getByRole("note").textContent).toMatch(/No unit's name or identifier does, and nothing about a person\. They go to the model service, which keeps nothing of them\./);
+    type(f.getByLabelText("Name"), "Chronos-2, occupancy");
+    type(f.getByLabelText("Measure of the twin"), "occupancy");
+    api.importForecastModel.mockResolvedValue({ model: model() });
+    fireEvent.click(f.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(api.importForecastModel).toHaveBeenCalledTimes(1));
+    expect(api.importForecastModel.mock.calls[0]![1]).toMatchObject({ source: "service", serviceModel: "chronos-2", endpointUrl: null, endpointKeyEnv: null });
+  });
+
+  it("leaves the model's name to type when the service did not say what it serves", async () => {
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: "Import a model" }));
+    const f = within(screen.getByRole("form", { name: "Import a model" }));
+    fireEvent.click(f.getByLabelText("An open model served by the model service, such as Chronos-2."));
+    expect((f.getByLabelText(/Model the service serves/) as HTMLElement).tagName).toBe("INPUT");
+    expect(f.getByText("The service did not say what it serves: give the model's name as the service knows it.")).toBeTruthy();
+    expect(f.getByRole("note").textContent).toMatch(/They would go to the model service, which is not configured: this model cannot be called yet\./);
   });
 
   it("never asks for a key: a hosted model names the variable an administrator set", async () => {

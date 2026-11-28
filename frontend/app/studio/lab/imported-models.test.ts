@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Backtest, ForecastModel, ModelOffer, Score, Standing, Verification } from "../forecast-models-api";
+import type { Backtest, ForecastModel, ModelOffer, Score, ServedModel, Standing, Verification } from "../forecast-models-api";
 import {
   backtestText,
   blankModelForm,
@@ -14,6 +14,8 @@ import {
   leavesText,
   roadOf,
   sentText,
+  servedText,
+  serviceNote,
   shapeText,
   sourceText,
   standingText,
@@ -27,11 +29,22 @@ const OFFER: ModelOffer = {
   ],
   series: [{ key: "virus_detections", label: "Virus detections", entities: ["Quebec | Influenza", "Quebec | RSV"] }],
   calendar: ["calendar:hour", "calendar:weekday"],
-  service: { configured: false, says: "The model service is not configured on this server." },
+  service: { configured: false, reachable: false, says: "The model service is not configured on this server.", models: [] },
   keyPrefix: "MODEL_KEY_",
   contract: 1,
   limits: { horizonMax: 336, historyMax: 2160, seriesMax: 300, sampleUnits: 3, backtestDays: 14 },
 };
+const CHRONOS: ServedModel = {
+  name: "chronos-2",
+  label: "Chronos-2",
+  source: "amazon/chronos-2",
+  revision: "29ec3766d36d6f73f0696f85560a422f50e8498c",
+  licence: "Apache-2.0",
+  range: "10th to 90th percentile",
+  state: "ready",
+  why: null,
+};
+const SERVING: ModelOffer["service"] = { configured: true, reachable: true, says: "The model service serves: Chronos-2.", models: [CHRONOS] };
 const score = (over: Partial<Score> = {}): Score => ({ n: 4000, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8, ...over });
 const form = (over: Partial<ModelForm> = {}): ModelForm => ({ ...blankModelForm(), label: "Chronos-2, occupancy", metric: "occupancy", ...over });
 
@@ -160,7 +173,10 @@ describe("the import form", () => {
   it("says where the series would go before anything is imported", () => {
     expect(leavesText(form(), OFFER)).toBe("Nothing leaves this server: the reference is computed here.");
     expect(leavesText(form({ source: "service" }), OFFER)).toMatch(/Counts and rates under opaque labels.*They would go to the model service, which is not configured: this model cannot be called yet\.$/);
-    expect(leavesText(form({ source: "service" }), { service: { configured: true, says: "" } })).toMatch(/They go to the model service\.$/);
+    expect(leavesText(form({ source: "service" }), { service: SERVING })).toMatch(/They go to the model service, which keeps nothing of them\.$/);
+    expect(leavesText(form({ source: "service" }), { service: { configured: true, reachable: false, says: "", models: [] } })).toMatch(
+      /They would go to the model service, which cannot be reached for now\.$/,
+    );
     expect(leavesText(form({ source: "endpoint", endpointUrl: "https://api.acme.io/v1/f?token=SECRET" }), OFFER)).toMatch(/No unit's name or identifier does, and nothing about a person\. They go to api\.acme\.io, outside this platform\.$/);
     expect(leavesText(form({ source: "endpoint", endpointUrl: "" }), OFFER)).toMatch(/They go to the address you give, outside this platform\.$/);
   });
@@ -203,6 +219,12 @@ describe("the import form", () => {
   it("says what to correct before anything is sent", () => {
     expect(draftOfModel(blankModelForm(), OFFER).problems).toEqual(["Give the model a name.", "Pick the measure it forecasts."]);
     expect(draftOfModel(form({ source: "service", serviceModel: " " }), OFFER).problems).toEqual(["Name the open model the model service serves."]);
+    // When the service says what it serves, a name it does not know is caught before anything is imported.
+    const serving = { ...OFFER, service: SERVING };
+    expect(draftOfModel(form({ source: "service", serviceModel: "timesfm" }), serving).problems).toEqual(["The model service does not serve “timesfm”. It serves: chronos-2."]);
+    expect(draftOfModel(form({ source: "service", serviceModel: "chronos-2" }), serving)).toMatchObject({ problems: [], draft: { source: "service", serviceModel: "chronos-2" } });
+    // A service that did not say what it serves leaves the name to the server to check.
+    expect(draftOfModel(form({ source: "service", serviceModel: "timesfm" }), OFFER).problems).toEqual([]);
     expect(draftOfModel(form({ source: "endpoint", endpointUrl: "http://api.acme.io" }), OFFER).problems).toEqual(["Give the model's address, starting with https://."]);
     expect(draftOfModel(form({ horizonSteps: "400", historySteps: "12", minHistoryDays: "0", holdHours: "soon" }), OFFER).problems).toEqual([
       "A horizon is 1 to 336 steps.",
@@ -219,5 +241,31 @@ describe("the import form", () => {
     expect(withKey("")).toEqual([]);
     expect(withKey("sk-live-9f2c1a")).toEqual(["The key is named by a variable that starts with MODEL_KEY_. Give that name, never the key itself."]);
     expect(withKey("DATABASE_URL")).toEqual(["The key is named by a variable that starts with MODEL_KEY_. Give that name, never the key itself."]);
+  });
+});
+
+describe("what the model service serves", () => {
+  it("says nothing above the list when the service answers and every model is ready", () => {
+    expect(serviceNote({ service: SERVING })).toBeNull();
+  });
+
+  it("says why an open model cannot be called: no service, a service out of reach, a model still loading", () => {
+    expect(serviceNote(OFFER)).toBe("The model service is not configured on this server.");
+    expect(serviceNote({ service: { configured: true, reachable: false, says: "The model service is configured but cannot be reached (it answered 503).", models: [] } })).toBe(
+      "The model service is configured but cannot be reached (it answered 503).",
+    );
+    const loading = { ...SERVING, says: "The model service serves: Chronos-2. Chronos-2 is still loading.", models: [{ ...CHRONOS, state: "loading" as const }] };
+    expect(serviceNote({ service: loading })).toBe("The model service serves: Chronos-2. Chronos-2 is still loading.");
+    expect(serviceNote({ service: { ...SERVING, says: "The model service answers but serves no model.", models: [] } })).toBe("The model service answers but serves no model.");
+  });
+
+  it("tells whoever imports a model where it comes from, its licence and what its range means", () => {
+    expect(servedText(CHRONOS)).toBe(
+      "Used as it is: nothing is trained here. Its weights come from amazon/chronos-2, revision 29ec3766. Licence: Apache-2.0. Its low and high values are its 10th to 90th percentile.",
+    );
+    expect(servedText({ ...CHRONOS, state: "loading" })).toMatch(/percentile\. It is still loading\.$/);
+    expect(servedText({ ...CHRONOS, state: "failed", why: "RuntimeError: its weights are incomplete." })).toMatch(/It could not be loaded: RuntimeError: its weights are incomplete\.$/);
+    // What the service did not say is left out, never made up.
+    expect(servedText({ ...CHRONOS, source: null, revision: null, licence: null, range: null })).toBe("Used as it is: nothing is trained here.");
   });
 });

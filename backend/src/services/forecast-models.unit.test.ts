@@ -15,6 +15,7 @@ import {
   measuredOver,
   modelDraft,
   modelOffer,
+  serviceSays,
   originsOf,
   sentTo,
   verifyModel,
@@ -140,7 +141,8 @@ test("an address is sent the request and nothing else, with the key read from th
   assert.ok(out.ok);
   assert.deepEqual(out.series, GOOD.series);
   assert.equal(calls[0]!.url, "https://api.acme.io/v1/forecast");
-  assert.deepEqual(JSON.parse(calls[0]!.init.body as string), REQUEST, "the body is the request of the contract, whole and alone");
+  // The body is the request of the contract, whole and alone, with what the measure can be.
+  assert.deepEqual(JSON.parse(calls[0]!.init.body as string), { ...REQUEST, bounds: { min: 0, max: null } });
   assert.equal((calls[0]!.init.headers as Record<string, string>).Authorization, "Bearer k-123");
   assert.ok(!JSON.stringify(calls[0]).includes("postgres://secret"));
   // A redirect could carry the series, and the key, somewhere nobody chose.
@@ -169,7 +171,22 @@ test("a served model needs the model service; without it only the reference can 
   const fetchFn = (async (url: string, init: RequestInit) => (calls.push({ url, body: JSON.parse(init.body as string) }), jsonResponse(GOOD))) as unknown as typeof fetch;
   const out = await askModel(model, REQUEST, "percent", { serviceUrl: "https://models.example.org", fetch: fetchFn });
   assert.ok(out.ok);
-  assert.deepEqual(calls, [{ url: "https://models.example.org/v1/forecast", body: { model: "chronos-2", request: REQUEST } }]);
+  assert.deepEqual(calls, [{ url: "https://models.example.org/v1/forecast", body: { model: "chronos-2", request: { ...REQUEST, bounds: { min: 0, max: null } } } }]);
+});
+
+test("a model is told what the measure can be, and nothing is said of a measure with no bound", async () => {
+  const model = { source: "service" as const, serviceModel: "chronos-2", endpointUrl: null, endpointKeyEnv: null };
+  const bodies: { request: ForecastRequest }[] = [];
+  const fetchFn = (async (_url: string, init: RequestInit) => (bodies.push(JSON.parse(init.body as string)), jsonResponse(GOOD))) as unknown as typeof fetch;
+  for (const unit of ["percent", "count", "hours", "ratio", "number", null]) await askModel(model, REQUEST, unit, { serviceUrl: "https://models.example.org", fetch: fetchFn });
+  assert.deepEqual(
+    bodies.map((b) => b.request.bounds ?? null),
+    [{ min: 0, max: null }, { min: 0, max: null }, { min: 0, max: null }, { min: 0, max: null }, null, null],
+  );
+  // Telling a model where zero is does not mean its answer is repaired: one below zero is still refused.
+  const below = { contract: 1, series: [{ id: "s1", low: [-1, 100], likely: [110, 110], high: [120, 120] }] };
+  const out = await askModel(model, REQUEST, "percent", { serviceUrl: "https://models.example.org", fetch: (async () => jsonResponse(below)) as unknown as typeof fetch });
+  assert.deepEqual(out, { ok: false, why: "Series “s1”, step 1: -1 is below 0, which this measure cannot be." });
 });
 
 test("what a model answers is held against the contract, and its failures are said in a sentence", async () => {
@@ -505,5 +522,42 @@ test("the offer says what a model can be given, and that without the model servi
   assert.deepEqual(off.series, [{ key: "virus_detections", label: "Virus detections", entities: ["Quebec | Influenza", "Quebec | RSV"] }]);
   assert.deepEqual([off.service.configured, off.keyPrefix, off.contract], [false, "MODEL_KEY_", 1]);
   assert.match(off.service.says, /Everything works with the built-in reference; an open model cannot be called until an administrator sets it/);
-  assert.equal((await modelOffer(db, PROJECT, "https://models.example.org")).service.configured, true);
+  assert.deepEqual([off.service.reachable, off.service.models], [false, []]);
+
+  // Configured: the service itself says what it serves. Nothing leaves for it but the question.
+  const asked: { url: string; method?: string; body?: unknown }[] = [];
+  const served = {
+    contract: 1,
+    models: [
+      { name: "chronos-2", label: "Chronos-2", source: "amazon/chronos-2", revision: "29ec3766d36d6f73f0696f85560a422f50e8498c", licence: "Apache-2.0", range: "10th to 90th percentile", takes: { past: true, known: true }, state: "ready" },
+      { name: "other", label: "Another model", state: "failed", why: "RuntimeError: its weights are incomplete." },
+      { label: "A model with no name" },
+    ],
+  };
+  const fetchFn = (async (url: string, init: RequestInit) => (asked.push({ url, method: init.method, body: init.body }), jsonResponse(served))) as unknown as typeof fetch;
+  const on = await modelOffer(db, PROJECT, "https://models.example.org", { fetch: fetchFn });
+  assert.deepEqual(asked, [{ url: "https://models.example.org/v1/models", method: "GET", body: undefined }]);
+  assert.deepEqual([on.service.configured, on.service.reachable], [true, true]);
+  assert.deepEqual(on.service.models, [
+    { name: "chronos-2", label: "Chronos-2", source: "amazon/chronos-2", revision: "29ec3766d36d6f73f0696f85560a422f50e8498c", licence: "Apache-2.0", range: "10th to 90th percentile", state: "ready", why: null },
+    { name: "other", label: "Another model", source: null, revision: null, licence: null, range: null, state: "failed", why: "RuntimeError: its weights are incomplete." },
+  ]);
+  assert.equal(on.service.says, "The model service serves: Chronos-2, Another model. Another model could not be loaded: RuntimeError: its weights are incomplete.");
+
+  // Configured but silent: the screen is told, and the reference still works.
+  const down = await modelOffer(db, PROJECT, "https://models.example.org", { fetch: (async () => Promise.reject(new Error("connect ECONNREFUSED"))) as unknown as typeof fetch });
+  assert.deepEqual([down.service.configured, down.service.reachable, down.service.models], [true, false, []]);
+  assert.equal(down.service.says, "The model service is configured but cannot be reached (connect ECONNREFUSED). An open model cannot be called until it answers; everything else works with the built-in reference.");
+  const refused = await modelOffer(db, PROJECT, "https://models.example.org", { fetch: (async () => jsonResponse({}, 503)) as unknown as typeof fetch });
+  assert.match(refused.service.says, /cannot be reached \(it answered 503\)/);
+  assert.deepEqual(down.measures, off.measures, "what the project keeps is offered whatever the service says");
+});
+
+test("what the model service says of its models is told as it stands", () => {
+  const one = (state: "ready" | "loading" | "failed", why: string | null = null) => ({ ok: true as const, models: [{ name: "chronos-2", label: "Chronos-2", source: null, revision: null, licence: null, range: null, state, why }] });
+  assert.equal(serviceSays(true, one("ready")), "The model service serves: Chronos-2.");
+  assert.equal(serviceSays(true, one("loading")), "The model service serves: Chronos-2. Chronos-2 is still loading.");
+  assert.equal(serviceSays(true, one("failed")), "The model service serves: Chronos-2. Chronos-2 could not be loaded.");
+  assert.equal(serviceSays(true, { ok: true, models: [] }), "The model service answers but serves no model. Everything works with the built-in reference.");
+  assert.match(serviceSays(false, null), /is not configured on this server \(MODEL_SERVICE_URL\)/);
 });

@@ -1,0 +1,4 @@
+# What the tests need on top of fastapi and numpy. They load no model:
+# neither torch nor the chronos package has to be installed to run them.
+pytest>=8.3.0
+httpx>=0.27.0

@@ -95,11 +95,27 @@ export interface ForecastModel extends ModelDraft {
   updatedAt: string;
 }
 
+/** One open model the model service serves, as the service describes it. */
+export interface ServedModel {
+  /** The name an imported model gives as `serviceModel`. */
+  name: string;
+  label: string;
+  /** Where its weights come from, and which revision of them. */
+  source: string | null;
+  revision: string | null;
+  licence: string | null;
+  /** What its low and its high value mean. */
+  range: string | null;
+  state: "ready" | "loading" | "failed";
+  why: string | null;
+}
+
 export interface ModelOffer {
   measures: { key: string; label: string; unit: string | null; units: number; since: string | null }[];
   series: { key: string; label: string; entities: string[] }[];
   calendar: string[];
-  service: { configured: boolean; says: string };
+  /** Whether an open model can be called, and which ones the model service serves. */
+  service: { configured: boolean; reachable: boolean; says: string; models: ServedModel[] };
   keyPrefix: string;
   contract: number;
   limits: { horizonMax: number; historyMax: number; seriesMax: number; sampleUnits: number; backtestDays: number };

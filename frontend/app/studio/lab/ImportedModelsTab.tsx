@@ -47,6 +47,8 @@ import {
   leavesText,
   roadOf,
   sentText,
+  servedText,
+  serviceNote,
   shapeText,
   sourceText,
   standingText,
@@ -158,9 +160,9 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
         </button>
       </div>
 
-      {!offer.service.configured ? (
+      {serviceNote(offer) ? (
         <p role="note" className="rounded bg-warn-soft px-2 py-1.5 text-xs text-warn-ink">
-          {offer.service.says}
+          {serviceNote(offer)}
         </p>
       ) : null}
       <p className="text-xs text-ink-muted">{NOT_IN_THE_TWIN}</p>
@@ -434,6 +436,10 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
     }
   }
 
+  // What the model service serves, and the one this form names.
+  const servedNames = offer.service.models.map((m) => m.label).join(", ");
+  const served = offer.service.models.find((m) => m.name === f.serviceModel) ?? null;
+
   function addCompanion(value: string) {
     const choice = choices.find((c) => c.value === value);
     if (!choice) return;
@@ -461,7 +467,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
           {(
             [
               ["reference", "The reference rule, built in: the same hour a week before. No model is called."],
-              ["service", "An open model served by the model service, such as Chronos-2."],
+              ["service", `An open model served by the model service${servedNames ? `: ${servedNames}` : ", such as Chronos-2"}.`],
               ["endpoint", "A model hosted at an address that speaks the contract."],
             ] as const
           ).map(([value, text]) => (
@@ -472,9 +478,28 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
           ))}
         </div>
         {f.source === "service" ? (
-          <label className="flex max-w-xs flex-col gap-1">
+          <label className="flex max-w-md flex-col gap-1">
             <span className={LABEL}>Model the service serves</span>
-            <input value={f.serviceModel} onChange={(e) => set("serviceModel", e.target.value)} className={FIELD} />
+            {offer.service.models.length ? (
+              // The service says what it serves: a model is picked from its list, never typed.
+              <select value={served ? f.serviceModel : ""} onChange={(e) => set("serviceModel", e.target.value)} className={cn(FIELD, "max-w-xs")}>
+                {served ? null : <option value="">Pick a model</option>}
+                {offer.service.models.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input value={f.serviceModel} onChange={(e) => set("serviceModel", e.target.value)} className={cn(FIELD, "max-w-xs")} />
+            )}
+            <span className="text-[10.5px] leading-snug text-ink-faint">
+              {served
+                ? servedText(served)
+                : offer.service.models.length
+                  ? "The service serves the models of this list. Another open model is added to the service, not here."
+                  : "The service did not say what it serves: give the model's name as the service knows it."}
+            </span>
           </label>
         ) : null}
         {f.source === "endpoint" ? (
