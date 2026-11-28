@@ -62,6 +62,8 @@ Creating it is an administrator's gesture, done once:
 3. **Do not give it a public domain.** The backend reaches it on the private network, and nothing else should.
 4. On the backend service, set `MODEL_SERVICE_URL=http://<service-name>.railway.internal:8080`, then redeploy the backend.
 
+The service is rebuilt only when a file under `model-service/` changes (`watchPatterns` in its `railway.json`): a push that touches nothing there leaves it running. Without that, every push restarted it, and a forecast asked at that moment was lost.
+
 The first build fetches the weights of every model of `model-service/models.json` (about 480 MB for Chronos-2) and bakes them into the image; a container that starts fetches nothing. The service needs about 2 GB of memory with Chronos-2 loaded. Its health check (`/health`) answers 503 until every model is loaded, so a deploy that cannot forecast does not replace one that can.
 
 | Variable | Default | Meaning |
