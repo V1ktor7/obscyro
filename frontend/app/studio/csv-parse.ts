@@ -1,6 +1,7 @@
 /**
- * Small CSV parser shared by the Data Studio dataset node and the Model Lab
- * CSV trainer. Handles quoted fields and auto-detects , ; or tab delimiters.
+ * Small CSV parser shared across the Studio: the Data page, the Workspace's
+ * dataset node, the editor, and the files added to a scenario or a profile.
+ * Handles quoted fields and auto-detects , ; or tab delimiters.
  */
 
 export function parseCsvRows(text: string): Record<string, string>[] {

@@ -3,7 +3,7 @@
 title: "Obscyro's algorithms"
 description: "Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it."
 source: "docs/algorithms.md"
-translatedFrom: "a7acba5c5e087d8b"
+translatedFrom: "9edd0ab6b73e4c79"
 ---
 
 Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it.
@@ -41,7 +41,6 @@ Every algorithm of the product has its section here: what it is for, its diagram
 | [C1](#c1-daily-forecast-loop) | Daily forecast loop | `backend/src/services/forecast-loops.ts` |
 | [C2](#c2-forecasting-a-series-and-learning-on-a-table) | Forecasting a series, learning on a table | `simulation-service/app/lab/timeseries.py` |
 | [C3](#c3-leading-signals) | Leading signals: lag and replication | `backend/src/services/lag-scan.ts` |
-| [C4](#c4-causal-lab) | Causal lab | `backend/src/services/causal-lab.ts` |
 | [C5](#c5-hybrid-simulation) | Hybrid simulation, graph of models | `simulation-service/app/runner.py` |
 | [C6](#c6-imported-forecasting-models) | Imported forecasting models: the contract, the reference, the model service, the replay on the past, the trial, the display rule | `backend/src/services/forecast-models.ts`, `forecast-contract.ts`, `forecast-trial.ts`, `model-service/app/` |
 | **D** | **Data** | |
@@ -1178,24 +1177,6 @@ flowchart TD
 **Rules.** Choosing the lag that maximises the correlation and then reporting that correlation is circular: hence the period held apart. A long series is not many observations: it is replication from one wave to the next that settles it.
 
 **Code.** `backend/src/services/lag-scan.ts` (`effectiveSize`, `crossCorrelate`, `findLead`), `episodes.ts` (`findEpisodes`, `replicationAcross`). **Tests.** `lag-scan.unit.test.ts`, `episodes.unit.test.ts`.
-
-## C4. Causal lab
-
-**Purpose.** Explore, on the live data of an environment, which signals precede others, and what a series would become if another were perturbed.
-
-```mermaid
-flowchart TD
-    A["Hourly signals: creations per type,<br/>mean of a property, activity of a channel"] --> B["For each pair: correlation at the best lag"]
-    B --> C["Edges: who precedes whom"]
-    A --> D["One-step model, ridge regression on the past"]
-    D --> E["Forecast: the model iterated forward"]
-    E --> F["Injected event: a future variable is perturbed"]
-    F --> G["Simulated trajectory"]
-```
-
-**Rules.** The lag goes from 1 to the maximum asked for, so that the direction follows time. An edge is a precedence, not a proven cause: see C3 for the reasons to doubt it.
-
-**Code.** `backend/src/services/causal-lab.ts`. **Tests.** no dedicated unit test to date.
 
 ## C5. Hybrid simulation
 

@@ -8,21 +8,16 @@
  * holds the two lists together.
  *
  * Kept apart from the page so it can be read and tested without it.
+ *
+ * Four tabs were removed: Causality, Signal model (ARX), Simulate vs reality
+ * and Feed simulator. All four worked on data channels, and a project fed by
+ * sources and syncs has none: they showed empty tables whatever was done. An
+ * address that still names one of them opens Models, like any unknown tab.
  */
 
-export type LabTab = "models" | "imported" | "notebook" | "forecast" | "live" | "causality" | "train" | "compare" | "feed";
+export type LabTab = "models" | "imported" | "notebook" | "forecast" | "live";
 
-export const LAB_TABS: readonly LabTab[] = [
-  "models",
-  "imported",
-  "notebook",
-  "forecast",
-  "live",
-  "causality",
-  "train",
-  "compare",
-  "feed",
-];
+export const LAB_TABS: readonly LabTab[] = ["models", "imported", "notebook", "forecast", "live"];
 
 /** The tab an address names. Models when it names none, or one that does not exist. */
 export function labTabFrom(value: string | null): LabTab {

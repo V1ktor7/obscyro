@@ -27,7 +27,7 @@ export interface NavItem {
  *
  * Every parameter the entry names must match. An entry that names none is the
  * section's landing page, and it yields to any sibling whose parameters do
- * match, so `/studio/lab?tab=causality` highlights Causality rather than both.
+ * match, so `/studio/lab?tab=forecast` highlights Forecast rather than both.
  */
 export function navItemActive(
   item: NavItem,
@@ -110,7 +110,6 @@ export const NAV_SECTIONS: NavSection[] = [
         title: "Legacy",
         items: [
           { label: "Channels", href: "/studio/parser" },
-          { label: "Feed simulator", href: "/studio/lab?tab=feed" },
         ],
       },
     ],
@@ -199,10 +198,6 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "Notebook", href: "/studio/lab?tab=notebook" },
           { label: "Forecast", href: "/studio/lab?tab=forecast" },
           { label: "Live forecasts", href: "/studio/lab?tab=live" },
-          { label: "Causality", href: "/studio/lab?tab=causality" },
-          { label: "Signal model (ARX)", href: "/studio/lab?tab=train" },
-          { label: "Simulate vs reality", href: "/studio/lab?tab=compare" },
-          { label: "Feed simulator", href: "/studio/lab?tab=feed" },
         ],
       },
     ],

@@ -17,17 +17,17 @@ const q = (s: string) => new URLSearchParams(s);
 describe("only one entry is the one you are looking at", () => {
   const lab = [
     item("/studio/lab?tab=models", "Models"),
-    item("/studio/lab?tab=causality", "Causality"),
-    item("/studio/lab?tab=train", "Signal model"),
+    item("/studio/lab?tab=forecast", "Forecast"),
+    item("/studio/lab?tab=live", "Live forecasts"),
   ];
 
   it("lights exactly the tab in the URL", () => {
-    const on = lab.filter((i) => navItemActive(i, "/studio/lab", q("tab=causality"), lab));
-    expect(on.map((i) => i.label)).toEqual(["Causality"]);
+    const on = lab.filter((i) => navItemActive(i, "/studio/lab", q("tab=forecast"), lab));
+    expect(on.map((i) => i.label)).toEqual(["Forecast"]);
   });
 
   it("lights none of them when the URL names a tab they do not have", () => {
-    const on = lab.filter((i) => navItemActive(i, "/studio/lab", q("tab=feed"), lab));
+    const on = lab.filter((i) => navItemActive(i, "/studio/lab", q("tab=notebook"), lab));
     expect(on).toEqual([]);
   });
 
@@ -80,7 +80,7 @@ describe("the Models section lists what the lab has", () => {
       .flatMap((g) => g.items)
       .map((i) => new URLSearchParams(i.href.split("?")[1]).get("tab"));
     expect(tabs.sort()).toEqual(
-      ["causality", "compare", "feed", "forecast", "imported", "live", "models", "notebook", "train"].sort(),
+      ["forecast", "imported", "live", "models", "notebook"].sort(),
     );
   });
 

@@ -35,7 +35,6 @@ Chaque algorithme du produit a ici sa section : à quoi il sert, son schéma, se
 | [C1](#c1-boucle-de-prévision-quotidienne) | Boucle de prévision quotidienne | `backend/src/services/forecast-loops.ts` |
 | [C2](#c2-prévision-dune-série-et-apprentissage-sur-table) | Prévision d'une série, apprentissage sur table | `simulation-service/app/lab/timeseries.py` |
 | [C3](#c3-signaux-précurseurs) | Signaux précurseurs : décalage et réplication | `backend/src/services/lag-scan.ts` |
-| [C4](#c4-laboratoire-causal) | Laboratoire causal | `backend/src/services/causal-lab.ts` |
 | [C5](#c5-simulation-hybride) | Simulation hybride, graphe de modèles | `simulation-service/app/runner.py` |
 | [C6](#c6-modèles-de-prévision-importés) | Modèles de prévision importés : le contrat, la référence, le service de modèles, l'essai sur le passé, la mise à l'essai, la règle d'affichage | `backend/src/services/forecast-models.ts`, `forecast-contract.ts`, `forecast-trial.ts`, `model-service/app/` |
 | **D** | **Données** | |
@@ -1172,24 +1171,6 @@ flowchart TD
 **Règles.** Choisir le décalage qui maximise la corrélation puis rapporter cette corrélation est circulaire : d'où la période tenue à part. Une série longue n'est pas beaucoup d'observations : c'est la réplication d'une vague à l'autre qui tranche.
 
 **Code.** `backend/src/services/lag-scan.ts` (`effectiveSize`, `crossCorrelate`, `findLead`), `episodes.ts` (`findEpisodes`, `replicationAcross`). **Tests.** `lag-scan.unit.test.ts`, `episodes.unit.test.ts`.
-
-## C4. Laboratoire causal
-
-**But.** Explorer, sur les données vivantes d'un environnement, quels signaux en précèdent d'autres, et ce que deviendrait une série si l'on en perturbait une autre.
-
-```mermaid
-flowchart TD
-    A["Signaux horaires : créations par type,<br/>moyenne d'une propriété, activité d'un canal"] --> B["Pour chaque paire : corrélation au meilleur décalage"]
-    B --> C["Arêtes : qui précède qui"]
-    A --> D["Modèle à un pas, régression ridge sur le passé"]
-    D --> E["Prévision : le modèle itéré vers l'avant"]
-    E --> F["Événement injecté : une variable future est perturbée"]
-    F --> G["Trajectoire simulée"]
-```
-
-**Règles.** Le décalage va de 1 au maximum demandé, pour que la direction suive le temps. Une arête est une précédence, pas une cause prouvée : voir C3 pour les raisons d'en douter.
-
-**Code.** `backend/src/services/causal-lab.ts`. **Tests.** aucun test unitaire dédié à ce jour.
 
 ## C5. Simulation hybride
 

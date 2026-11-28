@@ -25,8 +25,32 @@ describe("the lab's tabs", () => {
     expect(labTabFrom("")).toBe("models");
     expect(labTabFrom("nope")).toBe("models");
   });
+});
 
-  it("keep the name that says which signal model it is", () => {
-    expect(items.find((i) => i.href.endsWith("tab=train"))?.label).toBe("Signal model (ARX)");
+/**
+ * Causality, Signal model (ARX), Simulate vs reality and Feed simulator worked
+ * on data channels. A project fed by sources and syncs has none, so the four
+ * pages showed empty tables whatever was done on them.
+ */
+describe("the four pages that needed data channels", () => {
+  const removed = ["causality", "train", "compare", "feed"];
+
+  it("are no longer tabs of the lab", () => {
+    expect(LAB_TABS).toEqual(["models", "imported", "notebook", "forecast", "live"]);
+  });
+
+  it("are listed nowhere in the Studio's navigation, the Data section included", () => {
+    const everywhere = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items));
+    for (const tab of removed) {
+      expect(everywhere.filter((i) => i.href.includes(`tab=${tab}`))).toEqual([]);
+    }
+    const labels = everywhere.map((i) => i.label);
+    for (const label of ["Causality", "Signal model (ARX)", "Simulate vs reality", "Feed simulator"]) {
+      expect(labels).not.toContain(label);
+    }
+  });
+
+  it("open Models from an address kept from before, rather than a blank page", () => {
+    for (const tab of removed) expect(labTabFrom(tab)).toBe("models");
   });
 });

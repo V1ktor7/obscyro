@@ -917,7 +917,8 @@ async function executeNode(
       const { sends } = await listFeedSends(env, { stream: c.streamName, limit });
       if (sends.length === 0) {
         throw new Error(
-          "No simulator objects yet — start a stream in Model Lab → Feed simulator, then run again.",
+          // The page that started streams is gone: say so, rather than send the reader to it.
+          "No simulator objects for this stream. The Feed simulator page was removed from the Studio: only a stream created through the API sends any.",
         );
       }
       const rows: Row[] = sends.map((e) => {
@@ -1464,9 +1465,10 @@ function NodeInspector({
               </label>
             </div>
             <p className="mt-2 text-[10.5px] leading-relaxed text-ink-faint">
-              Reads the most recent objects sent by Model Lab → Feed simulator streams
-              (server-side send log). Leave the filter empty for all streams; each row
-              carries _stream and _sent_at columns.
+              Reads the most recent objects sent by simulator streams (server-side send
+              log). The Studio no longer has a page to start one: a stream is created
+              through the API. Leave the filter empty for all streams; each row carries
+              _stream and _sent_at columns.
             </p>
           </>
         ) : null}
