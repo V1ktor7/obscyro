@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
 source: "docs/analyst.md"
-translatedFrom: "9e51de233d6a68e9"
+translatedFrom: "7ab23553f12e84cc"
 ---
 
 The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
@@ -506,7 +506,7 @@ npm run eval:analyst -- --times 2 --show
 npm run eval:analyst -- --only three-sites,two-catchments,in-french,run-waiting-by-site
 ```
 
-**The key.** The script acts as a person: it needs an Obscyro API key of a user who can read the environment. The browser's key can be read and copied in the Studio, under Admin → API keys; a key can also be created there, or on the account's keys page (`/app/keys`). On that last page, a key just created at once becomes the browser's: revoking it afterwards signs the Studio out. The script reads the key from `OBSCYRO_API_KEY` if the variable exists; otherwise it asks for it in the terminal, typed or pasted without being displayed. That is the way to prefer: the key is then written nowhere, neither in a file nor in the terminal's history. It has no place in the repository, in `backend/.env`, or in a log, and the script never prints it.
+**The key.** The script acts as a person: it needs an Obscyro API key of a user who can read the environment. The browser's key can be read and copied in the Studio, under Govern → API keys; a key can also be created there, or on the account's keys page (`/app/keys`). On that last page, a key just created at once becomes the browser's: revoking it afterwards signs the Studio out. The script reads the key from `OBSCYRO_API_KEY` if the variable exists; otherwise it asks for it in the terminal, typed or pasted without being displayed. That is the way to prefer: the key is then written nowhere, neither in a file nor in the terminal's history. It has no place in the repository, in `backend/.env`, or in a log, and the script never prints it.
 
 When the terminal does not let you paste at the prompt, the key can go from the clipboard to the variable without being displayed or entering the history. In Git Bash on Windows, after copying the key:
 

@@ -6,8 +6,9 @@
  * of dead links, and §3.2 is explicit that inaccessible entries are hidden
  * rather than shown disabled.
  *
- * `capability` matches the strings returned by GET /v1/me so the rail is
- * role-filtered. Server-side checks remain the actual access control.
+ * `capability` matches the strings returned by GET /v1/identity so the
+ * rail is role-filtered: a section by its own, a group inside it by the one
+ * it names. Server-side checks remain the actual access control.
  */
 
 export interface NavItem {
@@ -64,6 +65,18 @@ function itemParams(item: NavItem): [string, string][] {
   return out;
 }
 
+export interface NavGroup {
+  title?: string;
+  /**
+   * What a person needs to see this group, when it is not what the section
+   * asks for. A section gathers pages that different roles reach: somebody who
+   * reads the health of the data without owning the datasets still finds
+   * "Data flux" under Data, and nothing else there.
+   */
+  capability?: string;
+  items: NavItem[];
+}
+
 export interface NavSection {
   id: string;
   label: string;
@@ -71,9 +84,20 @@ export interface NavSection {
   icon: string;
   capability: string;
   href: string;
-  groups: { title?: string; items: NavItem[] }[];
+  groups: NavGroup[];
 }
 
+/**
+ * Six sections, each one idea a person can say in a few words: what comes in
+ * (Data), what exists and what may be done about it (Ontology), what is
+ * forecast (Models), where one sees and decides (Twin), who may do what and
+ * what was done (Govern).
+ *
+ * There were ten. Lineage and Health said things about the data, Dashboard was
+ * one more place to read the network, and Admin was the other half of Govern:
+ * four icons that each made a person ask which one a page was under. Every page
+ * kept its address; only where it is listed changed.
+ */
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: "home",
@@ -90,9 +114,10 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: "Database",
     capability: "data",
     href: "/studio/data",
+    // Five groups in one row: a title is spent only where it says something
+    // the page names do not. The row has to fit beside the rail on a laptop.
     groups: [
       {
-        title: "Workspace",
         items: [
           { label: "Projects & datasets", href: "/studio/data" },
           // What a model can be shown of the past: the twin's measures, and the datasets kept as series.
@@ -107,32 +132,24 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
-        title: "Legacy",
-        items: [
-          { label: "Channels", href: "/studio/parser" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "dashboards",
-    label: "Dashboard",
-    icon: "LayoutGrid",
-    capability: "dashboards",
-    href: "/studio/dashboards",
-    groups: [{ items: [{ label: "Boards", href: "/studio/dashboards" }] }],
-  },
-  {
-    id: "pipelines",
-    label: "Lineage",
-    icon: "Workflow",
-    capability: "pipelines",
-    href: "/studio/lineage",
-    groups: [
-      {
+        // Where a dataset comes from and what is built on it. It was a section of its own.
+        title: "Lineage",
+        capability: "pipelines",
         items: [
           { label: "Graph", href: "/studio/lineage" },
           { label: "Builder", href: "/studio/pipelines" },
+        ],
+      },
+      {
+        // Whether the data still arrives. It was a section of its own, "Health",
+        // with this one page: the tab keeps the name people clicked on the rail.
+        capability: "health",
+        items: [{ label: "Health", href: "/studio/flux" }],
+      },
+      {
+        title: "Legacy",
+        items: [
+          { label: "Channels", href: "/studio/parser" },
         ],
       },
     ],
@@ -145,35 +162,33 @@ export const NAV_SECTIONS: NavSection[] = [
     href: "/studio/manager",
     groups: [
       {
-        title: "Model",
+        // What exists: the types, what they carry, how they are linked, and the objects themselves.
+        title: "Objects",
         items: [
           { label: "Discover", href: "/studio/manager?view=discover", view: "discover" },
           { label: "Object types", href: "/studio/manager?view=objectTypes", view: "objectTypes" },
           { label: "Link types", href: "/studio/manager?view=linkTypes", view: "linkTypes" },
           { label: "Properties", href: "/studio/manager?view=properties", view: "properties" },
           { label: "Schema graph", href: "/studio/manager?view=schema", view: "schema" },
-        ],
-      },
-      {
-        title: "Explore",
-        items: [
           { label: "Instances", href: "/studio/manager?view=instances", view: "instances" },
-          { label: "Proposals", href: "/studio/manager?view=proposals", view: "proposals" },
-          { label: "History", href: "/studio/manager?view=history", view: "history" },
-        ],
-      },
-      {
-        title: "Resources",
-        items: [
-          { label: "Action types", href: "/studio/manager?view=actionTypes", view: "actionTypes" },
           { label: "Type groups", href: "/studio/manager?view=typeGroups", view: "typeGroups" },
           { label: "Value sets", href: "/studio/manager?view=valueSets", view: "valueSets" },
+        ],
+      },
+      {
+        // What may be done, and how a figure is read.
+        title: "Actions and functions",
+        items: [
+          { label: "Action types", href: "/studio/manager?view=actionTypes", view: "actionTypes" },
           { label: "Functions", href: "/studio/manager?view=functions", view: "functions" },
         ],
       },
       {
-        title: "Maintenance",
+        // What one opens to look after the ontology, not to describe the network.
+        title: "More",
         items: [
+          { label: "Proposals", href: "/studio/manager?view=proposals", view: "proposals" },
+          { label: "History", href: "/studio/manager?view=history", view: "history" },
           { label: "Health issues", href: "/studio/manager?view=health", view: "health" },
           { label: "Cleanup", href: "/studio/manager?view=cleanup", view: "cleanup" },
           { label: "Configuration", href: "/studio/manager?view=config", view: "config" },
@@ -211,9 +226,10 @@ export const NAV_SECTIONS: NavSection[] = [
     // the units, the analyst and the series of a unit are all read from it.
     href: "/studio/command",
     groups: [
-      // Six pages in a row said nothing of how they relate. They are three
-      // things: the map one works from, what is built in calm time to be used
-      // on it, and the two pages that list what the map already shows.
+      // Pages in a row said nothing of how they relate. They are four things:
+      // the map one works from, what is built in calm time to be used on it,
+      // the boards one reads the same network on, and the two pages that list
+      // what the map already shows.
       {
         items: [
           // Named for what each page shows. They were the other way round:
@@ -231,6 +247,13 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
+        // It was a section of its own. A board is reachable by whoever can
+        // reach a project's datasets or its ontology, the twin or not.
+        title: "Dashboards",
+        capability: "dashboards",
+        items: [{ label: "Boards", href: "/studio/dashboards" }],
+      },
+      {
         title: "Setup",
         items: [
           { label: "Response", href: "/studio/response" },
@@ -238,14 +261,6 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
     ],
-  },
-  {
-    id: "health",
-    label: "Health",
-    icon: "Activity",
-    capability: "health",
-    href: "/studio/flux",
-    groups: [{ items: [{ label: "Data flux", href: "/studio/flux" }] }],
   },
   {
     id: "govern",
@@ -260,16 +275,10 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "Review queue", href: "/studio/govern?view=review", view: "review" },
         ],
       },
-    ],
-  },
-  {
-    id: "admin",
-    label: "Admin",
-    icon: "Settings",
-    capability: "admin",
-    href: "/studio/admin",
-    groups: [
       {
+        // Who may do what. It was a section of its own.
+        title: "Admin",
+        capability: "admin",
         items: [
           { label: "Users & roles", href: "/studio/admin?view=members", view: "members" },
           { label: "Environments", href: "/studio/admin?view=environments", view: "environments" },
@@ -280,6 +289,51 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+/** `null` is "not known yet": everything is shown until identity resolves, and the server rejects what the role cannot reach. */
+function allowed(capability: string, capabilities: string[] | null): boolean {
+  return capabilities === null || capability === "*" || capabilities.includes(capability);
+}
+
+/**
+ * A section as one person sees it: the groups they may reach, and nothing
+ * else. Null when none is left, so the section is hidden rather than shown
+ * empty.
+ *
+ * The section opens on its own landing page when the person has it, and on
+ * the first page they do have otherwise: somebody with the dashboards and not
+ * the twin opens Twin on the boards, not on a map the server would refuse.
+ */
+export function sectionFor(section: NavSection, capabilities: string[] | null): NavSection | null {
+  const groups = section.groups.filter((g) => allowed(g.capability ?? section.capability, capabilities));
+  const items = groups.flatMap((g) => g.items);
+  if (items.length === 0) return null;
+  const landing = section.href.split("?")[0]!;
+  const reachable = items.some((i) => path(i) === landing);
+  return { ...section, groups, href: reachable ? section.href : items[0]!.href };
+}
+
+/** The sections one person sees, in the rail's order. */
+export function sectionsFor(capabilities: string[] | null): NavSection[] {
+  return NAV_SECTIONS.flatMap((s) => sectionFor(s, capabilities) ?? []);
+}
+
+/**
+ * Where the command palette can take one person: every page they may reach.
+ *
+ * A page is named with its section and its group. "Lineage" and "Admin" are
+ * groups now, and somebody who types the word they knew still finds the page.
+ */
+export function destinationsFor(capabilities: string[] | null): { href: string; label: string }[] {
+  return sectionsFor(capabilities).flatMap((s) =>
+    s.groups.flatMap((g) =>
+      g.items.map((item) => ({
+        href: item.href,
+        label: [s.label, g.title, item.label].filter(Boolean).join(" · "),
+      })),
+    ),
+  );
+}
+
 /** Which section a pathname belongs to (longest prefix wins). */
 export function sectionForPath(pathname: string): NavSection | null {
   const byPrefix: Record<string, string> = {
@@ -287,10 +341,10 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/parser": "data",
     "/studio/data": "data",
     "/studio/sources": "data",
-    "/studio/dashboards": "dashboards",
-    "/studio/workspace": "pipelines",
-    "/studio/lineage": "pipelines",
-    "/studio/pipelines": "pipelines",
+    "/studio/workspace": "data",
+    "/studio/lineage": "data",
+    "/studio/pipelines": "data",
+    "/studio/flux": "data",
     "/studio/manager": "ontology",
     "/studio/lab": "models",
     "/studio/response": "twin",
@@ -299,11 +353,11 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/events": "twin",
     "/studio/profiles": "twin",
     "/studio/simulation": "twin",
+    "/studio/dashboards": "twin",
     // Reached from an alert or a signal, never from the rail: it has no entry of its own.
     "/studio/situation": "twin",
-    "/studio/flux": "health",
     "/studio/govern": "govern",
-    "/studio/admin": "admin",
+    "/studio/admin": "govern",
   };
   const hit = Object.keys(byPrefix)
     .filter((p) => pathname.startsWith(p))

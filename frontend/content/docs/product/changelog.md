@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "06df7da71737cfdb"
+translatedFrom: "ad964f8edf30cc54"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 3 December 2026
+
+- **Change · Studio.** The navigation goes from ten sections to six: Home, Data, Ontology, Models, Twin, Govern. Four icons of the rail become groups of tabs: Lineage (Graph, Builder) and Health under Data, the dashboards (Boards) under Twin, beside the map, and Admin (Users & roles, Environments, API keys) under Govern. The pages of Ontology are sorted into three groups: Objects, Actions and functions, More. No page changed address or content, and each person sees the same pages as before for their role; a section opens on the first page one is allowed to see. In the command palette, a page carries the name of its section and its group (“Data · Lineage · Graph”), and Home is listed there.
 
 ## 28 November 2026
 

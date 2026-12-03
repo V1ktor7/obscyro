@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV_SECTIONS, navItemActive, type NavItem } from "./platform-nav";
+import {
+  NAV_SECTIONS,
+  destinationsFor,
+  navItemActive,
+  sectionFor,
+  sectionForPath,
+  sectionsFor,
+  type NavItem,
+} from "./platform-nav";
 
 /**
  * Which sub-navigation entry is lit.
@@ -101,11 +109,12 @@ describe("a page is named for what it shows", () => {
     expect(hrefOf("Network")).toBe("/studio/command");
   });
 
-  it("keeps the six pages of the twin, in three groups: the map, the library, the setup", () => {
+  it("keeps the six pages of the twin and takes in the boards, in four groups: the map, the library, the dashboards, the setup", () => {
     const section = NAV_SECTIONS.find((s) => s.capability === "twin")!;
     expect(section.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
       [null, ["Network"]],
       ["Library", ["Scenarios", "Events", "Profiles"]],
+      ["Dashboards", ["Boards"]],
       ["Setup", ["Response", "Units"]],
     ]);
     // The section opens on the map, where the work is done.
@@ -115,5 +124,172 @@ describe("a page is named for what it shows", () => {
   it("still lights Units when an alert's link carries a unit in the address", () => {
     const on = twin.filter((i) => navItemActive(i, "/studio/live", q("env=mtl&unit=u1"), twin));
     expect(on.map((i) => i.label)).toEqual(["Units"]);
+  });
+});
+
+/**
+ * Ten sections became six. Lineage and Health are groups of Data, Dashboard a
+ * group of Twin, Admin a group of Govern. No page changed its address, and
+ * nobody sees a page they did not see before.
+ */
+describe("six sections instead of ten", () => {
+  it("are the rail, in this order", () => {
+    expect(NAV_SECTIONS.map((s) => s.label)).toEqual(["Home", "Data", "Ontology", "Models", "Twin", "Govern"]);
+  });
+
+  it("still list every page the ten listed, each one once and at the same address", () => {
+    const before = [
+      "/studio/home",
+      "/studio/data",
+      "/studio/data?view=series",
+      "/studio/sources?view=sources",
+      "/studio/sources?view=syncs",
+      "/studio/parser",
+      "/studio/dashboards",
+      "/studio/lineage",
+      "/studio/pipelines",
+      "/studio/manager?view=discover",
+      "/studio/manager?view=objectTypes",
+      "/studio/manager?view=linkTypes",
+      "/studio/manager?view=properties",
+      "/studio/manager?view=schema",
+      "/studio/manager?view=instances",
+      "/studio/manager?view=proposals",
+      "/studio/manager?view=history",
+      "/studio/manager?view=actionTypes",
+      "/studio/manager?view=typeGroups",
+      "/studio/manager?view=valueSets",
+      "/studio/manager?view=functions",
+      "/studio/manager?view=health",
+      "/studio/manager?view=cleanup",
+      "/studio/manager?view=config",
+      "/studio/lab?tab=models",
+      "/studio/lab?tab=imported",
+      "/studio/lab?tab=notebook",
+      "/studio/lab?tab=forecast",
+      "/studio/lab?tab=live",
+      "/studio/command",
+      "/studio/simulation",
+      "/studio/events",
+      "/studio/profiles",
+      "/studio/response",
+      "/studio/live",
+      "/studio/flux",
+      "/studio/govern?view=audit",
+      "/studio/govern?view=review",
+      "/studio/admin?view=members",
+      "/studio/admin?view=environments",
+      "/studio/admin?view=keys",
+    ];
+    const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
+    expect([...now].sort()).toEqual([...before].sort());
+  });
+
+  it("file a page under the section that took its own in", () => {
+    const of = (pathname: string) => sectionForPath(pathname)?.id ?? null;
+    expect(of("/studio/lineage")).toBe("data");
+    expect(of("/studio/pipelines")).toBe("data");
+    expect(of("/studio/flux")).toBe("data");
+    expect(of("/studio/dashboards")).toBe("twin");
+    expect(of("/studio/admin")).toBe("govern");
+    // The pages that never had an entry of their own stay where they were.
+    expect(of("/studio/situation")).toBe("twin");
+    expect(of("/studio/nowhere")).toBeNull();
+  });
+
+  it("range the ontology by what a page is about: the objects, what may be done, the upkeep", () => {
+    const ontology = NAV_SECTIONS.find((s) => s.id === "ontology")!;
+    expect(ontology.groups.map((g) => [g.title, g.items.map((i) => i.label)])).toEqual([
+      ["Objects", ["Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets"]],
+      ["Actions and functions", ["Action types", "Functions"]],
+      ["More", ["Proposals", "History", "Health issues", "Cleanup", "Configuration"]],
+    ]);
+  });
+});
+
+/** What the server answers for each role (`GET /v1/identity`), as the rail receives it. */
+const OWNER = ["admin", "dashboards", "data", "govern", "health", "models", "ontology", "pipelines", "twin"];
+const DATA_ENGINEER = ["dashboards", "data", "health", "pipelines"];
+const ANALYST = ["dashboards", "health", "ontology"];
+const AUDITOR = ["govern"];
+
+describe("what one person sees of a section", () => {
+  const seen = (capabilities: string[] | null) =>
+    sectionsFor(capabilities).map((s) => [s.label, s.groups.flatMap((g) => g.items.map((i) => i.label))]);
+
+  it("is everything, for somebody who can reach everything", () => {
+    expect(sectionsFor(OWNER)).toEqual(NAV_SECTIONS);
+  });
+
+  it("is everything until identity is known, as before", () => {
+    expect(sectionsFor(null)).toEqual(NAV_SECTIONS);
+  });
+
+  it("is what the three sections Data, Lineage and Health showed a data engineer, and the boards", () => {
+    expect(seen(DATA_ENGINEER)).toEqual([
+      ["Home", ["Overview"]],
+      ["Data", ["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health", "Channels"]],
+      ["Twin", ["Boards"]],
+    ]);
+  });
+
+  it("leaves out the groups a person cannot reach, and hides a section nothing is left of", () => {
+    // An analyst reads the health of the data without owning the datasets.
+    expect(seen(ANALYST)).toEqual([
+      ["Home", ["Overview"]],
+      ["Data", ["Health"]],
+      [
+        "Ontology",
+        [
+          "Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets",
+          "Action types", "Functions",
+          "Proposals", "History", "Health issues", "Cleanup", "Configuration",
+        ],
+      ],
+      ["Twin", ["Boards"]],
+    ]);
+    expect(seen(AUDITOR)).toEqual([
+      ["Home", ["Overview"]],
+      ["Govern", ["Audit log", "Review queue"]],
+    ]);
+  });
+
+  it("opens a section on its own first page when the person has it, and on the first they have otherwise", () => {
+    const href = (capabilities: string[], id: string) => sectionsFor(capabilities).find((s) => s.id === id)?.href;
+    expect(href(OWNER, "data")).toBe("/studio/data");
+    expect(href(OWNER, "twin")).toBe("/studio/command");
+    // No datasets, no map: the rail must not lead to a page the server refuses.
+    expect(href(ANALYST, "data")).toBe("/studio/flux");
+    expect(href(ANALYST, "twin")).toBe("/studio/dashboards");
+  });
+
+  it("keeps the titles of the groups it keeps", () => {
+    const titles = (capabilities: string[]) =>
+      sectionFor(NAV_SECTIONS.find((s) => s.id === "data")!, capabilities)!.groups.map((g) => g.title ?? null);
+    // The first group and the group of one page, Health, have no title.
+    expect(titles(["data"])).toEqual([null, "Connect", "Legacy"]);
+    expect(titles(["health", "pipelines"])).toEqual(["Lineage", null]);
+    expect(sectionFor(NAV_SECTIONS.find((s) => s.id === "models")!, AUDITOR)).toBeNull();
+  });
+});
+
+describe("where the command palette can take one person", () => {
+  const labels = (capabilities: string[] | null) => destinationsFor(capabilities).map((d) => d.label);
+
+  it("names a page with its section and its group, so the word one knew still finds it", () => {
+    const all = destinationsFor(OWNER);
+    const labelOf = (href: string) => all.find((d) => d.href === href)?.label;
+    expect(labelOf("/studio/lineage")).toBe("Data · Lineage · Graph");
+    expect(labelOf("/studio/flux")).toBe("Data · Health");
+    expect(labelOf("/studio/dashboards")).toBe("Twin · Dashboards · Boards");
+    expect(labelOf("/studio/admin?view=keys")).toBe("Govern · Admin · API keys");
+    // A group with no title adds nothing between the section and the page.
+    expect(labelOf("/studio/command")).toBe("Twin · Network");
+  });
+
+  it("offers every page once, and only the pages the person may reach", () => {
+    expect(destinationsFor(OWNER)).toHaveLength(41);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(41);
+    expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

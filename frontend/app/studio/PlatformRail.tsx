@@ -10,48 +10,46 @@
  * a laptop; it alone keeps a list down the side, because a row that scrolls
  * hides the pages past its edge.
  *
- * Sections are filtered by the capabilities returned from /v1/me — hidden
- * entirely rather than disabled, per §3.2.
+ * Sections, and the groups inside one, are filtered by the capabilities
+ * returned from /v1/me — hidden entirely rather than disabled, per §3.2.
  */
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import {
-  Activity,
   Box,
   Home,
   Database,
-  LayoutGrid,
   LineChart,
   Map as MapIcon,
-  Settings,
   ShieldCheck,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-import { NAV_SECTIONS, navItemActive, sectionForPath, type NavSection } from "./platform-nav";
+import { navItemActive, sectionFor, sectionForPath, sectionsFor, type NavSection } from "./platform-nav";
 
 const ICONS: Record<string, LucideIcon> = {
   Home,
   Database,
-  LayoutGrid,
-  Workflow,
   Box,
   LineChart,
   Map: MapIcon,
-  Activity,
   ShieldCheck,
-  Settings,
 };
 
 /** Past this many pages a section is listed down the side instead of across the top. */
 export const TAB_ROW_MAX = 8;
 
-/** Whether a section's pages fit in a row of tabs. */
+/**
+ * Whether a section's pages fit in a row of tabs.
+ *
+ * Counted on the whole section, not on what one person sees of it: a section
+ * that is a row for one role and a list for another would move the page under
+ * people who sit side by side.
+ */
 export function fitsInTabs(section: NavSection): boolean {
   return section.groups.reduce((n, g) => n + g.items.length, 0) <= TAB_ROW_MAX;
 }
@@ -63,14 +61,12 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const active = sectionForPath(pathname);
+  // The section one is in, as this person sees it: only the groups they have.
+  const mine = active ? sectionFor(active, capabilities) : null;
 
   // Until identity resolves, show everything rather than flashing an empty
   // rail; the server rejects anything the role cannot actually reach.
-  const visible = capabilities
-    ? NAV_SECTIONS.filter(
-        (s) => s.capability === "*" || capabilities.includes(s.capability),
-      )
-    : NAV_SECTIONS;
+  const visible = sectionsFor(capabilities);
 
   return (
     <>
@@ -98,7 +94,7 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
         })}
       </nav>
 
-      {active && !fitsInTabs(active) ? <SideList section={active} pathname={pathname} params={searchParams} /> : null}
+      {active && mine && !fitsInTabs(active) ? <SideList section={mine} pathname={pathname} params={searchParams} /> : null}
     </>
   );
 }
@@ -106,14 +102,16 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
 /**
  * The pages of the current section, as a row of tabs above the page.
  *
- * Renders nothing for a section listed down the side, and nothing outside any
- * section.
+ * Renders nothing for a section listed down the side, nothing outside any
+ * section, and nothing for a section this person has no page of. A group the
+ * person cannot reach is left out, title and all.
  */
-export function SectionTabs() {
+export function SectionTabs({ capabilities }: { capabilities: string[] | null }) {
   const pathname = usePathname() ?? "";
   const params = useSearchParams();
-  const section = sectionForPath(pathname);
-  if (!section || !fitsInTabs(section)) return null;
+  const whole = sectionForPath(pathname);
+  const section = whole ? sectionFor(whole, capabilities) : null;
+  if (!whole || !section || !fitsInTabs(whole)) return null;
 
   return (
     <nav
@@ -122,12 +120,14 @@ export function SectionTabs() {
     >
       <span className="mr-6 flex shrink-0 items-center text-[14px] font-semibold text-ink">{section.label}</span>
       {section.groups.map((g, i) => (
-        <div key={g.title ?? i} className="flex shrink-0 items-stretch">
+        // The line between two groups belongs to the group, not to its title:
+        // a group of one page has no title, and is still set apart.
+        <div key={g.title ?? i} className={cn("flex shrink-0 items-stretch", i > 0 && "ml-3 border-l border-line")}>
           {g.title ? (
             <span
               className={cn(
                 "flex items-center pr-2 text-[10px] uppercase tracking-[0.06em] text-ink-faint",
-                i > 0 && "ml-3 border-l border-line pl-4",
+                i > 0 && "pl-4",
               )}
             >
               {g.title}

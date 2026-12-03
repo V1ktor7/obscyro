@@ -123,19 +123,66 @@ voile      bg-black/60 (derrière une fenêtre)
 
 ## La navigation
 
-Un rail d'icônes à gauche pour les sections. Les pages d'une section sont une
-rangée d'onglets au-dessus de la page, pour que la page garde toute la largeur :
-sur une page carte, une colonne de liens prendrait un cinquième de l'écran.
-Une section qui a plus de huit pages (Ontology) garde une liste sur le côté : une
-rangée qui défile cache les pages au-delà de son bord. Code :
-`frontend/app/studio/PlatformRail.tsx`.
+Un rail d'icônes à gauche pour les sections. Il y en a six, chacune une idée
+qu'on dit en quelques mots :
 
-Une rangée peut être coupée en groupes, chacun avec son titre en petites
-capitales. La section Twin en a trois : la carte d'où l'on travaille (Network),
-puis « Library », ce qu'on prépare en temps calme (Scenarios, Events, Profiles),
-puis « Setup », les deux pages qui listent ce que la carte montre déjà
-(Response, Units). La section s'ouvre sur Network. Les groupes sont déclarés
-dans `frontend/app/studio/platform-nav.ts`.
+| Section | Ce qu'on y trouve |
+|---|---|
+| Home | Les projets |
+| Data | Ce qui entre : jeux de données, sources, synchronisations, lignage, santé des flux |
+| Ontology | Ce qui existe et ce qu'on a le droit d'y faire : objets, types d'action, fonctions |
+| Models | Ce qui est prévu |
+| Twin | Là où l'on voit et où l'on décide : la carte, les scénarios, les tableaux de bord |
+| Govern | Qui peut faire quoi, et ce qui a été fait : journal, revue, utilisateurs, clés |
+
+Il y en avait dix. Lineage et Health sont devenus des groupes de Data, Dashboard
+un groupe de Twin, Admin un groupe de Govern. Aucune page n'a changé d'adresse :
+seul l'endroit où elle est listée a changé.
+
+Les pages d'une section sont une rangée d'onglets au-dessus de la page, pour que
+la page garde toute la largeur : sur une page carte, une colonne de liens
+prendrait un cinquième de l'écran. Une section qui a plus de huit pages
+(Ontology) garde une liste sur le côté : une rangée qui défile cache les pages
+au-delà de son bord. Ce choix se fait sur la section entière, pas sur ce qu'une
+personne en voit, pour que la disposition ne change pas d'un rôle à l'autre.
+Code : `frontend/app/studio/PlatformRail.tsx`.
+
+Une rangée ou une liste peut être coupée en groupes, chacun avec son titre en
+petites capitales. Les groupes sont déclarés dans
+`frontend/app/studio/platform-nav.ts` :
+
+- **Data** : les jeux de données et les séries gardées (sans titre), puis
+  « Connect » (Sources, Syncs), « Lineage » (Graph, Builder), l'onglet Health
+  seul, et « Legacy » (Channels).
+- **Ontology** : « Objects » (ce qui existe), « Actions and functions » (ce qu'on
+  peut faire, et comment un chiffre se lit), « More » (ce qu'on ouvre pour
+  entretenir l'ontologie).
+- **Twin** : la carte d'où l'on travaille (Network, sans titre), puis
+  « Library », ce qu'on prépare en temps calme (Scenarios, Events, Profiles),
+  puis « Dashboards » (Boards), puis « Setup », les deux pages qui listent ce que
+  la carte montre déjà (Response, Units). La section s'ouvre sur Network.
+- **Govern** : le journal et la revue (sans titre), puis « Admin ».
+
+Un titre ne se dépense que là où il dit quelque chose que les noms des pages ne
+disent pas : le premier groupe d'une rangée n'en a pas, et un groupe d'une seule
+page non plus quand la page porte déjà son nom (Health). Le trait qui sépare
+deux groupes appartient au groupe, pas à son titre : un groupe sans titre reste
+séparé de ses voisins. La rangée de Data, la plus longue, tient ainsi à côté du
+rail sur un écran de portable (environ 1 020 px).
+
+Une section demande un droit, et un groupe peut en demander un autre : Health
+se voit avec le droit de lire la santé des flux, « Lineage » avec celui des
+pipelines, « Dashboards » avec celui des tableaux de bord, « Admin » avec celui
+d'administrer. Chacun voit donc exactement les pages qu'il voyait avant. Un
+groupe qu'on ne peut pas ouvrir n'est pas listé, titre compris ; une section
+dont il ne reste aucune page disparaît du rail ; et une section s'ouvre sur la
+première page que la personne a, pas sur une page que le serveur refuserait
+(`sectionFor` dans `platform-nav.ts`). Le contrôle d'accès reste celui du
+serveur : le rail ne fait que ne pas montrer.
+
+La palette de commandes (`CommandPalette.tsx`) nomme une page par sa section,
+son groupe et son nom, « Data · Lineage · Graph » : qui tape le mot qu'il
+connaissait, « lineage » ou « admin », trouve toujours la page.
 
 Les deux cartes du jumeau portent la même bascule en tête de leur barre,
 « Live · Scenario » (`frontend/app/studio/WorldSwitch.tsx`) : le monde où l'on

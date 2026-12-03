@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 3 décembre 2026
+
+- **Modification · Studio.** La navigation passe de dix sections à six : Home, Data, Ontology, Models, Twin, Govern. Quatre icônes du rail deviennent des groupes d'onglets : Lineage (Graph, Builder) et Health sous Data, les tableaux de bord (Boards) sous Twin, à côté de la carte, et Admin (Users & roles, Environments, API keys) sous Govern. Les pages d'Ontology sont rangées en trois groupes : Objects, Actions and functions, More. Aucune page n'a changé d'adresse ni de contenu, et chacun voit les mêmes pages qu'avant selon son rôle ; une section s'ouvre sur la première page qu'on a le droit de voir. Dans la palette de commandes, une page porte le nom de sa section et de son groupe (« Data · Lineage · Graph »), et Home y figure.
+
 ## 28 novembre 2026
 
 - **Nouvelle fonction · Network.** La prévision d'un modèle, sur la fiche d'un site et sur la frise. Quand un modèle importé a gagné sa place pour une urgence, sa fiche porte un bloc violet, « Forecast · not a measurement », juste après la mesure : la valeur probable et sa fourchette dans 6, 24 ou 48 heures ou au bout de la prévision, quel modèle l'a faite et à quelle heure, son bilan contre les deux règles simples, et ce qu'il ne voit pas. Sur la frise, la mesure s'arrête à un repère « now », et la prévision continue après lui avec sa fourchette, sur la même échelle et avec le seuil d'alerte. Rien n'est montré pour un modèle qui ne bat pas les deux règles, et une prévision n'est jamais colorée comme une mesure.

@@ -389,7 +389,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           </Suspense>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <Suspense fallback={<div className="h-11 shrink-0 border-b border-line bg-canvas" />}>
-              <SectionTabs />
+              <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
             </Suspense>
             {/* A page says what is selected on it; the analyst below hears it. */}
             <AnalystFocusProvider>

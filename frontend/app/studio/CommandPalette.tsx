@@ -12,7 +12,7 @@ import { Search } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-import { NAV_SECTIONS } from "./platform-nav";
+import { destinationsFor } from "./platform-nav";
 
 export interface PaletteEntry {
   id: string;
@@ -54,18 +54,8 @@ export default function CommandPalette({
 
   const entries = useMemo<PaletteEntry[]>(() => {
     const out: PaletteEntry[] = [];
-    for (const s of NAV_SECTIONS) {
-      if (capabilities && !capabilities.includes(s.capability)) continue;
-      for (const g of s.groups) {
-        for (const item of g.items) {
-          out.push({
-            id: `nav:${item.href}`,
-            label: `${s.label} · ${item.label}`,
-            group: "Go to",
-            run: () => router.push(item.href),
-          });
-        }
-      }
+    for (const d of destinationsFor(capabilities)) {
+      out.push({ id: `nav:${d.href}`, label: d.label, group: "Go to", run: () => router.push(d.href) });
     }
     for (const e of environments) {
       out.push({
