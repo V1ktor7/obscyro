@@ -107,6 +107,8 @@ import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { laneForecast } from "./site-forecast";
+import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
+import { fetchDeclaredActionTypes } from "../analyst-api";
 import { fetchShownForecasts, type ShownForecast } from "../forecast-models-api";
 import type { HistoryState } from "../live/unit-history";
 import {
@@ -1623,6 +1625,33 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // Kept with the unit they were read for: one unit's forecast never shows under another's name.
   const unitForecasts = useMemo(() => (forecastsHeld && forecastsHeld.unitId === readUnitId ? forecastsHeld.forecasts : []), [forecastsHeld, readUnitId]);
 
+  // What the establishment can do, set against the peak of a forecast (A14, D10).
+  // Read only once a forecast is on screen: without one there is no peak to be
+  // ready for. As declared, without the twin: the inspector ranks the types by
+  // their delay and tests none.
+  const forecastOnScreen = unitForecasts.length > 0;
+  const [leversHeld, setLeversHeld] = useState<LeversHeld | null>(null);
+  useEffect(() => {
+    if (!env || !forecastOnScreen) return;
+    let cancelled = false;
+    const read = () =>
+      fetchDeclaredActionTypes(env)
+        .then((types) => !cancelled && setLeversHeld({ env, types }))
+        // A read that fails keeps what was last read for this project, and says so when there is nothing.
+        .catch(() => !cancelled && setLeversHeld((held) => (held && held.env === env && held.types ? held : { env, types: null })));
+    void read();
+    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(again);
+    };
+  }, [env, forecastOnScreen]);
+  const siteLevers: SiteLevers | undefined = useMemo(() => {
+    if (!env || !selected || !readUnitId || !forecastOnScreen) return undefined;
+    // A type bounded to some sites is listed where one of them is this unit, or stands above or under it.
+    return siteLeversOf(leversHeld, env, unitsAround(treeSnap?.nodes ?? [], [readUnitId, selected.id]));
+  }, [selected, readUnitId, forecastOnScreen, leversHeld, env, treeSnap]);
+
   const timelineSeries: TimelineSeries | null = useMemo(() => {
     if (!selected || !laneKey) return null;
     // Kept with what it was read for: one unit's series never shows under another's name.
@@ -2406,6 +2435,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             area={selectedShape ? { kind: selectedShape.kind, text: formatArea(selectedShape.areaM2) } : null}
             reading={unitReading}
             forecasts={unitForecasts}
+            levers={siteLevers}
             onClose={() => {
               setPicked(null);
               setSelectedId(null);

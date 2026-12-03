@@ -836,6 +836,15 @@ export interface ActionTypeList {
 export async function fetchActionTypes(env: string): Promise<ActionTypeList> {
   return apiFetch(`/v1/ontology/${enc(env)}/action-types`);
 }
+/**
+ * The types as the project declared them, without reading the twin: no
+ * `offer`, and `missing` says nothing. For a screen that only sets the types
+ * against a delay, such as the network page.
+ */
+export async function fetchDeclaredActionTypes(env: string): Promise<ActionType[]> {
+  const list: ActionTypeList = await apiFetch(`/v1/ontology/${enc(env)}/action-types?offer=none`);
+  return list.types;
+}
 export async function createActionType(env: string, draft: ActionTypeDraft): Promise<ActionType> {
   return apiFetch(`/v1/ontology/${enc(env)}/action-types`, { method: "POST", body: draft });
 }

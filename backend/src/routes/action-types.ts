@@ -64,6 +64,23 @@ async function offerFor(db: DbClient, env: EnvironmentRow): Promise<{ offer: Twi
 const withMissing = (types: readonly ActionType[], offer: TwinOffer | null) =>
   types.map((t) => ({ ...t, runs: runs(t.effect), firstRunDay: firstRunDay(t.leadHours), missing: offer ? missingFor(t, offer) : null }));
 
+/**
+ * The list, as the route answers it.
+ *
+ * `offer: "none"` leaves the twin unread. Reading it is the costly part, and
+ * a screen that only ranks the types by their delay has no use for it: the
+ * types come back as declared, with no `offer` and nothing said of `missing`.
+ */
+export async function actionTypeList(
+  db: DbClient,
+  env: EnvironmentRow,
+  offer: "full" | "none",
+  readOffer: typeof offerFor = offerFor,
+) {
+  const [types, read] = await Promise.all([listActionTypes(db, env.id), offer === "none" ? { offer: null, problem: null } : readOffer(db, env)]);
+  return { types: withMissing(types, read.offer), offer: read.offer as unknown as Record<string, unknown> | null, offerProblem: read.problem };
+}
+
 const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
@@ -98,18 +115,22 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
           "routes, recorded responses, the modes the price list holds for each activity, and `functions`, the " +
           "project's function types with whether each returns a number an action can be sized by (`givesSize`: a " +
           "formula, or an aggregate that returns one value or one value per site). It is null, with " +
-          "`offerProblem`, when the twin could not be read. An action type gives no right to write: an option under " +
+          "`offerProblem`, when the twin could not be read. With `?offer=none` the twin is not read at all: the types " +
+          "come back as declared, `offer` and `offerProblem` are null and `missing` is null on every type, which " +
+          "then says nothing about whether it can be tested. It is the read of a screen that only ranks the types " +
+          "by their delay, such as the Network page, which sets them against the peak of a forecast. An action " +
+          "type gives no right to write: an option under " +
           "one is still tested by the engine and applied by a person. Reads only.",
         tags: ["analyst"],
         params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ offer: z.enum(["full", "none"]).default("full") }),
         response: { 200: z.object({ types: z.array(typeOut), offer: z.record(z.unknown()).nullable(), offerProblem: z.string().nullable() }), 404: errorEnvelope },
       },
     },
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const [types, { offer, problem }] = await Promise.all([listActionTypes(req.db, env.id), offerFor(req.db, env)]);
-      return { types: withMissing(types, offer), offer: offer as unknown as Record<string, unknown> | null, offerProblem: problem };
+      return actionTypeList(req.db, env, req.query.offer);
     },
   );
 

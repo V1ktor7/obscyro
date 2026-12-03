@@ -4,8 +4,10 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 
+import type { DbClient } from "../lib/db.js";
 import errorHandler from "../plugins/error-handler.js";
-import actionTypeRoutes from "./action-types.js";
+import type { EnvironmentRow } from "../services/ontology.js";
+import actionTypeRoutes, { actionTypeList } from "./action-types.js";
 
 /**
  * The routes register and their schemas compile, the way the API boots them,
@@ -66,7 +68,33 @@ test("an action type is validated before anything is read or written", async () 
   assert.equal((await put("capacity", { ...OVERFLOW, active: false })).statusCode, 401);
   assert.equal((await app.inject({ method: "DELETE", url: "/v1/ontology/mtl/action-types/overflow-beds" })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/action-types" })).statusCode, 401);
+  // The list is asked with the twin or without it, and nothing else.
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/action-types?offer=none" })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/action-types?offer=some" })).statusCode, 400);
   await app.close();
+});
+
+test("the list read without the twin leaves it unread, and says nothing of what a type misses", async () => {
+  // A project that declared nothing: the four built-in types stand.
+  const db = { query: async () => ({ rows: [] }) } as unknown as DbClient;
+  const env = { id: "env-1", slug: "mtl" } as unknown as EnvironmentRow;
+  let twinReads = 0;
+  const readOffer = async () => {
+    twinReads += 1;
+    return { offer: null, problem: "The twin could not be read." };
+  };
+
+  const light = await actionTypeList(db, env, "none", readOffer);
+  assert.equal(twinReads, 0);
+  assert.equal(light.offer, null);
+  assert.equal(light.offerProblem, null);
+  assert.deepEqual(light.types.map((t) => t.key), ["capacity", "measure", "transfer", "response"]);
+  // As declared: the delay and whether a run applies it are there, what the twin misses for it is not said.
+  assert.deepEqual(light.types.map((t) => [t.leadHours, t.runs, t.missing]), Array.from({ length: 4 }, () => [null, true, null]));
+
+  const full = await actionTypeList(db, env, "full", readOffer);
+  assert.equal(twinReads, 1);
+  assert.equal(full.offerProblem, "The twin could not be read.");
 });
 
 test("switching a tool takes a yes or a no, and a key like any other route", async () => {

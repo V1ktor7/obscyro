@@ -71,6 +71,12 @@ prend jamais `danger` ni `warn`, même quand elle dépasse un seuil d'alerte :
 ces deux couleurs disent qu'une mesure a franchi quelque chose, et une prévision
 n'a rien franchi. Le seuil s'y dit par une phrase.
 
+Dans ce bloc, ce qui peut encore être fait avant le pic prévu est dans un
+encadré à part, sur `surface` : c'est déclaré par l'établissement, pas annoncé
+par le modèle. Une action prête à temps a sa barre en `brand` ; une action qui
+arrive trop tard est en encre estompée, et se dit en mots. Seul le repère du
+pic y est en `scenario`. Ni `danger`, ni `warn`, ni `ok` : rien n'y est mesuré.
+
 ### Le bleu a trois valeurs
 
 Sur un fond sombre, un seul bleu ne peut pas tout faire. La classe reste `brand`

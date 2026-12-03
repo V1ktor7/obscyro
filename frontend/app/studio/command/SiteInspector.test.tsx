@@ -14,9 +14,11 @@ vi.mock("next/link", () => ({
 
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
+import type { ActionType } from "../analyst-api";
 import type { ShownForecast } from "../forecast-models-api";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
+import { clockText, type SiteLevers } from "./site-levers";
 
 afterEach(cleanup);
 
@@ -306,5 +308,132 @@ describe("the forecast of a model, in the inspector", () => {
     expect(other.getByText("130")).toBeTruthy();
     expect(other.getByText("Likely value in 1 h. Range: 110 to 150.")).toBeTruthy();
     expect(other.queryByText(/alert threshold/)).toBeNull();
+  });
+});
+
+describe("what may be done before the peak, in the forecast block", () => {
+  const HOUR = 3_600_000;
+  const NOW = Date.parse(AT);
+  // Made five hours before the reading. It climbs to 260% six hours from now, then comes back down.
+  const ORIGIN = NOW - 5 * HOUR;
+  const LIKELY = Array.from({ length: 72 }, (_, h) => (h <= 11 ? 150 + 10 * h : Math.max(60, 260 - 5 * (h - 11))));
+  const forecast = (likely: number[] = LIKELY): ShownForecast => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service", said: null },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    origin: new Date(ORIGIN).toISOString(),
+    issuedAt: new Date(ORIGIN + 26 * 60_000).toISOString(),
+    low: likely.map((v) => v - 20),
+    likely,
+    high: likely.map((v) => v + 20),
+    record: { overall: { n: 1284, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8 }, why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    shown: { historySteps: 336, companions: [] },
+  });
+  const type = (over: Partial<ActionType> & Pick<ActionType, "key" | "name">): ActionType =>
+    ({
+      description: "",
+      effect: "capacity",
+      bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null },
+      leadHours: null,
+      firstRunDay: null,
+      sizedBy: null,
+      runs: true,
+      approver: "",
+      active: true,
+      builtIn: false,
+      declared: true,
+      missing: null,
+      ...over,
+    }) as ActionType;
+  const TYPES = [
+    type({ key: "staff", name: "Call in staff, next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, runs: false }),
+    type({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, approver: "Director of nursing" }),
+    type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null }, leadHours: 0 }),
+    type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null }, leadHours: 2, runs: false }),
+  ];
+  const read = (types: ActionType[] = TYPES): SiteLevers => ({ state: "read", types });
+  const box = () => screen.getByRole("group", { name: "What may be done before the peak" });
+  const noBox = () => screen.queryByRole("group", { name: "What may be done before the peak" });
+
+  it("lists the action types by delay, each with when it would be ready and whether that is before the peak", () => {
+    inspector({ forecasts: [forecast()], levers: read() });
+    const b = within(box());
+    expect(b.getByText(`The forecast peaks at 260%, ${clockText(NOW + 6 * HOUR, NOW)}, in 6 h.`)).toBeTruthy();
+    expect(b.getByText("3 of 4 can be ready before the peak, if decided now.")).toBeTruthy();
+    const rows = b.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows).toEqual([
+      "Divert ambulancesReady at onceReady now · 6 h before the peak",
+      `Move patients up to a wardTakes 2 hoursReady ${clockText(NOW + 2 * HOUR, NOW)} · 4 h before the peak`,
+      `Open overflow stretchersTakes 3 hoursReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peakCan be approved by Director of nursing.`,
+      `Call in staff, next shiftTakes 12 hoursReady ${clockText(NOW + 12 * HOUR, NOW)} · too late for this peak`,
+    ]);
+    // It sends to where the list is set, and says it gives no figure of an effect.
+    expect(b.getAllByRole("link", { name: "Ontology, Action types" })[0]!.getAttribute("href")).toBe("/studio/manager?view=actionTypes");
+    expect(b.getByText(/Nothing here says what an action would change: no run was made\./)).toBeTruthy();
+  });
+
+  it("is inside the forecast block, after the threshold sentence, and borrows no colour of a measure", () => {
+    inspector({ forecasts: [forecast()], levers: read() });
+    const block = screen.getByRole("region", { name: "Forecast of Occupation des civières" });
+    expect(block.contains(box())).toBe(true);
+    const text = block.textContent ?? "";
+    expect(text.indexOf("alert threshold")).toBeLessThan(text.indexOf("What may be done before the peak"));
+    expect(text.indexOf("What may be done before the peak")).toBeLessThan(text.indexOf("Its record"));
+    // Too late is said in words and in a fainter ink: red and yellow stay what a measure crossed.
+    expect(block.querySelector('[class*="danger"], [class*="warn"], [class*="-ok"]')).toBeNull();
+    const late = within(box()).getByText("Call in staff, next shift");
+    expect(late.className).toContain("text-ink-faint");
+    expect(within(box()).getByText("Divert ambulances").className).not.toContain("text-ink-faint");
+  });
+
+  it("lists nothing when no shortage is forecast, when no threshold is set, or when the page gave no list", () => {
+    // The likely value never passes 100%: there is no peak to be ready for.
+    inspector({ forecasts: [forecast(LIKELY.map(() => 90))], levers: read() });
+    expect(noBox()).toBeNull();
+    cleanup();
+    inspector({ forecasts: [forecast()], levers: read(), rules: [] });
+    expect(noBox()).toBeNull();
+    cleanup();
+    inspector({ forecasts: [forecast()] });
+    expect(noBox()).toBeNull();
+    cleanup();
+    inspector({ forecasts: [], levers: read() });
+    expect(noBox()).toBeNull();
+  });
+
+  it("says that no type declares a delay, instead of listing types it cannot set against the peak", () => {
+    const builtIn = [type({ key: "capacity", name: "Add or close capacity", builtIn: true, declared: false }), type({ key: "measure", name: "Apply a measure", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null }, builtIn: true, declared: false })];
+    inspector({ forecasts: [forecast()], levers: read(builtIn) });
+    const b = within(box());
+    expect(box().textContent).toContain("No action type of this project declares a delay, so none can be set against the peak. Delays are set under Ontology, Action types.");
+    expect(b.queryByRole("list")).toBeNull();
+    expect(b.queryByText(/can be ready before the peak/)).toBeNull();
+    cleanup();
+    // Some declare one: they are listed, and the others are named apart.
+    inspector({ forecasts: [forecast()], levers: read([...builtIn, TYPES[1]!]) });
+    expect(within(box()).getAllByRole("listitem").length).toBe(1);
+    expect(within(box()).getByText("No delay declared: Add or close capacity, Apply a measure.")).toBeTruthy();
+  });
+
+  it("says when no type applies here, when the list is being read, and when it could not be", () => {
+    inspector({ forecasts: [forecast()], levers: read([]) });
+    expect(box().textContent).toContain("No action type of this project applies at this site. They are set under Ontology, Action types.");
+    cleanup();
+    inspector({ forecasts: [forecast()], levers: { state: "reading", types: [] } });
+    expect(within(box()).getByText("Reading what may be done…")).toBeTruthy();
+    // The peak is said even while the list is on its way.
+    expect(within(box()).getByText(/^The forecast peaks at 260%/)).toBeTruthy();
+    cleanup();
+    inspector({ forecasts: [forecast()], levers: { state: "failed", types: [] } });
+    expect(box().textContent).toContain("What may be done could not be read. It is listed under Ontology, Action types.");
+    expect(within(box()).queryByRole("list")).toBeNull();
+  });
+
+  it("says that the forecast is still rising when its highest value is its last step", () => {
+    // One more point each hour until the end: the forecast does not see past 66 hours from now.
+    inspector({ forecasts: [forecast(Array.from({ length: 72 }, (_, h) => 80 + h))], levers: read() });
+    expect(within(box()).getByText(`The forecast is still rising at its last step: 151%, ${clockText(NOW + 66 * HOUR, NOW)}, in 2 d 18 h. What follows is not forecast.`)).toBeTruthy();
+    expect(within(box()).getByText("All 4 can be ready before the peak, if decided now.")).toBeTruthy();
   });
 });

@@ -14,6 +14,7 @@ import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type Repor
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
+import { countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
@@ -45,6 +46,13 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // when, how that model has done against the two rules, and what it was not
 // shown. No forecast, no block: a model the rule removed leaves no trace here.
 //
+// When that forecast passes the alert threshold, the block also holds what the
+// establishment can still do before the peak: the project's action types (A14)
+// that apply at this site, each with when it would be ready if decided now. It
+// is in a box of its own inside the block, because it is declared by people
+// and not said by the model, and it gives no figure of an effect: no run was
+// made.
+//
 // An overlay on the map, never a side panel: it folds to its title.
 // ---------------------------------------------------------------------------
 
@@ -75,6 +83,7 @@ export default function SiteInspector({
   area,
   reading,
   forecasts = [],
+  levers,
   onClose,
   onEditLocation,
   onDrillIn,
@@ -99,6 +108,11 @@ export default function SiteInspector({
    * earned its place: nothing is drawn then.
    */
   forecasts?: ShownForecast[];
+  /**
+   * What the establishment can do at this site. Set against the peak of a
+   * forecast that passes its threshold; left out, nothing is listed.
+   */
+  levers?: SiteLevers;
   onClose: () => void;
   onEditLocation: () => void;
   onDrillIn: () => void;
@@ -237,6 +251,7 @@ export default function SiteInspector({
                 forecast={f}
                 measure={metricDefs.find((d) => d.key === f.metric) ?? null}
                 rule={ruleForMetric(rules, f.metric)}
+                levers={levers}
                 now={Date.parse(nowIso)}
               />
             ))}
@@ -372,8 +387,22 @@ const valueOf = (v: number | null | undefined): number | null => (typeof v === "
  * The forecast of one model for one measure. Not a reading: nothing in it
  * borrows the colours of a measure, and the alert threshold is a sentence.
  */
-function Forecast({ forecast: f, measure, rule, now }: { forecast: ShownForecast; measure: TwinMetric | null; rule: BandRule | null; now: number }) {
+function Forecast({
+  forecast: f,
+  measure,
+  rule,
+  levers,
+  now,
+}: {
+  forecast: ShownForecast;
+  measure: TwinMetric | null;
+  rule: BandRule | null;
+  levers?: SiteLevers;
+  now: number;
+}) {
   const aims = aimsOf(f, now);
+  // Nothing to be ready for unless the likely value passes the threshold somewhere ahead.
+  const peak = levers ? peakAhead(f, rule, now) : null;
   const [picked, setPicked] = useState<string | null>(null);
   const aim = aims.find((a) => a.label === picked) ?? defaultAim(aims);
   const unit = measure?.unit ?? "number";
@@ -417,6 +446,8 @@ function Forecast({ forecast: f, measure, rule, now }: { forecast: ShownForecast
         <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{overText(f)}</p>
       )}
 
+      {peak && levers ? <Levers peak={peak} levers={levers} forecast={f} unit={measure?.unit ?? "number"} now={now} /> : null}
+
       <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
       {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
 
@@ -435,6 +466,67 @@ function Forecast({ forecast: f, measure, rule, now }: { forecast: ShownForecast
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
       <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{blindText(f, label)}</p>
     </section>
+  );
+}
+
+/**
+ * What may still be done before the forecast peak: the action types of the
+ * project that apply here, soonest first, each with when it would be ready if
+ * decided now.
+ *
+ * Declared by the establishment, not said by the model: a box of its own, in
+ * no colour of a measure. The order is the delay, not advice, and nothing says
+ * what an action would change.
+ */
+function Levers({ peak, levers, forecast: f, unit, now }: { peak: Peak; levers: SiteLevers; forecast: ShownForecast; unit: TwinMetric["unit"]; now: number }) {
+  const board = levers.state === "read" ? leverBoard(levers.types, peak, now) : null;
+  const where = (
+    <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
+      Ontology, Action types
+    </Link>
+  );
+  return (
+    <div role="group" aria-label="What may be done before the peak" className="mt-2 rounded border border-line-soft bg-surface px-2 py-1.5">
+      <p className={LABEL}>What may be done before the peak</p>
+      <p className="m-0 mt-0.5 text-[10.5px] leading-snug text-ink-body">{peakText(peak, f, unit, now)}</p>
+      {levers.state === "reading" ? <p className="m-0 mt-1 text-[10px] text-ink-faint">Reading what may be done…</p> : null}
+      {levers.state === "failed" ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">What may be done could not be read. It is listed under {where}.</p> : null}
+      {board && levers.types.length === 0 ? (
+        <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No action type of this project applies at this site. They are set under {where}.</p>
+      ) : null}
+      {board && levers.types.length > 0 && board.rows.length === 0 ? (
+        <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+          No action type of this project declares a delay, so none can be set against the peak. Delays are set under {where}.
+        </p>
+      ) : null}
+      {board && board.rows.length > 0 ? (
+        <>
+          <p className="m-0 mt-1 text-[10.5px] font-medium leading-snug text-ink">{countText(board)}</p>
+          <ul className="m-0 mt-0.5 list-none p-0">
+            {board.rows.map((r) => (
+              <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
+                <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                  <span className={cn("min-w-0", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</span>
+                  <span className="shrink-0 text-[10px] text-ink-faint">{r.delay}</span>
+                </div>
+                <p className={cn("m-0 text-[10.5px] tabular-nums", r.inTime ? "text-ink-muted" : "text-ink-faint")}>{r.says}</p>
+                {/* From now to ready, with the peak marked on the same track. */}
+                <div className="relative my-1 h-1 bg-line" aria-hidden="true">
+                  <span className={cn("absolute inset-y-0 left-0 min-w-[3px]", r.inTime ? "bg-brand" : "bg-ink-ghost")} style={{ width: `${100 * r.bar}%` }} />
+                  <span className="absolute -bottom-[2px] -top-[2px] w-0 border-l-2 border-scenario" style={{ left: `${100 * board.peakAt}%` }} />
+                </div>
+                {r.approver ? <p className="m-0 text-[10px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
+              </li>
+            ))}
+          </ul>
+          {board.undated.length > 0 ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No delay declared: {board.undated.join(", ")}.</p> : null}
+          <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+            Each bar runs from now to when the action would be ready; the mark is the peak. The list is set under {where}. Nothing here says what an
+            action would change: no run was made.
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
 

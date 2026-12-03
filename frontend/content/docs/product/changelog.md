@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "e694b1958d9bdd6e"
+translatedFrom: "34ef8137e5e7e63e"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 3 December 2026
 
+- **New feature · Network.** What may still be done before a forecast peak. On the Network page, when the forecast of a site passes its alert threshold, the forecast block says when it is at its highest and in how long, then lists the action types of the project that apply at that site, from the shortest delay to the longest. Each says at what time it would be ready if it were decided now, whether that is before the peak or too late, and who can approve it; a bar shows the delay against the peak. A type with no delay declared is named apart. In a project where no delay is declared, the block says so and sends to Ontology › Action types. The list does not say what an action would change: nothing in it is tested, and the order is that of the delays, not advice.
 - **New feature · Ontology.** An action type says in how many hours it is ready, and where its size comes from. Under Ontology › Action types, the delay is now counted in hours or in days: “Ready at once”, “Takes 3 hours”, “Takes 2 days”. A type with no delay declared says so too. A run still counts in whole days: a type that takes three hours can start on day 1 of a run, and the screen writes it. Capacity, a transfer or a release can name a function of the project that gives its size (“Sized by”): the analyst has to call it before testing, and the program refuses a size it did not return. Without a function, the screen says the size is the one declared. Delays already entered are kept as they were: two days are 48 hours.
 - **New feature · Ontology.** Two new kinds of action type, listed without being simulated. “Release”: patients leave their place sooner, through a discharge brought forward or a move up to a ward. “No figure”: something the twin does not hold, such as staff or stocks, with a text that says what it lacks. Each has its delay and who can approve it. No run can apply them: the screen writes “Listed, not tested” on each, the analyst can put them in no option and names them in the limits, with no figure of their effect.
 - **Change · Ontology.** The editor of an action type is laid out in four parts: what it is, what it changes, its bounds, and the conditions to offer it (delay, who approves, function that gives the size). The list is titled “What may be done”. An Action types page left open since before this change has to be reloaded: a save made from the old page is refused rather than losing the delay.
