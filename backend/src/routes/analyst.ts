@@ -416,7 +416,9 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
       const types = await listActionTypes(req.db, env.id);
       ctx.actions = () => Promise.resolve(types);
       const declared = isConfigured(types);
-      const own = (await declaredTools(req.db, env)).tools;
+      const { tools: own, types: functionTypes } = await declaredTools(req.db, env);
+      // What an action type can be sized by: the test of an option reads the size there.
+      ctx.functions = () => Promise.resolve(functionTypes);
       const tools = offered([...(declared ? [...OPTION_TOOLS, listActions] : OPTION_TOOLS), ...own], await toolsOff(req.db, env.id));
       const exchangeId = randomUUID();
       const input = { objective: req.body.objective };

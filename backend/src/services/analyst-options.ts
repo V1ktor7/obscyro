@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import { formatCents, ledgerOf, type CostLedger } from "./cost-ledger.js";
-import { DEFAULT_ACTION_TYPES, actionFor, fitCapacity, fitMeasure, fitResponse, fitTransfer, saidOf, type ActionType, type ChangeAction } from "./action-types.js";
+import { DEFAULT_ACTION_TYPES, actionFor, fitCapacity, fitMeasure, fitResponse, fitTransfer, saidOf, type ActionType, type ChangeAction, type Sizing } from "./action-types.js";
 import { catalogueOf, modesFor, priceFor, type PriceCatalogue } from "./price-catalogue.js";
 import { AppError } from "../lib/errors.js";
 import type { Closing, Step } from "./analyst.js";
@@ -882,6 +882,8 @@ export const testOption: AnalystTool = {
     const listed = catalogue.entries.length > 0 || catalogue.problems.length > 0;
     // What the project lets an option contain. Undeclared, the four built-in types: everything, unbounded.
     const types: readonly ActionType[] = (await ctx.actions?.()) ?? DEFAULT_ACTION_TYPES;
+    // What a type sized by a function may ask for: what that function returned in this exchange.
+    const sizing: Sizing = { functions: (await ctx.functions?.()) ?? [], returned: (tool) => ctx.returned?.(tool) ?? [] };
     // The mode each capacity stamp of the option uses, by the stamp's id.
     const modes = new Map<string, string | null>();
     // What the option writes, and what it takes out of the scenario.
@@ -912,7 +914,7 @@ export const testOption: AnalystTool = {
       // a mode the list does not have, or a day its delay does not allow.
       const type = actionFor(types, c.kind, c.action);
       if (stamp.kind === "capacity" && type.effect === "capacity") {
-        const mode = fitCapacity(type, { facility: stamp.facility, activity: stamp.activity, amount: stamp.amount, start: stamp.start, mode: c.kind === "capacity" ? c.mode : undefined }, runner.ctx);
+        const mode = fitCapacity(type, { facility: stamp.facility, activity: stamp.activity, amount: stamp.amount, start: stamp.start, mode: c.kind === "capacity" ? c.mode : undefined }, runner.ctx, sizing);
         modes.set(stamp.id, settleMode(mode, stamp, catalogue, runner.ctx));
       } else if (stamp.kind === "measure" && type.effect === "measure") {
         fitMeasure(type, { layers: stamp.layers, populations: stamp.populations, start: stamp.start, days: stamp.days }, runner.ctx);
@@ -936,6 +938,7 @@ export const testOption: AnalystTool = {
             type,
             { source: pick(runner.ctx.facilities, c.from, "site").id, target: pick(runner.ctx.facilities, c.to, "site").id, perDay: c.patients_per_day, start: c.from_day },
             runner.ctx,
+            sizing,
           );
         }
         return type;
@@ -1148,12 +1151,15 @@ export const ACTIONS_PROMPT = `
 
 # What this project lets you propose
 
-This project declared its action types: the kinds of change an option may contain here, each with its bounds, the days it takes before it can apply, and who can approve it. Read them with list_actions before you think of options.
+This project declared its action types: the kinds of change an option may contain here, each with its bounds, the hours it takes before it can apply, and who can approve it. Read them with list_actions before you think of options.
 
 - Propose only what an action type covers, inside its bounds. Give each change of test_option its action type ("action": the ref list_actions gives).
 - A test outside a bound is refused, with the bound. Read it and stay inside: do not ask for the same thing again.
 - An idea no action type covers is not an option, however good. Put it in limits, and say that no action type of this project covers it.
 - An action type that is switched off, or that list_actions says cannot be tested, is not to be proposed. Say so in limits, with what it is missing.
+- A delay is counted in hours from the decision, and a run counts in whole days: start a change on the first day list_actions gives for its type, or later.
+- An action type sized by a tool takes its size from that tool. Call the tool before the test and ask for no more than it returned: a size it did not return is refused.
+- An action type marked not_run is something the establishment can do and that no run can apply. It is never part of an option. Where it matters, name it in limits with its delay, and give no figure of its effect.
 - An action type says what may be proposed and who can approve it. It decides nothing: the person still chooses, and still applies the option themselves.`;
 
 const GIVE_OPTIONS: Anthropic.Beta.BetaTool = {

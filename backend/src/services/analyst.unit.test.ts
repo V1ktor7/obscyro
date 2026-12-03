@@ -219,6 +219,30 @@ test("a tool's refusal is a step the model can read, and carries no citable figu
   assert.equal(out.status, "answered");
 });
 
+test("a tool can read what another returned earlier in the exchange, and never a refusal", async () => {
+  // What an action type sized by a function rests on (A14): the size is read from the function's own result.
+  const seen: unknown[][] = [];
+  const peek: AnalystTool = {
+    name: "peek",
+    description: "Says what lookup returned so far.",
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+    parse: z.object({}),
+    async run(c) {
+      seen.push(c.returned?.("lookup") ?? []);
+      return { read: seen.at(-1)!.length };
+    },
+  };
+  const model = scripted([
+    reply([use("peek", {})]),
+    reply([use("lookup", { what: "nothing" }), use("lookup", { what: "site" })]),
+    reply([use("peek", {})]),
+    reply([answer([{ text: "Lakeshore has 234 beds.", sources: ["s3"] }])]),
+  ]);
+  const out = await ask(model, ctx(), Q, undefined, [...TOOLS, peek]);
+  assert.equal(out.status, "answered");
+  assert.deepEqual(seen, [[], [{ site: "Lakeshore", units: 234, residents: 225710, waiting_before: 7316, waiting_after: 267 }]]);
+});
+
 test("a fault of ours is not dressed up as a tool's answer", async () => {
   const model = scripted([reply([use("lookup", { what: "broken" })])]);
   await assert.rejects(ask(model, ctx(), Q, undefined, TOOLS), /database is down/);

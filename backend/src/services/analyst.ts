@@ -509,6 +509,9 @@ export async function converse<D, A, F>(
   question.addText(closing.asked);
   ctx.known.absorb(question);
   const read: Reading = { steps, ledgers, question };
+  // What a tool returned in this exchange: a test of an option reads there the
+  // size a function gave (an action type "sized by" it), never a size from elsewhere.
+  ctx.returned = (tool) => steps.filter((s) => s.ok && s.tool === tool).map((s) => s.output);
 
   const usage: AnalystUsage = {
     requests: 0,

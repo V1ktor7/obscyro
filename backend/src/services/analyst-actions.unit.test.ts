@@ -6,6 +6,7 @@ import { DEFAULT_ACTION_TYPES, OutOfBounds, actionTypesOf, type ActionType } fro
 import { describeAction, listActions, twinOffer } from "./analyst-actions.js";
 import { ACTIONS_PROMPT, OPTIONS_PROMPT, OPTION_TOOLS, benchFor, optionsClosing, testOption, type TestedOption } from "./analyst-options.js";
 import type { StoredResponse } from "./analyst-responses.js";
+import type { FunctionType } from "./function-types.js";
 import { Recorded, type AnalystContext } from "./analyst-tools.js";
 import { Ledger } from "./analyst-verify.js";
 import type { ScenarioOverride } from "./scenario-overrides.js";
@@ -58,17 +59,44 @@ function context(types: ActionType[] | null, stored: StoredResponse[] = [], over
 }
 
 const declared = (...rows: Record<string, unknown>[]) =>
-  actionTypesOf(rows.map((r) => ({ key: "k", name: "n", description: "", effect: "capacity" as const, bounds: {}, lead_days: null, approver: "", active: true, ...r })));
+  actionTypesOf(rows.map((r) => ({ key: "k", name: "n", description: "", effect: "capacity" as const, bounds: {}, lead_hours: null, sized_by: null, approver: "", active: true, ...r })));
 
 const OVERFLOW = {
   key: "overflow-beds",
   name: "Open overflow beds",
   effect: "capacity",
   bounds: { activity: "lit", minUnits: 3, maxUnits: 10, sites: ["site:lake"] },
-  lead_days: 2,
+  lead_hours: 48,
   approver: "Director of nursing",
 };
 const CAPACITY_OFF = { key: "capacity", name: "Add or close capacity", effect: "capacity", active: false };
+
+/** Two functions the project declared: one value for the network, and one value per site. */
+const BEDS_TO_OPEN = {
+  key: "beds_to_open",
+  label: "Beds that can be opened",
+  description: "Closed beds that staff on duty can open.",
+  inputs: [],
+  active: true,
+  block: "formula",
+  config: { values: [{ name: "closed", type: "Bed", where: [], agg: "count", property: null }], expression: "closed", as: "beds" },
+} as unknown as FunctionType;
+const FREE_BY_SITE = {
+  key: "free_beds_by_site",
+  label: "Free beds by site",
+  description: "Beds nobody occupies, at each site.",
+  inputs: [],
+  active: true,
+  block: "aggregate",
+  config: { type: "Bed", where: [], agg: "count", property: null, groupBy: { of: "site" }, as: "free_beds" },
+} as unknown as FunctionType;
+
+/** The exchange as a test of an option reads it: the project's functions, and what each returned so far. */
+function reading(ctx: AnalystContext, returned: Record<string, unknown[]>, functions: FunctionType[] = [BEDS_TO_OPEN, FREE_BY_SITE]): AnalystContext {
+  ctx.functions = async () => functions;
+  ctx.returned = (tool) => returned[tool] ?? [];
+  return ctx;
+}
 
 const test_ = (ctx: AnalystContext, input: unknown) => testOption.run(ctx, testOption.parse.parse(input));
 const beds = (over: Record<string, unknown> = {}) => ({ label: "Open beds at Lakeshore", changes: [{ kind: "capacity", site: "Lakeshore", units: 6, from_day: 5, ...over }] });
@@ -85,6 +113,17 @@ test("what an action type can point at is read from the twin", () => {
   // A library response is kept by its own id, the engine's by the engine's name: what a stamp keeps.
   assert.deepEqual(offer.responses.map((r) => [r.id, r.name]), [[WINTER.id, "Winter plan"], ["load-balance", "Transfer when full"], ["surge-and-balance", "Surge what is short, then transfer"]]);
   assert.deepEqual(offer.modes, {});
+  // No function type was declared: nothing an action type could be sized by.
+  assert.deepEqual(offer.functions, []);
+});
+
+test("what an action type can be sized by is the project's functions, each with whether it returns a size", () => {
+  const offer = twinOffer(fixture.twin, [], [BEDS_TO_OPEN, FREE_BY_SITE, { ...BEDS_TO_OPEN, key: "closed_beds", label: "Closed beds", block: "objects" } as unknown as FunctionType]);
+  assert.deepEqual(offer.functions, [
+    { key: "beds_to_open", label: "Beds that can be opened", active: true, givesSize: true },
+    { key: "free_beds_by_site", label: "Free beds by site", active: true, givesSize: true },
+    { key: "closed_beds", label: "Closed beds", active: true, givesSize: false },
+  ]);
 });
 
 // --- list_actions ---------------------------------------------------------------------
@@ -98,7 +137,8 @@ test("list_actions gives each active action type with its bounds, its delay and 
     name: "Open overflow beds",
     changes: "capacity: units of an activity added or closed at a site, from a day until the end of the run",
     bounds: { activity: "lit", units_at_least: 3, units_at_most: 10, sites: [{ site: "Lakeshore", site_id: "site:lake" }] },
-    days_before_it_can_apply: 2,
+    hours_before_it_can_apply: 48,
+    first_day_of_a_run_it_can_apply: 2,
     approved_by: "Director of nursing",
     can_be_tested: true,
   });
@@ -224,6 +264,100 @@ test("a recorded response is held to the ones its action type includes", async (
   );
   const out = (await test_(ctx, { label: "The winter plan", changes: [{ kind: "response", response: "Winter plan", from_day: 2 }] })) as Recorded;
   assert.equal((out.record as TestedOption).changes[0]!.action!.name, "Approved plans");
+});
+
+// --- the delay in hours, the size from a function, and what is listed without being run -----------
+
+const RELEASE = { key: "early-discharge", name: "Bring discharges forward", effect: "release", bounds: { activity: "lit", maxPatients: 12 }, lead_hours: 2, sized_by: "beds_to_open", approver: "Bed coordinator" };
+const STAFF = { key: "recall-staff", name: "Recall staff", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, lead_hours: 6, approver: "Staffing office" };
+
+test("list_actions gives a delay under a day in hours, with the first day of a run it can apply on", async () => {
+  const out = (await listActions.run(context(declared({ ...OVERFLOW, lead_hours: 3 }, { key: "transfer", name: "Divert", effect: "transfer", lead_hours: 0 })), {})) as Record<string, any>;
+  const byRef = (ref: string) => out.action_types.find((a: any) => a.ref === ref);
+  assert.deepEqual([byRef("overflow-beds").hours_before_it_can_apply, byRef("overflow-beds").first_day_of_a_run_it_can_apply], [3, 1]);
+  // Ready at once is said, and is not the same as no delay declared.
+  assert.deepEqual([byRef("transfer").hours_before_it_can_apply, byRef("transfer").first_day_of_a_run_it_can_apply], [0, 0]);
+  assert.ok(!("hours_before_it_can_apply" in byRef("capacity")));
+  assert.match(out.how_to_read, /a type that takes three hours can start on day 1 of a run, not on day 0/);
+});
+
+test("list_actions names the tool an action type is sized by, and says to call it first", async () => {
+  const ctx = reading(context(declared({ ...OVERFLOW, sized_by: "beds_to_open" }, CAPACITY_OFF)), {});
+  const out = (await listActions.run(ctx, {})) as Record<string, any>;
+  const overflow = out.action_types.find((a: any) => a.ref === "overflow-beds");
+  assert.equal(overflow.sized_by.tool, "beds_to_open");
+  assert.equal(overflow.sized_by.name, "Beds that can be opened");
+  assert.match(overflow.sized_by.how, /Call this tool before you test a change under this type\. The change cannot ask for more than it returned/);
+  assert.equal(overflow.can_be_tested, true);
+  // The function is gone: the type cannot be tested, and says what is missing.
+  const gone = (await listActions.run(reading(context(declared({ ...OVERFLOW, sized_by: "beds_to_open" })), {}, []), {})) as Record<string, any>;
+  const stale = gone.action_types.find((a: any) => a.ref === "overflow-beds");
+  assert.equal(stale.can_be_tested, false);
+  assert.match(stale.missing, /The function it is sized by \("beds_to_open"\) is not in this project any more/);
+});
+
+test("list_actions gives what a run cannot apply as listed, with its delay and no way to test it", async () => {
+  const out = (await listActions.run(reading(context(declared(RELEASE, STAFF)), {}), {})) as Record<string, any>;
+  const release = out.action_types.find((a: any) => a.ref === "early-discharge");
+  assert.deepEqual(release, {
+    ref: "early-discharge",
+    name: "Bring discharges forward",
+    changes: "a release: patients who leave their place sooner (a discharge brought forward, a move up to a ward). Listed, not run",
+    bounds: { activity: "lit", patients_at_most: 12, sites: "any site that provides the activity" },
+    hours_before_it_can_apply: 2,
+    // Its size can be read; nothing says to test under it, because nothing can.
+    sized_by: { tool: "beds_to_open", name: "Beds that can be opened" },
+    approved_by: "Bed coordinator",
+    can_be_tested: false,
+    not_run:
+      "A run cannot release patients: the engine frees a place only when a stay ends. No option can contain it and no test can say what it does. Where it matters, name it in limits as something the establishment can do, with its delay and who can approve it. Give no figure of its effect.",
+  });
+  const staff = out.action_types.find((a: any) => a.ref === "recall-staff");
+  assert.deepEqual(staff.bounds, { the_twin_lacks: "It holds no roster by shift." });
+  assert.equal(staff.hours_before_it_can_apply, 6);
+  assert.equal(staff.can_be_tested, false);
+  assert.match(staff.not_run, /The twin does not hold what it acts on, so no run can say what it does\. No option can contain it/);
+  assert.ok(!("sized_by" in staff) && !("missing" in staff) && !("first_day_of_a_run_it_can_apply" in staff));
+  assert.match(out.how_to_read, /A type marked not_run is listed and not tested: it is never part of an option, and its effect has no figure/);
+});
+
+test("a change under a type a run cannot apply is refused before anything runs, and the analyst is told so beforehand", async () => {
+  const ctx = context(declared(RELEASE, STAFF));
+  await assert.rejects(test_(ctx, beds({ action: "early-discharge" })), refused(/"Bring discharges forward" cannot be part of an option\. A run cannot release patients/));
+  await assert.rejects(test_(ctx, beds({ action: "recall-staff" })), refused(/"Recall staff" cannot be part of an option\. The twin does not hold what it acts on/));
+  assert.equal(ctx.bench!.tested.length, 0);
+  // Listing them takes nothing away from what a run applies: capacity still falls under its one type.
+  await assert.doesNotReject(test_(ctx, beds()));
+  assert.match(ACTIONS_PROMPT, /An action type marked not_run is something the establishment can do and that no run can apply\. It is never part of an option/);
+  assert.match(ACTIONS_PROMPT, /a run counts in whole days/);
+  assert.match(ACTIONS_PROMPT, /Call the tool before the test and ask for no more than it returned/);
+});
+
+test("a change under a type that takes three hours starts on day 1 of the run at the earliest", async () => {
+  const ctx = context(declared({ ...OVERFLOW, lead_hours: 3 }, CAPACITY_OFF));
+  await assert.rejects(test_(ctx, beds({ from_day: 0 })), refused(/takes 3 hours before it can apply\. A run counts in whole days\..*ask for day 1 or later/));
+  await assert.doesNotReject(test_(ctx, beds({ from_day: 1 })));
+});
+
+test("a change under a type sized by a function takes its size from what that function returned in the exchange", async () => {
+  const types = declared({ ...OVERFLOW, sized_by: "beds_to_open" }, CAPACITY_OFF);
+  // Never called: refused, whatever the bounds allow.
+  const cold = reading(context(types), {});
+  await assert.rejects(test_(cold, beds()), refused(/is sized by beds_to_open \(“Beds that can be opened”\)\. Call it first/));
+  assert.equal(cold.bench!.tested.length, 0);
+  // Called: no more than it returned.
+  const warm = reading(context(types), { beds_to_open: [{ beds: 4, computed_from: { closed: 4 }, formula: "closed" }] });
+  await assert.rejects(test_(warm, beds({ units: 6 })), refused(/which returned 4: 6 units is more than that\. Ask for 4 or fewer\./));
+  const out = (await test_(warm, beds({ units: 4 }))) as Recorded;
+  assert.deepEqual((out.record as TestedOption).changes[0]!.action, { key: "overflow-beds", name: "Open overflow beds", approver: "Director of nursing" });
+});
+
+test("a transfer sized by a function per site is held to the room where the patients arrive", async () => {
+  const types = declared({ key: "transfer", name: "Divert to Nord", effect: "transfer", bounds: { to: ["site:north"] }, sized_by: "free_beds_by_site" });
+  const sent = (perDay: number) => ({ label: "Send patients away", changes: [{ kind: "transfer", from: "Lakeshore", to: "Nord", patients_per_day: perDay, from_day: 2 }] });
+  const ctx = reading(context(types), { free_beds_by_site: [{ by: "site", groups: [{ site: "Lakeshore", free_beds: 0 }, { site: "Nord", free_beds: 3 }] }] });
+  await assert.rejects(test_(ctx, sent(5)), refused(/which returned 3 for Nord: 5 patients a day is more than that\. Ask for 3 or fewer\./));
+  await assert.doesNotReject(test_(ctx, sent(3)));
 });
 
 test("taking a choice out of the scenario needs no action type", async () => {

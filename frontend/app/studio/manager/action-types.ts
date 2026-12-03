@@ -3,23 +3,47 @@ import type { ActionEffect, ActionType, ActionTypeDraft, TwinOffer } from "../an
 // ---------------------------------------------------------------------------
 // Action types, as the ontology manager words and edits them. No screen here.
 //
-// An action type is what the analyst may propose in a project: what it changes,
-// within what bounds, in how long, and who can approve it. The server holds
-// the rules; this file says a type in sentences, and turns what a person fills
-// in into what the server reads.
+// An action type is something the establishment can do in a project: what it
+// changes, within what bounds, in how many hours, what gives its size, and who
+// can approve it. The server holds the rules; this file says a type in
+// sentences, and turns what a person fills in into what the server reads.
 //
-// Nothing here is typed by name: an activity, a layer, a site or a response is
-// picked from what the twin declares (`TwinOffer`).
+// Four effects are what a run applies: the analyst tests them. Two are listed
+// and never run: a release, and something the twin does not hold. They carry a
+// delay and an approver, and the second never carries a number.
+//
+// Nothing here is typed by name: an activity, a layer, a site, a response or a
+// function is picked from what the project declares (`TwinOffer`).
 // ---------------------------------------------------------------------------
 
-export const EFFECTS: { key: ActionEffect; label: string; says: string }[] = [
-  { key: "capacity", label: "Capacity", says: "Units of an activity added or closed at a site, from a day until the end of the run." },
-  { key: "measure", label: "Measure", says: "Contact layers the twin declares, scaled in some catchments for some days." },
-  { key: "transfer", label: "Transfer", says: "Waiting patients sent each day from one site to another, along a transfer route the twin holds." },
-  { key: "response", label: "Recorded response", says: "Rules the engine evaluates at every step: a response of the library, or one the engine writes itself." },
+export const EFFECTS: { key: ActionEffect; label: string; says: string; runs: boolean }[] = [
+  { key: "capacity", label: "Capacity", says: "Units of an activity added or closed at a site, from a day until the end of the run.", runs: true },
+  { key: "measure", label: "Measure", says: "Contact layers the twin declares, scaled in some catchments for some days.", runs: true },
+  { key: "transfer", label: "Transfer", says: "Waiting patients sent each day from one site to another, along a transfer route the twin holds.", runs: true },
+  { key: "response", label: "Recorded response", says: "Rules the engine evaluates at every step: a response of the library, or one the engine writes itself.", runs: true },
+  {
+    key: "release",
+    label: "Release",
+    says: "Patients leave their place sooner: a discharge brought forward, a move up to a ward. Listed with its delay and who can approve it. A run cannot release patients, so the analyst never tests it and gives no figure of its effect.",
+    runs: false,
+  },
+  {
+    key: "unmodelled",
+    label: "No figure",
+    says: "Something the twin does not hold, such as staff or stocks. Listed with its delay and who can approve it, never with a number: no run can say what it does.",
+    runs: false,
+  },
 ];
 
 export const effectLabel = (effect: ActionEffect): string => EFFECTS.find((e) => e.key === effect)!.label;
+/** Whether a run can apply that kind of change. A type it cannot apply is listed, never tested. */
+export const effectRuns = (effect: ActionEffect): boolean => EFFECTS.find((e) => e.key === effect)!.runs;
+
+/** The effects whose changes have a size a function can give: units, patients a day, patients. */
+export const SIZED: readonly ActionEffect[] = ["capacity", "transfer", "release"];
+
+/** The longest delay a type can declare, in hours: a year. */
+export const LEAD_HOURS_MAX = 365 * 24;
 
 const days = (n: number): string => `${n} day${n === 1 ? "" : "s"}`;
 const some = (names: string[], most = 4): string => (names.length <= most ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`);
@@ -34,7 +58,8 @@ export function unitsText(min: number | null, max: number | null): string {
 
 /**
  * The bounds of an action type, one short line each, in the order a person
- * would say them. An unbounded type says so in one line.
+ * would say them. An unbounded type says so in one line. Something the twin
+ * does not hold has no bound to say: what it lacks is said apart.
  */
 export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
   const lines: string[] = [];
@@ -54,12 +79,55 @@ export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
     if (b.maxPerDay !== null) lines.push(`${b.maxPerDay} patient${b.maxPerDay === 1 ? "" : "s"} a day at most`);
     lines.push(b.from === null ? "From any site a route leaves" : `From ${some(b.from.map((id) => nameOf(offer?.sites, id)))}`);
     lines.push(b.to === null ? "To any site a route reaches" : `To ${some(b.to.map((id) => nameOf(offer?.sites, id)))}`);
-  } else {
+  } else if (t.effect === "response") {
     const allowed = t.bounds.responses;
     lines.push(allowed === null ? "Any recorded response" : `Only ${some(allowed.map((id) => nameOf(offer?.responses, id)))}`);
+  } else if (t.effect === "release") {
+    const b = t.bounds;
+    lines.push(b.activity ? `On ${b.activity}` : "On any activity a site provides");
+    if (b.maxPatients !== null) lines.push(`${b.maxPatients} patient${b.maxPatients === 1 ? "" : "s"} at most`);
+    lines.push(b.sites === null ? "At any site that provides it" : `At ${some(b.sites.map((id) => nameOf(offer?.sites, id)))}`);
   }
-  if (t.leadDays !== null) lines.push(t.leadDays === 0 ? "Can apply from the day of the decision" : `Takes ${days(t.leadDays)} before it can apply`);
   return lines;
+}
+
+/** A delay in words: whole days as days, anything else in hours. */
+export function delayText(hours: number): string {
+  if (hours > 0 && hours % 24 === 0) return days(hours / 24);
+  return `${hours} hour${hours === 1 ? "" : "s"}`;
+}
+
+/** What the list says of a type's delay. Null: it declares none, which is not the same as ready at once. */
+export function delayLabel(t: ActionType): string | null {
+  const hours = t.leadHours ?? null;
+  if (hours === null) return null;
+  return hours === 0 ? "Ready at once" : `Takes ${delayText(hours)}`;
+}
+
+/**
+ * What a run makes of a delay that is not a whole number of days: it counts in
+ * days, so three hours is day 1. Null when there is nothing to add: no delay,
+ * whole days, or a type no run applies.
+ */
+export function runDayNote(t: ActionType): string | null {
+  const hours = t.leadHours ?? null;
+  if (!effectRuns(t.effect) || hours === null || hours % 24 === 0) return null;
+  return `A run counts in whole days: in a test, it can start on day ${t.firstRunDay ?? Math.ceil(hours / 24)}.`;
+}
+
+/**
+ * Where a type's size comes from, in one line. Null for a type that has no
+ * size a function could give: a measure, a recorded response.
+ */
+export function sizeLabel(t: ActionType, offer: TwinOffer | null): string | null {
+  if (t.effect === "unmodelled") return "Listed with its delay, never with a number";
+  if (!SIZED.includes(t.effect)) return null;
+  const key = t.sizedBy ?? null;
+  if (key !== null) return `Sized by “${offer?.functions?.find((f) => f.key === key)?.label ?? key}”`;
+  // Without a function the size is what the bounds say, and a type that bounds nothing declares none.
+  const declared =
+    t.effect === "capacity" ? t.bounds.minUnits !== null || t.bounds.maxUnits !== null : t.effect === "transfer" ? t.bounds.maxPerDay !== null : t.effect === "release" && t.bounds.maxPatients !== null;
+  return declared ? "No function: the size is the one declared" : "No function, and no size declared";
 }
 
 /** What the list says beside a type's name. */
@@ -78,9 +146,13 @@ export interface ActionForm {
   description: string;
   effect: ActionEffect;
   approver: string;
-  leadDays: string;
+  /** The time before it can apply, as typed, and what it is counted in. */
+  lead: string;
+  leadUnit: "hours" | "days";
+  /** The key of the function that gives its size; "": none. */
+  sizedBy: string;
   active: boolean;
-  // capacity
+  // capacity, and a release for the first and the fourth
   activity: string;
   minUnits: string;
   maxUnits: string;
@@ -96,6 +168,10 @@ export interface ActionForm {
   to: string[] | null;
   // response
   responses: string[] | null;
+  // release
+  maxPatients: string;
+  // something the twin does not hold
+  lacks: string;
 }
 
 const text = (n: number | null): string => (n === null ? "" : String(n));
@@ -106,7 +182,9 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
     description: "",
     effect,
     approver: "",
-    leadDays: "",
+    lead: "",
+    leadUnit: "hours",
+    sizedBy: "",
     active: true,
     activity: "",
     minUnits: "",
@@ -120,11 +198,42 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
     from: null,
     to: null,
     responses: null,
+    maxPatients: "",
+    lacks: "",
+  };
+}
+
+/**
+ * The same form for another effect: what a type is keeps, what it bounds starts
+ * again. The function stays only where a size still means something.
+ */
+export function withEffect(f: ActionForm, effect: ActionEffect): ActionForm {
+  return {
+    ...blankForm(effect),
+    name: f.name,
+    description: f.description,
+    approver: f.approver,
+    lead: f.lead,
+    leadUnit: f.leadUnit,
+    sizedBy: SIZED.includes(effect) ? f.sizedBy : "",
+    active: f.active,
   };
 }
 
 export function formOf(t: ActionType): ActionForm {
-  const f = { ...blankForm(t.effect), name: t.name, description: t.description, approver: t.approver, leadDays: text(t.leadDays), active: t.active };
+  const hours = t.leadHours ?? null;
+  // Whole days are shown in days, as they were typed; anything else in hours.
+  const inDays = hours !== null && hours > 0 && hours % 24 === 0;
+  const f: ActionForm = {
+    ...blankForm(t.effect),
+    name: t.name,
+    description: t.description,
+    approver: t.approver,
+    lead: hours === null ? "" : String(inDays ? hours / 24 : hours),
+    leadUnit: inDays ? "days" : "hours",
+    sizedBy: t.sizedBy ?? "",
+    active: t.active,
+  };
   if (t.effect === "capacity") return { ...f, activity: t.bounds.activity ?? "", minUnits: text(t.bounds.minUnits), maxUnits: text(t.bounds.maxUnits), sites: t.bounds.sites, mode: t.bounds.mode ?? "" };
   if (t.effect === "measure") {
     return {
@@ -135,16 +244,18 @@ export function formOf(t: ActionType): ActionForm {
     };
   }
   if (t.effect === "transfer") return { ...f, maxPerDay: text(t.bounds.maxPerDay), from: t.bounds.from, to: t.bounds.to };
+  if (t.effect === "release") return { ...f, activity: t.bounds.activity ?? "", maxPatients: text(t.bounds.maxPatients), sites: t.bounds.sites };
+  if (t.effect === "unmodelled") return { ...f, lacks: t.bounds.lacks ?? "" };
   return { ...f, responses: t.bounds.responses };
 }
 
 /** A box read as a number: empty is no bound, anything else has to be a number. */
-function numberIn(box: string, what: string, problems: string[], whole = true): number | null {
+function numberIn(box: string, what: string, problems: string[], whole = true, empty = "no bound"): number | null {
   const s = box.trim();
   if (s === "") return null;
   const n = Number(s.replace(",", "."));
   if (!Number.isFinite(n) || (whole && !Number.isInteger(n))) {
-    problems.push(`${what} has to be a ${whole ? "whole " : ""}number, or left empty for no bound.`);
+    problems.push(`${what} has to be a ${whole ? "whole " : ""}number, or left empty for ${empty}.`);
     return null;
   }
   return n;
@@ -159,8 +270,10 @@ function numberIn(box: string, what: string, problems: string[], whole = true): 
 export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: string[] } {
   const problems: string[] = [];
   if (!f.name.trim()) problems.push("Give the action type a name, in your own words.");
-  const leadDays = numberIn(f.leadDays, "The days before it can apply", problems);
-  if (leadDays !== null && leadDays < 0) problems.push("The days before it can apply cannot be negative.");
+  const lead = numberIn(f.lead, "The time before it can apply", problems, true, "no delay");
+  if (lead !== null && lead < 0) problems.push("The time before it can apply cannot be negative.");
+  const leadHours = lead === null ? null : f.leadUnit === "days" ? lead * 24 : lead;
+  if (leadHours !== null && leadHours > LEAD_HOURS_MAX) problems.push("The time before it can apply is a year at most.");
   let bounds: Record<string, unknown> = {};
   if (f.effect === "capacity") {
     const minUnits = numberIn(f.minUnits, "The fewest units", problems);
@@ -190,12 +303,28 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
     if (f.from !== null && f.from.length === 0) problems.push("Pick at least one site to send from, or allow any.");
     if (f.to !== null && f.to.length === 0) problems.push("Pick at least one site to send to, or allow any.");
     bounds = { maxPerDay, from: f.from, to: f.to };
+  } else if (f.effect === "release") {
+    const maxPatients = numberIn(f.maxPatients, "The most patients", problems);
+    if (maxPatients !== null && maxPatients < 1) problems.push("A release frees at least one place.");
+    if (f.sites !== null && f.sites.length === 0) problems.push("Pick at least one site, or allow any site.");
+    bounds = { activity: f.activity || null, maxPatients, sites: f.sites };
+  } else if (f.effect === "unmodelled") {
+    bounds = { lacks: f.lacks.trim() };
   } else {
     if (f.responses !== null && f.responses.length === 0) problems.push("Pick at least one recorded response, or allow any.");
     bounds = { responses: f.responses };
   }
   return {
-    draft: { name: f.name.trim(), description: f.description.trim(), effect: f.effect, bounds, leadDays, approver: f.approver.trim(), active: f.active },
+    draft: {
+      name: f.name.trim(),
+      description: f.description.trim(),
+      effect: f.effect,
+      bounds,
+      leadHours,
+      sizedBy: SIZED.includes(f.effect) ? f.sizedBy || null : null,
+      approver: f.approver.trim(),
+      active: f.active,
+    },
     problems,
   };
 }
@@ -207,6 +336,23 @@ export function modesFor(offer: TwinOffer | null, activity: string): { mode: str
   const seen = new Map<string, number>();
   for (const m of held) seen.set(m.mode, Math.min(seen.get(m.mode) ?? m.leadDays, m.leadDays));
   return Array.from(seen, ([mode, leadDays]) => ({ mode, leadDays }));
+}
+
+/**
+ * The functions a type can be sized by: those of the project that return one
+ * value, or one value per site. The one a type already names stays on the list
+ * whatever became of it, with what became of it, so it is never dropped by
+ * opening the form.
+ */
+export function sizersFor(offer: TwinOffer | null, current: string): { key: string; label: string; note: string | null }[] {
+  const all = offer?.functions ?? [];
+  const out = all
+    .filter((f) => f.givesSize || f.key === current)
+    .map((f) => ({ key: f.key, label: f.label, note: !f.givesSize ? "does not return a size" : !f.active ? "switched off" : null }));
+  if (current && !all.some((f) => f.key === current)) {
+    out.push({ key: current, label: current, note: offer ? "not in this project any more" : "not listed: the twin could not be read" });
+  }
+  return out;
 }
 
 /** Where a tool is offered, in the words of the screen's tabs. */

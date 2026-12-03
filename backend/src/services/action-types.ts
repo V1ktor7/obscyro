@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { DbClient } from "../lib/db.js";
 import { BadRequest, NotFound } from "../lib/errors.js";
 import { ToolError } from "./analyst-tools.js";
+import { givesSize, sizesIn, type FunctionType } from "./function-types.js";
 import { ROUTE_CAPACITY } from "./scenario-run.js";
 
 // ---------------------------------------------------------------------------
@@ -17,17 +18,34 @@ import { ROUTE_CAPACITY } from "./scenario-run.js";
 //
 //   what it changes   one of the four things a run can be made to change
 //                     (`effect`), and on what: an activity, contact layers,
-//                     routes, recorded responses;
+//                     routes, recorded responses; or one of the two things an
+//                     establishment can do that a run cannot apply (below);
 //   within what       its bounds: a range of units, the sites, the days;
-//   in how long       the days it takes before it can apply, counted from the
-//                     decision (day 0 of a run);
+//   in how long       the hours it takes before it can apply, counted from the
+//                     decision. A run counts in whole days: three hours is
+//                     day 1 of a run;
+//   how big           the function of the project that gives its size, when
+//                     it has one (`sizedBy`): a size the function did not
+//                     return is refused;
 //   who approves      in words;
 //   whether it is on.
 //
-// It names nothing the engine cannot run: an effect is one the scenario's run
-// already knows how to apply, and everything an action type points at (an
-// activity, a layer, a site) is something the twin declares. Nothing is
+// Four effects are what a run applies, and everything such a type points at
+// (an activity, a layer, a site) is something the twin declares. Nothing is
 // recognised by its name.
+//
+// Two effects are listed and never run. A project sells hours of notice before
+// a shortage, and what can be done in those hours is not only what the engine
+// simulates:
+//
+//   release      patients leave their place sooner: a discharge brought
+//                forward, a move up to a ward. It has bounds and can have a
+//                size; no run says what it does;
+//   unmodelled   something the twin does not hold: staff, stocks. It has a
+//                delay and an approver, and never a figure.
+//
+// No option of the analyst can contain either. They are told to it as things
+// the establishment can do, to be named in limits, without a number.
 //
 // Every project starts with four built-in types, one per effect, unbounded and
 // on. They are what the analyst could propose before action types existed, so
@@ -38,8 +56,22 @@ import { ROUTE_CAPACITY } from "./scenario-run.js";
 // still tested by the engine and still applied by a person's click.
 // ---------------------------------------------------------------------------
 
-export const EFFECTS = ["capacity", "measure", "transfer", "response"] as const;
+/** What a scenario's run can be made to change. */
+export const RUN_EFFECTS = ["capacity", "measure", "transfer", "response"] as const;
+export type RunEffect = (typeof RUN_EFFECTS)[number];
+/** What an establishment can do that a run cannot apply: listed with its delay, never tested. */
+export const LISTED_EFFECTS = ["release", "unmodelled"] as const;
+export const EFFECTS = [...RUN_EFFECTS, ...LISTED_EFFECTS] as const;
 export type Effect = (typeof EFFECTS)[number];
+
+/** Whether a run can apply that kind of change. */
+export const runs = (effect: Effect): effect is RunEffect => (RUN_EFFECTS as readonly string[]).includes(effect);
+
+/** Why a run cannot apply an effect, as the analyst and the screen read it. */
+export const NOT_RUN: Record<(typeof LISTED_EFFECTS)[number], string> = {
+  release: "A run cannot release patients: the engine frees a place only when a stay ends.",
+  unmodelled: "The twin does not hold what it acts on, so no run can say what it does.",
+};
 
 /** Units of an activity added or closed at a site. */
 export interface CapacityBounds {
@@ -77,14 +109,31 @@ export interface ResponseBounds {
   responses: string[] | null;
 }
 
+/** Patients who leave their place sooner: a discharge brought forward, a move up to a ward. Listed, never run. */
+export interface ReleaseBounds {
+  /** The activity whose places are freed; null: any activity a site provides. */
+  activity: string | null;
+  maxPatients: number | null;
+  /** The sites it may be done at, by id; null: any site that provides the activity. */
+  sites: string[] | null;
+}
+
+/** Something the twin does not hold: staff, stocks. Listed with its delay, never with a figure. */
+export interface UnmodelledBounds {
+  /** What the twin lacks to count it, in words: "no roster by shift". */
+  lacks: string;
+}
+
 interface Common {
   /** What the analyst names in a test: "capacity", "open-overflow-beds". */
   key: string;
   /** In the institution's words. */
   name: string;
   description: string;
-  /** Days before it can apply, counted from the decision (day 0 of a run); null: none declared. */
-  leadDays: number | null;
+  /** Hours before it can apply, counted from the decision; 0: at once; null: none declared. */
+  leadHours: number | null;
+  /** The function type of the project that gives its size, by key; null: none, the size is the one its bounds declare. */
+  sizedBy: string | null;
   /** Who can approve it, in words. */
   approver: string;
   active: boolean;
@@ -98,9 +147,27 @@ export type ActionType =
   | (Common & { effect: "capacity"; bounds: CapacityBounds })
   | (Common & { effect: "measure"; bounds: MeasureBounds })
   | (Common & { effect: "transfer"; bounds: TransferBounds })
-  | (Common & { effect: "response"; bounds: ResponseBounds });
+  | (Common & { effect: "response"; bounds: ResponseBounds })
+  | (Common & { effect: "release"; bounds: ReleaseBounds })
+  | (Common & { effect: "unmodelled"; bounds: UnmodelledBounds });
 
-const builtIn = { leadDays: null, approver: "", active: true, builtIn: true, declared: false } as const;
+const builtIn = { leadHours: null, sizedBy: null, approver: "", active: true, builtIn: true, declared: false } as const;
+
+/** The effects whose changes have a size a function can give: units, patients a day, patients. */
+export const SIZED_EFFECTS: readonly Effect[] = ["capacity", "transfer", "release"];
+
+/**
+ * The first day of a run a type can apply on. A run counts in whole days and
+ * the decision is taken at the start of day 0: three hours is day 1, as two
+ * days is day 2. Rounded up, so a run never counts an action before it is ready.
+ */
+export const firstRunDay = (leadHours: number | null): number | null => (leadHours === null ? null : Math.ceil(leadHours / 24));
+
+/** A delay in words: whole days as days, anything else in hours. */
+export function delayText(hours: number): string {
+  if (hours > 0 && hours % 24 === 0) return `${hours / 24} day${hours === 24 ? "" : "s"}`;
+  return `${hours} hour${hours === 1 ? "" : "s"}`;
+}
 
 /** What every project can propose until it says otherwise: what the analyst could propose before action types. */
 export const DEFAULT_ACTION_TYPES: readonly ActionType[] = [
@@ -163,24 +230,69 @@ const boundsOf = {
   }),
   transfer: z.object({ maxPerDay: z.number().int().min(1).max(ROUTE_CAPACITY).nullable().default(null), from: ids, to: ids }),
   response: z.object({ responses: ids }),
+  release: z.object({
+    activity: z.string().trim().min(1).max(120).nullable().default(null),
+    maxPatients: z.number().int().min(1).max(100_000).nullable().default(null),
+    sites: ids,
+  }),
+  unmodelled: z.object({ lacks: z.string().trim().max(300).default("") }),
 } as const;
 
-/** What the Studio sends to write an action type. The key is in the address, never in the body. */
-export const actionTypeDraft = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(600).default(""),
-  effect: z.enum(EFFECTS),
-  bounds: z.record(z.unknown()).default({}),
-  leadDays: z.number().int().min(0).max(365).nullable().default(null),
-  approver: z.string().trim().max(200).default(""),
-  active: z.boolean().default(true),
-});
+/** The longest delay a type can declare, in hours: a year, as before in days. */
+export const LEAD_HOURS_MAX = 365 * 24;
+
+/**
+ * What the Studio sends to write an action type. The key is in the address,
+ * never in the body.
+ *
+ * Strict: a field this does not know is refused rather than dropped. A page
+ * loaded before the delay was counted in hours still sends `leadDays`; taking
+ * its draft would erase the delay without a word.
+ */
+export const actionTypeDraft = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(600).default(""),
+    effect: z.enum(EFFECTS),
+    bounds: z.record(z.unknown()).default({}),
+    leadHours: z.number().int().min(0).max(LEAD_HOURS_MAX).nullable().default(null),
+    sizedBy: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{0,47}$/)
+      .nullable()
+      .default(null),
+    approver: z.string().trim().max(200).default(""),
+    active: z.boolean().default(true),
+  })
+  .strict();
 export type ActionTypeDraft = z.infer<typeof actionTypeDraft>;
 
 type Body = Omit<ActionType, "key" | "builtIn" | "declared">;
 
-/** A draft read as an action type, or a refusal that says what to correct. */
-export function readDraft(draft: ActionTypeDraft): Body {
+/** What a size is counted in, for the effects that have one. */
+const SIZE_OF: Partial<Record<Effect, string>> = { capacity: "units", transfer: "patients a day", release: "patients" };
+
+/**
+ * A draft read as an action type, or a refusal that says what to correct.
+ *
+ * `functions` are the project's function types: the one a draft is sized by has
+ * to be among them, and to return a number.
+ */
+export function readDraft(draft: ActionTypeDraft, functions: readonly FunctionType[] = []): Body {
+  if (draft.sizedBy !== null) {
+    if (!SIZED_EFFECTS.includes(draft.effect)) {
+      throw BadRequest("ACTION_TYPE_INVALID", "Only capacity, a transfer or a release has a size a function can give. Take the function out.");
+    }
+    const fn = functions.find((f) => f.key === draft.sizedBy);
+    if (!fn) throw BadRequest("ACTION_TYPE_INVALID", `This project has no function called "${draft.sizedBy}". Pick one of its functions, or none.`);
+    if (!givesSize(fn)) {
+      throw BadRequest(
+        "ACTION_TYPE_INVALID",
+        `“${fn.label}” does not return a size: an action is sized by a formula, or by an aggregate that returns one value or one value per site.`,
+      );
+    }
+  }
   const parsed = boundsOf[draft.effect].safeParse(draft.bounds);
   if (!parsed.success) {
     throw BadRequest("ACTION_TYPE_INVALID", `The bounds cannot be read: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}.`);
@@ -196,7 +308,16 @@ export function readDraft(draft: ActionTypeDraft): Body {
     const bad = ((b as unknown as MeasureBounds).layers ?? []).find((l) => l.minFactor > l.maxFactor);
     if (bad) throw BadRequest("ACTION_TYPE_INVALID", `On the layer "${bad.layer}", the lowest factor (${bad.minFactor}) is above the highest (${bad.maxFactor}). Put them in order.`);
   }
-  return { name: draft.name, description: draft.description, effect: draft.effect, bounds: b, leadDays: draft.leadDays, approver: draft.approver, active: draft.active } as unknown as Body;
+  return {
+    name: draft.name,
+    description: draft.description,
+    effect: draft.effect,
+    bounds: b,
+    leadHours: draft.leadHours,
+    sizedBy: draft.sizedBy,
+    approver: draft.approver,
+    active: draft.active,
+  } as unknown as Body;
 }
 
 /** A key from a name: lower-case letters, digits and hyphens. */
@@ -221,7 +342,8 @@ interface Row {
   description: string;
   effect: Effect;
   bounds: unknown;
-  lead_days: number | null;
+  lead_hours: number | null;
+  sized_by: string | null;
   approver: string;
   active: boolean;
 }
@@ -244,7 +366,8 @@ export function actionTypesOf(rows: readonly Row[]): ActionType[] {
       description: r.description,
       effect: r.effect,
       bounds,
-      leadDays: r.lead_days,
+      leadHours: r.lead_hours,
+      sizedBy: r.sized_by,
       approver: r.approver,
       active: r.active,
       builtIn: DEFAULT_ACTION_TYPES.some((d) => d.key === r.key),
@@ -266,7 +389,7 @@ export const isConfigured = (types: readonly ActionType[]): boolean => types.som
 
 export async function listActionTypes(db: DbClient, projectId: string): Promise<ActionType[]> {
   const { rows } = await db.query<Row>(
-    `SELECT key, name, description, effect, bounds, lead_days, approver, active
+    `SELECT key, name, description, effect, bounds, lead_hours, sized_by, approver, active
        FROM app.action_type
       WHERE project_id = $1
       ORDER BY created_at`,
@@ -275,21 +398,48 @@ export async function listActionTypes(db: DbClient, projectId: string): Promise<
   return actionTypesOf(rows);
 }
 
-/** Write an action type under its key: the project's own, or a built-in it changes. */
-export async function saveActionType(db: DbClient, projectId: string, userId: string, key: string, draft: ActionTypeDraft): Promise<ActionType> {
-  const body = readDraft(draft);
+/**
+ * Write an action type under its key: the project's own, or a built-in it changes.
+ *
+ * `functions` are the project's function types, read by the caller: the one
+ * the type is sized by is checked against them.
+ */
+export async function saveActionType(
+  db: DbClient,
+  projectId: string,
+  userId: string,
+  key: string,
+  draft: ActionTypeDraft,
+  functions: readonly FunctionType[],
+): Promise<ActionType> {
+  const body = readDraft(draft, functions);
   const builtInType = DEFAULT_ACTION_TYPES.find((d) => d.key === key);
   if (builtInType && builtInType.effect !== body.effect) {
     throw BadRequest("ACTION_TYPE_INVALID", `"${key}" is the built-in type for ${builtInType.effect}: what it changes cannot become ${body.effect}. Add a type of your own for that.`);
   }
+  // `lead_days` is kept true beside the hours: the same delay as a run counts it, in whole days.
   await db.query(
-    `INSERT INTO app.action_type (project_id, key, name, description, effect, bounds, lead_days, approver, active, updated_by)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10)
+    `INSERT INTO app.action_type (project_id, key, name, description, effect, bounds, lead_hours, lead_days, sized_by, approver, active, updated_by)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (project_id, key) DO UPDATE
         SET name = EXCLUDED.name, description = EXCLUDED.description, effect = EXCLUDED.effect, bounds = EXCLUDED.bounds,
-            lead_days = EXCLUDED.lead_days, approver = EXCLUDED.approver, active = EXCLUDED.active,
+            lead_hours = EXCLUDED.lead_hours, lead_days = EXCLUDED.lead_days, sized_by = EXCLUDED.sized_by,
+            approver = EXCLUDED.approver, active = EXCLUDED.active,
             updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
-    [projectId, key, body.name, body.description, body.effect, JSON.stringify(body.bounds), body.leadDays, body.approver, body.active, userId],
+    [
+      projectId,
+      key,
+      body.name,
+      body.description,
+      body.effect,
+      JSON.stringify(body.bounds),
+      body.leadHours,
+      firstRunDay(body.leadHours),
+      body.sizedBy,
+      body.approver,
+      body.active,
+      userId,
+    ],
   );
   return (await listActionTypes(db, projectId)).find((t) => t.key === key)!;
 }
@@ -321,7 +471,13 @@ export interface TwinOffer {
   responses: { id: string; name: string }[];
   /** The modes the price list holds for each activity, with the days each takes. */
   modes: Record<string, { mode: string; leadDays: number }[]>;
+  /** The project's function types, with whether each returns a number an action can be sized by. They are the project's, not the twin's. */
+  functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
 }
+
+/** The project's function types, as an action type's "sized by" is offered them. */
+export const sizingOffer = (functions: readonly FunctionType[]): TwinOffer["functions"] =>
+  functions.map((f) => ({ key: f.key, label: f.label, active: f.active, givesSize: givesSize(f) }));
 
 const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).join(", ");
 
@@ -333,7 +489,35 @@ const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).
  * is told not to propose it.
  */
 export function missingFor(type: ActionType, offer: TwinOffer): string | null {
+  return missingOnTwin(type, offer) ?? missingSize(type, offer);
+}
+
+/** Why the size of a type cannot be read any more, or null when it can, or when it has no function. */
+function missingSize(type: ActionType, offer: TwinOffer): string | null {
+  if (type.sizedBy === null) return null;
+  const fn = offer.functions.find((f) => f.key === type.sizedBy);
+  if (!fn) return `The function it is sized by ("${type.sizedBy}") is not in this project any more, so its size cannot be read.`;
+  if (!fn.active) return `The function it is sized by, “${fn.label}”, is switched off, so its size cannot be read.`;
+  if (!fn.givesSize) return `The function it is sized by, “${fn.label}”, no longer returns one value or one value per site.`;
+  return null;
+}
+
+function missingOnTwin(type: ActionType, offer: TwinOffer): string | null {
   const siteNamed = (id: string) => offer.sites.find((s) => s.id === id);
+  // Nothing of the twin is pointed at: there is nothing to miss.
+  if (type.effect === "unmodelled") return null;
+  if (type.effect === "release") {
+    const b = type.bounds;
+    if (b.activity !== null && !offer.activities.includes(b.activity)) {
+      return `No site provides "${b.activity}". The activities of the twin are: ${offer.activities.join(", ") || "none"}.`;
+    }
+    if (b.sites !== null) {
+      const there = b.sites.filter((id) => siteNamed(id));
+      if (there.length === 0) return "None of its sites is on the map of the twin any more.";
+      if (b.activity !== null && !there.some((id) => siteNamed(id)!.activities.includes(b.activity!))) return `None of its sites provides "${b.activity}".`;
+    }
+    return null;
+  }
   if (type.effect === "capacity") {
     const b = type.bounds;
     if (offer.activities.length === 0) return "No site of the twin provides an activity, so there is no capacity to change.";
@@ -389,7 +573,7 @@ export class OutOfBounds extends ToolError {}
  * it is the one active type that does, when there is exactly one: that is every
  * change in a project that declared nothing.
  */
-export function actionFor(types: readonly ActionType[], effect: Effect, named: string | undefined): ActionType {
+export function actionFor(types: readonly ActionType[], effect: RunEffect, named: string | undefined): ActionType {
   const what = { capacity: "capacity", measure: "a measure", transfer: "a transfer of patients", response: "a recorded response" }[effect];
   const able = types.filter((t) => t.active && t.effect === effect);
   const refs = () => able.map((t) => `${t.key} (${t.name})`).join("; ");
@@ -397,6 +581,11 @@ export function actionFor(types: readonly ActionType[], effect: Effect, named: s
     const hit = types.find((t) => t.key === named.trim().toLowerCase());
     if (!hit) throw new OutOfBounds(`This project has no action type called "${named}". ` + (able.length ? `For ${what}, it has: ${refs()}.` : `It has none for ${what} either.`) + " list_actions reads them.");
     if (!hit.active) throw new OutOfBounds(`The action type "${hit.name}" is switched off in this project, so nothing can be proposed under it. Say in limits that it is switched off.`);
+    if (!runs(hit.effect)) {
+      throw new OutOfBounds(
+        `The action type "${hit.name}" cannot be part of an option. ${NOT_RUN[hit.effect]} Name it in limits as something the establishment can do, with its delay, and give no figure of its effect.`,
+      );
+    }
     if (hit.effect !== effect) {
       throw new OutOfBounds(`The action type "${hit.name}" changes ${hit.effect}, and this change is ${what}. ` + (able.length ? `For ${what}, use: ${refs()}.` : `This project has no action type for ${what}.`));
     }
@@ -413,9 +602,65 @@ const range = (min: number | null, max: number | null, unit: string): string =>
   min !== null && max !== null ? `from ${min} to ${max} ${unit}` : min !== null ? `${min} ${unit} or more` : `${max} ${unit} or fewer`;
 
 function tooEarly(type: ActionType, fromDay: number): void {
-  if (type.leadDays !== null && fromDay < type.leadDays) {
+  const first = firstRunDay(type.leadHours);
+  if (first !== null && fromDay < first) {
+    // A delay shorter than a day still costs the run a day: it counts in whole days, and says so.
+    const whole = type.leadHours! % 24 === 0 ? "" : " A run counts in whole days.";
     throw new OutOfBounds(
-      `"${type.name}" takes ${type.leadDays} day${type.leadDays === 1 ? "" : "s"} before it can apply. The decision is taken on day 0 of the run, so it cannot start on day ${fromDay}: ask for day ${type.leadDays} or later.`,
+      `"${type.name}" takes ${delayText(type.leadHours!)} before it can apply.${whole} The decision is taken on day 0 of the run, so it cannot start on day ${fromDay}: ask for day ${first} or later.`,
+    );
+  }
+}
+
+/**
+ * What an exchange read from the functions a type can be sized by.
+ *
+ * `functions` are the project's function types. `returned` gives what a tool
+ * returned so far in this exchange, oldest first: only its successful calls.
+ */
+export interface Sizing {
+  functions: readonly FunctionType[];
+  returned(tool: string): unknown[];
+}
+
+const fold = (s: string): string => s.trim().toLowerCase();
+
+/**
+ * The size of a change against the function its action type is sized by.
+ *
+ * A type sized by a function takes its size from what that function returned
+ * in this exchange, and from nothing else: the function has to have been
+ * called, and the change cannot ask for more than it returned (for the site,
+ * when it returns one value per site). The latest call stands. A type with no
+ * function is not checked here: its bounds are its size.
+ */
+export function fitSize(type: ActionType, asked: number, unit: string, site: { id: string; name: string } | null, sizing: Sizing | undefined): void {
+  if (type.sizedBy === null) return;
+  const fn = sizing?.functions.find((f) => f.key === type.sizedBy);
+  if (!fn || !fn.active || !givesSize(fn)) {
+    throw new OutOfBounds(
+      `"${type.name}" is sized by a function of this project ("${type.sizedBy}") that ${!fn ? "is no longer there" : !fn.active ? "is switched off" : "no longer returns a size"}, so its size cannot be read. Do not propose it: say so in limits.`,
+    );
+  }
+  const calls = sizing!.returned(fn.key);
+  if (calls.length === 0) {
+    throw new OutOfBounds(`"${type.name}" is sized by ${fn.key} (“${fn.label}”). Call it first, then ask for a size it returned: a size it did not return is refused.`);
+  }
+  const sizes = sizesIn(fn, calls[calls.length - 1]);
+  const perSite = sizes.some((s) => s.site !== null);
+  const where = perSite && site ? ` for ${site.name}` : "";
+  const here = perSite ? (site ? sizes.filter((s) => s.site !== null && fold(s.site) === fold(site.name)) : []) : sizes.slice(0, 1);
+  // Two sites can carry one name: the smaller size stands, so neither is promised what only the other has.
+  const read = here.length ? here.reduce((a, b) => (b.value < a.value ? b : a)) : undefined;
+  if (!read) {
+    throw new OutOfBounds(`"${type.name}" is sized by ${fn.key} (“${fn.label}”), and its last result holds no size${where}. It cannot be sized${perSite ? " there" : ""}: do not propose it${perSite ? " at that site" : ""}.`);
+  }
+  // A size is a number of whole units or patients: what is left of one does not open a place.
+  const most = Math.max(0, Math.floor(read.value));
+  if (Math.abs(asked) > most) {
+    throw new OutOfBounds(
+      `"${type.name}" is sized by ${fn.key} (“${fn.label}”), which returned ${read.value}${where}: ${Math.abs(asked)} ${unit} is more than that. ` +
+        (most > 0 ? `Ask for ${most} or fewer.` : `There is nothing to size it on${perSite ? " there" : ""}: do not propose it${perSite ? " at that site" : ""}.`),
     );
   }
 }
@@ -430,6 +675,7 @@ export function fitCapacity(
   type: ActionType & { effect: "capacity" },
   change: { facility: string; activity: string; amount: number; start: number; mode: string | undefined },
   ctx: Places,
+  sizing?: Sizing,
 ): string | undefined {
   const b = type.bounds;
   const site = ctx.facilities.find((f) => f.id === change.facility)?.name ?? change.facility;
@@ -443,6 +689,7 @@ export function fitCapacity(
     throw new OutOfBounds(`"${type.name}" is not allowed at ${site}. It is allowed at: ${named(ctx.facilities, b.sites)}.`);
   }
   tooEarly(type, change.start);
+  fitSize(type, change.amount, "units", { id: change.facility, name: site }, sizing);
   if (b.mode !== null && change.mode !== undefined && change.mode.trim().toLowerCase() !== b.mode.toLowerCase()) {
     throw new OutOfBounds(`"${type.name}" opens units in mode "${b.mode}" only: leave mode out, or give that one.`);
   }
@@ -478,7 +725,12 @@ export function fitMeasure(
   tooEarly(type, change.start);
 }
 
-export function fitTransfer(type: ActionType & { effect: "transfer" }, change: { source: string; target: string; perDay: number; start: number }, ctx: Places): void {
+export function fitTransfer(
+  type: ActionType & { effect: "transfer" },
+  change: { source: string; target: string; perDay: number; start: number },
+  ctx: Places,
+  sizing?: Sizing,
+): void {
   const b = type.bounds;
   if (b.maxPerDay !== null && change.perDay > b.maxPerDay) {
     throw new OutOfBounds(`"${type.name}" sends ${b.maxPerDay} patient${b.maxPerDay === 1 ? "" : "s"} a day at most: ${change.perDay} is more than that.`);
@@ -490,6 +742,8 @@ export function fitTransfer(type: ActionType & { effect: "transfer" }, change: {
     throw new OutOfBounds(`"${type.name}" does not send patients to ${named(ctx.facilities, [change.target])}. It sends them to: ${named(ctx.facilities, b.to)}.`);
   }
   tooEarly(type, change.start);
+  // A transfer is sized where the patients arrive: the room at the receiving site.
+  fitSize(type, change.perDay, "patients a day", { id: change.target, name: named(ctx.facilities, [change.target]) }, sizing);
 }
 
 export function fitResponse(type: ActionType & { effect: "response" }, change: { ref: string; name: string; start: number }, known: readonly { id: string; name: string }[]): void {

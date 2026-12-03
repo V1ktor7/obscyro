@@ -143,6 +143,17 @@ export interface AnalystContext {
    * declares none: the four built-in types then stand.
    */
   actions?(): Promise<import("./action-types.js").ActionType[]>;
+  /**
+   * The project's function types: what an action type can be sized by. Absent
+   * where nothing tests an option.
+   */
+  functions?(): Promise<import("./function-types.js").FunctionType[]>;
+  /**
+   * What a tool returned so far in this exchange, oldest first: its successful
+   * calls only. Set by the loop that runs the exchange; a test reads there the
+   * size a function gave before it lets a change ask for it.
+   */
+  returned?(tool: string): unknown[];
   /** The question and everything read so far: what `calculate` may build on. */
   known: Ledger;
   /**

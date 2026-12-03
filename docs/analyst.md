@@ -140,7 +140,7 @@ L'onglet Event finder est à part : il n'a aucun de ces outils. Il n'a que la re
 | `unit_now` | Les chiffres en direct d'une unité, tels que sa page les montre : chaque mesure définie par l'organisation avec l'âge de sa propre valeur, ce qui est sous l'unité par type, l'âge de l'unité entière (ou qu'il est inconnu, et pourquoi), ses alertes ouvertes ; une mesure dit quand elle est un chiffre de la veille (`covers`), comment une durée s'écrit (`written_as`) et, quand il y a une raison, pourquoi elle n'a pas de valeur (`no_value_because`) |
 | `calculate` | Un calcul, sur des nombres déjà lus ou donnés dans la question |
 | `list_responses` | Onglet Options seulement. Les réponses enregistrées qu'une option peut contenir : celles de la bibliothèque de l'organisation (page Events) et celles que le moteur écrit lui-même, chacune sous un nom, avec ce que font ses règles et si elles déclarent un coût. Avec `routes_from`, les sites vers lesquels les patients qui attendent à un site peuvent être transférés |
-| `list_actions` | Onglet Options seulement, et seulement dans un projet qui a déclaré des types d'action. Les types actifs, chacun avec ce qu'il change, ses bornes, les jours avant de pouvoir s'appliquer, qui peut l'approuver, et s'il peut être testé sur ce jumeau |
+| `list_actions` | Onglet Options seulement, et seulement dans un projet qui a déclaré des types d'action. Les types actifs, chacun avec ce qu'il change, ses bornes, les heures avant de pouvoir s'appliquer et le premier jour d'un run où il le peut, l'outil qui donne sa taille quand il en a un, qui peut l'approuver, et s'il peut être testé sur ce jumeau. Un type qu'aucun run n'applique (une libération, ce que le jumeau ne contient pas) est donné comme listé, avec la raison, et n'entre dans aucune option |
 | `test_option` | Onglet Options seulement. Ajoute une option au scénario ouvert, le temps d'un run sur le serveur, et rend le scénario tel quel à côté du scénario avec l'option, avec ce que le moteur a compté comme coût quand une réponse enregistrée est dans l'un des deux runs. Quand le jumeau déclare une liste de prix, il rend aussi ce qu'elle donne pour la capacité ouverte : le total, le total par catégorie, chaque ligne, ce qui est sans prix, et le jour où chaque changement est disponible |
 
 Un outil qui ne peut pas répondre (nom inconnu, deux sites pour un nom, pas de run à l'écran, table qui contient plusieurs séries, option qu'on ne peut pas tester) le dit par un refus motivé que le modèle lit. Il ne devine jamais.
@@ -206,42 +206,54 @@ Coût et durée sont bornés : trois tests au plus par objectif, et le scénario
 
 ## Les types d'action
 
-Ce que l'analyste peut proposer se règle dans le Studio, sous **Ontology › Action types**. Le schéma complet est dans [algorithms.md](algorithms.md), section A14.
+Ce qui peut être fait dans un projet, et ce que l'analyste peut en proposer, se règle dans le Studio, sous **Ontology › Action types**. Le schéma complet est dans [algorithms.md](algorithms.md), section A14.
 
 Un type d'action dit, en mots de l'établissement :
 
 | Ce qu'il dit | Exemple |
 |---|---|
-| Son nom | « Ouvrir des lits de débordement » |
-| Ce qu'il change, parmi les quatre choses qu'un run sait changer | De la capacité |
-| Sur quoi, et dans quelles bornes | L'activité « lit », de 10 à 60 unités, à Lakeshore et à Nord seulement |
-| En combien de temps | Deux jours avant de pouvoir s'appliquer, comptés depuis la décision |
+| Son nom | « Ouvrir des civières de débordement » |
+| Ce qu'il change, parmi six effets | De la capacité |
+| Sur quoi, et dans quelles bornes | L'activité « civières », de 5 à 10 unités, à un seul site |
+| En combien d'heures il est prêt | Trois heures, comptées depuis la décision |
+| D'où vient sa taille | Une fonction du projet, « Places au site qui reçoit », ou aucune : la taille est alors celle que les bornes déclarent |
 | Qui peut l'approuver | « La direction des soins infirmiers » |
 | S'il est actif | Éteint, il n'est plus proposé |
 
-Les quatre choses qu'un run sait changer, et ce qu'un type peut y borner :
+Les six effets, et ce qu'un type peut y borner. Les quatre premiers sont ce qu'un run sait changer : l'analyste les teste. Les deux derniers sont listés, jamais simulés.
 
-| Effet | Bornes |
-|---|---|
-| Capacité | L'activité ; une plage d'unités (négatif : des unités fermées) ; les sites ; le mode de la liste de prix dans lequel les unités s'ouvrent |
-| Mesure | Les couches de contact, avec la plage de leur facteur ; le nombre de jours au plus ; les territoires |
-| Transfert | Les patients par jour au plus ; les sites de départ ; les sites d'arrivée |
-| Réponse enregistrée | Les réponses permises |
+| Effet | Bornes | Un run l'applique |
+|---|---|---|
+| Capacité | L'activité ; une plage d'unités (négatif : des unités fermées) ; les sites ; le mode de la liste de prix dans lequel les unités s'ouvrent | Oui |
+| Mesure | Les couches de contact, avec la plage de leur facteur ; le nombre de jours au plus ; les territoires | Oui |
+| Transfert | Les patients par jour au plus ; les sites de départ ; les sites d'arrivée | Oui |
+| Réponse enregistrée | Les réponses permises | Oui |
+| Libération (« Release ») : des patients quittent leur place plus tôt, par un congé devancé ou une montée à l'étage | L'activité ; le nombre de patients au plus ; les sites | Non |
+| Sans chiffre (« No figure ») : quelque chose que le jumeau ne contient pas, comme du personnel ou des stocks | Aucune. Un texte dit ce qui manque au jumeau pour le compter | Non |
 
-Une borne laissée vide n'est pas une borne à zéro : rien ne limite de ce côté. Rien ne se tape par son nom : l'activité, les couches, les sites, les territoires, les modes et les réponses se choisissent dans ce que le jumeau déclare.
+Une borne laissée vide n'est pas une borne à zéro : rien ne limite de ce côté. Rien ne se tape par son nom : l'activité, les couches, les sites, les territoires, les modes, les réponses et la fonction se choisissent dans ce que le projet déclare.
 
-**Les quatre types intégrés.** Chaque projet part avec un type par effet, sans borne et actif : ce que l'analyste pouvait déjà proposer. Tant qu'un projet n'en change aucun et n'en ajoute aucun, l'analyste travaille exactement comme avant : mêmes consignes, mêmes outils, mêmes options. Pour qu'un genre de changement ne soit plus proposé du tout, on éteint son type intégré. Pour le borner, on le modifie, ou on ajoute un type à soi.
+**Le délai, en heures.** Un type dit combien d'heures il lui faut avant de pouvoir s'appliquer, comptées depuis la décision ; l'écran laisse saisir en heures ou en jours. Zéro veut dire prêt tout de suite. Laissé vide, aucun délai n'est déclaré, et l'écran l'écrit : ce n'est pas la même chose. Un run compte en jours entiers : un type qui prend trois heures peut commencer au jour 1 d'un run, pas au jour 0, et l'écran le dit sur le type.
+
+**La taille, par une fonction.** Une capacité, un transfert et une libération peuvent nommer une fonction du projet (sous **Ontology › Functions**) qui donne leur taille : une formule, ou un agrégat qui rend une valeur ou une valeur par site. C'est ce qu'une personne peut ouvrir avant d'approuver. Sans fonction, la taille est celle que les bornes déclarent : une supposition, pas une lecture, et l'écran le dit.
+
+**Ce qui est listé sans être simulé.** Une libération et ce que le jumeau ne contient pas ont un délai et quelqu'un qui peut les approuver, mais aucun run ne sait les appliquer : le moteur ne libère une place qu'à la fin d'un séjour, et il ne peut rien dire du personnel ni des stocks. Aucune option ne peut en contenir. L'écran écrit « Listed, not tested » sur chacun, et ce que le jumeau ne contient pas n'a jamais de chiffre.
+
+**Les quatre types intégrés.** Chaque projet part avec un type par effet qu'un run applique, sans borne et actif : ce que l'analyste pouvait déjà proposer. Tant qu'un projet n'en change aucun et n'en ajoute aucun, l'analyste travaille exactement comme avant : mêmes consignes, mêmes outils, mêmes options. Pour qu'un genre de changement ne soit plus proposé du tout, on éteint son type intégré. Pour le borner, on le modifie, ou on ajoute un type à soi.
 
 **Ce que ça change pour l'analyste**, dès qu'un projet a déclaré quelque chose :
 
-- il lit la liste avant de proposer (`list_actions`), avec les bornes, le délai et l'approbateur de chaque type ;
+- il lit la liste avant de proposer (`list_actions`), avec les bornes, le délai en heures, l'outil qui donne la taille et l'approbateur de chaque type ;
 - chaque changement d'une option dit sous quel type il tombe. Hors bornes, le test est refusé avant de tourner, avec la borne dépassée, et la proposition n'est pas affichée ;
+- un changement ne peut pas commencer avant le premier jour que le délai de son type permet ;
+- sous un type dimensionné par une fonction, il doit appeler la fonction avant le test, et ne peut pas demander plus que ce qu'elle a rendu, pour le site du changement quand elle rend une valeur par site. Une taille qu'elle n'a pas rendue est refusée par le programme ;
+- un type qu'aucun run n'applique n'entre dans aucune option : l'analyste le nomme dans les limites, avec son délai et qui peut l'approuver, sans chiffre de son effet ;
 - une idée qu'aucun type ne couvre n'est pas une option : elle va dans les limites de la réponse, avec la mention qu'aucun type d'action du projet ne la couvre ;
-- un type que le jumeau ne permet pas de tester (une activité qu'aucun site n'offre, une couche qu'il ne déclare pas) est dit comme tel, à l'écran et à l'analyste, avec ce qui manque.
+- un type qui pointe sur ce qui n'est pas là (une activité qu'aucun site n'offre, une couche que le jumeau ne déclare pas, une fonction retirée ou éteinte) est dit comme tel, à l'écran et à l'analyste, avec ce qui manque.
 
 Sur la carte d'une option, « Action type » donne le nom du type et « can be approved by … ». C'est gardé avec la décision. L'écran dit qui *peut* approuver : personne n'approuve dans le produit, et appliquer l'option reste un clic de la personne.
 
-Le prix et le délai d'une capacité viennent toujours de la liste de prix du jumeau. Un type d'action n'a pas de prix à lui ; il peut seulement fixer le mode dans lequel ses unités s'ouvrent.
+Le prix et le délai d'ouverture d'une capacité viennent toujours de la liste de prix du jumeau. Un type d'action n'a pas de prix à lui ; il peut seulement fixer le mode dans lequel ses unités s'ouvrent.
 
 **Éteindre un outil.** Sous la liste des types, la même page montre les outils de l'analyste, avec ce que chacun lit et où il est offert. Les outils du code restent du code : on ne peut ni les réécrire ni les retirer depuis le Studio. On peut en éteindre un, et l'analyste ne l'a alors plus sous la main. Un outil de lecture que le projet a déclaré s'allume et s'éteint là où il est déclaré, sous Functions. Avec la recherche en ligne éteinte, l'onglet Event finder et l'enquête refusent de démarrer et disent pourquoi. Trois outils ne s'éteignent pas, et la page dit pourquoi : `calculate`, `test_option` et `list_actions`.
 

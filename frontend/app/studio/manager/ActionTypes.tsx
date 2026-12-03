@@ -1,20 +1,25 @@
 "use client";
 
 /**
- * Action types: what the analyst may propose in this project.
+ * Action types: what can be done in this project.
  *
  * What an option of the analyst can contain used to be written in the code. It
  * is set here. A person declares an action type in their own words: what it
- * changes, within what bounds, in how long, and who can approve it. The
- * analyst reads the list, proposes only what it holds, and every proposal is
- * still tested by the engine and applied by a person.
+ * changes, within what bounds, in how many hours, what gives its size, and who
+ * can approve it. The analyst reads the list, proposes only what it holds, and
+ * every proposal is still tested by the engine and applied by a person.
  *
  * Four built-in types cover what the analyst could already propose. A project
  * that changes none of them and adds none works exactly as before.
  *
- * Nothing is typed by name: an activity, a contact layer, a site or a recorded
- * response is picked from what the twin declares. A type that points at
- * something the twin does not hold says so, with what is missing.
+ * Two kinds of type are listed and never run: a release (patients who leave
+ * their place sooner) and something the twin does not hold (staff, stocks).
+ * They have a delay and an approver; the second never has a number. The screen
+ * says so on each, so nobody reads a listed lever as a tested one.
+ *
+ * Nothing is typed by name: an activity, a contact layer, a site, a recorded
+ * response or the function that gives a size is picked from what the project
+ * declares. A type that points at something that is not there says so.
  *
  * Under the list, the analyst's tools. They are code and cannot be written
  * here; a project can switch one off.
@@ -38,11 +43,31 @@ import {
   type AnalystToolLine,
   type TwinOffer,
 } from "../analyst-api";
-import { EFFECTS, WHERE, blankForm, boundsLines, draftOf, effectLabel, formOf, modesFor, standingOf, type ActionForm } from "./action-types";
+import {
+  EFFECTS,
+  SIZED,
+  WHERE,
+  blankForm,
+  boundsLines,
+  delayLabel,
+  draftOf,
+  effectLabel,
+  effectRuns,
+  formOf,
+  modesFor,
+  runDayNote,
+  sizeLabel,
+  sizersFor,
+  standingOf,
+  withEffect,
+  type ActionForm,
+} from "./action-types";
 
 const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
 const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-body hover:border-brand disabled:opacity-50";
+/** The heading of one part of the editor. */
+const SECTION = "text-[11.5px] font-semibold text-ink";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
 type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: ActionTypeList; tools: AnalystToolLine[] };
@@ -111,9 +136,9 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     <div className="flex max-w-5xl flex-col gap-5 text-xs text-ink-body">
       <div className="flex items-start gap-3">
         <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
-          An action type is something the analyst may propose in this project: what it changes, within what bounds, in how long, and who can
-          approve it. The analyst reads this list and proposes only what it holds. Every proposal is still tested by the engine, and applied
-          only by a person. {declared ? "This project declared its own: the analyst is told to keep to them." : "This project declared none: the four built-in types stand, and the analyst works as it always did."}
+          An action type is something the establishment can do in this project: what it changes, within what bounds, in how many hours, what
+          gives its size, and who can approve it. The analyst reads this list and proposes only what it holds. Every proposal is still
+          tested by the engine, and applied only by a person. {declared ? "This project declared its own: the analyst is told to keep to them." : "This project declared none: the four built-in types stand, and the analyst works as it always did."}
         </p>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -130,7 +155,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
 
       <section aria-label="Action types" className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[13px] font-semibold text-ink">What the analyst may propose</h3>
+          <h3 className="text-[13px] font-semibold text-ink">What may be done</h3>
           <span className="rounded bg-line-faint px-1.5 text-[10px] text-ink-muted">{list.types.filter((t) => t.active).length} on</span>
           <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
             <Plus className="h-3 w-3" aria-hidden="true" />
@@ -204,16 +229,12 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                   </span>
                 </div>
                 {t.description ? <p className="mt-1 leading-relaxed text-ink-muted">{t.description}</p> : null}
-                <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[11.5px] text-ink-body">
-                  {boundsLines(t, list.offer).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
+                <TypeLines t={t} offer={list.offer} />
                 <p className="mt-1 text-[11px] text-ink-muted">{t.approver ? `Can be approved by ${t.approver}.` : "No approver declared."}</p>
                 {!t.active ? <p className="mt-1 text-[11px] text-ink-muted">Switched off: the analyst does not propose this kind of change under this type.</p> : null}
                 {t.missing ? (
                   <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
-                    Cannot be tested on this twin. {t.missing}
+                    {effectRuns(t.effect) ? "Cannot be tested on this twin." : "Points at something this project does not hold."} {t.missing}
                   </p>
                 ) : null}
               </li>
@@ -221,13 +242,54 @@ export function ActionTypesPage({ env }: { env: string | null }) {
           )}
         </ul>
         <p className="leading-relaxed text-ink-faint">
-          An action type changes only what a run can be made to change. Staff and stocks are not in the twin, so no action type can name them:
-          the analyst says so as a limit. A price and a delay come from the twin&apos;s price list, where it prices what the type opens.
+          Capacity, a measure, a transfer and a recorded response are what a run can be made to change: the analyst tests them. A release,
+          and anything the twin does not hold such as staff or stocks, is listed with its delay and who can approve it. No run applies it, so
+          the analyst names it as a limit and gives no figure of its effect. A price and a delay in days come from the twin&apos;s price
+          list, where it prices what the type opens.
         </p>
       </section>
 
       <ToolsSection env={env} tools={tools} onChanged={load} />
     </div>
+  );
+}
+
+const CHIP = "rounded bg-line-faint px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-ink-body";
+
+/**
+ * What a type bounds, in how long it is ready, and where its size comes from.
+ * A type no run applies says so here, in the same weight as the rest: it is a
+ * fact about the type, not a fault.
+ */
+function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
+  const bounds = boundsLines(t, offer);
+  const delay = delayLabel(t);
+  const size = sizeLabel(t, offer);
+  const inRun = runDayNote(t);
+  return (
+    <>
+      {bounds.length ? (
+        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[11.5px] text-ink-body">
+          {bounds.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+        {delay ? <span className={CHIP}>{delay}</span> : <span className="text-ink-faint">No delay declared</span>}
+        {size ? <span className="text-ink-muted">{size}</span> : null}
+      </p>
+      {inRun ? <p className="mt-1 text-[11px] text-ink-faint">{inRun}</p> : null}
+      {t.effect === "unmodelled" ? (
+        <p className="mt-1 text-[11px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
+      ) : null}
+      {!effectRuns(t.effect) ? (
+        <p className="mt-1 text-[11px] text-ink-muted">
+          Listed, not tested: {t.effect === "release" ? "a run cannot release patients" : "no run can say what it does"}, so the analyst names it with its delay
+          and gives no figure of its effect.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -311,6 +373,8 @@ function TypeForm({
   const routeSources = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.source === s.id));
   const routeTargets = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.target === s.id));
   const modes = modesFor(offer, f.activity);
+  const sizers = sizersFor(offer, f.sizedBy);
+  const runsIt = effectRuns(f.effect);
 
   async function save() {
     const { problems: found } = draftOf(f);
@@ -338,37 +402,80 @@ function TypeForm({
     >
       <p className="text-[13px] font-semibold text-ink">{title}</p>
       <div className="grid gap-3 sm:grid-cols-2">
+        <p className={cn(SECTION, "sm:col-span-2")}>What it is</p>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Name, in your own words</span>
           <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Open overflow beds" className={FIELD} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className={LABEL}>Who can approve it</span>
-          <input value={f.approver} onChange={(e) => set("approver", e.target.value)} placeholder="Director of nursing" className={FIELD} />
-        </label>
-        <label className="flex flex-col gap-1 sm:col-span-2">
           <span className={LABEL}>What it is, for a person and for the analyst</span>
           <input value={f.description} onChange={(e) => set("description", e.target.value)} className={FIELD} />
         </label>
-        <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">{EFFECTS.find((e) => e.key === f.effect)!.says}</p>
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>What it changes</span>
-          <select value={f.effect} disabled={fixedEffect} onChange={(e) => setF({ ...blankForm(e.target.value as ActionForm["effect"]), name: f.name, description: f.description, approver: f.approver, leadDays: f.leadDays, active: f.active })} className={FIELD}>
-            {EFFECTS.map((e) => (
-              <option key={e.key} value={e.key}>
-                {e.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>Days before it can apply</span>
-          <input value={f.leadDays} onChange={(e) => set("leadDays", e.target.value)} inputMode="numeric" placeholder="none declared" className={FIELD} />
-        </label>
-        <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">Days are counted from the decision, day 0 of a run. Left empty, the type has no delay of its own.</p>
       </div>
 
       <div className="grid gap-3 border-t border-line-soft pt-3 sm:grid-cols-2">
+        <p className={cn(SECTION, "sm:col-span-2")}>What it changes</p>
+        <label className="flex flex-col gap-1">
+          <span className={LABEL}>Effect</span>
+          <select value={f.effect} disabled={fixedEffect} onChange={(e) => setF(withEffect(f, e.target.value as ActionForm["effect"]))} className={FIELD}>
+            <optgroup label="A run can apply it">
+              {EFFECTS.filter((e) => e.runs).map((e) => (
+                <option key={e.key} value={e.key}>
+                  {e.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Listed, never run">
+              {EFFECTS.filter((e) => !e.runs).map((e) => (
+                <option key={e.key} value={e.key}>
+                  {e.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+        <p className="self-end text-[10.5px] leading-snug text-ink-faint">{EFFECTS.find((e) => e.key === f.effect)!.says}</p>
+      </div>
+
+      <div className="grid gap-3 border-t border-line-soft pt-3 sm:grid-cols-2">
+        <p className={cn(SECTION, "sm:col-span-2")}>{f.effect === "unmodelled" ? "What the twin lacks" : "Parameters, and their bounds"}</p>
+        {f.effect === "release" ? (
+          <>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Activity</span>
+              <select value={f.activity} onChange={(e) => set("activity", e.target.value)} className={FIELD}>
+                <option value="">Any activity a site provides</option>
+                {(offer?.activities ?? []).map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+                {f.activity && !(offer?.activities ?? []).includes(f.activity) ? <option value={f.activity}>{f.activity} (not in the twin)</option> : null}
+              </select>
+            </label>
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Patients, at most</span>
+                <input value={f.maxPatients} onChange={(e) => set("maxPatients", e.target.value)} inputMode="numeric" placeholder="no bound" className={cn(FIELD, "w-28")} />
+              </label>
+              <span className="text-[10.5px] leading-snug text-ink-faint">The places it may free at once. Empty: no bound.</span>
+            </div>
+            <PickMany label="Sites" any="Any site that provides the activity" options={sitesFor(f.activity)} value={f.sites} onChange={(v) => set("sites", v)} />
+          </>
+        ) : null}
+
+        {f.effect === "unmodelled" ? (
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>What the twin lacks to count it</span>
+              <input value={f.lacks} onChange={(e) => set("lacks", e.target.value)} placeholder="It holds no roster by shift." className={FIELD} />
+            </label>
+            <span className="text-[10.5px] leading-snug text-ink-faint">
+              Shown beside the type, so a person knows why it has no number. It has no bound to declare: nothing of the twin says how much of it there is.
+            </span>
+          </div>
+        ) : null}
+
         {f.effect === "capacity" ? (
           <>
             <label className="flex flex-col gap-1">
@@ -478,9 +585,53 @@ function TypeForm({
         ) : null}
       </div>
 
+      <div className="grid gap-3 border-t border-line-soft pt-3 sm:grid-cols-2">
+        <p className={cn(SECTION, "sm:col-span-2")}>Conditions to offer it</p>
+        <div className="flex flex-col gap-1">
+          <span className={LABEL}>Time before it can apply</span>
+          <div className="flex items-center gap-1.5">
+            <input value={f.lead} onChange={(e) => set("lead", e.target.value)} inputMode="numeric" placeholder="none declared" aria-label="Time before it can apply" className={cn(FIELD, "w-28")} />
+            <select value={f.leadUnit} onChange={(e) => set("leadUnit", e.target.value as ActionForm["leadUnit"])} aria-label="Counted in" className={FIELD}>
+              <option value="hours">hours</option>
+              <option value="days">days</option>
+            </select>
+          </div>
+          <span className="text-[10.5px] leading-snug text-ink-faint">
+            Counted from the decision. 0 is ready at once; left empty, the type declares no delay.
+            {runsIt ? " A run counts in whole days: three hours is day 1 of a run." : ""}
+          </span>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className={LABEL}>Who can approve it</span>
+          <input value={f.approver} onChange={(e) => set("approver", e.target.value)} placeholder="Director of nursing" className={FIELD} />
+        </label>
+        {SIZED.includes(f.effect) ? (
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Sized by</span>
+              <select value={f.sizedBy} onChange={(e) => set("sizedBy", e.target.value)} className={cn(FIELD, "sm:w-1/2")}>
+                <option value="">No function: the size declared above</option>
+                {sizers.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                    {s.note ? ` (${s.note})` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="text-[10.5px] leading-snug text-ink-faint">
+              A function of this project that returns one value, or one value per site: what a person can open before approving.{" "}
+              {runsIt ? "The analyst has to call it before a test, and a change cannot ask for more than it returned. " : ""}
+              Without one, the size is the one declared above: an assumption, not a reading.
+              {sizers.some((s) => s.note === null) ? "" : " This project has no function that returns a size yet: one is declared under Ontology, Functions."}
+            </span>
+          </div>
+        ) : null}
+      </div>
+
       <label className="flex items-center gap-1.5">
         <input type="checkbox" className="accent-brand" checked={f.active} onChange={(e) => set("active", e.target.checked)} />
-        On: the analyst may propose it
+        {runsIt ? "On: the analyst may propose it" : "On: the analyst may name it, with its delay"}
       </label>
 
       {problems.length ? (

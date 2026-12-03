@@ -9,8 +9,10 @@ import {
   actionTypeDraft,
   keyFrom,
   listActionTypes,
+  firstRunDay,
   missingFor,
   removeActionType,
+  runs,
   saveActionType,
   type ActionType,
   type TwinOffer,
@@ -47,17 +49,20 @@ const typeOut = z.record(z.unknown());
 /** What the twin offers an action type to point at, or why it could not be read. */
 async function offerFor(db: DbClient, env: EnvironmentRow): Promise<{ offer: TwinOffer | null; problem: string | null }> {
   try {
-    const [system, stored] = await Promise.all([
+    const [system, stored, functions] = await Promise.all([
       buildTwinExport(db, env.id, env.slug, undefined),
       listSimPolicies(db, env.id).then((rows) => rows.map((r) => ({ id: r.id, name: r.name, description: r.description, rules: r.rules }))),
+      listFunctionTypes(db, env.id).then((r) => r.types),
     ]);
-    return { offer: twinOffer(system, stored), problem: null };
+    return { offer: twinOffer(system, stored, functions), problem: null };
   } catch {
     return { offer: null, problem: "The twin could not be read, so what an action type can point at is not listed and no type is checked against it." };
   }
 }
 
-const withMissing = (types: readonly ActionType[], offer: TwinOffer | null) => types.map((t) => ({ ...t, missing: offer ? missingFor(t, offer) : null }));
+/** Each type with what the list says of it beside what was declared: whether a run applies it, the day of a run it can start on, and what it misses. */
+const withMissing = (types: readonly ActionType[], offer: TwinOffer | null) =>
+  types.map((t) => ({ ...t, runs: runs(t.effect), firstRunDay: firstRunDay(t.leadHours), missing: offer ? missingFor(t, offer) : null }));
 
 const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -66,22 +71,33 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
     "/ontology/:env/action-types",
     {
       schema: {
-        summary: "The project's action types: what the analyst may propose, and within what bounds",
+        summary: "The project's action types: what can be done, within what bounds, in how many hours, and what gives its size",
         description:
-          "An action type says what an option of the analyst may contain in this project: what it changes (`effect`: " +
-          "`capacity`, `measure`, `transfer` or `response`, the four things a scenario's run can be made to change), " +
+          "An action type says what can be done in this project: what it changes (`effect`: `capacity`, `measure`, " +
+          "`transfer` or `response`, the four things a scenario's run can be made to change and an option of the " +
+          "analyst may contain; or `release`, patients who leave their place sooner, and `unmodelled`, something the " +
+          "twin does not hold such as staff or stocks: these two are listed and never run, so `runs` is false, no " +
+          "option can contain them and nothing gives a figure of their effect), " +
           "its `bounds` (for capacity: the activity, a range of units, the sites, the mode of the price list; for a " +
           "measure: the contact layers with the range of their factor, the days, the catchments; for a transfer: the " +
-          "patients a day and the two ends; for a response: the recorded responses it may be), `leadDays` (the days " +
-          "before it can apply, counted from the decision, day 0 of a run), `approver` (who can approve it, in " +
-          "words) and whether it is `active`. Every project has four built-in types (`builtIn`), one per effect, " +
+          "patients a day and the two ends; for a response: the recorded responses it may be; for a release: the " +
+          "activity, the patients at most, the sites; for `unmodelled`: `lacks`, what the twin lacks to count it, in " +
+          "words), `leadHours` (the hours before it can apply, counted from the decision; 0 is at once, null is none " +
+          "declared; `firstRunDay` is the same delay as a run counts it, in whole days rounded up, so three hours is " +
+          "day 1), `sizedBy` (the key of a function type of the project that gives its size, for capacity, a transfer " +
+          "or a release; a test of an option then refuses a size the function did not return in the same exchange; " +
+          "null: none, the size is the one the bounds declare), `approver` (who can approve it, in words) and whether " +
+          "it is `active`. Every project has four built-in types (`builtIn`), one per effect, " +
           "unbounded and active: what the analyst could propose before action types existed. `declared` is true for " +
           "a type the project wrote, its own or a built-in it changed; a project where none is declared behaves " +
           "exactly as before, and the analyst is told nothing new. `missing` says why a type cannot be tested on " +
           "this twin (an activity no site provides, a layer the twin does not declare, no transfer route, a mode the " +
-          "price list does not hold), or is null when it can. `offer` is what the twin declares that a type can " +
+          "price list does not hold, a function it is sized by that is gone, switched off or no longer returns a " +
+          "size), or is null when it can. `offer` is what the twin declares that a type can " +
           "point at: activities, contact layers, sites with the activities each provides, catchments, transfer " +
-          "routes, recorded responses, and the modes the price list holds for each activity. It is null, with " +
+          "routes, recorded responses, the modes the price list holds for each activity, and `functions`, the " +
+          "project's function types with whether each returns a number an action can be sized by (`givesSize`: a " +
+          "formula, or an aggregate that returns one value or one value per site). It is null, with " +
           "`offerProblem`, when the twin could not be read. An action type gives no right to write: an option under " +
           "one is still tested by the engine and applied by a person. Reads only.",
         tags: ["analyst"],
@@ -105,8 +121,10 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
         description:
           "Writes a new action type. Its key, the name the analyst gives it in a test, is made from `name` (lower-case " +
           "letters, digits and hyphens) and never collides with an existing one. The body is the type: `name`, " +
-          "`description`, `effect`, `bounds` (see `GET /action-types`; a bound left out is no bound), `leadDays`, " +
-          "`approver`, `active`. Bounds out of order (a lowest above a highest) or beyond what a run can do (more " +
+          "`description`, `effect`, `bounds` (see `GET /action-types`; a bound left out is no bound), `leadHours`, " +
+          "`sizedBy`, `approver`, `active`. A field the route does not know is refused, not dropped: a client that " +
+          "still sends the former `leadDays` is told so instead of losing the delay. A `sizedBy` that is not a " +
+          "function of the project, or that does not return a size, is refused. Bounds out of order (a lowest above a highest) or beyond what a run can do (more " +
           "patients a day than a route carries in a run) are refused with what to correct. The type is offered to " +
           "the analyst from the next objective. Kept in the audit log.",
         tags: ["analyst"],
@@ -119,14 +137,15 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       const taken = new Set((await listActionTypes(req.db, env.id)).map((t) => t.key));
-      const saved = await saveActionType(req.db, env.id, userId, keyFrom(req.body.name, taken), req.body);
+      const functions = (await listFunctionTypes(req.db, env.id)).types;
+      const saved = await saveActionType(req.db, env.id, userId, keyFrom(req.body.name, taken), req.body, functions);
       await recordAudit(req.db, {
         actorUserId: userId,
         projectId: env.id,
         action: "action_type.create",
         resourceType: "action_type",
         resourceId: saved.key,
-        metadata: { name: saved.name, effect: saved.effect, bounds: saved.bounds, active: saved.active },
+        metadata: { name: saved.name, effect: saved.effect, bounds: saved.bounds, leadHours: saved.leadHours, sizedBy: saved.sizedBy, active: saved.active },
       });
       return reply.code(201).send(saved as unknown as Record<string, unknown>);
     },
@@ -153,14 +172,15 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       const known = (await listActionTypes(req.db, env.id)).some((t) => t.key === req.params.key);
       if (!known) throw NotFound("ACTION_TYPE_NOT_FOUND", "That action type is not in this project. Add it first.");
-      const saved = await saveActionType(req.db, env.id, userId, req.params.key, req.body);
+      const functions = (await listFunctionTypes(req.db, env.id)).types;
+      const saved = await saveActionType(req.db, env.id, userId, req.params.key, req.body, functions);
       await recordAudit(req.db, {
         actorUserId: userId,
         projectId: env.id,
         action: "action_type.update",
         resourceType: "action_type",
         resourceId: saved.key,
-        metadata: { name: saved.name, effect: saved.effect, bounds: saved.bounds, active: saved.active },
+        metadata: { name: saved.name, effect: saved.effect, bounds: saved.bounds, leadHours: saved.leadHours, sizedBy: saved.sizedBy, active: saved.active },
       });
       return saved as unknown as Record<string, unknown>;
     },

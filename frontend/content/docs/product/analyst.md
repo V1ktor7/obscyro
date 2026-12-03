@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
 source: "docs/analyst.md"
-translatedFrom: "7ab23553f12e84cc"
+translatedFrom: "af74a5fd6ae67f5f"
 ---
 
 The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
@@ -146,7 +146,7 @@ The Event finder tab is apart: it has none of these tools. It has only the API's
 | `unit_now` | The live figures of a unit, as its page shows them: each measure the organisation defined with the age of its own value, what stands under the unit by type, the age of the whole unit (or that it is unknown, and why), its open alerts; a measure says when it is a figure of the day before (`covers`), how a duration is written (`written_as`) and, when there is a reason, why it has no value (`no_value_because`) |
 | `calculate` | A calculation, on numbers already read or given in the question |
 | `list_responses` | Options tab only. The recorded responses an option can contain: those of the organisation's library (Events page) and those the engine writes itself, each under a name, with what its rules do and whether they declare a cost. With `routes_from`, the sites to which the patients waiting at a site can be transferred |
-| `list_actions` | Options tab only, and only in a project that declared action types. The active types, each with what it changes, its bounds, the days before it can apply, who can approve it, and whether it can be tested on this twin |
+| `list_actions` | Options tab only, and only in a project that declared action types. The active types, each with what it changes, its bounds, the hours before it can apply and the first day of a run it can apply on, the tool that gives its size when it has one, who can approve it, and whether it can be tested on this twin. A type no run applies (a release, what the twin does not hold) is given as listed, with the reason, and goes into no option |
 | `test_option` | Options tab only. Adds an option to the open scenario, for the time of a run on the server, and returns the scenario as it is beside the scenario with the option, with what the engine counted as cost when a recorded response is in one of the two runs. When the twin declares a price list, it also returns what the list gives for the capacity opened: the total, the total by category, each line, what is unpriced, and the day each change is available |
 
 A tool that cannot answer (unknown name, two sites for one name, no run on screen, a table that holds several series, an option that cannot be tested) says so with a reasoned refusal that the model reads. It never guesses.
@@ -212,42 +212,54 @@ Cost and duration are bounded: three tests at most per objective, and the scenar
 
 ## The action types
 
-What the analyst may propose is set in the Studio, under **Ontology › Action types**. The full diagram is in [Algorithms](/docs/product/algorithms), section A14.
+What can be done in a project, and what the analyst may propose of it, is set in the Studio, under **Ontology › Action types**. The full diagram is in [Algorithms](/docs/product/algorithms), section A14.
 
 An action type says, in the institution's words:
 
 | What it says | Example |
 |---|---|
-| Its name | “Open overflow beds” |
-| What it changes, among the four things a run can be made to change | Capacity |
-| On what, and within what bounds | The activity “lit”, from 10 to 60 units, at Lakeshore and Nord only |
-| In how long | Two days before it can apply, counted from the decision |
+| Its name | “Open overflow stretchers” |
+| What it changes, among six effects | Capacity |
+| On what, and within what bounds | The activity “civières”, from 5 to 10 units, at one site only |
+| In how many hours it is ready | Three hours, counted from the decision |
+| Where its size comes from | A function of the project, “Room at the receiving site”, or none: the size is then the one the bounds declare |
 | Who can approve it | “The director of nursing” |
 | Whether it is on | Switched off, it is no longer proposed |
 
-The four things a run can be made to change, and what a type can bound in each:
+The six effects, and what a type can bound in each. The first four are what a run can be made to change: the analyst tests them. The last two are listed, never simulated.
 
-| Effect | Bounds |
-|---|---|
-| Capacity | The activity; a range of units (negative: units closed); the sites; the mode of the price list the units are opened in |
-| Measure | The contact layers, with the range of their factor; the number of days at most; the catchments |
-| Transfer | The patients a day at most; the sites of departure; the sites of arrival |
-| Recorded response | The responses allowed |
+| Effect | Bounds | A run applies it |
+|---|---|---|
+| Capacity | The activity; a range of units (negative: units closed); the sites; the mode of the price list the units are opened in | Yes |
+| Measure | The contact layers, with the range of their factor; the number of days at most; the catchments | Yes |
+| Transfer | The patients a day at most; the sites of departure; the sites of arrival | Yes |
+| Recorded response | The responses allowed | Yes |
+| Release: patients leave their place sooner, through a discharge brought forward or a move up to a ward | The activity; the number of patients at most; the sites | No |
+| No figure: something the twin does not hold, such as staff or stocks | None. A text says what the twin lacks to count it | No |
 
-A bound left empty is not a bound at zero: nothing limits on that side. Nothing is typed by its name: the activity, the layers, the sites, the catchments, the modes and the responses are picked from what the twin declares.
+A bound left empty is not a bound at zero: nothing limits on that side. Nothing is typed by its name: the activity, the layers, the sites, the catchments, the modes, the responses and the function are picked from what the project declares.
 
-**The four built-in types.** Every project starts with one type per effect, unbounded and on: what the analyst could already propose. As long as a project changes none and adds none, the analyst works exactly as before: same instructions, same tools, same options. To stop a kind of change from being proposed at all, its built-in type is switched off. To bound it, it is changed, or a type of the project's own is added.
+**The delay, in hours.** A type says how many hours it takes before it can apply, counted from the decision; the screen lets a person type hours or days. Zero means ready at once. Left empty, no delay is declared, and the screen writes so: it is not the same thing. A run counts in whole days: a type that takes three hours can start on day 1 of a run, not on day 0, and the screen says so on the type.
+
+**The size, from a function.** Capacity, a transfer and a release can name a function of the project (under **Ontology › Functions**) that gives their size: a formula, or an aggregate that returns one value or one value per site. It is what a person can open before approving. Without a function, the size is the one the bounds declare: an assumption, not a reading, and the screen says so.
+
+**What is listed without being simulated.** A release and what the twin does not hold have a delay and someone who can approve them, but no run can apply them: the engine frees a place only when a stay ends, and it can say nothing of staff or stocks. No option can contain one. The screen writes “Listed, not tested” on each, and what the twin does not hold never has a figure.
+
+**The four built-in types.** Every project starts with one type per effect a run applies, unbounded and on: what the analyst could already propose. As long as a project changes none and adds none, the analyst works exactly as before: same instructions, same tools, same options. To stop a kind of change from being proposed at all, its built-in type is switched off. To bound it, it is changed, or a type of the project's own is added.
 
 **What it changes for the analyst**, once a project declared something:
 
-- it reads the list before proposing (`list_actions`), with the bounds, the delay and the approver of each type;
+- it reads the list before proposing (`list_actions`), with the bounds, the delay in hours, the tool that gives the size and the approver of each type;
 - each change of an option says which type it falls under. Out of bounds, the test is refused before it runs, with the bound that was passed, and the proposal is not shown;
+- a change cannot start before the first day the delay of its type allows;
+- under a type sized by a function, it has to call the function before the test, and cannot ask for more than it returned, for the site of the change when it returns one value per site. A size it did not return is refused by the program;
+- a type no run applies goes into no option: the analyst names it in the limits, with its delay and who can approve it, with no figure of its effect;
 - an idea no type covers is not an option: it goes in the limits of the answer, with the mention that no action type of the project covers it;
-- a type the twin does not let it test (an activity no site provides, a layer it does not declare) is said as such, on screen and to the analyst, with what is missing.
+- a type that points at what is not there (an activity no site provides, a layer the twin does not declare, a function that was removed or switched off) is said as such, on screen and to the analyst, with what is missing.
 
 On an option's card, “Action type” gives the type's name and “can be approved by …”. It is kept with the decision. The screen says who *can* approve: nobody approves in the product, and applying the option stays a click of the person.
 
-The price and the delay of capacity always come from the twin's price list. An action type has no price of its own; it can only fix the mode in which its units are opened.
+The price and the delay to open capacity always come from the twin's price list. An action type has no price of its own; it can only fix the mode in which its units are opened.
 
 **Switching a tool off.** Under the list of types, the same page shows the analyst's tools, with what each reads and where it is offered. The tools of the code stay code: they can neither be rewritten nor removed from the Studio. One can be switched off, and the analyst then no longer has it at hand. A reading tool the project declared is switched on and off where it is declared, under Functions. With the web search off, the Event finder tab and the investigation refuse to start and say why. Three tools cannot be switched off, and the page says why: `calculate`, `test_option` and `list_actions`.
 

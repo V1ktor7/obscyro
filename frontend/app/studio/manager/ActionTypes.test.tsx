@@ -37,9 +37,14 @@ const OFFER: TwinOffer = {
   routes: [{ source: "site:lake", target: "site:north" }],
   responses: [{ id: "load-balance", name: "Transfer when full" }],
   modes: { lit: [{ mode: "standard", leadDays: 14 }, { mode: "rush", leadDays: 3 }] },
+  functions: [
+    { key: "room_at_site", label: "Room at the receiving site", active: true, givesSize: true },
+    { key: "can_move_up", label: "Patients who can move up", active: false, givesSize: true },
+    { key: "closed_beds", label: "Closed beds", active: true, givesSize: false },
+  ],
 };
 
-const common = { description: "", leadDays: null, approver: "", active: true, builtIn: true, declared: false, missing: null };
+const common = { description: "", leadHours: null, firstRunDay: null, sizedBy: null, runs: true, approver: "", active: true, builtIn: true, declared: false, missing: null };
 const BUILT_IN: ActionType[] = [
   { ...common, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null } },
   { ...common, key: "measure", name: "Apply a measure", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null } },
@@ -53,11 +58,25 @@ const OVERFLOW: ActionType = {
   description: "Beds opened in the old wing.",
   effect: "capacity",
   bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
-  leadDays: 2,
+  leadHours: 48,
+  firstRunDay: 2,
   approver: "Director of nursing",
   builtIn: false,
   declared: true,
 };
+const own = { ...common, builtIn: false, declared: true, runs: false };
+const MOVE_UP: ActionType = {
+  ...own,
+  key: "move-up",
+  name: "Move admitted patients up to a ward",
+  effect: "release",
+  bounds: { activity: "civiere", maxPatients: 20, sites: null },
+  leadHours: 2,
+  firstRunDay: 1,
+  sizedBy: "can_move_up",
+  approver: "Bed manager",
+};
+const CALL_IN: ActionType = { ...own, key: "call-in-staff", name: "Call in staff for the next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, firstRunDay: 1 };
 const line = { group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [] };
 const TOOLS: AnalystToolLine[] = [
   { ...line, name: "describe_twin", reads: "An overview of the twin.", where: ["ask", "options"], switchable: true, why: null, on: true },
@@ -70,7 +89,7 @@ async function page(l: ActionTypeList = list(), tools: AnalystToolLine[] = TOOLS
   api.fetchActionTypes.mockResolvedValue(l);
   api.fetchAnalystTools.mockResolvedValue({ tools });
   render(<ActionTypesPage env="mtl" />);
-  await screen.findByText("What the analyst may propose");
+  await screen.findByText("What may be done");
 }
 const card = (name: string) => screen.getByRole("listitem", { name });
 
@@ -101,7 +120,7 @@ describe("the action types of a project", () => {
     const c = card("Open overflow beds");
     expect(within(c).getByText("this project's")).toBeTruthy();
     expect(within(c).getByText("open-overflow-beds")).toBeTruthy();
-    for (const line of ["On lit", "10 to 60 units", "At Lakeshore", "Takes 2 days before it can apply"]) expect(within(c).getByText(line)).toBeTruthy();
+    for (const line of ["On lit", "10 to 60 units", "At Lakeshore", "Takes 2 days", "No function: the size is the one declared"]) expect(within(c).getByText(line)).toBeTruthy();
     expect(within(c).getByText("Can be approved by Director of nursing.")).toBeTruthy();
     expect(within(c).getByRole("button", { name: /Remove/ })).toBeTruthy();
   });
@@ -109,6 +128,68 @@ describe("the action types of a project", () => {
   it("says when a type cannot be tested on this twin, with what is missing", async () => {
     await page(list([...BUILT_IN, { ...OVERFLOW, missing: 'No site provides "soins_intensifs". The activities of the twin are: civiere, lit.' }]));
     expect(within(card("Open overflow beds")).getByRole("alert").textContent).toBe('Cannot be tested on this twin. No site provides "soins_intensifs". The activities of the twin are: civiere, lit.');
+  });
+
+  it("says a delay under a day in hours, with what a run makes of it, and says when none is declared", async () => {
+    await page(list([...BUILT_IN, { ...OVERFLOW, leadHours: 3, firstRunDay: 1 }, { ...OVERFLOW, key: "divert", name: "Divert ambulances", leadHours: 0, firstRunDay: 0 }]));
+    const c = card("Open overflow beds");
+    expect(within(c).getByText("Takes 3 hours")).toBeTruthy();
+    expect(within(c).getByText("A run counts in whole days: in a test, it can start on day 1.")).toBeTruthy();
+    expect(within(card("Divert ambulances")).getByText("Ready at once")).toBeTruthy();
+    // No delay declared is neither a zero nor a silence.
+    expect(within(card("Add or close capacity")).getByText("No delay declared")).toBeTruthy();
+  });
+
+  it("names the function that gives a type its size", async () => {
+    await page(list([...BUILT_IN, { ...OVERFLOW, sizedBy: "room_at_site" }]));
+    expect(within(card("Open overflow beds")).getByText("Sized by “Room at the receiving site”")).toBeTruthy();
+    // A measure has no size: nothing is said of one.
+    expect(within(card("Apply a measure")).queryByText(/Sized by|No function/)).toBeNull();
+  });
+
+  it("lists a release with its delay and its size, and says no run applies it", async () => {
+    await page(list([...BUILT_IN, MOVE_UP]));
+    const c = card("Move admitted patients up to a ward");
+    expect(within(c).getByText("Release")).toBeTruthy();
+    for (const line of ["On civiere", "20 patients at most", "Takes 2 hours", "Sized by “Patients who can move up”", "Can be approved by Bed manager."]) expect(within(c).getByText(line)).toBeTruthy();
+    expect(within(c).getByText(/Listed, not tested: a run cannot release patients, so the analyst names it with its delay\s+and gives no figure of its effect\./)).toBeTruthy();
+    // A run has no say on it: no day of a run is given.
+    expect(within(c).queryByText(/A run counts in whole days/)).toBeNull();
+  });
+
+  it("lists what the twin does not hold with its delay and without a number, and says what the twin lacks", async () => {
+    await page(list([...BUILT_IN, CALL_IN]));
+    const c = card("Call in staff for the next shift");
+    expect(within(c).getByText("No figure")).toBeTruthy();
+    expect(within(c).getByText("Takes 12 hours")).toBeTruthy();
+    expect(within(c).getByText("Listed with its delay, never with a number")).toBeTruthy();
+    expect(within(c).getByText("Cannot be sized on this twin. It holds no roster by shift.")).toBeTruthy();
+    expect(within(c).getByText(/Listed, not tested: no run can say what it does/)).toBeTruthy();
+    // Nothing reads as a failure: a listed lever is not a broken one.
+    expect(within(c).queryByRole("alert")).toBeNull();
+  });
+
+  it("says what a listed type points at that is not there, without calling it a test", async () => {
+    await page(list([...BUILT_IN, { ...MOVE_UP, missing: "The function it is sized by, “Patients who can move up”, is switched off, so its size cannot be read." }]));
+    expect(within(card("Move admitted patients up to a ward")).getByRole("alert").textContent).toBe(
+      "Points at something this project does not hold. The function it is sized by, “Patients who can move up”, is switched off, so its size cannot be read.",
+    );
+  });
+
+  it("switches a listed type off with everything it holds", async () => {
+    await page(list([...BUILT_IN, MOVE_UP]));
+    fireEvent.click(screen.getByRole("switch", { name: "Move admitted patients up to a ward: on" }));
+    await waitFor(() => expect(api.saveActionType).toHaveBeenCalled());
+    expect(api.saveActionType).toHaveBeenCalledWith("mtl", "move-up", {
+      name: "Move admitted patients up to a ward",
+      description: "",
+      effect: "release",
+      bounds: { activity: "civiere", maxPatients: 20, sites: null },
+      leadHours: 2,
+      sizedBy: "can_move_up",
+      approver: "Bed manager",
+      active: false,
+    });
   });
 
   it("says so when the twin could not be read, and still lists the types", async () => {
@@ -126,7 +207,8 @@ describe("the action types of a project", () => {
       description: "Beds opened in the old wing.",
       effect: "capacity",
       bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
-      leadDays: 2,
+      leadHours: 48,
+      sizedBy: null,
       approver: "Director of nursing",
       active: false,
     });
@@ -200,7 +282,7 @@ describe("declaring an action type", () => {
     fireEvent.change(within(form).getByLabelText("Most units"), { target: { value: "60" } });
     fireEvent.click(within(form).getByLabelText("Any site that provides the activity"));
     fireEvent.click(within(form).getByLabelText("Lakeshore"));
-    fireEvent.change(within(form).getByLabelText("Days before it can apply"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Time before it can apply"), { target: { value: "3" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
@@ -209,7 +291,8 @@ describe("declaring an action type", () => {
       description: "",
       effect: "capacity",
       bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
-      leadDays: 2,
+      leadHours: 3,
+      sizedBy: null,
       approver: "Director of nursing",
       active: true,
     });
@@ -230,7 +313,7 @@ describe("declaring an action type", () => {
 
   it("changes what it asks for with what the type changes", async () => {
     const form = await open();
-    fireEvent.change(within(form).getByLabelText("What it changes"), { target: { value: "measure" } });
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "measure" } });
     fireEvent.click(within(form).getByLabelText("Any contact layer the twin declares, any factor"));
     fireEvent.click(within(form).getByLabelText("ecole"));
     fireEvent.change(within(form).getByLabelText("Highest factor on ecole"), { target: { value: "0.5" } });
@@ -241,7 +324,7 @@ describe("declaring an action type", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Add an action type/ }));
     const again = screen.getByRole("form", { name: "New action type" });
-    fireEvent.change(within(again).getByLabelText("What it changes"), { target: { value: "transfer" } });
+    fireEvent.change(within(again).getByLabelText("Effect"), { target: { value: "transfer" } });
     expect(within(again).getByText(/a run lets each carry 20 patients a day, and that is an assumption\. 1 route in the twin\./)).toBeTruthy();
     fireEvent.click(within(again).getByLabelText("Any site a route leaves"));
     // Only a site a route leaves can send patients.
@@ -249,11 +332,121 @@ describe("declaring an action type", () => {
     expect(within(again).queryByLabelText("Clinique Pointe")).toBeNull();
   });
 
+  it("offers the six effects, those a run applies apart from those that are only listed", async () => {
+    const form = await open();
+    const effect = within(form).getByLabelText("Effect") as HTMLSelectElement;
+    expect(Array.from(effect.querySelectorAll("optgroup")).map((g) => [g.label, Array.from(g.querySelectorAll("option")).map((o) => o.textContent)])).toEqual([
+      ["A run can apply it", ["Capacity", "Measure", "Transfer", "Recorded response"]],
+      ["Listed, never run", ["Release", "No figure"]],
+    ]);
+  });
+
+  it("counts the delay in hours or in days, and sends hours", async () => {
+    const form = await open();
+    fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Open overflow beds" } });
+    fireEvent.change(within(form).getByLabelText("Time before it can apply"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Counted in"), { target: { value: "days" } });
+    expect(within(form).getByText(/A run counts in whole days: three hours is day 1 of a run\./)).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
+    expect(api.createActionType.mock.calls[0]![1].leadHours).toBe(48);
+  });
+
+  it("offers the functions that return a size, and writes the one picked", async () => {
+    const form = await open();
+    const sizedBy = within(form).getByLabelText("Sized by") as HTMLSelectElement;
+    // A function that returns a list is not offered; one that is switched off says so.
+    expect(Array.from(sizedBy.options).map((o) => o.textContent)).toEqual(["No function: the size declared above", "Room at the receiving site", "Patients who can move up (switched off)"]);
+    expect(within(form).getByText(/The analyst has to call it before a test, and a change cannot ask for more than it returned\./)).toBeTruthy();
+    fireEvent.change(sizedBy, { target: { value: "room_at_site" } });
+    fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Open overflow beds" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
+    expect(api.createActionType.mock.calls[0]![1].sizedBy).toBe("room_at_site");
+  });
+
+  it("says where a function is declared when the project has none that returns a size", async () => {
+    await page(list(BUILT_IN, { offer: { ...OFFER, functions: [] } }));
+    fireEvent.click(screen.getByRole("button", { name: /Add an action type/ }));
+    const form = screen.getByRole("form", { name: "New action type" });
+    expect(within(form).getByText(/This project has no function that returns a size yet: one is declared under Ontology, Functions\./)).toBeTruthy();
+  });
+
+  it("asks nothing about a size for a measure or a recorded response", async () => {
+    const form = await open();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "measure" } });
+    expect(within(form).queryByLabelText("Sized by")).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "response" } });
+    expect(within(form).queryByLabelText("Sized by")).toBeNull();
+  });
+
+  it("declares a release: an activity, the patients at most, the sites, and the function that gives its size", async () => {
+    const form = await open();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "release" } });
+    expect(within(form).getByText(/A run cannot release patients, so the analyst never tests it and gives no figure of its effect\./)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Move admitted patients up to a ward" } });
+    fireEvent.change(within(form).getByLabelText("Activity"), { target: { value: "civiere" } });
+    fireEvent.change(within(form).getByLabelText("Patients, at most"), { target: { value: "20" } });
+    fireEvent.change(within(form).getByLabelText("Time before it can apply"), { target: { value: "2" } });
+    fireEvent.change(within(form).getByLabelText("Sized by"), { target: { value: "room_at_site" } });
+    // No run applies it: nothing is said of a run's days, nor of a test.
+    expect(within(form).queryByText(/A run counts in whole days/)).toBeNull();
+    expect(within(form).queryByText(/The analyst has to call it before a test/)).toBeNull();
+    expect(within(form).getByLabelText("On: the analyst may name it, with its delay")).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
+    expect(api.createActionType).toHaveBeenCalledWith("mtl", {
+      name: "Move admitted patients up to a ward",
+      description: "",
+      effect: "release",
+      bounds: { activity: "civiere", maxPatients: 20, sites: null },
+      leadHours: 2,
+      sizedBy: "room_at_site",
+      approver: "",
+      active: true,
+    });
+  });
+
+  it("declares something the twin does not hold: what the twin lacks, a delay, an approver, and no number", async () => {
+    const form = await open();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "unmodelled" } });
+    expect(within(form).queryByLabelText("Sized by")).toBeNull();
+    expect(within(form).queryByLabelText("Activity")).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Call in staff for the next shift" } });
+    fireEvent.change(within(form).getByLabelText("What the twin lacks to count it"), { target: { value: "It holds no roster by shift." } });
+    fireEvent.change(within(form).getByLabelText("Time before it can apply"), { target: { value: "12" } });
+    fireEvent.change(within(form).getByLabelText("Who can approve it"), { target: { value: "Head of the emergency department" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
+    expect(api.createActionType).toHaveBeenCalledWith("mtl", {
+      name: "Call in staff for the next shift",
+      description: "",
+      effect: "unmodelled",
+      bounds: { lacks: "It holds no roster by shift." },
+      leadHours: 12,
+      sizedBy: null,
+      approver: "Head of the emergency department",
+      active: true,
+    });
+  });
+
+  it("keeps the function a type names on the list when it is gone, and says so", async () => {
+    await page(list([...BUILT_IN, { ...OVERFLOW, sizedBy: "beds_gone" }]));
+    fireEvent.click(within(card("Open overflow beds")).getByRole("button", { name: /Edit/ }));
+    const form = screen.getByRole("form", { name: "Open overflow beds" });
+    const sizedBy = within(form).getByLabelText("Sized by") as HTMLSelectElement;
+    expect(sizedBy.value).toBe("beds_gone");
+    expect(Array.from(sizedBy.options).at(-1)!.textContent).toBe("beds_gone (not in this project any more)");
+    // The delay it was written with comes back in the unit it reads best in.
+    expect((within(form).getByLabelText("Time before it can apply") as HTMLInputElement).value).toBe("2");
+    expect((within(form).getByLabelText("Counted in") as HTMLSelectElement).value).toBe("days");
+  });
+
   it("edits a type in place, and keeps what it changes", async () => {
     await page(list([...BUILT_IN, OVERFLOW]));
     fireEvent.click(within(card("Open overflow beds")).getByRole("button", { name: /Edit/ }));
     const form = screen.getByRole("form", { name: "Open overflow beds" });
-    expect((within(form).getByLabelText("What it changes") as HTMLSelectElement).disabled).toBe(true);
+    expect((within(form).getByLabelText("Effect") as HTMLSelectElement).disabled).toBe(true);
     expect((within(form).getByLabelText("Fewest units") as HTMLInputElement).value).toBe("10");
     fireEvent.change(within(form).getByLabelText("Most units"), { target: { value: "40" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));

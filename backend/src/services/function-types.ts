@@ -536,6 +536,41 @@ export function toolOf(t: FunctionType, reads: FunctionReads, now: () => Date = 
   };
 }
 
+// --- a function as the size of an action -------------------------------------------
+
+/**
+ * Whether a function returns a number an action can be sized by (A14): one
+ * value, or one value per site. A list of objects, a history, rows of a
+ * dataset or groups by anything else are read by a person or by the model,
+ * not taken as a size.
+ */
+export function givesSize(t: FunctionType): boolean {
+  if (t.block === "formula") return true;
+  if (t.block !== "aggregate") return false;
+  const g = t.config.groupBy;
+  return g === null || ("of" in g && g.of === "site");
+}
+
+/** A size a function returned: one for everything it read (`site` null), or for one site, by its name. */
+export interface SizeRead {
+  value: number;
+  site: string | null;
+}
+
+/** The sizes in what such a function returned. None when the result carries none: a refusal, a value that is absent. */
+export function sizesIn(t: FunctionType, result: unknown): SizeRead[] {
+  if (!givesSize(t) || typeof result !== "object" || result === null) return [];
+  const r = result as Record<string, unknown>;
+  const as = (t.config as { as: string }).as;
+  if (Array.isArray(r.groups)) {
+    return r.groups.flatMap((g): SizeRead[] => {
+      const row = (g ?? {}) as Record<string, unknown>;
+      return typeof row[as] === "number" && typeof row.site === "string" ? [{ value: row[as] as number, site: row.site }] : [];
+    });
+  }
+  return typeof r[as] === "number" ? [{ value: r[as] as number, site: null }] : [];
+}
+
 // --- what the twin offers a function type -----------------------------------------
 
 export interface FunctionOffer {

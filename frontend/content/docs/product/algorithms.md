@@ -3,7 +3,7 @@
 title: "Obscyro's algorithms"
 description: "Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it."
 source: "docs/algorithms.md"
-translatedFrom: "56b417921243d380"
+translatedFrom: "3fbc183004237fcf"
 ---
 
 Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it.
@@ -28,7 +28,7 @@ Every algorithm of the product has its section here: what it is for, its diagram
 | [A11](#a11-retest-of-a-prepared-response) | Retest of a prepared response, when a signal opens | `backend/src/services/response-retest.ts` |
 | [A12](#a12-prices-the-cost-ledger-and-the-delay-of-an-option) | Prices, the cost ledger and the delay of an option | `backend/src/services/price-catalogue.ts`, `cost-ledger.ts` |
 | [A13](#a13-investigating-a-series) | Investigating a series: events set beside what the twin measured | `backend/src/services/investigation.ts` |
-| [A14](#a14-action-types) | Action types: what the analyst may propose, and within what bounds | `backend/src/services/action-types.ts` |
+| [A14](#a14-action-types) | Action types: what can be done, within what bounds, in how many hours, where its size comes from, and what the analyst may propose of it | `backend/src/services/action-types.ts` |
 | [A15](#a15-function-types) | Function types: a reading tool declared from the Studio, and its translation into a tool of the analyst | `backend/src/services/function-types.ts` |
 | **B** | **Twin and simulation engine** | |
 | [B1](#b1-export-of-the-twin) | Export of the twin to the engine | `backend/src/services/twin-export.ts` |
@@ -122,6 +122,7 @@ sequenceDiagram
 - What the person is looking at arrives as ids (`focus`: page, unit, signal). The server looks the names up itself, in this project only, and writes them into the context of the question: no text typed by the caller enters the instructions.
 - The tools read two sources, and each says which: the twin's export, which is what a run uses, and the live reading (D9), which is what the screens show.
 - The tools of a question or of an objective are those of the code, less those the project switched off (A14), plus the reading tools it declared (A15). A declared tool goes through the loop with no special case; its step carries in addition the label the project gave it.
+- A tool can read what another returned earlier in the same exchange (`ctx.returned`): its successful calls only, oldest first, never a refusal. That is what holds the size of an option to what a function returned (A14).
 - A refusal by the model produces no invented answer.
 - If the person leaves, nothing more is asked of the model.
 - The identifier of the exchange is chosen before starting and leaves with the last line of the stream: it is what a decision will name (A9).
@@ -797,32 +798,68 @@ flowchart TD
 
 ## A14. Action types
 
-**Purpose.** Setting from the Studio what the analyst may propose. What an option could contain was a fixed list in the code: capacity, a measure, a transfer, a recorded response. A project now declares its **action types**: what each one changes, within what bounds, in how long, and who can approve it. The analyst reads the list and proposes only what it holds; every proposal still goes through the engine (A8), and it is still a person who applies it.
+**Purpose.** Setting from the Studio what can be done in a project, and what the analyst may propose of it. What an option could contain was a fixed list in the code: capacity, a measure, a transfer, a recorded response. A project now declares its **action types**: what each one changes, within what bounds, in how many hours it is ready, which function gives its size, and who can approve it. The analyst reads the list and proposes only what it holds; every proposal still goes through the engine (A8), and it is still a person who applies it. Two kinds of type are listed without being simulated: what an institution can do and a run cannot apply.
 
 ```mermaid
 flowchart TD
-    A["Action types view of the Studio: a name, what the type changes,<br/>its bounds, its delay, who approves, on or off"] --> B{"Can the draft be read?<br/>bounds in order, no more patients a day<br/>than a route carries in a run"}
+    A["Action types view of the Studio: a name, what the type changes,<br/>its bounds, its delay in hours, the function that gives its size,<br/>who approves, on or off"] --> B{"Can the draft be read?<br/>no unknown field, bounds in order,<br/>no more patients a day than a route carries in a run,<br/>the function exists and returns a size"}
     B -->|"no"| B1["Refused, with what to correct"]
-    B -->|"yes"| C["Row of app.action_type, under its key"]
+    B -->|"yes"| C["Row of app.action_type, under its key:<br/>the delay in hours, and the same delay in whole days,<br/>rounded up, as a run counts it"]
     C --> D["The project's list: the four built-in types,<br/>each as the project changed it, then its own"]
     D --> E{"Did the project declare<br/>anything?"}
     E -->|"no"| E1["The analyst is told nothing new:<br/>same instructions, same tools"]
-    E -->|"yes"| E2["Instructions added, and the tool list_actions:<br/>the active types with their bounds,<br/>and those the twin does not let it test"]
+    E -->|"yes"| E2["Instructions added, and the tool list_actions:<br/>the active types with their bounds, their delay in hours,<br/>the tool that gives their size, those the twin<br/>does not let it test, and those no run applies"]
     E1 --> F["test_option: for each change<br/>that places something"]
     E2 --> F
     F --> G{"Does the change name<br/>its action type?"}
-    G -->|"yes"| G1{"Does the type exist, is it on,<br/>and does it change that kind of thing?"}
+    G -->|"yes"| G1{"Does the type exist, is it on,<br/>is it of a kind a run applies,<br/>and does it change that kind of thing?"}
     G -->|"no"| G2{"How many active types<br/>for that kind of change?"}
     G1 -->|"no"| R["A refusal with its reason, which the model reads.<br/>Nothing runs, and the test does not count"]
     G2 -->|"none, or several"| R
-    G1 -->|"yes"| H{"Within the type's bounds?<br/>units, sites, activity, mode; layers, factor, days, catchments;<br/>patients a day and the two ends; response allowed;<br/>days before it can apply"}
+    G1 -->|"yes"| H{"Within the type's bounds?<br/>units, sites, activity, mode; layers, factor, days, catchments;<br/>patients a day and the two ends; response allowed;<br/>the first day of the run its delay allows"}
     G2 -->|"exactly one"| H
     H -->|"no"| R
-    H -->|"yes"| I["The stamp is written as before,<br/>and the run tests it (A8)"]
+    H -->|"yes"| S{"Is the type sized<br/>by a function?"}
+    S -->|"no"| I["The stamp is written as before,<br/>and the run tests it (A8)"]
+    S -->|"yes"| S1{"Was the function called in this exchange,<br/>and does the change ask for<br/>no more than it returned?"}
+    S1 -->|"no"| R
+    S1 -->|"yes"| I
     I --> J{"Was the type declared<br/>by the project?"}
     J -->|"yes"| J1["The option says which type it falls under<br/>and who can approve it"]
     J -->|"no"| J2["Nothing is added to the option"]
     K["Taking a choice out of the scenario"] --> K1["No action type is asked for"]
+```
+
+**What a run applies, and what is only listed.**
+
+```mermaid
+flowchart LR
+    T["An action type"] --> Q{"Its effect"}
+    Q -->|"capacity, measure,<br/>transfer, response"| RUN["A run applies it: an option can contain it,<br/>and the engine tests it (A8)"]
+    Q -->|"release: patients leave<br/>their place sooner"| REL["Listed with its bounds, its delay, who approves,<br/>and the function that gives its size if it has one"]
+    Q -->|"unmodelled: what the twin<br/>does not hold"| UNM["Listed with its delay, who approves,<br/>and what the twin lacks. Never a figure"]
+    REL --> NO["No option can contain it.<br/>The analyst names it in the limits,<br/>with its delay, with no figure of its effect"]
+    UNM --> NO
+```
+
+**The size of a change, when a function gives it.**
+
+```mermaid
+flowchart TD
+    A["A change under a type sized<br/>by a function of the project (A15)"] --> B{"Is the function there, on,<br/>and does it return a size?<br/>a formula, or an aggregate that returns one value<br/>or one value per site"}
+    B -->|"no"| R["Refused: the size cannot be read"]
+    B -->|"yes"| C{"Was it called successfully<br/>in this exchange?"}
+    C -->|"no"| R2["Refused: call it first"]
+    C -->|"yes"| D["Its latest result stands"]
+    D --> E{"One value,<br/>or one per site?"}
+    E -->|"one value"| F["The size is that value"]
+    E -->|"per site"| G{"Does the result name the site of the change?<br/>for a transfer, the site that receives"}
+    G -->|"no"| R3["Refused: no size for that site"]
+    G -->|"yes"| G1["The size is that site's.<br/>Two sites under one name: the smaller"]
+    F --> H{"Does the change ask for more<br/>than the whole part of the size?"}
+    G1 --> H
+    H -->|"yes"| R4["Refused, with what the function returned<br/>and the most that can be asked for"]
+    H -->|"no"| I["The change goes to the run"]
 ```
 
 **The tools a project switches off.**
@@ -837,24 +874,30 @@ flowchart LR
 ```
 
 **Rules.**
-- **Four effects, those a run knows how to apply.** `capacity` (units of an activity added or closed at a site), `measure` (contact layers scaled in catchments for some days), `transfer` (waiting patients sent from one site to another along a route), `response` (a recorded response the run follows). An action type can name nothing else: staff and stocks are not in the twin, and the analyst puts them in the limits.
-- **Nothing is recognised by its name.** The activity, the layers, the sites, the catchments and the responses of a type are picked from what the twin declares (`twinOffer`), never typed. Sites and catchments are kept by their identifier, a response by the one a stamp keeps.
-- **The bounds, by effect.** Capacity: an activity, a signed range of units (negative: units closed), sites, a mode of the price list. Measure: the layers allowed with the range of their factor, a number of days at most, catchments. Transfer: patients a day at most (never more than a route carries in a run), the sites of departure, the sites of arrival. Response: the responses allowed. And for all, the days it takes before it can apply, counted from the decision, day 0 of the run.
+- **Six effects: four a run applies, two that are only listed.** `capacity` (units of an activity added or closed at a site), `measure` (contact layers scaled in catchments for some days), `transfer` (waiting patients sent from one site to another along a route), `response` (a recorded response the run follows): an option of the analyst can contain only those. `release` (patients leave their place sooner: a discharge brought forward, a move up to a ward) and `unmodelled` (something the twin does not hold: staff, stocks) are what an institution can do and a run cannot apply: the engine frees a place only when a stay ends, and it can say nothing of what the twin does not hold.
+- **A listed type is never tested, and never has a figure of its effect.** No option can contain a release or something the twin does not hold: `test_option` refuses a change that names one, before any run. `list_actions` gives them with `can_be_tested: false` and the reason (`not_run`), and tells the analyst to name them in the limits, with their delay and who can approve them, with no figure of their effect. The screen writes it on each (“Listed, not tested”), with the same weight as the rest: it is a fact about the type, not a fault. What the twin does not hold has no bound: only a text, what the twin lacks to count it.
+- **Nothing is recognised by its name.** The activity, the layers, the sites, the catchments, the responses of a type and the function that gives its size are picked from what the project declares (`twinOffer`), never typed. Sites and catchments are kept by their identifier, a response by the one a stamp keeps, a function by its key.
+- **The bounds, by effect.** Capacity: an activity, a signed range of units (negative: units closed), sites, a mode of the price list. Measure: the layers allowed with the range of their factor, a number of days at most, catchments. Transfer: patients a day at most (never more than a route carries in a run), the sites of departure, the sites of arrival. Response: the responses allowed. Release: an activity, a number of patients at most, sites.
 - **A bound left out is not a bound at zero.** Nothing limits on that side, and the analyst reads “any site” rather than a figure nobody declared.
-- **Four built-in types, and a project that set nothing unchanged.** Every project starts with one type per effect, unbounded and on: what the analyst could propose before. They are not written in the database. In a project that declared nothing, the analyst's instructions are the same word for word, the `list_actions` tool is not offered, `test_option` accepts what it accepted and the recorded option carries nothing more: a test holds it. A row under the key of a built-in type is what the project changed of it; removing it makes the type as it was. A built-in type keeps what it changes.
+- **The delay is declared in hours.** `leadHours`: the hours it takes before the type can apply, counted from the decision. Zero: ready at once. Empty: no delay declared, which is not the same thing, and the screen writes one or the other. The screen lets a person type hours or days and sends hours; a year at most.
+- **A run counts in whole days.** The decision is taken at the start of day 0 of the run. The first day a change can start on is its delay rounded up (`firstRunDay`): three hours, day 1; 48 hours, day 2; zero hours, day 0. A test that starts sooner is refused, and the refusal says a run counts in days. The table keeps both: `lead_hours`, what is declared, and `lead_days`, what the run counts, rewritten at every save.
+- **The size can come from a function.** `sizedBy` is the key of a function type of the project (A15). Only capacity, a transfer and a release take one: a measure, a recorded response and what the twin does not hold have no size a function could give. The function has to exist and to return a size (`givesSize`): a formula, or an aggregate that returns one value or one value per site. Otherwise the declaration is refused, with the reason. Without a function, the size is the one the bounds declare, and the screen says so (“No function: the size is the one declared”), or says that no size is declared.
+- **A size the function did not return is refused.** Under a type sized by a function, `test_option` checks by program (`fitSize`), before any run: the function was called successfully in the same exchange; its latest result stands; the change asks for no more than the whole part of what it returned, whatever the sign (closing units is sized the same way). When the function returns one value per site, the size is that of the site of the change, and for a transfer that of the site that receives; a site the result does not name has no size, and two sites under one name take the smaller. Zero or less: there is nothing to size it on, and the type is not to be proposed. The bounds of the type still hold beside it: the smaller of the two limits wins. The refusal gives what the function returned and the most that can be asked for.
+- **A draft carries no unknown field.** A field the route does not know is refused rather than dropped. A page opened before the delay was counted in hours still sends `leadDays`: taking its draft would have erased the delay without a word.
+- **Four built-in types, and a project that set nothing unchanged.** Every project starts with one type per effect a run applies, with no bound, no delay, no function, and on: what the analyst could propose before. They are not written in the database. The two listed effects have no built-in type: a project writes its own. In a project that declared nothing, the analyst's instructions are the same word for word, the `list_actions` tool is not offered, `test_option` accepts what it accepted and the recorded option carries nothing more: a test holds it. A row under the key of a built-in type is what the project changed of it; removing it makes the type as it was. A built-in type keeps what it changes.
 - **The type a change falls under.** A change names it by its key (`action`). Unnamed, it is the one active type of its effect, when there is only one. No active type: the change is refused, and the refusal says to put it in the limits. Several: it has to say which.
-- **A refusal comes before the run.** Out of bounds, a type switched off, an unknown type: nothing is sent to the engine, the refusal names the bound that was passed (“allows from 10 to 60 units: 80 is outside that”), the model reads it, and that test does not count among the three of the objective. A refused proposal is never shown.
-- **The price and the delay come from the price list.** An action type carries no price. For capacity, it can fix the mode in which the units are opened: the price and the delay are then those of that mode in the list (A12), and another mode is refused. Its own delay (`leadDays`) is one more bound: the longer of the two applies.
-- **A type that cannot be tested says so.** An activity no site provides, a layer the twin does not declare, no transfer route, a mode the price list does not hold, sites or responses that are no longer there: the screen writes it on the type, with what is missing, and `list_actions` tells the analyst, which does not propose it.
+- **A refusal comes before the run.** Out of bounds, a type switched off, an unknown type, a type no run applies, a day too soon, a size the function did not return: nothing is sent to the engine, the refusal names the bound that was passed (“allows from 10 to 60 units: 80 is outside that”), the model reads it, and that test does not count among the three of the objective. A refused proposal is never shown.
+- **The price and the delay to open come from the price list.** An action type carries no price. For capacity, it can fix the mode in which the units are opened: the price and the delay are then those of that mode in the list (A12), and another mode is refused. Its own delay (`leadHours`) is one more bound: the longer of the two applies.
+- **A type that points at what is not there says so.** An activity no site provides, a layer the twin does not declare, no transfer route, a mode the price list does not hold, sites or responses that are no longer there, a function that was removed, switched off or no longer returns a size: the screen writes it on the type, with what is missing, and `list_actions` tells the analyst, which does not propose it. Removing a function does not remove the type it sized.
 - **Taking a choice out asks for no type.** Removing from the scenario a capacity or a measure the person placed there stays possible when everything is off. Replacing a choice is placing something: what replaces it is held to the bounds of its type.
 - **The option says its type, and who can approve it.** Only for a type the project declared: its name and its approver are copied by the server into the option, then into the recorded decision. The screen writes “can be approved by”, never “approved”: it is a text of the institution, nobody approves in the product.
 - **No right to write.** Declaring an action type makes the analyst write nothing. An option becomes a stamp of the scenario through one click, and a decision through another.
 - **The tools of the code stay code.** Each tool is tested and its results pass the verifier (A2): a project can neither rewrite one nor remove one. It can switch one off, and it is then no longer offered to the model. A reading tool of its own is declared apart, by a function type (A15), and is switched on or off where it is declared. Three cannot be switched off, and the screen says why: `calculate` (a derived figure has to be computed by a tool), `test_option` (an option that was not tested is not an option), `list_actions`. With the web search off, the event search (A10) and the investigation (A13) refuse to start.
 - **Everything is kept in the audit log**: creating, changing, removing or resetting a type, switching a tool off or on.
-- **What is missing.** The bounds hold the analyst, not a person: a stamp placed by hand on the map is not subject to them. The approver is a text, not a step: nothing waits for their agreement. The bounds apply to one change, not to a total: two options of 60 beds make 120. Capacity lasts until the end of the run: a type cannot bound its duration. An action type carries no price of its own: what the price list does not price stays unpriced.
+- **What is missing.** A release and what the twin does not hold are not simulated: the product says they exist, in how many hours and who approves them, never what they would do. The size of a release is read through its function, but no test checks it, since no run applies it. A delay is a number of hours: it knows neither the time of day nor the next shift. A delay under a day costs a run a whole day. A size per site finds the site by its name. Delays are not yet used to set aside a lever that would be ready after a forecast peak: no page does that. The bounds hold the analyst, not a person: a stamp placed by hand on the map is not subject to them. The approver is a text, not a step: nothing waits for their agreement. The bounds apply to one change, not to a total: two options of 60 beds make 120. Capacity lasts until the end of the run: a type cannot bound its duration. An action type carries no price of its own: what the price list does not price stays unpriced.
 
-**Code.** `backend/src/services/action-types.ts` (`DEFAULT_ACTION_TYPES`, `actionTypesOf`, `readDraft`, `actionFor`, `fitCapacity`, `fitMeasure`, `fitTransfer`, `fitResponse`, `missingFor`, `saidOf`), `analyst-actions.ts` (`twinOffer`, `describeAction`, `listActions`), `analyst-options.ts` (`testOption`, `ACTIONS_PROMPT`, `optionsClosing`), `analyst-settings.ts` (`toolCatalogue`, `toolsOff`, `switchTool`, `offered`), `decisions.ts`, routes `backend/src/routes/action-types.ts` and `analyst.ts`, migration `070_action_type.sql`; `frontend/app/studio/manager/ActionTypes.tsx`, `action-types.ts`, `frontend/app/studio/simulation/hex/analyst-parts.tsx` (`ActionTypesOf`), `frontend/app/studio/analyst-api.ts`.
-**Tests.** `action-types.unit.test.ts` (the built-in types, the draft, the type of a change, each bound, what the twin lacks), `analyst-actions.unit.test.ts` (what the twin offers, `list_actions`, a project that set nothing unchanged, a refusal before the run, two types of one effect, an effect switched off, removing without a type), `analyst-settings.unit.test.ts`, `routes/action-types.unit.test.ts`; `manager/action-types.test.ts`, `manager/ActionTypes.test.tsx`, `analyst-parts.test.tsx`, `analyst-api.test.ts`.
+**Code.** `backend/src/services/action-types.ts` (`RUN_EFFECTS`, `LISTED_EFFECTS`, `runs`, `DEFAULT_ACTION_TYPES`, `actionTypesOf`, `readDraft`, `firstRunDay`, `actionFor`, `fitCapacity`, `fitMeasure`, `fitTransfer`, `fitResponse`, `fitSize`, `missingFor`, `sizingOffer`, `saidOf`), `function-types.ts` (`givesSize`, `sizesIn`), `analyst-actions.ts` (`twinOffer`, `describeAction`, `listActions`), `analyst-options.ts` (`testOption`, `ACTIONS_PROMPT`, `optionsClosing`), `analyst.ts` (`ctx.returned`: what a tool returned in the exchange), `analyst-settings.ts` (`toolCatalogue`, `toolsOff`, `switchTool`, `offered`), `decisions.ts`, routes `backend/src/routes/action-types.ts` and `analyst.ts`, migrations `070_action_type.sql` and `076_action_type_levers.sql`; `frontend/app/studio/manager/ActionTypes.tsx`, `action-types.ts`, `frontend/app/studio/simulation/hex/analyst-parts.tsx` (`ActionTypesOf`), `frontend/app/studio/analyst-api.ts`.
+**Tests.** `action-types.unit.test.ts` (the built-in types, the draft, the type of a change, each bound, the delay in hours and the day of a run, the two listed effects, the function of a size and every refusal of `fitSize`, what the twin and the project lack), `analyst-actions.unit.test.ts` (what the twin offers, `list_actions`, a project that set nothing unchanged, a refusal before the run, two types of one effect, an effect switched off, a listed type refused in an option, a size held to what the function returned, removing without a type), `analyst.unit.test.ts` (a tool reads what another returned, never a refusal), `analyst-settings.unit.test.ts`, `routes/action-types.unit.test.ts`; `manager/action-types.test.ts`, `manager/ActionTypes.test.tsx`, `analyst-parts.test.tsx`, `analyst-api.test.ts`.
 
 ## A15. Function types
 
@@ -919,6 +962,7 @@ flowchart LR
 - **Dataset.** Found by its identifier, its short name or its name. A column it does not have makes the call refused, with the list of its columns.
 - **A ceiling is said.** Each read of the ontology takes one object more than its ceiling (`ROLLUP_INSTANCE_CAP`): when it is reached, the result says it rests on the first objects and not on all (`limit`). The ceiling is never lowered by a literal. When more rows match than are listed, the result gives both numbers. A result of more than 24,000 characters is refused rather than cut, with what to narrow: a table cut without a word would pass for whole.
 - **Every result says where it comes from** (`read_from`): the objects of a type of the twin, a formula over those objects, the readings the twin kept, or a named dataset.
+- **A function can give the size of an action.** An action type (A14) can name a function type as what gives its size. Only a function that returns a size can (`givesSize`): a formula, or an aggregate that returns one value or one value per site. A list of objects, a history, rows of a dataset or an aggregate grouped by anything else are read by a person or by the model, not taken as a size. `sizesIn` reads in a result the value, or the value of each site under its name; a result that carries no number gives no size.
 - **A tool like the others.** It is offered in Ask and in Options beside the tools of the code. What it returns is a step, its figures enter the ledger, and a figure it did not return is taken out of the answer (A2). The loop (A1) makes no special case: the step only carries, in addition, the type's label, and the trace writes it “Ventilators available by site (declared in this project)”.
 - **What is missing is said, without preventing the declaration.** An object type the ontology does not have, a property the type does not declare, a measure that is not kept, a dataset or a column that is absent: the screen writes it on the type, with what is missing (`missingForFunction`). It is not a refusal: a tool can be declared before its data arrives.
 - **A row that can no longer be read is not offered.** It is named on screen (`unreadable`), not hidden.
@@ -927,7 +971,7 @@ flowchart LR
 - **Everything is kept in the audit log**: declaring, changing, removing.
 - **What is missing.** A filter knows only equality: neither “greater than”, nor a period between two dates. An aggregate is grouped by one thing only. Two object types meet only in a formula. By unit, an object is not carried up to the units above. The `dataset` block reads the dataset's rows up to the read ceiling, without sorting them. A declared tool is offered neither in Event finder nor in Investigate, which only have the web search. The product does not know of a property that it describes a person: the twin is made of objects of the network and aggregated values, and it is the person who declares a tool who chooses what it returns.
 
-**Code.** `backend/src/services/function-types.ts` (`readFunctionDraft`, `functionKeyFrom`, `runFunction`, `inputParser`, `toolOf`, `missingForFunction`, `listFunctionTypes`, `saveFunctionType`), `function-reads.ts` (`functionReads`, `standingFrom`, `functionOffer`, `declaredTools`, `CODE_TOOL_NAMES`), `analyst-settings.ts` (`toolCatalogue`), `analyst.ts` (`Step.label`), routes `backend/src/routes/function-types.ts` and `analyst.ts`, migration `071_function_type.sql`; `frontend/app/studio/manager/FunctionTypes.tsx`, `function-types.ts`, `ManagerView.tsx` (`FunctionsView`), `frontend/app/studio/analyst-api.ts` (`stepLabel`).
+**Code.** `backend/src/services/function-types.ts` (`readFunctionDraft`, `functionKeyFrom`, `runFunction`, `inputParser`, `toolOf`, `givesSize`, `sizesIn`, `missingForFunction`, `listFunctionTypes`, `saveFunctionType`), `function-reads.ts` (`functionReads`, `standingFrom`, `functionOffer`, `declaredTools`, `CODE_TOOL_NAMES`), `analyst-settings.ts` (`toolCatalogue`), `analyst.ts` (`Step.label`), routes `backend/src/routes/function-types.ts` and `analyst.ts`, migration `071_function_type.sql`; `frontend/app/studio/manager/FunctionTypes.tsx`, `function-types.ts`, `ManagerView.tsx` (`FunctionsView`), `frontend/app/studio/analyst-api.ts` (`stepLabel`).
 **Tests.** `function-types.unit.test.ts` (each block on a small twin, by unit and by site, a ceiling reached, a result too long, the declaration refused, the name made from the label, the declaration turned into a tool, an input out of bounds, a figure that holds and a figure taken out in an exchange, a refusal the model reads, what the project lacks), `function-reads.unit.test.ts` (where an object stands; a project without a function type unchanged; a type that is off or whose name is taken is not offered), `routes/function-types.unit.test.ts`; `manager/function-types.test.ts`, `manager/FunctionTypes.test.tsx`, `simulation/hex/ToolsTab.test.tsx`, `analyst-api.test.ts`.
 
 ---

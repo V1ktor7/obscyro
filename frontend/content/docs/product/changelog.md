@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "ad964f8edf30cc54"
+translatedFrom: "e694b1958d9bdd6e"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,9 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 3 December 2026
 
+- **New feature · Ontology.** An action type says in how many hours it is ready, and where its size comes from. Under Ontology › Action types, the delay is now counted in hours or in days: “Ready at once”, “Takes 3 hours”, “Takes 2 days”. A type with no delay declared says so too. A run still counts in whole days: a type that takes three hours can start on day 1 of a run, and the screen writes it. Capacity, a transfer or a release can name a function of the project that gives its size (“Sized by”): the analyst has to call it before testing, and the program refuses a size it did not return. Without a function, the screen says the size is the one declared. Delays already entered are kept as they were: two days are 48 hours.
+- **New feature · Ontology.** Two new kinds of action type, listed without being simulated. “Release”: patients leave their place sooner, through a discharge brought forward or a move up to a ward. “No figure”: something the twin does not hold, such as staff or stocks, with a text that says what it lacks. Each has its delay and who can approve it. No run can apply them: the screen writes “Listed, not tested” on each, the analyst can put them in no option and names them in the limits, with no figure of their effect.
+- **Change · Ontology.** The editor of an action type is laid out in four parts: what it is, what it changes, its bounds, and the conditions to offer it (delay, who approves, function that gives the size). The list is titled “What may be done”. An Action types page left open since before this change has to be reloaded: a save made from the old page is refused rather than losing the delay.
 - **Change · Studio.** The navigation goes from ten sections to six: Home, Data, Ontology, Models, Twin, Govern. Four icons of the rail become groups of tabs: Lineage (Graph, Builder) and Health under Data, the dashboards (Boards) under Twin, beside the map, and Admin (Users & roles, Environments, API keys) under Govern. The pages of Ontology are sorted into three groups: Objects, Actions and functions, More. No page changed address or content, and each person sees the same pages as before for their role; a section opens on the first page one is allowed to see. In the command palette, a page carries the name of its section and its group (“Data · Lineage · Graph”), and Home is listed there.
 
 ## 28 November 2026

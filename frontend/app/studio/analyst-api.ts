@@ -726,11 +726,16 @@ export async function tryFunctionType(env: string, key: string, input: Record<st
 }
 
 // ---------------------------------------------------------------------------
-// Action types: what the analyst may propose in a project, and the tools a
-// project switched off. Set from the ontology manager.
+// Action types: what can be done in a project, what the analyst may propose
+// of it, and the tools a project switched off. Set from the ontology manager.
 // ---------------------------------------------------------------------------
 
-export type ActionEffect = "capacity" | "measure" | "transfer" | "response";
+/**
+ * What an action type changes. The first four are what a run can be made to
+ * change: the analyst tests them. The last two are listed and never run:
+ * patients who leave their place sooner, and something the twin does not hold.
+ */
+export type ActionEffect = "capacity" | "measure" | "transfer" | "response" | "release" | "unmodelled";
 
 export interface CapacityBounds {
   /** The one activity it changes; null: any a site provides. */
@@ -756,14 +761,31 @@ export interface TransferBounds {
 export interface ResponseBounds {
   responses: string[] | null;
 }
+/** Patients who leave their place sooner: a discharge brought forward, a move up to a ward. */
+export interface ReleaseBounds {
+  activity: string | null;
+  maxPatients: number | null;
+  sites: string[] | null;
+}
+/** Something the twin does not hold: staff, stocks. */
+export interface UnmodelledBounds {
+  /** What the twin lacks to count it, in words. */
+  lacks: string;
+}
 
 interface ActionTypeCommon {
   /** What the analyst names in a test. */
   key: string;
   name: string;
   description: string;
-  /** Days before it can apply, counted from the decision (day 0 of a run). */
-  leadDays: number | null;
+  /** Hours before it can apply, counted from the decision. 0: at once. Null: none declared. */
+  leadHours: number | null;
+  /** The same delay as a run counts it: in whole days, rounded up. Three hours is day 1. */
+  firstRunDay: number | null;
+  /** The function type of the project that gives its size, by key; null: none, the size is the one declared. */
+  sizedBy: string | null;
+  /** Whether a run can apply it. False: listed with its delay, never tested, never part of an option. */
+  runs: boolean;
   approver: string;
   active: boolean;
   /** One of the four every project starts with. */
@@ -777,7 +799,9 @@ export type ActionType =
   | (ActionTypeCommon & { effect: "capacity"; bounds: CapacityBounds })
   | (ActionTypeCommon & { effect: "measure"; bounds: MeasureBounds })
   | (ActionTypeCommon & { effect: "transfer"; bounds: TransferBounds })
-  | (ActionTypeCommon & { effect: "response"; bounds: ResponseBounds });
+  | (ActionTypeCommon & { effect: "response"; bounds: ResponseBounds })
+  | (ActionTypeCommon & { effect: "release"; bounds: ReleaseBounds })
+  | (ActionTypeCommon & { effect: "unmodelled"; bounds: UnmodelledBounds });
 
 /** What the twin declares that an action type can point at. */
 export interface TwinOffer {
@@ -788,6 +812,8 @@ export interface TwinOffer {
   routes: { source: string; target: string }[];
   responses: { id: string; name: string }[];
   modes: Record<string, { mode: string; leadDays: number }[]>;
+  /** The project's function types, with whether each returns a number an action can be sized by. */
+  functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
 }
 
 export interface ActionTypeDraft {
@@ -795,7 +821,8 @@ export interface ActionTypeDraft {
   description: string;
   effect: ActionEffect;
   bounds: Record<string, unknown>;
-  leadDays: number | null;
+  leadHours: number | null;
+  sizedBy: string | null;
   approver: string;
   active: boolean;
 }
