@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AroundOnMap } from "./alert-detail";
-import { aroundFeatures } from "./around-map";
+import { aroundFeatures, tagsBySite } from "./around-map";
 
 type Place = [number, number];
 
@@ -21,29 +21,31 @@ const SAID: AroundOnMap = {
 };
 
 describe("what an opened alert puts on the map", () => {
-  it("tags each unit around where the map draws it, in the words of the list", () => {
-    const tags = aroundFeatures({ ...SAID, sent: null }, placeOf, arc);
+  it("tags each unit around at the site the map draws for it, in the words of the list", () => {
+    // The map draws sites: a unit is tagged where its site is.
+    const siteOf = (unitId: string) => ({ chum: "site-chum", verdun: "site-verdun" })[unitId] ?? null;
     // A unit the map does not draw gets no tag: nothing is placed by guess.
-    expect(tags.map((f) => f.properties)).toEqual([
-      { kind: "tag", label: "150% at 15:00 · no room", room: 0 },
-      { kind: "tag", label: "79% at 15:00 · room for 5", room: 1 },
+    expect(Array.from(tagsBySite(SAID, siteOf))).toEqual([
+      ["site-chum", { text: "150% at 15:00 · no room", room: false }],
+      ["site-verdun", { text: "79% at 15:00 · room for 5", room: true }],
     ]);
-    expect(tags.map((f) => f.geometry)).toEqual([
-      { type: "Point", coordinates: PLACES.chum },
-      { type: "Point", coordinates: PLACES.verdun },
-    ]);
+    // Two units of one site: the nearer one speaks, and the other does not replace it.
+    expect(Array.from(tagsBySite(SAID, () => "one-site"))).toEqual([["one-site", { text: "150% at 15:00 · no room", room: false }]]);
+    expect(tagsBySite(null, siteOf).size).toBe(0);
   });
 
   it("draws the transfer picked as one line from the site to where it is counted to, and says what it carries at its middle", () => {
-    const [, , line, label] = aroundFeatures(SAID, placeOf, arc);
-    expect(line).toEqual({ type: "Feature", properties: { kind: "sent", label: "", room: 0 }, geometry: { type: "LineString", coordinates: arc(PLACES.hgj!, PLACES.verdun!) } });
-    expect(label!.properties).toEqual({ kind: "sent-label", label: "5 patients", room: 0 });
+    const [line, label, ...more] = aroundFeatures(SAID, placeOf, arc);
+    expect(more).toEqual([]);
+    expect(line).toEqual({ type: "Feature", properties: { kind: "sent", label: "" }, geometry: { type: "LineString", coordinates: arc(PLACES.hgj!, PLACES.verdun!) } });
+    expect(label!.properties).toEqual({ kind: "sent-label", label: "5 patients" });
     expect(label!.geometry).toEqual({ type: "Point", coordinates: [(PLACES.hgj![0] + PLACES.verdun![0]) / 2, (PLACES.hgj![1] + PLACES.verdun![1]) / 2] });
   });
 
-  it("draws no line to or from a unit the map does not place, and nothing once the alert is closed", () => {
-    expect(aroundFeatures({ ...SAID, tags: [], sent: { to: "cardio", text: "4 patients" } }, placeOf, arc)).toEqual([]);
-    expect(aroundFeatures({ ...SAID, from: "elsewhere", tags: [] }, placeOf, arc)).toEqual([]);
+  it("draws no line without a transfer picked, nor to or from a unit the map does not place", () => {
+    expect(aroundFeatures({ ...SAID, sent: null }, placeOf, arc)).toEqual([]);
+    expect(aroundFeatures({ ...SAID, sent: { to: "cardio", text: "4 patients" } }, placeOf, arc)).toEqual([]);
+    expect(aroundFeatures({ ...SAID, from: "elsewhere" }, placeOf, arc)).toEqual([]);
     expect(aroundFeatures(null, placeOf, arc)).toEqual([]);
   });
 });

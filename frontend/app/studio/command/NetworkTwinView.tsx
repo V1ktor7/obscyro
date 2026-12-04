@@ -104,7 +104,7 @@ import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
 import { railLabel, type AroundOnMap } from "./alert-detail";
-import { aroundFeatures } from "./around-map";
+import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
@@ -116,7 +116,7 @@ import { SCENARIOS_MOST, addScenario, appliedText, applyScenario, discardScenari
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
-import { SITE_ID, nameSelected } from "./site-label";
+import { SITE_ID, nameSelected, tagAround } from "./site-label";
 import {
   fetchForecastDecisions,
   fetchForecastAround,
@@ -377,6 +377,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // Read inside the marker closure, which is built once per redraw and must
   // not capture a stale selection.
   const selectedRef = useRef<string | null>(null);
+  // What the units around an opened alert say under their dots, by site: read
+  // where the markers are built, which happens after the alert was opened too.
+  const aroundTagsRef = useRef<ReadonlyMap<string, SiteTag>>(new Map());
   useEffect(() => {
     selectedRef.current = selectedId;
     // The markers outlive a change of selection: the name of the site picked
@@ -1075,9 +1078,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       });
     }
 
-    // What an opened alert says of the units around it (D10): a tag under each
-    // in the words of its list, green where there is room, and one dashed line
-    // for a transfer picked, in the colour of what is counted on a forecast.
+    // The transfer picked in an opened alert (D10): one dashed line to the unit
+    // it is counted to, in the colour of what is counted on a forecast, and what
+    // it carries. The tags of the units around are written in their markers.
     if (!map.getSource(AROUND_SRC)) map.addSource(AROUND_SRC, { type: "geojson", data: empty });
     if (!map.getLayer(AROUND_LINE)) {
       map.addLayer({
@@ -1093,19 +1096,16 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         id: AROUND_TAG,
         type: "symbol",
         source: AROUND_SRC,
-        filter: ["!=", ["get", "kind"], "sent"],
+        filter: ["==", ["get", "kind"], "sent-label"],
         layout: {
           "text-field": ["get", "label"],
           "text-size": 11,
-          // Under the dot: the name of a site, when it shows, is above it.
-          "text-anchor": "top",
-          "text-offset": [0, 0.4],
-          // Five tags at most, and each is what was asked for: none gives way to another.
+          // It is what was asked for: it does not give way to a name of the basemap.
           "text-allow-overlap": true,
           "text-ignore-placement": true,
         },
         paint: {
-          "text-color": ["case", ["==", ["get", "kind"], "sent-label"], "#be95ff", ["==", ["get", "room"], 1], "#6fdc8c", "#c6c6c6"],
+          "text-color": "#be95ff",
           "text-halo-color": "#161616",
           "text-halo-width": 1.6,
         },
@@ -1382,6 +1382,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
             <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:${opacity};border:${outline};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
             <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}</div>
+            <div class="site-tag" style="display:none;position:absolute;top:${size + 3}px;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;background:rgba(22,22,22,.94);padding:0 5px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);"></div>
           </div>`;
         el.dataset[SITE_ID] = site.id;
         const nameEl = el.querySelector<HTMLElement>(".site-name");
@@ -1403,6 +1404,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           .addTo(map);
         markersRef.current.push(marker);
       }
+      // Markers built while an alert is open carry its tags at once.
+      tagAround(markersRef.current.map((m) => m.getElement()), aroundTagsRef.current);
       // The globe turns to face the network and stays at that height. It
       // used to dive onto the sites on arrival; the reader now goes down when
       // they choose to, with "Fit the network" or the wheel.
@@ -2059,7 +2062,16 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   }, [alertShown, twinMetrics]);
 
   // What the opened alert says of the units around it, where those units are.
-  // A unit is drawn at the site that counts it.
+  // A unit is drawn at the site that counts it. The tags go in the markers,
+  // after the name of the selected site was put right: a tagged marker is
+  // raised above the others, under the selected one.
+  useEffect(() => {
+    const tags = tagsBySite(aroundMap, (unitId) => siteOfUnit(unitId)?.id ?? null);
+    aroundTagsRef.current = tags;
+    tagAround(markersRef.current.map((m) => m.getElement()), tags);
+  }, [aroundMap, siteOfUnit, selectedId]);
+
+  // The transfer picked in it: a line between the two sites.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
