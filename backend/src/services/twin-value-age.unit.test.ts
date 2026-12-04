@@ -260,6 +260,8 @@ const RULE: TwinAlertRuleRow = {
   severity: "critical",
   messageTemplate: "{unit} — {value} %",
   recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
 };
 
 /** Opens whatever fires: nothing is on file, and every insert is new. */

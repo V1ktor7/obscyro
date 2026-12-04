@@ -1,4 +1,4 @@
-import type { TwinAlert } from "@/lib/platform-api";
+import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import { duration } from "../alert-feed-state";
 import type { AroundUnit, CountedFigure, CountedFollow, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
@@ -38,8 +38,76 @@ const patients = (n: number): string => `${plain(n)} ${n === 1 ? "patient" : "pa
  * first, counted, since an alert is where the work often starts. The panel
  * stays folded on arrival, so the count has to be readable without opening it.
  */
-export function railLabel(open: number): string {
-  return open > 0 ? `Alerts · ${open} · explorer · layers · views` : "Alerts · explorer · layers · views";
+export function railLabel(open: number, ahead = 0): string {
+  return `${alertsTab(open, ahead)} · explorer · layers · views`;
+}
+
+/**
+ * The tab of the alerts: "Alerts", "Alerts · 53", "Alerts · 53 · 2 ahead".
+ * The first number is what was measured; what a forecast raised ahead is
+ * counted beside it and named, never added to it.
+ */
+export function alertsTab(open: number, ahead = 0): string {
+  return ["Alerts", open > 0 ? String(open) : null, ahead > 0 ? `${ahead} ahead` : null].filter(Boolean).join(" · ");
+}
+
+/**
+ * An alert raised ahead, in the shape the detail reads an alert: its unit, the
+ * severity and the words of its rule. Its value is what a model forecast, and
+ * the detail never prints it as a reading.
+ */
+export function aheadAsAlert(a: FeedAhead): TwinAlert {
+  return {
+    id: a.id,
+    unitInstanceId: a.unitId,
+    ruleId: null,
+    severity: a.severity,
+    metric: a.metric,
+    value: a.likely,
+    message: a.message,
+    recommendation: a.recommendation,
+    status: "open",
+    createdAt: a.openedAt,
+  };
+}
+
+const PASSES: Record<string, string> = { ">": "past", ">=": "at or past", "<": "under", "<=": "at or under", "==": "at" };
+
+/** "at 15:00, in 5 h 40 min", "Fri 09:00, in 1 d 3 h", and "in the hour running" once the step has begun. */
+export function crossesWhen(a: Pick<FeedAhead, "crossesAt" | "step">, now: number, timeZone?: string): string {
+  const at = Date.parse(a.crossesAt);
+  if (!Number.isFinite(at)) return "at a time that could not be read";
+  if (at <= now) return a.step === "day" ? "today" : "in the hour running";
+  return `${instantText(at, a.step, now, timeZone)}, in ${spanText(at - now)}`;
+}
+
+export interface AheadHead {
+  /** "Raised ahead 20 min ago · 5 h 40 min of notice then". */
+  raised: string;
+  /** "Likely past 100% at 15:00, in 5 h 20 min". */
+  crosses: string;
+  /** "104% · 94% to 114%": what the model gave for that step. */
+  value: string;
+  /** "Chronos-2, forecast made 15 min ago". */
+  by: string;
+}
+
+/** What the detail of an alert raised ahead says under its message: all of it a forecast, and said as one. */
+export function aheadHead(a: FeedAhead, unit: Unit, now: number, timeZone?: string): AheadHead {
+  const opened = Date.parse(a.openedAt);
+  const made = Date.parse(a.issuedAt);
+  const raised = Number.isFinite(opened) ? `Raised ahead ${duration(now - opened)} ago` : "Raised ahead";
+  return {
+    raised: `${raised} · ${spanText(a.noticeHours * 3_600_000)} of notice then`,
+    crosses: `Likely ${PASSES[a.op] ?? "past"} ${formatMetricValue(a.threshold, unit)} ${crossesWhen(a, now, timeZone)}`,
+    value: `${formatMetricValue(a.likely, unit)} · ${formatMetricValue(a.low, unit)} to ${formatMetricValue(a.high, unit)}`,
+    by: `${a.model.label}${Number.isFinite(made) ? `, forecast made ${duration(now - made)} ago` : ""}`,
+  };
+}
+
+/** One line of the list for an alert raised ahead: when it is likely, and which model said so. */
+export function aheadLine(a: Pick<FeedAhead, "crossesAt" | "step" | "model">, now: number, timeZone?: string): string {
+  return `likely past its threshold ${crossesWhen(a, now, timeZone)} · ${a.model.label}`;
 }
 
 /** "Opened 83 d ago by the rule on “Stretcher occupancy”". Without a date, only what opened it. */

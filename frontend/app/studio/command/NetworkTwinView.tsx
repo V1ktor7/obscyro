@@ -15,6 +15,7 @@
 
 import "mapbox-gl/dist/mapbox-gl.css";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 
@@ -45,6 +46,7 @@ import {
   createEnvLinkType,
   createEnvObject,
   createEnvType,
+  dismissAheadAlert,
   fetchGeoCapability,
   fetchTwinNetwork,
   fetchTwinUnit,
@@ -64,6 +66,7 @@ import {
   updateEnvObject,
   updateEnvType,
   type EnvLinkType,
+  type FeedAhead,
   type GeoCapability,
   type InstanceShape,
   type TwinAlert,
@@ -75,7 +78,7 @@ import {
 import { OVERLAY_BAR } from "../map-overlay";
 import { GLOBE_ZOOM, MAPBOX_TOKEN, STYLE_SATELLITE, STYLE_STANDARD } from "../map-style";
 import { useAlertFeed } from "../AlertFeed";
-import { asTwinAlerts } from "../alert-feed-state";
+import { AHEAD_PARAM, asTwinAlerts } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import TreeExplorer, { type TreeItem } from "../TreeExplorer";
 import { BAND_COLOUR, bandOf, type Frame } from "../events/replay-frames";
@@ -103,7 +106,7 @@ import {
 import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
-import { railLabel, type AroundOnMap } from "./alert-detail";
+import { aheadAsAlert, alertsTab, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
@@ -361,6 +364,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // globe refreshed on its own every thirty seconds.
   const alertFeed = useAlertFeed();
   const alerts: TwinAlert[] = useMemo(() => asTwinAlerts(alertFeed.feed), [alertFeed.feed]);
+  // What a shown model forecasts past a rule's threshold: listed beside the open alerts, never among them.
+  const aheadAlerts: FeedAhead[] = useMemo(() => alertFeed.feed?.ahead ?? [], [alertFeed.feed]);
+  // An alert raised ahead named in the address: the link the alert list of the Studio gives it.
+  const linkedAhead = useSearchParams().get(AHEAD_PARAM);
+  const linkedAheadOpened = useRef<string | null>(null);
   const [feedEvents, setFeedEvents] = useState<{ id: string; receivedAt: string }[]>([]);
   // Always a site, never a unit: the two do not share identifiers. A line of the
   // explorer is a unit, and what its click selected is kept beside it in `picked`.
@@ -2051,10 +2059,32 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
 
   // The alert opened in the explorer, while its site is the one selected: an
   // alert is read with its site, and picking another site goes back to the list.
+  // The same holds for an alert raised ahead, which is read in the same place.
+  const aheadShown = useMemo(() => {
+    const a = alertOpen ? (aheadAlerts.find((x) => x.id === alertOpen) ?? null) : null;
+    return a && siteOfUnit(a.unitId)?.id === selectedId ? a : null;
+  }, [alertOpen, aheadAlerts, siteOfUnit, selectedId]);
   const alertShown = useMemo(() => {
+    if (aheadShown) return aheadAsAlert(aheadShown);
     const a = alertOpen ? (alerts.find((x) => x.id === alertOpen) ?? null) : null;
     return a && siteOfUnit(a.unitInstanceId)?.id === selectedId ? a : null;
-  }, [alertOpen, alerts, siteOfUnit, selectedId]);
+  }, [alertOpen, alerts, aheadShown, siteOfUnit, selectedId]);
+
+  // The alert raised ahead that the address names opens once, when the feed
+  // lists it and the map knows its site: its site selected, the panel open on it.
+  useEffect(() => {
+    if (!linkedAhead || linkedAheadOpened.current === linkedAhead) return;
+    const a = aheadAlerts.find((x) => x.id === linkedAhead);
+    const site = a ? siteOfUnit(a.unitId) : null;
+    if (!a || !site) return;
+    linkedAheadOpened.current = linkedAhead;
+    pickSite(site.id);
+    setAlertOpen(a.id);
+    setPanelTab("alerts");
+    setRailOpen(true);
+    // `pickSite` is rebuilt at every render and reads nothing this effect waits for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedAhead, aheadAlerts, siteOfUnit]);
   const alertMeasure = useMemo(() => {
     if (!alertShown) return null;
     const def = twinMetrics.find((m) => m.key === alertShown.metric);
@@ -2394,7 +2424,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             <PanelLeftOpen className="h-4 w-4" />
             {/* Folded on arrival: the count of open alerts is read without opening the panel. */}
             {alerts.some((a) => a.severity === "critical") ? <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden="true" /> : null}
-            {railLabel(alerts.length)}
+            {aheadAlerts.length > 0 ? <span className="h-2 w-2 shrink-0 rounded-full bg-scenario" aria-hidden="true" /> : null}
+            {railLabel(alerts.length, aheadAlerts.length)}
           </button>
         ) : null}
 
@@ -2419,7 +2450,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             {(
               [
                 // The open alerts first, counted on the tab: an alert is where the work often starts.
-                ["alerts", alerts.length ? `Alerts · ${alerts.length}` : "Alerts"],
+                ["alerts", alertsTab(alerts.length, aheadAlerts.length)],
                 ["explorer", "Explorer"],
                 ["layers", "Layers"],
                 ["views", "Views"],
@@ -2457,6 +2488,17 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             <AlertDetail
               key={alertShown.id}
               alert={alertShown}
+              raisedAhead={aheadShown}
+              onDismiss={
+                aheadShown && env
+                  ? async () => {
+                      await dismissAheadAlert(env, aheadShown.id);
+                      // Read again now: three seconds with a dismissed alert still listed is too long.
+                      await alertFeed.refresh();
+                      setAlertOpen(null);
+                    }
+                  : undefined
+              }
               env={env}
               measure={alertMeasure}
               valueNow={selected ? siteValue(selected, alertShown.metric) : null}
@@ -2474,7 +2516,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               onBack={() => setAlertOpen(null)}
             />
           ) : panelTab === "alerts" ? (
-            <AlertsList alerts={alerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
+            <AlertsList alerts={alerts} ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
           ) : null}
 
           {/* Named for the two tabs it holds rather than hidden from the one it

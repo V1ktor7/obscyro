@@ -17,6 +17,11 @@
  *
  * What it reads around the site, and the transfer picked, it also hands to the
  * page (`onMap`), which draws them where those units are.
+ *
+ * An alert raised ahead (`raisedAhead`) opens here too, with the same four folds:
+ * nothing was measured past the threshold yet, and its heading says so. It is
+ * the one alert a person can dismiss from this page, since it has no signal on
+ * the Response page to be handled from.
  */
 
 import Link from "next/link";
@@ -24,12 +29,27 @@ import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import type { TwinAlert } from "@/lib/platform-api";
+import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import { situationHref } from "../alert-feed-state";
 import type { ForecastAround, ForecastDecision, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
-import { aheadSummary, aheadText, aroundKey, aroundOnMap, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, togetherSaid, type AroundHeld, type AroundOnMap } from "./alert-detail";
+import {
+  aheadHead,
+  aheadSummary,
+  aheadText,
+  aroundKey,
+  aroundOnMap,
+  aroundRows,
+  aroundSummary,
+  instantText,
+  nowSaid,
+  openedText,
+  optionCards,
+  togetherSaid,
+  type AroundHeld,
+  type AroundOnMap,
+} from "./alert-detail";
 import { optionsKey, type OptionsHeld } from "./forecast-options";
 import { madeText, rangeText } from "./site-forecast";
 import { leverBoard, peakAhead, type SiteLevers } from "./site-levers";
@@ -55,6 +75,8 @@ type FoldId = "now" | "ahead" | "around" | "options";
 
 export default function AlertDetail({
   alert,
+  raisedAhead = null,
+  onDismiss,
   env,
   measure,
   valueNow,
@@ -73,6 +95,10 @@ export default function AlertDetail({
   now = Date.now(),
 }: {
   alert: TwinAlert;
+  /** Set when the alert was raised ahead: what a shown model forecast, in place of a measured crossing. */
+  raisedAhead?: FeedAhead | null;
+  /** Dismiss the alert raised ahead: a person says it was seen. Without it, no button is shown. */
+  onDismiss?: () => Promise<void>;
   env: string | null;
   /** The measure the alert reads, in the twin's words. */
   measure: { key: string; label: string; unit: Unit };
@@ -102,7 +128,10 @@ export default function AlertDetail({
   onBack: () => void;
   now?: number;
 }) {
-  const [open, setOpen] = useState<Record<FoldId, boolean>>({ now: true, ahead: false, around: false, options: true });
+  // Raised ahead, the forecast is what the alert is about: its fold is the one opened.
+  const [open, setOpen] = useState<Record<FoldId, boolean>>({ now: !raisedAhead, ahead: !!raisedAhead, around: false, options: true });
+  const [dismissing, setDismissing] = useState<"no" | "busy" | "failed">("no");
+  const head = raisedAhead ? aheadHead(raisedAhead, measure.unit, now) : null;
   const toggle = (id: FoldId) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   const unit = measure.unit;
@@ -193,10 +222,25 @@ export default function AlertDetail({
         </button>
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="m-0 text-[13px] font-semibold leading-snug text-ink">{alert.message}</h2>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-ink-muted">
-            <span>{openedText(alert, measure.label, now)}</span>
-            <span className={cn("rounded-sm border px-1.5 py-px text-[10px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.severity}</span>
-          </div>
+          {head ? (
+            <>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-ink-muted">
+                <span className="rounded-sm border border-scenario-line bg-scenario-soft px-1.5 py-px text-[10px] font-semibold uppercase text-scenario">Raised ahead</span>
+                <span>{head.raised}</span>
+              </div>
+              <p className="m-0 text-[11px] leading-snug tabular-nums text-scenario">
+                {head.crosses}: {head.value}
+              </p>
+              <p className={NOTE}>
+                {head.by}. A forecast, not a measurement: “{measure.label}” has not passed the threshold. The rule that raised it is {alert.severity}.
+              </p>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-ink-muted">
+              <span>{openedText(alert, measure.label, now)}</span>
+              <span className={cn("rounded-sm border px-1.5 py-px text-[10px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.severity}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -343,11 +387,38 @@ export default function AlertDetail({
         )}
       </Fold>
 
-      <div className="mt-auto flex justify-end border-t border-line-soft px-2.5 py-1.5">
-        <Link href={situationHref({ unit: alert.unitInstanceId, alert: alert.id }, env)} className="text-[10.5px] text-brand hover:underline">
-          Situation
-        </Link>
-      </div>
+      {raisedAhead && onDismiss ? (
+        <div className="mt-auto flex flex-col gap-1 border-t border-line-soft px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={dismissing === "busy"}
+              onClick={() => {
+                setDismissing("busy");
+                onDismiss().then(
+                  () => setDismissing("no"),
+                  () => setDismissing("failed"),
+                );
+              }}
+              className="rounded border border-line-strong px-2 py-1 text-[11px] font-medium text-ink-body hover:border-brand hover:text-ink disabled:opacity-50"
+            >
+              {dismissing === "busy" ? "Dismissing…" : "Dismiss this alert"}
+            </button>
+            <Link href={situationHref({ unit: alert.unitInstanceId }, env)} className="text-[10.5px] text-brand hover:underline">
+              Situation
+            </Link>
+          </div>
+          {dismissing === "failed" ? <p className="m-0 text-[10.5px] leading-snug text-danger-ink">It could not be dismissed. It is still open.</p> : null}
+          <p className={NOTE}>Dismissed, it stays quiet for as long as the forecast passes the threshold. If the measure then passes it, its own alert opens all the same.</p>
+        </div>
+      ) : (
+        <div className="mt-auto flex justify-end border-t border-line-soft px-2.5 py-1.5">
+          {/* An alert raised ahead is not a measured alert: its card is read from its unit alone. */}
+          <Link href={situationHref(raisedAhead ? { unit: alert.unitInstanceId } : { unit: alert.unitInstanceId, alert: alert.id }, env)} className="text-[10.5px] text-brand hover:underline">
+            Situation
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

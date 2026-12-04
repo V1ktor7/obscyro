@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { MAX_GAP_MS, TARGET_GAP_MS, alertsToResolve, nextEvaluationDelay, type OpenAlertRef } from "./twin-alert-scheduler.js";
+import { AHEAD_EVERY_MS } from "./alert-ahead.js";
+import { MAX_GAP_MS, TARGET_GAP_MS, aheadIsDue, alertsToResolve, nextEvaluationDelay, type OpenAlertRef } from "./twin-alert-scheduler.js";
 import type { TwinAlertRuleRow, UnitMetrics } from "./twin.js";
 
 /**
@@ -22,6 +23,8 @@ const RULE: TwinAlertRuleRow = {
   severity: "critical",
   messageTemplate: "{unit} — {value} %",
   recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
 };
 
 function metrics(values: Record<string, number | null>): UnitMetrics {
@@ -108,6 +111,14 @@ describe("configuration changes are not conditions clearing", () => {
     // evaluator never visits, the two halves would disagree about which
     // alerts exist.
     const { resolve, unreadable } = alertsToResolve([openAlert()], [scoped], m, KINDS);
+    assert.deepEqual(resolve, []);
+    assert.deepEqual(unreadable, []);
+  });
+
+  it("leaves open the alerts of a rule somebody switched to looking ahead only", () => {
+    // The rule no longer evaluates the measure: nothing says the condition cleared.
+    const m = new Map([["u1", metrics({ occupancy: 40 })]]);
+    const { resolve, unreadable } = alertsToResolve([openAlert()], [{ ...RULE, asMeasured: false, aheadHours: 6 }], m, KINDS);
     assert.deepEqual(resolve, []);
     assert.deepEqual(unreadable, []);
   });
@@ -199,5 +210,24 @@ describe("how often alerts are evaluated", () => {
   it("falls back to the quick cadence on a duration that makes no sense", () => {
     assert.equal(nextEvaluationDelay(Number.NaN), 5_000);
     assert.equal(nextEvaluationDelay(-40), 5_000);
+  });
+});
+
+describe("how often the forecasts are looked at", () => {
+  it("is once a minute for each project, whatever the cadence of the evaluations", () => {
+    const seen = new Map<string, number>();
+    const t0 = 1_000_000;
+    assert.equal(aheadIsDue("p1", t0, seen), true);
+    // Twelve evaluations later, five seconds apart: still the same minute.
+    for (let i = 1; i < 12; i++) assert.equal(aheadIsDue("p1", t0 + i * TARGET_GAP_MS, seen), false);
+    assert.equal(aheadIsDue("p1", t0 + AHEAD_EVERY_MS, seen), true);
+    assert.equal(aheadIsDue("p1", t0 + AHEAD_EVERY_MS + 1, seen), false);
+  });
+
+  it("keeps one clock per project", () => {
+    const seen = new Map<string, number>();
+    assert.equal(aheadIsDue("p1", 5_000, seen), true);
+    assert.equal(aheadIsDue("p2", 5_001, seen), true);
+    assert.equal(aheadIsDue("p1", 5_002, seen), false);
   });
 });

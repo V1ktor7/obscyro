@@ -21,7 +21,7 @@ import {
   signalTypeForMetric,
   type SignalType,
 } from "../signals-api";
-import { ruleOutcomeLines } from "./rule-outcome";
+import { lookedAt, lookedAtDraft, ruleOutcomeLines } from "./rule-outcome";
 
 // ---------------------------------------------------------------------------
 // When the twin shouts.
@@ -85,6 +85,10 @@ export default function AlertRuleEditor({
   const [unitKind, setUnitKind] = useState("");
   const [message, setMessage] = useState("");
   const [recommendation, setRecommendation] = useState("");
+  // What the rule looks at: the measure, a shown forecast, or both.
+  const [asMeasured, setAsMeasured] = useState(true);
+  const [lookAhead, setLookAhead] = useState(false);
+  const [aheadHours, setAheadHours] = useState("6");
 
   const reload = useCallback(async () => {
     try {
@@ -122,6 +126,9 @@ export default function AlertRuleEditor({
     setUnitKind("");
     setMessage("{unit} — {value}");
     setRecommendation("");
+    setAsMeasured(true);
+    setLookAhead(false);
+    setAheadHours("6");
     setError(null);
   }
 
@@ -134,6 +141,9 @@ export default function AlertRuleEditor({
     setUnitKind(r.unitKind ?? "");
     setMessage(r.messageTemplate);
     setRecommendation(r.recommendationTemplate ?? "");
+    setAsMeasured(r.asMeasured !== false);
+    setLookAhead((r.aheadHours ?? null) !== null);
+    setAheadHours(String(r.aheadHours ?? 6));
     setError(null);
   }
 
@@ -141,6 +151,11 @@ export default function AlertRuleEditor({
     const value = Number(threshold);
     if (!metric || !Number.isFinite(value) || !message.trim()) {
       setError("A metric, a numeric threshold and a message are required.");
+      return;
+    }
+    const looks = lookedAtDraft(asMeasured, lookAhead, aheadHours);
+    if (looks.problem) {
+      setError(looks.problem);
       return;
     }
     setBusy(true);
@@ -154,6 +169,8 @@ export default function AlertRuleEditor({
         unitKind: unitKind || null,
         messageTemplate: message.trim(),
         recommendationTemplate: recommendation.trim() || undefined,
+        asMeasured,
+        aheadHours: looks.aheadHours,
       };
       if (editing === "new") await createTwinAlertRule(env, body);
       else if (editing) await updateTwinAlertRule(env, editing.id, body);
@@ -168,7 +185,7 @@ export default function AlertRuleEditor({
 
   async function remove(r: TwinAlertRule) {
     const ok = window.confirm(
-      `Delete this rule?\n\n${r.metric} ${r.op} ${r.threshold}\n\nOpen alerts it already raised stay where they are.`,
+      `Delete this rule?\n\n${r.metric} ${r.op} ${r.threshold}\n\nOpen alerts it already raised stay where they are. The alerts it raised ahead, on a forecast, go with it.`,
     );
     if (!ok) return;
     setBusy(true);
@@ -247,7 +264,7 @@ export default function AlertRuleEditor({
                       </span>
                       <span className="block truncate text-[10px] text-ink-faint">
                         {r.severity}
-                        {r.unitKind ? ` · ${r.unitKind}` : " · every unit"}
+                        {r.unitKind ? ` · ${r.unitKind}` : " · every unit"} · {lookedAt(r)}
                       </span>
                     </span>
                     {!reaches ? (
@@ -382,6 +399,33 @@ export default function AlertRuleEditor({
                   </div>
                 </div>
 
+                <div role="group" aria-label="Looked at">
+                  <span className={LABEL}>Looked at</span>
+                  <label className="mt-1 flex items-start gap-2 text-[11.5px] leading-snug text-ink">
+                    <input type="checkbox" checked={asMeasured} onChange={(e) => setAsMeasured(e.target.checked)} className="mt-0.5" />
+                    <span>As measured: an alert opens when the measure passes the threshold.</span>
+                  </label>
+                  <label className="mt-1.5 flex items-start gap-2 text-[11.5px] leading-snug text-ink">
+                    <input type="checkbox" checked={lookAhead} onChange={(e) => setLookAhead(e.target.checked)} className="mt-1" />
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      Ahead, when a shown forecast is likely to cross it, at least
+                      <input
+                        value={aheadHours}
+                        onChange={(e) => setAheadHours(e.target.value)}
+                        inputMode="numeric"
+                        aria-label="Hours of notice"
+                        disabled={!lookAhead}
+                        className={cn(FIELD, "w-[52px] shrink-0 tabular-nums disabled:opacity-50")}
+                      />
+                      hours before
+                    </span>
+                  </label>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-faint">
+                    Raised ahead, it says so everywhere. It is never counted as measured, it raises no signal, and it stops as soon as the model is no longer shown. It is read on the Network page, where a
+                    person decides.
+                  </p>
+                </div>
+
                 <div>
                   <span className={LABEL}>Message</span>
                   <input
@@ -425,8 +469,8 @@ export default function AlertRuleEditor({
                   />
                 </div>
 
-                {/* the wiring, which is otherwise invisible */}
-                {draftSignal ? (
+                {/* the wiring, which is otherwise invisible. It is the wiring of a measured alert: a rule that only looks ahead raises no signal. */}
+                {!asMeasured ? null : draftSignal ? (
                   <div className="rounded border border-ok/40 bg-ok-soft px-2 py-1.5 text-[10.5px] leading-snug text-ok-ink">
                     <p>
                       Reaches Response as <b className="font-semibold">{draftSignal.name}</b> in{" "}

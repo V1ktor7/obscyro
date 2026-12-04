@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { DbClient } from "../lib/db.js";
+import { AHEAD_LIMIT, type FeedAhead } from "./alert-ahead.js";
 import { FEED_LIMIT, feedFrom, readAlertFeed, type FeedAlertRow } from "./alert-feed.js";
 import { evaluateAlerts, readsReality, type TwinAlertRuleRow, type UnitMetrics } from "./twin.js";
 
@@ -67,6 +68,8 @@ test("an alert in the feed carries what a person needs to act: where, how bad, s
     ],
     counts: { critical: 1, warn: 0, info: 0 },
     omitted: 0,
+    // Nothing is raised ahead: the list is there, and empty.
+    ahead: [],
     signals: { open: 3, changedAt: "2026-11-19T15:00:05.000Z" },
     evaluation: PULSE,
   });
@@ -123,6 +126,8 @@ const RULE: TwinAlertRuleRow = {
   severity: "critical",
   messageTemplate: "{unit} — {value} %",
   recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
 };
 
 const metrics = (over: Partial<UnitMetrics> = {}): UnitMetrics =>
@@ -243,4 +248,55 @@ test("an age that is only a floor is kept as a floor", async () => {
 test("an alert last evaluated before the basis was kept has none, rather than a guessed one", () => {
   const feed = feedFrom([row({ observed_basis: null })], [], { open: 0, changed_at: null }, PULSE, NOW);
   assert.equal(feed.alerts[0]!.observedBasis, null);
+});
+
+// --- what is raised ahead is never counted as measured -------------------------
+
+const AHEAD: FeedAhead = {
+  id: "h1",
+  unitId: "u2",
+  unitName: "Urgence — Hôpital B",
+  severity: "critical",
+  metric: "occupancy",
+  op: ">",
+  threshold: 100,
+  crossesAt: "2026-11-19T21:00:00.000Z",
+  step: "hour",
+  low: 94,
+  likely: 104,
+  high: 114,
+  model: { key: "chronos", label: "Chronos-2" },
+  issuedAt: "2026-11-19T14:05:00.000Z",
+  message: "Forecast: Urgence — Hôpital B — 104 %",
+  recommendation: "",
+  openedAt: "2026-11-19T14:06:00.000Z",
+  noticeHours: 6.9,
+};
+
+test("an alert raised ahead is listed apart: it is in no count of open alerts and in no list of them", () => {
+  const feed = feedFrom([row()], [{ severity: "critical", n: 1 }], { open: 0, changed_at: null }, PULSE, NOW, [AHEAD]);
+  assert.deepEqual(feed.ahead, [AHEAD]);
+  // One measured alert, and it stays one: the forecast is not a second critical alert.
+  assert.deepEqual(feed.counts, { critical: 1, warn: 0, info: 0 });
+  assert.deepEqual(feed.alerts.map((a) => a.id), ["a1"]);
+  assert.equal(feed.omitted, 0);
+});
+
+test("the feed reads what is raised ahead from its own table, and the measured alerts from theirs", async () => {
+  const { db, sql, params } = scriptDb([[row()], [{ severity: "critical", n: 1 }], [{ open: 1, changed_at: null }], []]);
+  const feed = await readAlertFeed(db, "p1");
+  assert.deepEqual(feed.ahead, []);
+  assert.match(sql[3]!, /FROM app\.twin_alert_ahead a/);
+  assert.deepEqual(params[3], ["p1", AHEAD_LIMIT]);
+  // The three readings of what was measured never touch it.
+  for (const q of sql.slice(0, 3)) assert.doesNotMatch(q, /twin_alert_ahead/);
+});
+
+test("a rule that only looks ahead opens no measured alert, however high the measure is", async () => {
+  const scripted = scriptDb();
+  const out = await evaluateAlerts(scripted.db, "p1", new Map([["u1", metrics()]]), new Map([["u1", "org"]]), new Map([["u1", "Urgence A"]]), [
+    { ...RULE, asMeasured: false, aheadHours: 6 },
+  ]);
+  assert.deepEqual(out, []);
+  assert.equal(scripted.sql.length, 0);
 });

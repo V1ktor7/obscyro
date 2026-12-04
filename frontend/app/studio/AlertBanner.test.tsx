@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AlertFeed, FeedAlert } from "@/lib/platform-api";
+import type { AlertFeed, FeedAhead, FeedAlert } from "@/lib/platform-api";
 
 const api = vi.hoisted(() => ({ fetchAlertFeed: vi.fn() }));
 vi.mock("@/lib/platform-api", async (orig) => ({ ...(await orig<typeof import("@/lib/platform-api")>()), ...api }));
@@ -156,6 +156,7 @@ describe("the interruption for an alert that just opened", () => {
     expect(within(strip).getByRole("link", { name: "Open unit" }).getAttribute("href")).toBe("/studio/live?env=mtl&unit=u3");
 
     expect(screen.getByRole("button", { name: /Open alerts: 2 critical/ }).textContent).toMatch(/1 new/);
+    expect(within(screen.getByRole("button", { name: /Open alerts: 2 critical/ })).getByText("1 new").className).toContain("bg-danger");
     fireEvent.click(screen.getByRole("button", { name: /Open alerts/ }));
     expect(screen.getByText(/on this screen 2 s after it opened/)).toBeTruthy();
 
@@ -232,5 +233,73 @@ describe("one reading for the whole studio", () => {
     await tick(POLL_MS * 2);
     expect(api.fetchAlertFeed).not.toHaveBeenCalled();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+const raisedAhead = (over: Partial<FeedAhead> = {}): FeedAhead => ({
+  id: "h1",
+  unitId: "u2",
+  unitName: "Urgence — Hôpital B",
+  severity: "critical",
+  metric: "occupancy",
+  op: ">",
+  threshold: 100,
+  crossesAt: "2026-11-19T21:00:00.000Z",
+  step: "hour",
+  low: 94,
+  likely: 104,
+  high: 114,
+  model: { key: "chronos", label: "Chronos-2" },
+  issuedAt: "2026-11-19T14:05:00.000Z",
+  message: "Forecast: Urgence — Hôpital B — 104 %",
+  recommendation: "",
+  openedAt: "2026-11-19T15:00:08.000Z",
+  noticeHours: 6,
+  ...over,
+});
+
+describe("an alert raised ahead, on every page", () => {
+  it("is counted beside the open alerts and never among them, and is listed apart as a forecast", () => {
+    shell(value({ feed: feed([alert()], { ahead: [raisedAhead()] }) }));
+    const pill = screen.getByRole("button", { name: "Open alerts: 1 critical, 1 raised ahead on a forecast" });
+    expect(within(pill).getByText("1 ahead")).toBeTruthy();
+    fireEvent.click(pill);
+
+    const list = screen.getByRole("dialog", { name: "Open alerts" });
+    // One alert is open: the forecast does not make it two.
+    expect(within(list).getByText("1 open alert")).toBeTruthy();
+    const ahead = within(list).getByRole("region", { name: "Raised ahead" });
+    expect(within(ahead).getByText("Raised ahead · 1 · a forecast, not a measure")).toBeTruthy();
+    expect(within(ahead).getByText("Forecast: Urgence — Hôpital B — 104 %")).toBeTruthy();
+    expect(within(ahead).getByText(/^Forecast, not a measure: likely past its threshold .*, in 6 h · Chronos-2$/)).toBeTruthy();
+    // It opens on the network map, where it is read with what may be done before it.
+    expect(within(ahead).getByRole("link", { name: "Network" }).getAttribute("href")).toBe("/studio/command?env=mtl&ahead=h1");
+    // The measured alert is under its own heading, not in the group of forecasts.
+    expect(within(list).getByText("Open · measured")).toBeTruthy();
+    expect(within(ahead).queryByText("Urgence — Hôpital A — 132 %")).toBeNull();
+  });
+
+  it("shows the pill for a project with nothing measured past a threshold and one alert raised ahead", () => {
+    shell(value({ feed: feed([], { ahead: [raisedAhead()] }) }));
+    const pill = screen.getByRole("button", { name: "Open alerts: none, 1 raised ahead on a forecast" });
+    fireEvent.click(pill);
+    expect(within(screen.getByRole("dialog", { name: "Open alerts" })).getByText("No open alert")).toBeTruthy();
+    expect(screen.queryByText("Open · measured")).toBeNull();
+  });
+
+  it("announces one that just opened as a forecast, without the colours of a measured alert", () => {
+    const dismiss = vi.fn();
+    shell(value({ feed: feed([alert()], { ahead: [raisedAhead()] }), fresh: { h1: { atMs: Date.now(), lagMs: 2_000 } }, dismiss }));
+    const strip = screen.getByRole("status");
+    expect(within(strip).getByText("New · Raised ahead")).toBeTruthy();
+    expect(within(strip).getByText("Forecast: Urgence — Hôpital B — 104 %")).toBeTruthy();
+    expect(strip.className).toContain("bg-scenario-soft");
+    expect(strip.className).not.toContain("bg-danger-soft");
+    // The pill counts it as news in the colour of a forecast: red is for what was measured.
+    const chip = within(screen.getByRole("button", { name: /^Open alerts:/ })).getByText("1 new");
+    expect(chip.className).toContain("bg-scenario");
+    expect(chip.className).not.toContain("bg-danger");
+    fireEvent.click(within(strip).getByRole("button", { name: "Stop announcing: Forecast: Urgence — Hôpital B — 104 %" }));
+    expect(dismiss).toHaveBeenCalledWith("h1");
   });
 });

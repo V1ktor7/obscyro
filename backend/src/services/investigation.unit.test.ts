@@ -43,6 +43,8 @@ const rule = (over: Partial<TwinAlertRuleRow> = {}): TwinAlertRuleRow => ({
   severity: "critical",
   messageTemplate: "",
   recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
   ...over,
 });
 

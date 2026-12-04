@@ -6,6 +6,7 @@ import { config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { startSseStream } from "../lib/sse.js";
+import { dismissAhead } from "../services/alert-ahead.js";
 import { readAlertFeed } from "../services/alert-feed.js";
 import { ruleOutcomes } from "../services/signals.js";
 import { readUnitHistory, readUnitTrends } from "../services/twin-history.js";
@@ -81,7 +82,17 @@ const alertRuleBody = z.object({
   severity: z.enum(["info", "warn", "critical"]),
   messageTemplate: z.string().min(1),
   recommendationTemplate: z.string().optional(),
+  // What the rule looks at: the measure, a shown forecast, or both.
+  asMeasured: z.boolean().optional(),
+  aheadHours: z.number().int().min(1).max(336).nullable().optional(),
 });
+
+const LOOKS_AT =
+  "A rule says what it looks at. `asMeasured` (true unless said otherwise): it opens an alert when the measure passes " +
+  "the threshold. `aheadHours` (null unless said otherwise): it also looks at what a shown forecast model says of the " +
+  "measure, and raises an alert ahead when the forecast's likely value passes the threshold at least that many hours " +
+  "from now (1 to 336). An alert raised ahead is kept apart from the measured ones: see the alert feed. A rule looks " +
+  "at one of the two at least; one that would look at neither is refused (400).";
 
 const twinRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -940,7 +951,14 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "board to know it must reload. `evaluation` says when alerts were last evaluated and how often they are, " +
           "so a screen can tell \"nothing is wrong\" from \"nobody has checked\". `at` is the server's clock: ages " +
           "are counted from it. Reads only; alerts are opened and closed by the evaluator. Aggregate values about " +
-          "units, never about a person.",
+          "units, never about a person. `ahead` lists the open alerts raised ahead, the nearest crossing first: a " +
+          "rule that looks ahead, and a shown forecast model whose likely value passes its threshold. Each carries " +
+          "the start of the first step past the threshold (`crossesAt`) and the length of that step (`step`), what " +
+          "the model gave for it (`low`, `likely`, `high`), which model and when its forecast was made (`model`, " +
+          "`issuedAt`), the rule's threshold and operator, a message that starts with \"Forecast:\", when the alert " +
+          "opened and how many hours of notice it gave then (`noticeHours`). They are a forecast, not a measure: " +
+          "they are never in `alerts` nor in `counts`, raise no signal, and end when the measure itself passes the " +
+          "threshold, when the forecast no longer does, or when the model stops being shown.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         response: {
@@ -966,6 +984,28 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
             ),
             counts: z.object({ critical: z.number(), warn: z.number(), info: z.number() }),
             omitted: z.number(),
+            ahead: z.array(
+              z.object({
+                id: z.string(),
+                unitId: z.string(),
+                unitName: z.string(),
+                severity: z.enum(["info", "warn", "critical"]),
+                metric: z.string(),
+                op: z.string(),
+                threshold: z.number(),
+                crossesAt: z.string(),
+                step: z.enum(["hour", "day"]),
+                low: z.number(),
+                likely: z.number(),
+                high: z.number(),
+                model: z.object({ key: z.string(), label: z.string() }),
+                issuedAt: z.string(),
+                message: z.string(),
+                recommendation: z.string(),
+                openedAt: z.string(),
+                noticeHours: z.number(),
+              }),
+            ),
             signals: z.object({ open: z.number(), changedAt: z.string().nullable() }),
             evaluation: z.object({ lastAt: z.string().nullable(), lastMs: z.number().nullable(), everyMs: z.number().nullable() }),
           }),
@@ -1389,10 +1429,11 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         summary: "Create a twin alert rule",
+        description: LOOKS_AT,
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         body: alertRuleBody,
-        response: { 201: z.record(z.unknown()), 404: errorEnvelope },
+        response: { 201: z.record(z.unknown()), 400: errorEnvelope, 404: errorEnvelope },
       },
     },
     async (req, reply) => {
@@ -1413,7 +1454,8 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "how many are open, how many are closed, and among the closed how many a person dismissed as false positives " +
           "(`falsePositives`) and how many were closed in a batch after their alert cleared on its own (`clearedOnOwn`). " +
           "The counts are of signals, not of alerts: an alert on a measure no signal type claims raises none. A rule " +
-          "that raised no signal has zeros.",
+          "that raised no signal has zeros. Each rule also says what it looks at (`asMeasured`, `aheadHours`); an " +
+          "alert raised ahead raises no signal and is in none of these counts.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         response: { 200: z.object({ rules: z.array(z.record(z.unknown())) }) },
@@ -1447,10 +1489,14 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         summary: "Update a twin alert rule",
+        description:
+          LOOKS_AT +
+          " Only what is sent changes. `aheadHours: null` stops the rule from looking ahead, and the alerts it raised " +
+          "ahead end at the next evaluation. What the rule looks at is checked on what it becomes, not on the part sent.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
         body: alertRuleBody.partial(),
-        response: { 200: z.record(z.unknown()), 404: errorEnvelope },
+        response: { 200: z.record(z.unknown()), 400: errorEnvelope, 404: errorEnvelope },
       },
     },
     async (req) => {
@@ -1465,6 +1511,9 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         summary: "Delete a twin alert rule",
+        description:
+          "Deletes the rule. The measured alerts it already opened stay where they are. The alerts it raised ahead " +
+          "go with it: a forecast alert stands only while a rule stands behind it.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
         response: { 200: z.object({ ok: z.literal(true) }), 404: errorEnvelope },
@@ -1500,6 +1549,41 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       await ackAlert(req.db, env.id, req.params.id);
       return { ok: true as const };
+    },
+  );
+
+  app.patch(
+    "/ontology/:env/twin/alerts-ahead/:id",
+    {
+      schema: {
+        summary: "Dismiss an alert raised ahead",
+        description:
+          "Says an open alert raised ahead was seen. It leaves the feed's `ahead` list and stays on file as dismissed " +
+          "for as long as the forecast passes the threshold: the evaluator refreshes it instead of opening another. " +
+          "It says nothing of the measure: if the threshold is then crossed for real, the measured alert of the same " +
+          "rule opens as it would have. Only an open alert changes state (`dismissed: false` otherwise). A person " +
+          "does this; nothing dismisses an alert on its own.",
+        tags: ["twin"],
+        params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
+        body: z.object({ status: z.literal("dismissed") }),
+        response: { 200: z.object({ ok: z.literal(true), dismissed: z.boolean() }), 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const { dismissed } = await dismissAhead(req.db, env.id, req.params.id);
+      if (dismissed) {
+        await recordAudit(req.db, {
+          projectId: env.id,
+          actorUserId: userId,
+          action: "twin_alert_ahead.dismiss",
+          resourceType: "twin_alert_ahead",
+          resourceId: req.params.id,
+          metadata: {},
+        });
+      }
+      return { ok: true as const, dismissed };
     },
   );
 
@@ -1546,6 +1630,8 @@ function serializeAlertRule(rule: TwinAlertRuleRow): Record<string, unknown> {
     severity: rule.severity,
     messageTemplate: rule.messageTemplate,
     recommendationTemplate: rule.recommendationTemplate,
+    asMeasured: rule.asMeasured,
+    aheadHours: rule.aheadHours,
   };
 }
 

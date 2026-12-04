@@ -1,7 +1,7 @@
 import { clampLimit, clampOffset, config } from "../lib/config.js";
 import { freshnessAcross, type Freshness, type FreshnessBasis } from "./observed-at.js";
 import type { DbClient } from "../lib/db.js";
-import { NotFound } from "../lib/errors.js";
+import { BadRequest, NotFound } from "../lib/errors.js";
 import type { ReadLens } from "./ontology-lens.js";
 import {
   evaluateMetric,
@@ -193,6 +193,14 @@ export interface TwinAlertRuleRow {
   severity: TwinAlertSeverity;
   messageTemplate: string;
   recommendationTemplate: string;
+  /** The rule looks at the measure itself: it opens an alert when the measure passes the threshold. */
+  asMeasured: boolean;
+  /**
+   * The rule also looks at what a shown model forecasts, and raises an alert
+   * ahead when the crossing is forecast at least this many hours away. Null:
+   * it does not look ahead. See `alert-ahead.ts`.
+   */
+  aheadHours: number | null;
 }
 
 export interface TwinAlertRow {
@@ -1097,9 +1105,11 @@ export async function listAlertRules(
     severity: TwinAlertSeverity;
     message_template: string;
     recommendation_template: string;
+    as_measured: boolean;
+    ahead_hours: number | null;
   }>(
     `SELECT id, project_id, unit_kind, metric, op, threshold::text,
-            severity, message_template, recommendation_template
+            severity, message_template, recommendation_template, as_measured, ahead_hours
        FROM app.twin_alert_rule
       WHERE project_id = $1
       ORDER BY created_at ASC`,
@@ -1115,6 +1125,9 @@ export async function listAlertRules(
     severity: r.severity,
     messageTemplate: r.message_template,
     recommendationTemplate: r.recommendation_template,
+    // A row read before the columns existed looks at the measure, as every rule did.
+    asMeasured: r.as_measured !== false,
+    aheadHours: r.ahead_hours === null || r.ahead_hours === undefined ? null : Number(r.ahead_hours),
   }));
 }
 
@@ -1144,6 +1157,9 @@ export async function evaluateAlerts(
     // true while the alert stays open.
     const writtenAt = metrics.fetchedAgeSeconds == null ? null : new Date(now - metrics.fetchedAgeSeconds * 1000);
     for (const rule of activeRules) {
+      // A rule that only looks ahead opens nothing on a measure: what it raises
+      // is kept apart, by `evaluateAhead`.
+      if (!rule.asMeasured) continue;
       if (rule.unitKind && rule.unitKind !== kind) continue;
       const val = metricValue(metrics, rule.metric);
       if (val == null) continue;
@@ -1436,6 +1452,23 @@ export function worstSeverity(
   return null;
 }
 
+/** The most hours of notice a rule may ask for: the longest horizon a forecast may have. */
+export const AHEAD_HOURS_MAX = 336;
+
+/**
+ * What a rule looks at, checked: the measure, a shown forecast, or both, and
+ * never neither. A rule that looks at nothing would sit in the list, look
+ * configured, and raise nothing.
+ */
+export function checkLooksAt(asMeasured: boolean, aheadHours: number | null): void {
+  if (aheadHours !== null && (!Number.isInteger(aheadHours) || aheadHours < 1 || aheadHours > AHEAD_HOURS_MAX)) {
+    throw BadRequest("RULE_AHEAD_HOURS", `The hours of notice are a whole number from 1 to ${AHEAD_HOURS_MAX}.`);
+  }
+  if (!asMeasured && aheadHours === null) {
+    throw BadRequest("RULE_LOOKS_AT_NOTHING", "A rule looks at the measure, at a shown forecast, or at both: this one would look at neither.");
+  }
+}
+
 export async function createAlertRule(
   db: DbClient,
   environmentId: string,
@@ -1449,13 +1482,18 @@ export async function createAlertRule(
     severity: TwinAlertSeverity;
     messageTemplate: string;
     recommendationTemplate?: string;
+    asMeasured?: boolean;
+    aheadHours?: number | null;
   },
 ): Promise<TwinAlertRuleRow> {
+  const asMeasured = body.asMeasured ?? true;
+  const aheadHours = body.aheadHours ?? null;
+  checkLooksAt(asMeasured, aheadHours);
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO app.twin_alert_rule
        (project_id, unit_kind, metric, op, threshold, severity,
-        message_template, recommendation_template, owner_user_id, organization_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        message_template, recommendation_template, owner_user_id, organization_id, as_measured, ahead_hours)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      RETURNING id`,
     [
       environmentId,
@@ -1468,6 +1506,8 @@ export async function createAlertRule(
       body.recommendationTemplate ?? "",
       userId,
       organizationId,
+      asMeasured,
+      aheadHours,
     ],
   );
   const rules = await listAlertRules(db, environmentId);
@@ -1486,8 +1526,17 @@ export async function updateAlertRule(
     severity: TwinAlertSeverity;
     messageTemplate: string;
     recommendationTemplate: string;
+    asMeasured: boolean;
+    /** Null stops the rule from looking ahead; left out, what it looks at ahead is kept. */
+    aheadHours: number | null;
   }>,
 ): Promise<TwinAlertRuleRow> {
+  // What the rule looks at is checked on what it will be, not on the part sent.
+  if (patch.asMeasured !== undefined || patch.aheadHours !== undefined) {
+    const before = (await listAlertRules(db, environmentId)).find((r) => r.id === ruleId);
+    if (!before) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");
+    checkLooksAt(patch.asMeasured ?? before.asMeasured, patch.aheadHours === undefined ? before.aheadHours : patch.aheadHours);
+  }
   const { rows } = await db.query<{ id: string }>(
     `UPDATE app.twin_alert_rule
         SET unit_kind = COALESCE($3, unit_kind),
@@ -1496,7 +1545,9 @@ export async function updateAlertRule(
             threshold = COALESCE($6, threshold),
             severity = COALESCE($7, severity),
             message_template = COALESCE($8, message_template),
-            recommendation_template = COALESCE($9, recommendation_template)
+            recommendation_template = COALESCE($9, recommendation_template),
+            as_measured = COALESCE($10, as_measured),
+            ahead_hours = CASE WHEN $11::boolean THEN $12::integer ELSE ahead_hours END
       WHERE id = $1 AND project_id = $2
       RETURNING id`,
     [
@@ -1509,6 +1560,9 @@ export async function updateAlertRule(
       patch.severity,
       patch.messageTemplate,
       patch.recommendationTemplate,
+      patch.asMeasured,
+      patch.aheadHours !== undefined,
+      patch.aheadHours ?? null,
     ],
   );
   if (!rows[0]) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");

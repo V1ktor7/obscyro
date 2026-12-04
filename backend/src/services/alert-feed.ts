@@ -1,4 +1,5 @@
 import type { DbClient } from "../lib/db.js";
+import { listOpenAhead, type FeedAhead } from "./alert-ahead.js";
 import type { FreshnessBasis } from "./observed-at.js";
 import { evaluationPulse, type EvaluationPulse } from "./twin-alert-scheduler.js";
 
@@ -14,6 +15,11 @@ import { evaluationPulse, type EvaluationPulse } from "./twin-alert-scheduler.js
  * What a person needs to act is on each alert: which unit, how bad, since
  * when, how old the value is, and the signal it became. Nothing here is about
  * a person: an alert is a unit and an aggregate value.
+ *
+ * The alerts raised ahead (`ahead`) are a list of their own: what a shown
+ * model forecasts past a rule's threshold. They are never in `alerts` nor in
+ * `counts`, which hold what was measured, so no screen can count a forecast
+ * as a measure without meaning to.
  *
  * It only reads. Alerts are opened and closed by the evaluator
  * (`twin-alert-scheduler.ts`), and `evaluation` says when it last ran, so a
@@ -61,6 +67,11 @@ export interface AlertFeed {
   counts: Record<AlertSeverity, number>;
   /** Open alerts beyond the list's limit. */
   omitted: number;
+  /**
+   * The open alerts raised ahead, the nearest crossing first: a forecast, not a
+   * measure. Kept apart from `alerts` and from `counts`.
+   */
+  ahead: FeedAhead[];
   /** Enough to know the response board changed: how many signals are open, and when one last moved. */
   signals: { open: number; changedAt: string | null };
   evaluation: EvaluationPulse;
@@ -90,6 +101,7 @@ export function feedFrom(
   signals: { open: number; changed_at: Date | null },
   pulse: EvaluationPulse,
   now: Date,
+  ahead: FeedAhead[] = [],
 ): AlertFeed {
   const counts: Record<AlertSeverity, number> = { critical: 0, warn: 0, info: 0 };
   for (const c of counted) counts[c.severity] = c.n;
@@ -112,13 +124,14 @@ export function feedFrom(
     })),
     counts,
     omitted: Math.max(0, total - rows.length),
+    ahead,
     signals: { open: signals.open, changedAt: iso(signals.changed_at) },
     evaluation: pulse,
   };
 }
 
 export async function readAlertFeed(db: DbClient, projectId: string, limit = FEED_LIMIT): Promise<AlertFeed> {
-  const [alerts, counted, signals] = await Promise.all([
+  const [alerts, counted, signals, ahead] = await Promise.all([
     db.query<FeedAlertRow>(
       // The unit is named the way the twin's tree names it (`getUnitTree`), so
       // the banner and the map cannot call one ward two things.
@@ -146,6 +159,7 @@ export async function readAlertFeed(db: DbClient, projectId: string, limit = FEE
          FROM app.signal WHERE project_id = $1`,
       [projectId],
     ),
+    listOpenAhead(db, projectId),
   ]);
-  return feedFrom(alerts.rows, counted.rows, signals.rows[0] ?? { open: 0, changed_at: null }, evaluationPulse(), new Date());
+  return feedFrom(alerts.rows, counted.rows, signals.rows[0] ?? { open: 0, changed_at: null }, evaluationPulse(), new Date(), ahead);
 }

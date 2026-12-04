@@ -12,11 +12,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import type { TwinAlert } from "@/lib/platform-api";
+import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import type { ActionType } from "../analyst-api";
 import type { AroundUnit, ForecastAround, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import AlertDetail from "./AlertDetail";
+import { aheadAsAlert } from "./alert-detail";
 import type { SiteLevers } from "./site-levers";
 
 afterEach(cleanup);
@@ -305,5 +306,83 @@ describe("an alert opened beside the network map", () => {
     expect(screen.getByText("What is around could not be read. Nothing stands in for it.")).toBeTruthy();
     // No figure of room on the heading.
     expect(fold(/^Around it/).textContent).toBe("Around it");
+  });
+});
+
+describe("an alert raised ahead, opened beside the network map", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  // The forecast passes 100% from its first step; the rule asked for notice, and the alert opened earlier.
+  const AHEAD: FeedAhead = {
+    id: "h1",
+    unitId: "hgj",
+    unitName: "Hôpital général juif",
+    severity: "critical",
+    metric: "occupancy",
+    op: ">=",
+    threshold: 100,
+    crossesAt: new Date(ORIGIN + 6 * 3_600_000).toISOString(),
+    step: "hour",
+    low: 94,
+    likely: 104,
+    high: 114,
+    model: { key: "chronos_2", label: "Chronos-2" },
+    issuedAt: "2026-12-04T14:00:00.000Z",
+    message: "Forecast: Hôpital général juif — 104 %",
+    recommendation: "",
+    openedAt: "2026-12-04T13:55:00.000Z",
+    noticeHours: 6.08,
+  };
+  const dismiss = vi.fn(() => Promise.resolve());
+  // The unit is under its threshold now: that is what "ahead" means.
+  const calm = vi.fn<(metric: string, at: string | null) => Promise<ForecastAround>>(() =>
+    Promise.resolve({ ...AROUND, here: unitAround({ id: "hgj", name: "Hôpital général juif", km: null, now: { value: 92, ageSeconds: 3600 }, over: { label: "Functional stretchers", value: 53 }, room: 4 }) }),
+  );
+  const ahead = (props: Partial<Parameters<typeof AlertDetail>[0]> = {}) =>
+    detail({ alert: aheadAsAlert(AHEAD), raisedAhead: AHEAD, onDismiss: dismiss, valueNow: 92, readAround: calm, ...props });
+
+  it("says it was raised ahead, on a forecast and not on a measure, with the crossing, the range and the model", async () => {
+    await ahead();
+    const panel = screen.getByRole("region", { name: "Alert: Forecast: Hôpital général juif — 104 %" });
+    expect(within(panel).getByText("Raised ahead")).toBeTruthy();
+    expect(within(panel).getByText("Raised ahead 20 min ago · 6 h 4 min of notice then")).toBeTruthy();
+    expect(within(panel).getByText(/^Likely at or past 100% .*, in 5 h 45 min: 104% · 94% to 114%$/)).toBeTruthy();
+    expect(within(panel).getByText(/^Chronos-2, forecast made 15 min ago\. A forecast, not a measurement: “Stretcher occupancy” has not passed the threshold\./)).toBeTruthy();
+    // It never says it was opened by a measure.
+    expect(within(panel).queryByText(/^Opened /)).toBeNull();
+  });
+
+  it("opens on its forecast rather than on the measure, which it still gives", async () => {
+    await ahead();
+    expect(fold(/^Ahead · forecast/).getAttribute("aria-expanded")).toBe("true");
+    expect(fold(/^Now · measured/).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(fold(/^Now · measured/));
+    expect(screen.getByText("92%")).toBeTruthy();
+  });
+
+  it("is dismissed by a person, and says what dismissing does and does not do", async () => {
+    await ahead();
+    expect(screen.getByText(/^Dismissed, it stays quiet for as long as the forecast passes the threshold\. If the measure then passes it, its own alert opens all the same\.$/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss this alert" }));
+    });
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    // Its situation is read from its unit: it is not a measured alert the card could look up.
+    const href = screen.getByRole("link", { name: "Situation" }).getAttribute("href")!;
+    expect(href).toContain("unit=hgj");
+    expect(href).not.toContain("alert=");
+  });
+
+  it("says so when it could not be dismissed, and leaves it open", async () => {
+    await ahead({ onDismiss: () => Promise.reject(new Error("offline")) });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss this alert" }));
+    });
+    expect(screen.getByText("It could not be dismissed. It is still open.")).toBeTruthy();
+  });
+
+  it("offers no dismissal for a measured alert: that is acknowledged on the Response side", async () => {
+    await detail();
+    expect(screen.queryByRole("button", { name: "Dismiss this alert" })).toBeNull();
   });
 });

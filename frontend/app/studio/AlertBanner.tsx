@@ -25,10 +25,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
-import type { FeedAlert, TwinAlertSeverity } from "@/lib/platform-api";
+import type { FeedAhead, FeedAlert, TwinAlertSeverity } from "@/lib/platform-api";
 
 import { useAlertFeed } from "./AlertFeed";
-import { ago, duration, freshAlerts, signalHref, situationHref, unitHref, valueAge, type FirstSight } from "./alert-feed-state";
+import { aheadHref, aheadSaid, ago, duration, freshAhead, freshAlerts, signalHref, situationHref, unitHref, valueAge, type FirstSight } from "./alert-feed-state";
 
 const TONE: Record<TwinAlertSeverity, { dot: string; chip: string; label: string }> = {
   critical: { dot: "bg-danger", chip: "bg-danger-soft text-danger-ink", label: "Critical" },
@@ -89,10 +89,14 @@ export function AlertPill({ env }: { env: string | null }) {
 
   const { critical, warn, info } = feed.counts;
   const total = critical + warn + info;
+  // What a shown model forecasts past a threshold: counted beside the open alerts, never among them.
+  const ahead = feed.ahead ?? [];
   const stale = status === "stale";
   const news = Object.keys(fresh).length;
+  // Red is for what was measured: news made only of forecasts takes their colour.
+  const measuredNews = feed.alerts.some((a) => fresh[a.id]);
   // A calm project with a working feed needs no pill. A feed that stopped does, alerts or not.
-  if (total === 0 && !stale) return null;
+  if (total === 0 && ahead.length === 0 && !stale) return null;
 
   const said = [critical ? `${critical} critical` : "", warn ? `${warn} warning${warn === 1 ? "" : "s"}` : "", info ? `${info} info` : ""]
     .filter(Boolean)
@@ -105,7 +109,7 @@ export function AlertPill({ env }: { env: string | null }) {
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`Open alerts: ${said || "none"}${stale ? ", not updating" : ""}`}
+        aria-label={`Open alerts: ${said || "none"}${ahead.length ? `, ${ahead.length} raised ahead on a forecast` : ""}${stale ? ", not updating" : ""}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           "flex items-center gap-1.5 rounded border px-2 py-1 text-[11.5px] font-semibold",
@@ -121,7 +125,8 @@ export function AlertPill({ env }: { env: string | null }) {
         {warn ? <span className="tabular-nums font-normal">{warn} warn</span> : null}
         {!critical && !warn && info ? <span className="tabular-nums font-normal">{info} info</span> : null}
         {total === 0 ? <span>Alerts</span> : null}
-        {news ? <span className="rounded bg-danger px-1 text-[10px] text-inverse">{news} new</span> : null}
+        {ahead.length ? <span className="tabular-nums font-normal text-scenario">{ahead.length} ahead</span> : null}
+        {news ? <span className={cn("rounded px-1 text-[10px]", measuredNews ? "bg-danger text-inverse" : "bg-scenario text-white")}>{news} new</span> : null}
         {stale ? <span className="font-normal">· not updating</span> : null}
       </button>
 
@@ -156,11 +161,27 @@ export function AlertPill({ env }: { env: string | null }) {
               )}
             </div>
 
-            <ul className="flex min-h-0 flex-col overflow-y-auto">
-              {feed.alerts.slice(0, LISTED).map((a) => (
-                <AlertRow key={a.id} a={a} env={env} serverNow={feed.at} first={fresh[a.id]} onGo={() => setOpen(false)} />
-              ))}
-            </ul>
+            <div className="flex min-h-0 flex-col overflow-y-auto">
+              {/* First, and apart: few, and the ones there is still time to act on. */}
+              {ahead.length ? (
+                <section aria-label="Raised ahead" className="border-b border-line-soft">
+                  <p className="px-3 pb-0.5 pt-2 text-[10px] font-medium uppercase tracking-[0.12em] text-scenario">
+                    Raised ahead · {ahead.length} · a forecast, not a measure
+                  </p>
+                  <ul className="flex flex-col">
+                    {ahead.slice(0, LISTED).map((a) => (
+                      <AheadRow key={a.id} a={a} env={env} serverNow={feed.at} first={fresh[a.id]} onGo={() => setOpen(false)} />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {ahead.length && total > 0 ? <p className="px-3 pb-0.5 pt-2 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
+              <ul className="flex flex-col">
+                {feed.alerts.slice(0, LISTED).map((a) => (
+                  <AlertRow key={a.id} a={a} env={env} serverNow={feed.at} first={fresh[a.id]} onGo={() => setOpen(false)} />
+                ))}
+              </ul>
+            </div>
 
             {feed.alerts.length > LISTED || feed.omitted > 0 ? (
               <p className="border-t border-line-soft px-3 py-1.5 text-[11px] text-ink-muted">
@@ -194,20 +215,58 @@ function AlertRow({ a, env, serverNow, first, onGo }: { a: FeedAlert; env: strin
   );
 }
 
+/** One alert raised ahead, in the list: said to be a forecast, with when and by which model. */
+function AheadRow({ a, env, serverNow, first, onGo }: { a: FeedAhead; env: string | null; serverNow: string; first?: FirstSight; onGo: () => void }) {
+  return (
+    <li className="flex flex-col gap-1 border-b border-line-soft px-3 py-2 last:border-b-0">
+      <div className="flex items-start gap-2">
+        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-scenario" title="Raised ahead, on a forecast" />
+        <p className="min-w-0 flex-1 break-words text-[12px] font-semibold leading-snug text-ink">{a.message}</p>
+        {first ? <span className="shrink-0 rounded bg-scenario px-1 text-[10px] font-bold text-white">new</span> : null}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-4">
+        <span className="text-[11px] text-scenario">{aheadSaid(a, serverNow)}</span>
+        <AheadLinks a={a} env={env} onGo={onGo} />
+      </div>
+    </li>
+  );
+}
+
+function AheadLinks({ a, env, onGo }: { a: FeedAhead; env: string | null; onGo?: () => void }) {
+  const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
+  return (
+    <span className="flex shrink-0 flex-wrap gap-1.5">
+      {/* The map is where it is read with its forecast, the room around and what may be done before it. */}
+      <Link href={aheadHref(a.id, env)} onClick={onGo} className={cls}>
+        Network
+      </Link>
+      <Link href={unitHref(a.unitId, env)} onClick={onGo} className={cls}>
+        Open unit
+      </Link>
+    </span>
+  );
+}
+
 export function AlertStrip({ env }: { env: string | null }) {
   const state = useAlertFeed();
   const { feed, fresh, dismiss } = state;
   if (!feed) return null;
   const news = freshAlerts({ feed, fresh, lastOkAtMs: state.lastOkAtMs });
-  if (news.length === 0) return null;
+  const aheadNews = freshAhead({ feed, fresh, lastOkAtMs: state.lastOkAtMs });
+  if (news.length === 0 && aheadNews.length === 0) return null;
   const shown = news.slice(0, ANNOUNCED);
-  const worst = shown[0]!.severity;
+  const aheadShown = aheadNews.slice(0, ANNOUNCED);
+  const worst = shown[0]?.severity ?? null;
 
   return (
     <div
-      // A critical alert interrupts a screen reader; a warning waits its turn.
+      // A critical alert interrupts a screen reader; a warning or a forecast waits its turn.
       role={worst === "critical" ? "alert" : "status"}
-      className={cn("flex shrink-0 flex-col border-b px-3 py-1", worst === "critical" ? "border-danger/40 bg-danger-soft" : "border-warn-line bg-warn-soft")}
+      className={cn(
+        "flex shrink-0 flex-col border-b px-3 py-1",
+        // Red and amber are for what was measured. A strip that only announces forecasts takes their colour.
+        worst === "critical" ? "border-danger/40 bg-danger-soft" : worst ? "border-warn-line bg-warn-soft" : "border-scenario-line bg-scenario-soft",
+      )}
     >
       {shown.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
@@ -228,9 +287,27 @@ export function AlertStrip({ env }: { env: string | null }) {
           </button>
         </div>
       ))}
-      {news.length > shown.length ? (
+      {aheadShown.map((a) => (
+        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
+          <span className="rounded bg-scenario px-1 py-px text-[9.5px] font-bold uppercase tracking-wide text-white">New · Raised ahead</span>
+          <span className="min-w-0 flex-1 break-words text-[12px] font-semibold text-ink">{a.message}</span>
+          <span className="text-[11px] text-scenario">{aheadSaid(a, feed.at)}</span>
+          <AheadLinks a={a} env={env} />
+          <button
+            type="button"
+            onClick={() => dismiss(a.id)}
+            aria-label={`Stop announcing: ${a.message}`}
+            title="Stop announcing it here. The alert stays open."
+            className="rounded p-0.5 text-ink-muted hover:bg-surface-hover/60 hover:text-ink"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      {news.length + aheadNews.length > shown.length + aheadShown.length ? (
         <p className="py-0.5 text-[11px] text-ink-muted">
-          and {news.length - shown.length} more new alert{news.length - shown.length === 1 ? "" : "s"}, in the list at the top right.
+          and {news.length + aheadNews.length - shown.length - aheadShown.length} more new alert
+          {news.length + aheadNews.length - shown.length - aheadShown.length === 1 ? "" : "s"}, in the list at the top right.
         </p>
       ) : null}
     </div>

@@ -2,7 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { AroundUnit, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
-import { aheadSummary, aheadText, aroundKey, aroundOnMap, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, railLabel, togetherSaid } from "./alert-detail";
+import type { FeedAhead } from "@/lib/platform-api";
+
+import {
+  aheadAsAlert,
+  aheadHead,
+  aheadLine,
+  aheadSummary,
+  aheadText,
+  alertsTab,
+  aroundKey,
+  aroundOnMap,
+  aroundRows,
+  aroundSummary,
+  crossesWhen,
+  instantText,
+  nowSaid,
+  openedText,
+  optionCards,
+  railLabel,
+  togetherSaid,
+} from "./alert-detail";
 import { leverBoard, peakAhead } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -248,5 +268,71 @@ describe("the response options of an alert", () => {
     // A formula that returned no number is left out of the line, not written as zero.
     expect(togetherSaid(three, "percent", WHEN)).toBe("All 3 together: 203% at 15:00.");
     expect(togetherSaid(null, "percent", WHEN)).toBeNull();
+  });
+});
+
+describe("an alert raised ahead, in the words of the network page", () => {
+  // 09:15 in Montréal; the forecast passes 100% at 15:00.
+  const AHEAD: FeedAhead = {
+    id: "h1",
+    unitId: "verdun",
+    unitName: "Hôpital de Verdun",
+    severity: "critical",
+    metric: "occupancy",
+    op: ">=",
+    threshold: 100,
+    crossesAt: "2026-12-04T20:00:00.000Z",
+    step: "hour",
+    low: 94,
+    likely: 104,
+    high: 114,
+    model: { key: "chronos_2", label: "Chronos-2" },
+    issuedAt: "2026-12-04T14:00:00.000Z",
+    message: "Forecast: Hôpital de Verdun — 104 %",
+    recommendation: "Open the overflow",
+    openedAt: "2026-12-04T13:55:00.000Z",
+    noticeHours: 6.08,
+  };
+
+  it("is counted beside the open alerts on the tab and on the folded panel, and named", () => {
+    expect(alertsTab(0)).toBe("Alerts");
+    expect(alertsTab(53)).toBe("Alerts · 53");
+    expect(alertsTab(53, 2)).toBe("Alerts · 53 · 2 ahead");
+    expect(alertsTab(0, 1)).toBe("Alerts · 1 ahead");
+    expect(railLabel(53, 2)).toBe("Alerts · 53 · 2 ahead · explorer · layers · views");
+    expect(railLabel(0, 0)).toBe("Alerts · explorer · layers · views");
+  });
+
+  it("says when the forecast passes the threshold, to the minute, and stops promising an hour once the step runs", () => {
+    expect(crossesWhen(AHEAD, NOW, TZ)).toBe("at 15:00, in 5 h 45 min");
+    expect(crossesWhen(AHEAD, Date.parse("2026-12-04T20:10:00.000Z"), TZ)).toBe("in the hour running");
+    expect(crossesWhen({ ...AHEAD, step: "day" }, Date.parse("2026-12-04T20:10:00.000Z"), TZ)).toBe("today");
+    expect(crossesWhen({ ...AHEAD, crossesAt: "" }, NOW, TZ)).toBe("at a time that could not be read");
+    expect(aheadLine(AHEAD, NOW, TZ)).toBe("likely past its threshold at 15:00, in 5 h 45 min · Chronos-2");
+  });
+
+  it("gives its heading: since when, the notice it gave, the crossing in the rule's own comparison, the range and the model", () => {
+    expect(aheadHead(AHEAD, "percent", NOW, TZ)).toEqual({
+      raised: "Raised ahead 20 min ago · 6 h 4 min of notice then",
+      crosses: "Likely at or past 100% at 15:00, in 5 h 45 min",
+      value: "104% · 94% to 114%",
+      by: "Chronos-2, forecast made 15 min ago",
+    });
+    expect(aheadHead({ ...AHEAD, op: "<", threshold: 4 }, "count", NOW, TZ).crosses).toBe("Likely under 4 at 15:00, in 5 h 45 min");
+  });
+
+  it("is read by the detail as an alert of its unit, with no rule of a measured alert behind it", () => {
+    expect(aheadAsAlert(AHEAD)).toEqual({
+      id: "h1",
+      unitInstanceId: "verdun",
+      ruleId: null,
+      severity: "critical",
+      metric: "occupancy",
+      value: 104,
+      message: "Forecast: Hôpital de Verdun — 104 %",
+      recommendation: "Open the overflow",
+      status: "open",
+      createdAt: "2026-12-04T13:55:00.000Z",
+    });
   });
 });

@@ -40,6 +40,8 @@ const RULE: TwinAlertRuleRow = {
   severity: "warn",
   messageTemplate: "{unit} — {value} %",
   recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
 };
 
 const METRICS = {

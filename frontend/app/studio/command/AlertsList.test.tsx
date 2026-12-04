@@ -12,7 +12,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import type { TwinAlert } from "@/lib/platform-api";
+import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import AlertsList, { inOrder } from "./AlertsList";
 
@@ -101,5 +101,62 @@ describe("the open alerts beside the network map", () => {
     list({ alerts: [] });
     expect(screen.getByText(/No alert is open\. An alert opens when a measure crosses the threshold/)).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
+  });
+});
+
+describe("the alerts raised ahead, beside the network map", () => {
+  const AHEAD: FeedAhead = {
+    id: "h1",
+    unitId: "unit-verdun",
+    unitName: "Verdun",
+    severity: "critical",
+    metric: "occupancy",
+    op: ">",
+    threshold: 100,
+    crossesAt: "2026-11-25T00:00:00.000Z",
+    step: "hour",
+    low: 94,
+    likely: 104,
+    high: 114,
+    model: { key: "chronos", label: "Chronos-2" },
+    issuedAt: "2026-11-24T17:05:00.000Z",
+    message: "Forecast: Verdun — 104 %",
+    recommendation: "",
+    openedAt: "2026-11-24T17:06:00.000Z",
+    noticeHours: 6.9,
+  };
+
+  it("come first, in a group of their own, said to be a forecast, and are not counted with the open alerts", () => {
+    list({ ahead: [AHEAD] });
+    expect(screen.getByText("4 open · 2 critical. A click selects the site on the map.")).toBeTruthy();
+    const group = screen.getByRole("region", { name: "Raised ahead" });
+    expect(within(group).getByText("Raised ahead · 1 · forecast, not a measure")).toBeTruthy();
+    expect(within(group).getByText("Forecast: Verdun — 104 %")).toBeTruthy();
+    expect(within(group).getByText(/^likely past its threshold .*, in 6 h · Chronos-2$/)).toBeTruthy();
+    // The first row of the panel is the forecast; the measured ones follow under their heading.
+    expect(screen.getAllByRole("listitem")[0]!.textContent).toContain("Forecast: Verdun — 104 %");
+    expect(screen.getByText("Open · measured")).toBeTruthy();
+  });
+
+  it("selects the site and opens the alert on a click", () => {
+    const open = vi.fn();
+    list({ ahead: [AHEAD], onOpen: open });
+    fireEvent.click(within(screen.getByRole("region", { name: "Raised ahead" })).getByRole("button"));
+    expect(pick).toHaveBeenCalledWith("site-verdun");
+    expect(open).toHaveBeenCalledWith("h1");
+  });
+
+  it("is listed alone when nothing is measured past a threshold, and says so", () => {
+    list({ alerts: [], ahead: [AHEAD] });
+    expect(screen.getByText("No alert is open on a measure. A click selects the site on the map.")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("Open · measured")).toBeNull();
+  });
+
+  it("cannot be opened when its unit has no site on the map, and says why", () => {
+    list({ ahead: [{ ...AHEAD, unitId: "unit-nowhere" }] });
+    const row = within(screen.getByRole("region", { name: "Raised ahead" })).getByRole("button") as HTMLButtonElement;
+    expect(row.disabled).toBe(true);
+    expect(row.textContent).toContain("its unit has no site on the map");
   });
 });

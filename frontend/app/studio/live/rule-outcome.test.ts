@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ruleOutcomeLines, sharePct } from "./rule-outcome";
+import { lookedAt, lookedAtDraft, ruleOutcomeLines, sharePct } from "./rule-outcome";
 
 describe("what became of the signals a rule raised", () => {
   it("gives the share of false positives among the signals that were closed", () => {
@@ -49,5 +49,25 @@ describe("a share a person can read", () => {
 
   it("gives no share of nothing", () => {
     expect(sharePct(0, 0)).toBe("0%");
+  });
+});
+
+describe("what a rule looks at", () => {
+  it("is said in the list: the measure, a forecast with its hours of notice, or both", () => {
+    expect(lookedAt({ asMeasured: true, aheadHours: null })).toBe("as measured");
+    expect(lookedAt({ asMeasured: true, aheadHours: 6 })).toBe("as measured, and 6 h ahead");
+    expect(lookedAt({ asMeasured: false, aheadHours: 6 })).toBe("6 h ahead only");
+    // A rule read from a server that does not say: it looks at the measure, as every rule did.
+    expect(lookedAt({})).toBe("as measured");
+  });
+
+  it("is checked before it is sent: one of the two at least, and whole hours from 1 to 336", () => {
+    expect(lookedAtDraft(true, false, "6")).toEqual({ aheadHours: null, problem: null });
+    expect(lookedAtDraft(true, true, " 6 ")).toEqual({ aheadHours: 6, problem: null });
+    expect(lookedAtDraft(false, true, "336")).toEqual({ aheadHours: 336, problem: null });
+    expect(lookedAtDraft(false, false, "6").problem).toBe("A rule looks at the measure, at a shown forecast, or at both. Tick one at least.");
+    for (const bad of ["", "0", "337", "2.5", "six"]) {
+      expect(lookedAtDraft(true, true, bad)).toEqual({ aheadHours: null, problem: "The hours of notice are a whole number from 1 to 336." });
+    }
   });
 });

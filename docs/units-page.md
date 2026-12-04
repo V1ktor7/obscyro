@@ -71,7 +71,7 @@ De haut en bas : le nom, où l'unité se situe par rapport à son seuil, sa vale
 
 ## Les autres commandes
 
-- **Measures** : définir ce que le jumeau mesure. Une mesure peut être une durée (« Duration », écrite « 5 h 59 »), et l'agrégat `only` prend la valeur du seul objet qui la porte, sans jamais moyenner des moyennes. **Alert thresholds** : régler les seuils qui lèvent une alerte ; la liste reprend ses couleurs à la fermeture. **Live metrics** : les comptes du projet en direct.
+- **Measures** : définir ce que le jumeau mesure. Une mesure peut être une durée (« Duration », écrite « 5 h 59 »), et l'agrégat `only` prend la valeur du seul objet qui la porte, sans jamais moyenner des moyennes. **Alert thresholds** : régler les seuils qui lèvent une alerte ; la liste reprend ses couleurs à la fermeture. Une règle y dit aussi ce qu'elle regarde, sous « Looked at » : la mesure telle que relevée, la prévision d'un modèle montré avec un préavis en heures, ou les deux ; la liste des règles l'écrit sur chaque ligne (« as measured, and 6 h ahead »). Une alerte levée d'avance se lit sur la page Network, pas sur celle-ci ([algorithms.md](algorithms.md), A20). **Live metrics** : les comptes du projet en direct.
 - La pastille dit comment la liste se tient à jour. « Connecting » : le flux est demandé, rien n'est encore arrivé par lui. « Live stream » : le flux a livré une lecture, et la liste suit le jumeau en continu. « Polling » : le flux a échoué six fois de suite, et la liste est relue toutes les cinq secondes. La page n'écrit « Live stream » qu'après une première donnée reçue par le flux, jamais à la simple demande.
 - « Seed demo » n'est proposé que sur un projet sans unité.
 

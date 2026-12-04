@@ -981,6 +981,14 @@ export interface TwinAlertRule {
   severity: TwinAlertSeverity;
   messageTemplate: string;
   recommendationTemplate: string;
+  /** The rule looks at the measure itself. Absent from an older server: it does. */
+  asMeasured?: boolean;
+  /**
+   * The rule also looks at what a shown forecast model says, and raises an
+   * alert ahead when the crossing is forecast at least this many hours away.
+   * Null or absent: it does not look ahead.
+   */
+  aheadHours?: number | null;
   /** What became of the signals this rule raised. Absent from an answer that does not count them. */
   signals?: { raised: number; open: number; closed: number; falsePositives: number; clearedOnOwn: number };
 }
@@ -993,6 +1001,9 @@ export interface TwinAlertRuleInput {
   severity: TwinAlertSeverity;
   messageTemplate: string;
   recommendationTemplate?: string;
+  asMeasured?: boolean;
+  /** Null stops the rule from looking ahead. */
+  aheadHours?: number | null;
 }
 
 export async function listTwinAlertRules(env: string): Promise<{ rules: TwinAlertRule[] }> {
@@ -1439,6 +1450,37 @@ export interface FeedAlert {
   signalId: string | null;
 }
 
+/**
+ * An alert raised ahead: a shown model forecasts that a measure will pass the
+ * threshold of a rule. A forecast, not a measure: it is never among the open
+ * alerts nor in their counts.
+ */
+export interface FeedAhead {
+  id: string;
+  unitId: string;
+  unitName: string;
+  severity: TwinAlertSeverity;
+  metric: string;
+  op: TwinAlertOp;
+  threshold: number;
+  /** The start of the first step whose likely value passes the threshold. */
+  crossesAt: string;
+  step: "hour" | "day";
+  /** What the model gave for that step. */
+  low: number;
+  likely: number;
+  high: number;
+  /** Which model said so, and when that forecast was made. */
+  model: { key: string; label: string };
+  issuedAt: string;
+  /** The rule's message filled with the forecast value. It starts with "Forecast:". */
+  message: string;
+  recommendation: string;
+  openedAt: string;
+  /** How far ahead the crossing was when the alert opened, in hours. */
+  noticeHours: number;
+}
+
 export interface AlertFeed {
   /** The server's clock when this was read: ages are counted from it, not from this computer's. */
   at: string;
@@ -1448,6 +1490,8 @@ export interface AlertFeed {
   counts: Record<TwinAlertSeverity, number>;
   /** Open alerts beyond the list's limit. */
   omitted: number;
+  /** The open alerts raised ahead, the nearest crossing first. Absent from an older server. */
+  ahead?: FeedAhead[];
   /** Enough to know the response board changed. */
   signals: { open: number; changedAt: string | null };
   /** When alerts were last evaluated on the server, and how often they are. */
@@ -1466,6 +1510,14 @@ export async function ackTwinAlert(
   return apiFetch(`/v1/ontology/${encEnv(env)}/twin/alerts/${alertId}`, {
     method: "PATCH",
     body: { status: "ack" },
+  });
+}
+
+/** Say an alert raised ahead was seen. It says nothing of the measure: a real crossing still opens its alert. */
+export async function dismissAheadAlert(env: string, alertId: string): Promise<{ ok: true; dismissed: boolean }> {
+  return apiFetch(`/v1/ontology/${encEnv(env)}/twin/alerts-ahead/${alertId}`, {
+    method: "PATCH",
+    body: { status: "dismissed" },
   });
 }
 

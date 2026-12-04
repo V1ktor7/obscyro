@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import type { AlertFeed, FeedAlert } from "@/lib/platform-api";
+import type { AlertFeed, FeedAhead, FeedAlert } from "@/lib/platform-api";
 
 import {
   EMPTY_FEED,
   NEW_FOR_MS,
   STALE_AFTER_MS,
   absorb,
+  aheadHref,
+  aheadSaid,
   ago,
   asTwinAlerts,
+  crossesText,
   duration,
   expire,
   feedStatus,
+  freshAhead,
   freshAlerts,
   signalHref,
   situationHref,
@@ -234,5 +238,75 @@ describe("the feed's alerts, as the twin pages draw them", () => {
       },
     ]);
     expect(asTwinAlerts(null)).toEqual([]);
+  });
+});
+
+const raisedAhead = (over: Partial<FeedAhead> = {}): FeedAhead => ({
+  id: "h1",
+  unitId: "u2",
+  unitName: "Urgence — Hôpital B",
+  severity: "critical",
+  metric: "occupancy",
+  op: ">",
+  threshold: 100,
+  crossesAt: "2026-11-19T21:00:00.000Z",
+  step: "hour",
+  low: 94,
+  likely: 104,
+  high: 114,
+  model: { key: "chronos", label: "Chronos-2" },
+  issuedAt: "2026-11-19T14:05:00.000Z",
+  message: "Forecast: Urgence — Hôpital B — 104 %",
+  recommendation: "",
+  openedAt: "2026-11-19T15:00:12.000Z",
+  noticeHours: 6,
+  ...over,
+});
+
+describe("an alert raised ahead, as every page holds it", () => {
+  const T0 = 1_000_000;
+  const before = absorb(EMPTY_FEED, feed([alert()]), T0);
+
+  it("is announced when it opens while this screen is watching, apart from the measured ones", () => {
+    const next = absorb(before, { ...feed([alert()], "2026-11-19T15:00:13.000Z"), ahead: [raisedAhead()] }, T0 + 3_000);
+    expect(Object.keys(next.fresh)).toEqual(["h1"]);
+    expect(freshAhead(next).map((a) => a.id)).toEqual(["h1"]);
+    // It is news, and it is not a new measured alert.
+    expect(freshAlerts(next)).toEqual([]);
+  });
+
+  it("announces nothing for one that already stood at the first reading", () => {
+    const first = absorb(EMPTY_FEED, { ...feed([]), ahead: [raisedAhead()] }, T0);
+    expect(freshAhead(first)).toEqual([]);
+    expect(freshAhead(absorb(first, { ...feed([], "2026-11-19T15:00:13.000Z"), ahead: [raisedAhead()] }, T0 + 3_000))).toEqual([]);
+  });
+
+  it("puts the nearest crossing first, and stops announcing one that ended", () => {
+    const two = [raisedAhead({ id: "far", crossesAt: "2026-11-20T03:00:00.000Z" }), raisedAhead({ id: "near" })];
+    const next = absorb(before, { ...feed([alert()], "2026-11-19T15:00:13.000Z"), ahead: two }, T0 + 3_000);
+    expect(freshAhead(next).map((a) => a.id)).toEqual(["near", "far"]);
+    const after = absorb(next, { ...feed([alert()], "2026-11-19T15:00:16.000Z"), ahead: [two[0]!] }, T0 + 6_000);
+    expect(freshAhead(after).map((a) => a.id)).toEqual(["far"]);
+  });
+
+  it("reads a feed that carries none, from a server that does not raise them yet", () => {
+    expect(freshAhead(before)).toEqual([]);
+  });
+
+  it("says when the forecast passes its threshold, on the clock of the person looking", () => {
+    const TZ = "America/Toronto";
+    // 16:00 in Montréal, six hours from 10:00.
+    expect(crossesText(raisedAhead(), "2026-11-19T15:00:00.000Z", TZ)).toBe("at 16:00, in 6 h");
+    // Another day: the weekday is said.
+    expect(crossesText(raisedAhead({ crossesAt: "2026-11-21T14:00:00.000Z" }), "2026-11-19T15:00:00.000Z", TZ)).toBe("Sat 09:00, in 47 h");
+    // The step has begun: it is no longer ahead, and no hour is promised.
+    expect(crossesText(raisedAhead(), "2026-11-19T21:20:00.000Z", TZ)).toBe("in the hour running");
+    expect(crossesText(raisedAhead({ step: "day", crossesAt: "2026-11-21T05:00:00.000Z" }), "2026-11-19T15:00:00.000Z", TZ)).toBe("on Sat, Nov 21, in 38 h");
+    expect(crossesText(raisedAhead({ crossesAt: "never" }), "2026-11-19T15:00:00.000Z", TZ)).toBe("at a time that could not be read");
+  });
+
+  it("is said to be a forecast, with the model that made it, and leads to the network map", () => {
+    expect(aheadSaid(raisedAhead(), "2026-11-19T15:00:00.000Z", "America/Toronto")).toBe("Forecast, not a measure: likely past its threshold at 16:00, in 6 h · Chronos-2");
+    expect(aheadHref("h1", "mtl")).toBe("/studio/command?env=mtl&ahead=h1");
   });
 });

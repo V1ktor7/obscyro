@@ -53,3 +53,39 @@ export function ruleOutcomeLines(signals: RuleSignals | undefined | null): strin
   }
   return lines;
 }
+
+// ---------------------------------------------------------------------------
+// What a rule looks at, in words.
+//
+// A rule looks at the measure, at what a shown model forecasts of it, or at
+// both. The two do not raise the same thing: a measure past its threshold
+// opens an alert, a forecast past it raises one ahead, kept apart and said to
+// be a forecast. The list of rules says which, so that a rule which only looks
+// ahead is not mistaken for one that watches the measure.
+// ---------------------------------------------------------------------------
+
+/** The least and the most hours of notice a rule may ask for. */
+export const AHEAD_HOURS = { min: 1, max: 336 } as const;
+
+/** "as measured", "as measured, and 6 h ahead", "6 h ahead only". A rule read from an older server looks at the measure. */
+export function lookedAt(rule: { asMeasured?: boolean; aheadHours?: number | null }): string {
+  const measured = rule.asMeasured !== false;
+  const ahead = rule.aheadHours ?? null;
+  if (ahead === null) return "as measured";
+  return measured ? `as measured, and ${ahead} h ahead` : `${ahead} h ahead only`;
+}
+
+/**
+ * What the form says a rule looks at, checked before it is sent: the measure,
+ * a shown forecast with whole hours of notice, or both. `problem` is what to
+ * tell the person; `aheadHours` is what to send.
+ */
+export function lookedAtDraft(asMeasured: boolean, lookAhead: boolean, hours: string): { aheadHours: number | null; problem: string | null } {
+  if (!asMeasured && !lookAhead) return { aheadHours: null, problem: "A rule looks at the measure, at a shown forecast, or at both. Tick one at least." };
+  if (!lookAhead) return { aheadHours: null, problem: null };
+  const n = Number(hours.trim());
+  if (hours.trim() === "" || !Number.isInteger(n) || n < AHEAD_HOURS.min || n > AHEAD_HOURS.max) {
+    return { aheadHours: null, problem: `The hours of notice are a whole number from ${AHEAD_HOURS.min} to ${AHEAD_HOURS.max}.` };
+  }
+  return { aheadHours: n, problem: null };
+}

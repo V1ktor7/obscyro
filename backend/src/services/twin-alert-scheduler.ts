@@ -1,5 +1,6 @@
 import type { DbClient } from "../lib/db.js";
 
+import { AHEAD_EVERY_MS, evaluateAhead, type AheadResult } from "./alert-ahead.js";
 import {
   compareOp,
   evaluateAlerts,
@@ -93,6 +94,23 @@ export interface EvalResult {
   resolved: number;
   /** Alerts left open because the metric could not be read at all. */
   unreadable: number;
+  /**
+   * What looking ahead opened and ended, when this evaluation looked: the
+   * forecasts are read once a minute, not at every evaluation. `failed` when
+   * they could not be read; the measured alerts were evaluated all the same.
+   */
+  ahead?: AheadResult | "failed";
+}
+
+/** When each project was last looked at ahead, on this server's clock. */
+const lookedAheadAt = new Map<string, number>();
+
+/** Is it time to look at this project's forecasts again? Says yes once per `AHEAD_EVERY_MS`. */
+export function aheadIsDue(projectId: string, nowMs: number, seen: Map<string, number> = lookedAheadAt): boolean {
+  const last = seen.get(projectId);
+  if (last !== undefined && nowMs - last < AHEAD_EVERY_MS) return false;
+  seen.set(projectId, nowMs);
+  return true;
 }
 
 /**
@@ -152,6 +170,9 @@ export function alertsToResolve(
     // resolver then refuses to consider.
     const kind = unitKinds.get(a.unitInstanceId) ?? null;
     if (rule.unitKind && rule.unitKind !== kind) continue;
+    // A rule somebody switched to looking ahead only no longer evaluates the
+    // measure: that too is a person changing the configuration.
+    if (!rule.asMeasured) continue;
 
     const metrics = metricsByUnit.get(a.unitInstanceId);
     if (!metrics) {
@@ -212,7 +233,15 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
   );
   await resolveAlerts(db, resolve);
 
-  return { projectId, opened, resolved: resolve.length, unreadable: unreadable.length };
+  // Then what a shown forecast says of the same rules, on the same reading of
+  // the measures. Its failure costs nothing above: the measured alerts are
+  // already opened and resolved.
+  let ahead: EvalResult["ahead"];
+  if (aheadIsDue(projectId, Date.now())) {
+    ahead = await evaluateAhead(db, projectId, rules, metricsByUnit, unitKinds, unitNames).catch(() => "failed" as const);
+  }
+
+  return { projectId, opened, resolved: resolve.length, unreadable: unreadable.length, ...(ahead ? { ahead } : {}) };
 }
 
 /**
@@ -293,6 +322,11 @@ export function startTwinAlertScheduler(
       const opened = results.reduce((n, r) => n + r.opened, 0);
       const resolved = results.reduce((n, r) => n + r.resolved, 0);
       const unreadable = results.reduce((n, r) => n + r.unreadable, 0);
+      const ahead = results.map((r) => r.ahead).filter((a) => a !== undefined);
+      const aheadOpened = ahead.reduce((n, a) => n + (a === "failed" ? 0 : a.opened), 0);
+      const aheadEnded = ahead.reduce((n, a) => n + (a === "failed" ? 0 : a.ended), 0);
+      if (aheadOpened > 0 || aheadEnded > 0) log.info({ opened: aheadOpened, ended: aheadEnded }, "alerts raised ahead evaluated");
+      if (ahead.some((a) => a === "failed")) log.warn({}, "looking ahead failed for a project: its forecasts could not be read");
       if (opened > 0 || resolved > 0) {
         log.info({ opened, resolved, unreadable }, "twin alerts evaluated");
         if (afterChange) await afterChange().catch((err) => log.warn({ err }, "after-evaluation hook failed"));

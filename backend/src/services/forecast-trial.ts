@@ -362,7 +362,7 @@ export const MAP_FORECAST_DAYS = 7;
  * model that is not shown gives nothing for any unit. When two shown models
  * forecast one unit, the one imported first is kept: a dot has one colour.
  */
-export async function shownForecastsOfMetric(db: DbClient, project: Project, metric: string, now: Date = new Date()): Promise<UnitForecast[]> {
+export async function shownForecastsOfMetric(db: DbClient, project: Pick<Project, "id">, metric: string, now: Date = new Date()): Promise<UnitForecast[]> {
   const { rows: modelRows } = await db.query<ModelRow>(
     `SELECT ${COLUMNS} FROM app.forecast_model WHERE project_id = $1 AND state = 'on_trial' AND metric = $2 ORDER BY created_at ASC`,
     [project.id, metric],

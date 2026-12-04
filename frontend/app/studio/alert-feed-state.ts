@@ -7,7 +7,7 @@
  * when the reading is too old to be trusted, and how an age is said.
  */
 
-import type { AlertFeed, FeedAlert, TwinAlert } from "@/lib/platform-api";
+import type { AlertFeed, FeedAhead, FeedAlert, TwinAlert } from "@/lib/platform-api";
 
 import { explainFreshness } from "./twin-ui";
 
@@ -54,21 +54,26 @@ export const EMPTY_FEED: FeedState = { feed: null, lastOkAtMs: null, fresh: {} }
  * browser froze, a network that dropped) announces on its first reading back
  * what opened while it was not looking. The count in the pill moving from 44
  * to 45 with no word about which one is the silence this banner exists to end.
+ *
+ * An alert raised ahead is announced by the same rule: hours of notice are
+ * worth little to somebody who is not told. It is announced as a forecast
+ * (`freshAhead`), never among the measured ones.
  */
 export function absorb(prev: FeedState, feed: AlertFeed, nowMs: number): FeedState {
   const fresh: Record<string, FirstSight> = {};
-  const open = new Set(feed.alerts.map((a) => a.id));
+  const listed: { id: string; openedAt: string }[] = [...feed.alerts, ...(feed.ahead ?? [])];
+  const open = new Set(listed.map((a) => a.id));
   for (const [id, seen] of Object.entries(prev.fresh)) {
     // Announced until it closes or the announcement has had its time.
     if (open.has(id) && nowMs - seen.atMs < NEW_FOR_MS) fresh[id] = seen;
   }
   if (prev.feed) {
-    const known = new Set(prev.feed.alerts.map((a) => a.id));
+    const known = new Set([...prev.feed.alerts, ...(prev.feed.ahead ?? [])].map((a) => a.id));
     const serverNow = Date.parse(feed.at);
     // The server's clock at the reading before, with room for an alert whose
     // row was being written while that reading was made.
     const openedSince = Date.parse(prev.feed.at) - NEW_FOR_MS;
-    for (const a of feed.alerts) {
+    for (const a of listed) {
       if (known.has(a.id) || fresh[a.id]) continue;
       const openedMs = Date.parse(a.openedAt);
       // An alert that was already open at the reading before and only now
@@ -151,6 +156,38 @@ export function freshAlerts(state: FeedState): FeedAlert[] {
     .sort((a, b) => rank[a.severity] - rank[b.severity] || Date.parse(b.openedAt) - Date.parse(a.openedAt));
 }
 
+/** The alerts raised ahead that opened while this screen was watching, the nearest crossing first. */
+export function freshAhead(state: FeedState): FeedAhead[] {
+  return (state.feed?.ahead ?? []).filter((a) => state.fresh[a.id]).sort((a, b) => Date.parse(a.crossesAt) - Date.parse(b.crossesAt));
+}
+
+/**
+ * When a forecast passes its threshold, from where the server's clock stands:
+ * "at 15:00, in 6 h" the same day, "Fri 15:00, in 2 d" beyond, and "in the hour
+ * running" once that step has begun. On the clock of the person looking;
+ * `timeZone` is for tests.
+ */
+export function crossesText(a: Pick<FeedAhead, "crossesAt" | "step">, serverNowIso: string, timeZone?: string): string {
+  const at = Date.parse(a.crossesAt);
+  const now = Date.parse(serverNowIso);
+  if (!Number.isFinite(at) || !Number.isFinite(now)) return "at a time that could not be read";
+  const d = new Date(at);
+  if (a.step === "day") {
+    if (at <= now) return "today";
+    return `on ${d.toLocaleDateString("en-CA", { weekday: "short", day: "numeric", month: "short", timeZone })}, in ${duration(at - now)}`;
+  }
+  if (at <= now) return "in the hour running";
+  const time = d.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
+  const day = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone });
+  const when = day(at) === day(now) ? `at ${time}` : `${d.toLocaleDateString("en-CA", { weekday: "short", timeZone })} ${time}`;
+  return `${when}, in ${duration(at - now)}`;
+}
+
+/** What an alert raised ahead says under its message: what it is, when, and which model said so. */
+export function aheadSaid(a: Pick<FeedAhead, "crossesAt" | "step" | "model">, serverNowIso: string, timeZone?: string): string {
+  return `Forecast, not a measure: likely past its threshold ${crossesText(a, serverNowIso, timeZone)} · ${a.model.label}`;
+}
+
 /** The address parameters that open a unit or a signal. Read by the pages that receive the link. */
 export const UNIT_PARAM = "unit";
 export const SIGNAL_PARAM = "signal";
@@ -169,6 +206,12 @@ export const unitHref = (unitId: string, env: string | null): string => link("/s
 
 /** Where an alert's signal opens: the response board, on that signal. */
 export const signalHref = (signalId: string, env: string | null): string => link("/studio/response", env, SIGNAL_PARAM, signalId);
+
+/** The address parameter that names an alert raised ahead, for the network map to open. */
+export const AHEAD_PARAM = "ahead";
+
+/** Where an alert raised ahead opens: the network map, on its site, with the alert read beside it. */
+export const aheadHref = (aheadId: string, env: string | null): string => link("/studio/command", env, AHEAD_PARAM, aheadId);
 
 /** The address parameter that names the alert a situation card was opened from. */
 export const ALERT_PARAM = "alert";
