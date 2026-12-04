@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { AroundUnit, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
-import { aheadSummary, aheadText, aroundKey, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, togetherSaid } from "./alert-detail";
+import { aheadSummary, aheadText, aroundKey, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, railLabel, togetherSaid } from "./alert-detail";
 import { leverBoard, peakAhead } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -106,6 +106,12 @@ const OPTIONS: ForecastOptions = {
 };
 
 describe("an alert opened beside the map, in words", () => {
+  it("the folded explorer says how many alerts are open", () => {
+    expect(railLabel(54)).toBe("Alerts · 54 · explorer · layers · views");
+    // None open: the tab is still named first, without a count of zero.
+    expect(railLabel(0)).toBe("Alerts · explorer · layers · views");
+  });
+
   it("says since when it is open, and what opened it", () => {
     const opened = { createdAt: "2026-09-12T14:00:00.000Z", ruleId: "r1" };
     expect(openedText(opened, "Stretcher occupancy", NOW)).toBe("Opened 83 d ago by the rule on “Stretcher occupancy”");

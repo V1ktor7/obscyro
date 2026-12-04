@@ -31,6 +31,15 @@ type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
 const plain = (n: number): string => n.toLocaleString("en-CA", { maximumFractionDigits: 2 });
 
+/**
+ * What the explorer says on its button while it is folded: the open alerts
+ * first, counted, since an alert is where the work often starts. The panel
+ * stays folded on arrival, so the count has to be readable without opening it.
+ */
+export function railLabel(open: number): string {
+  return open > 0 ? `Alerts · ${open} · explorer · layers · views` : "Alerts · explorer · layers · views";
+}
+
 /** "Opened 83 d ago by the rule on “Stretcher occupancy”". Without a date, only what opened it. */
 export function openedText(alert: Pick<TwinAlert, "createdAt" | "ruleId">, measureLabel: string, now: number): string {
   const opened = alert.createdAt ? Date.parse(alert.createdAt) : NaN;

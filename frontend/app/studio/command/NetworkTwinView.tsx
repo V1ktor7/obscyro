@@ -103,6 +103,7 @@ import {
 import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
+import { railLabel } from "./alert-detail";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
@@ -2318,11 +2319,13 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             type="button"
             onClick={() => setRailOpen(true)}
             aria-label="Show the panel"
-            title="Show layers, saved views and the explorer"
+            title="Show the open alerts, the explorer, layers and saved views"
             className={cn(OVERLAY_BAR, "flex shrink-0 items-center gap-2 px-3 py-2 text-[12px] font-semibold text-ink hover:text-brand")}
           >
             <PanelLeftOpen className="h-4 w-4" />
-            Explorer · layers · views
+            {/* Folded on arrival: the count of open alerts is read without opening the panel. */}
+            {alerts.some((a) => a.severity === "critical") ? <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden="true" /> : null}
+            {railLabel(alerts.length)}
           </button>
         ) : null}
 
