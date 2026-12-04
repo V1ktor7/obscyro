@@ -279,6 +279,13 @@ export interface ForecastOption {
   sizedBy: { key: string; label: string } | null;
   /** The measure the size is counted in, and by how much it moves. */
   changes: { measure: string; label: string; by: number } | null;
+  /**
+   * For a transfer with a figure: the unit it is counted to, the nearest around
+   * with room at the instant, and the room counted there (on its forecast, or
+   * on its last reading). Null for anything else; absent from a decision
+   * recorded before transfers had one.
+   */
+  to?: { id: string; name: string; km: number | null; room: number; roomOn: "forecast" | "measured" } | null;
   /** The forecast measure at the instant with the change counted on it. */
   after: CountedFigure | null;
   /** Each formula that follows the forecast, run again with the change. */

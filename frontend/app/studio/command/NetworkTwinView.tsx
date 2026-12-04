@@ -103,7 +103,8 @@ import {
 import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
-import { railLabel } from "./alert-detail";
+import { railLabel, type AroundOnMap } from "./alert-detail";
+import { aroundFeatures } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
@@ -256,6 +257,9 @@ const SHAPES_LABEL = "twin-shapes-label";
 const REPLAY_SRC = "twin-replay";
 const REPLAY_DOT = "twin-replay-dot";
 const REPLAY_RING = "twin-replay-ring";
+const AROUND_SRC = "twin-around";
+const AROUND_LINE = "twin-around-line";
+const AROUND_TAG = "twin-around-tag";
 const DRAW_SRC = "twin-draw";
 const DRAW_FILL = "twin-draw-fill";
 const DRAW_LINE = "twin-draw-line";
@@ -386,6 +390,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   >("alerts");
   // The alert opened in the explorer (D10): its detail takes the place of the list.
   const [alertOpen, setAlertOpen] = useState<string | null>(null);
+  // What the opened alert puts on the map: the units around it, and the transfer picked.
+  const [aroundMap, setAroundMap] = useState<AroundOnMap | null>(null);
   /**
    * The wave being painted on the boundaries, shape id → 0..1.
    *
@@ -1065,6 +1071,43 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           "circle-opacity": 0.9,
           "circle-stroke-color": "#161616",
           "circle-stroke-width": 0.8,
+        },
+      });
+    }
+
+    // What an opened alert says of the units around it (D10): a tag under each
+    // in the words of its list, green where there is room, and one dashed line
+    // for a transfer picked, in the colour of what is counted on a forecast.
+    if (!map.getSource(AROUND_SRC)) map.addSource(AROUND_SRC, { type: "geojson", data: empty });
+    if (!map.getLayer(AROUND_LINE)) {
+      map.addLayer({
+        id: AROUND_LINE,
+        type: "line",
+        source: AROUND_SRC,
+        filter: ["==", ["get", "kind"], "sent"],
+        paint: { "line-color": "#be95ff", "line-width": 2, "line-dasharray": [2, 1.5] },
+      });
+    }
+    if (!map.getLayer(AROUND_TAG)) {
+      map.addLayer({
+        id: AROUND_TAG,
+        type: "symbol",
+        source: AROUND_SRC,
+        filter: ["!=", ["get", "kind"], "sent"],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-size": 11,
+          // Under the dot: the name of a site, when it shows, is above it.
+          "text-anchor": "top",
+          "text-offset": [0, 0.4],
+          // Five tags at most, and each is what was asked for: none gives way to another.
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+        },
+        paint: {
+          "text-color": ["case", ["==", ["get", "kind"], "sent-label"], "#be95ff", ["==", ["get", "room"], 1], "#6fdc8c", "#c6c6c6"],
+          "text-halo-color": "#161616",
+          "text-halo-width": 1.6,
         },
       });
     }
@@ -2015,6 +2058,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     return { key: alertShown.metric, label: def?.label ?? alertShown.metric, unit: def?.unit ?? ("number" as const) };
   }, [alertShown, twinMetrics]);
 
+  // What the opened alert says of the units around it, where those units are.
+  // A unit is drawn at the site that counts it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    ensureShapeLayers(map);
+    const placeOf = (unitId: string) => {
+      const site = siteOfUnit(unitId);
+      return site ? (positions.get(site.id) ?? null) : null;
+    };
+    (map.getSource(AROUND_SRC) as GeoSource)?.setData({ type: "FeatureCollection", features: aroundFeatures(aroundMap, placeOf, arcCoords) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aroundMap, siteOfUnit, positions, mapReady, styleMode]);
+
   const missingCoords = network?.sites.filter((s) => s.latitude === null).length ?? 0;
 
   const nameOfSite = useCallback(
@@ -2401,6 +2458,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               decisions={decisionsOf(unitDecisions, alertShown.metric)}
               picked={pickedHere && pickedHere.metric === alertShown.metric ? pickedHere.key : null}
               onPick={readUnitId ? (key) => setActionPick(key ? { unitId: readUnitId, metric: alertShown.metric, key } : null) : undefined}
+              onMap={setAroundMap}
               onBack={() => setAlertOpen(null)}
             />
           ) : panelTab === "alerts" ? (

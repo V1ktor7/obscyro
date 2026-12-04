@@ -118,7 +118,7 @@ const beyond = (value: number) => ({ key: "patients_beyond", label: "Patients be
 const OPTIONS: ForecastOptions = {
   before: { value: 250, low: 210, high: 294, follows: [beyond(80)] },
   options: [
-    option({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", after: { value: 241, low: 201, high: 285 }, follows: [beyond(75)] }),
+    option({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", to: { id: "verdun", name: "Hôpital de Verdun", km: 6, room: 5, roomOn: "forecast" }, after: { value: 241, low: 201, high: 285 }, follows: [beyond(75)] }),
     option({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, after: { value: 210, low: 177, high: 247 }, follows: [beyond(70)] }),
   ],
   together: { of: ["divert", "overflow"], after: { value: 203, low: 170, high: 240 }, follows: [beyond(65)], assumed: [] },
@@ -210,7 +210,8 @@ describe("an alert opened beside the network map", () => {
   it("lists the units around nearest first as the server gave them, forecast and read apart", async () => {
     await detail();
     fireEvent.click(fold(/^Around it/));
-    const rows = screen.getAllByRole("listitem").filter((li) => /km/.test(li.textContent ?? ""));
+    // A row gives a distance and then a value; the card of a transfer names a distance too, and is not one.
+    const rows = screen.getAllByRole("listitem").filter((li) => / km\d/.test(li.textContent ?? ""));
     expect(rows.map((li) => li.textContent)).toEqual([
       expect.stringMatching(/^Hôpital de Verdun6 km79% at \d\d:00 · room for 5$/),
       // Nothing forecasts it: its reading, said as one.
@@ -226,7 +227,12 @@ describe("an alert opened beside the network map", () => {
     expect(divert.textContent).toMatch(/READY NOW/);
     expect(divert.textContent).toMatch(/Counted on the forecast · 241% at \d\d:00 · Patients beyond its stretchers 75/);
     expect(divert.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByRole("button", { name: /Open overflow stretchers/ }).textContent).toMatch(/READY AT \d\d:15/);
+    // A transfer names the unit the server counted it to, and the screen says that choice is a person's.
+    expect(divert.textContent).toMatch(/5 patients to Hôpital de Verdun · 6 km, the nearest with room/);
+    expect(screen.getByText(/A transfer is counted to the nearest unit with room: where patients go is for a person to decide\./)).toBeTruthy();
+    const overflow = screen.getByRole("button", { name: /Open overflow stretchers/ });
+    expect(overflow.textContent).not.toMatch(/patients to/);
+    expect(overflow.textContent).toMatch(/READY AT \d\d:15/);
     expect(screen.getByText(/^Both together: 203% at \d\d:00 · Patients beyond its stretchers 65\. No option is ranked\.$/)).toBeTruthy();
     expect(screen.getByText("No delay declared: Cancel elective surgery.")).toBeTruthy();
     fireEvent.click(divert);
@@ -237,9 +243,32 @@ describe("an alert opened beside the network map", () => {
     await detail({ picked: "divert" });
     const divert = screen.getByRole("button", { name: /Send ambulances elsewhere/ });
     expect(divert.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/“Send ambulances elsewhere” is picked: it is drawn on the timeline, and not recorded\./)).toBeTruthy();
+    expect(screen.getByText(/“Send ambulances elsewhere” is picked: it is drawn on the timeline and on the map, and not recorded\./)).toBeTruthy();
     fireEvent.click(divert);
     expect(pick).toHaveBeenCalledWith(null);
+  });
+
+  it("hands the map the units around and the transfer picked, and nothing once it is closed", async () => {
+    const onMap = vi.fn();
+    const first = await detail({ onMap });
+    expect(onMap).toHaveBeenLastCalledWith({
+      from: "hgj",
+      tags: [
+        { unitId: "verdun", text: expect.stringMatching(/^79% at \d\d:00 · room for 5$/), room: true },
+        { unitId: "cardio", text: "74% now · room for 4", room: true },
+        { unitId: "chum", text: expect.stringMatching(/^150% at \d\d:00 · no room$/), room: false },
+      ],
+      sent: null,
+    });
+    first.unmount();
+    expect(onMap).toHaveBeenLastCalledWith(null);
+
+    // A transfer picked is drawn to the unit it is counted to; stretchers opened on the spot draw no line.
+    const second = await detail({ onMap, picked: "divert" });
+    expect(onMap.mock.lastCall![0].sent).toEqual({ to: "verdun", text: "5 patients" });
+    second.unmount();
+    await detail({ onMap, picked: "overflow" });
+    expect(onMap.mock.lastCall![0].sent).toBeNull();
   });
 
   it("says what is missing when no action declares a delay, and counts nothing", async () => {

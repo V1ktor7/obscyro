@@ -1,7 +1,7 @@
 import type { TwinAlert } from "@/lib/platform-api";
 
 import { duration } from "../alert-feed-state";
-import type { AroundUnit, CountedFigure, CountedFollow, ForecastAround, ForecastDecision, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { AroundUnit, CountedFigure, CountedFollow, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
 import { decidedFor } from "./forecast-decisions";
 import { whenText } from "./site-forecast";
@@ -22,14 +22,16 @@ import { clockText, spanText, type LeverBoard, type Peak } from "./site-levers";
 // around is counted by the server (A19) and so is what each action would
 // change (A16). Measured and forecast are never said in the same words.
 //
-// What this never says: where to send anyone, or which action to take. The
-// units around come nearest first and the actions soonest first: a reading
-// order, not a recommendation.
+// What this never says: which action to take. The units around come nearest
+// first and the actions soonest first: a reading order, not a recommendation.
+// A transfer names the unit the server counted it to (the nearest with room):
+// that is what its figure assumes, and it is said as such.
 // ---------------------------------------------------------------------------
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
 const plain = (n: number): string => n.toLocaleString("en-CA", { maximumFractionDigits: 2 });
+const patients = (n: number): string => `${plain(n)} ${n === 1 ? "patient" : "patients"}`;
 
 /**
  * What the explorer says on its button while it is folded: the open alerts
@@ -148,6 +150,8 @@ export interface OptionCard {
   tone: "ready" | "later" | "late";
   /** "Counted on the forecast · 241% at 15:00 · …". Null when there is no figure. */
   counted: string | null;
+  /** For a transfer with a figure: "5 patients to Hôpital de Verdun · 6 km, the nearest with room". Null otherwise. */
+  sent: string | null;
   /** Why there is no figure, or what the row says of its delay when nothing was counted. */
   says: string | null;
   /** Only what can be ready, has a figure and was not already recorded on this forecast can be picked. */
@@ -184,11 +188,43 @@ export function optionCards(a: {
       chip: r.inTime ? ready.toUpperCase() : "TOO LATE",
       tone: !r.inTime ? "late" : ready === "Ready now" ? "ready" : "later",
       counted: figure ? `Counted on the forecast · ${countedText(figure, option!.follows, a.unit, a.when)}` : null,
+      sent: figure ? sentText(option!) : null,
       says: figure ? null : !r.inTime ? `${ready}: after the peak.` : option ? (option.problem ?? "It has no figure here.") : null,
       canPick: a.canPick && !!figure && !onThisForecast,
       decided: !!decided,
     };
   });
+}
+
+/** Where a transfer is counted to, and for how many: "5 patients to Hôpital de Verdun · 6 km, the nearest with room". */
+function sentText(o: Pick<ForecastOption, "to" | "size">): string | null {
+  if (!o.to || o.size === null) return null;
+  return `${patients(o.size)} to ${o.to.name} · ${o.to.km === null ? "" : `${plain(o.to.km)} km, `}the nearest with room`;
+}
+
+/** What an opened alert puts on the map: a tag under each unit around, and the line of the transfer picked. */
+export interface AroundOnMap {
+  /** The unit the alert is about. */
+  from: string;
+  /** One per unit around that has something to say: "79% at 15:00 · room for 5". */
+  tags: { unitId: string; text: string; room: boolean }[];
+  /** The transfer picked: where it is counted to, and what the line carries ("5 patients"). Null when what is picked is not a transfer. */
+  sent: { to: string; text: string } | null;
+}
+
+/**
+ * The same account as the detail, for the map: the units around in the words
+ * of their rows, and the transfer picked. Null when nothing was read around
+ * and no transfer is picked: the map then shows nothing more.
+ */
+export function aroundOnMap(a: { unitId: string; around: Pick<ForecastAround, "units"> | null; unit: Unit; when: string; picked: Pick<ForecastOption, "to" | "size"> | null }): AroundOnMap | null {
+  const tags = a.around
+    ? aroundRows(a.around, a.unit, a.when)
+        .filter((r) => r.value !== null)
+        .map((r) => ({ unitId: r.id, text: r.room ? `${r.value} · ${r.room}` : r.value!, room: r.hasRoom }))
+    : [];
+  const sent = a.picked?.to && a.picked.size !== null ? { to: a.picked.to.id, text: patients(a.picked.size) } : null;
+  return tags.length === 0 && !sent ? null : { from: a.unitId, tags, sent };
 }
 
 /** "All 3 together: 171% at 15:00 · …". Null when fewer than two actions were counted at once. */

@@ -270,6 +270,7 @@ valeur du thème change, ces endroits sont à reprendre à la main :
 | Couches Mapbox (grille, contours, halos des libellés) | `simulation/hex/HexGlobe.tsx`, `command/NetworkTwinView.tsx`, `dashboards/MapCard.tsx` |
 | Couleur d'un site selon sa mesure | `command/site-metric.ts`, `command/twin-hierarchy.ts`, `events/replay-frames.ts` |
 | Cerne d'un site peint d'après une prévision (`#be95ff`, la valeur de `scenario`) | `command/NetworkTwinView.tsx` |
+| Étiquettes des unités autour d'une alerte ouverte (`#6fdc8c`, la valeur de `ok-ink`, quand il y a de la place ; `#c6c6c6`, celle de `ink-muted`, sinon) et trait d'un transfert choisi (`#be95ff`, la valeur de `scenario`) | `command/NetworkTwinView.tsx` |
 | Graphiques en SVG | les vues `lab/`, `dashboards/CardChart.tsx`, `flux/` |
 | Image exportée d'un rejeu | `events/download.ts` (fond `#161616` par défaut) |
 

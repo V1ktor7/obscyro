@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ActionType } from "./action-types.js";
-import { appliesAt, changedReads, optionsOf, partOf, unitsAround } from "./forecast-options.js";
+import { appliesAt, changedReads, optionsOf, partOf, unitsAround, type Receiver } from "./forecast-options.js";
 import { readSets, scenarioOf } from "./forecast-scenario.js";
 import { functionTypeDraft, readFunctionDraft, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
 
@@ -119,8 +119,19 @@ const DIVERT: ActionType = {
 const STAFF: ActionType = { ...common, key: "call-in-staff", name: "Call in staff for the next shift", effect: "unmodelled", bounds: { lacks: "no roster by shift" }, leadHours: 12 };
 const BUILT_IN: ActionType = { ...common, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null }, leadHours: null, builtIn: true, declared: false };
 
+/**
+ * Around it at that hour, nearest first: the CHUM is full, Verdun is forecast
+ * at 79% of 24 stretchers and has room for 5, LaSalle has room for 3 on its
+ * last reading. Verdun and LaSalle are of one establishment.
+ */
+const CHUM: Receiver = { id: "u-chum", name: "CHUM", km: 5.8, room: 0, roomOn: "forecast", around: new Set(["u-chum"]) };
+const VERDUN: Receiver = { id: "u-verdun", name: "Hôpital de Verdun", km: 6, room: 5, roomOn: "forecast", around: new Set(["u-verdun", "u-ciusss-sud"]) };
+const LASALLE: Receiver = { id: "u-lasalle", name: "Hôpital de LaSalle", km: 9.4, room: 3, roomOn: "measured", around: new Set(["u-lasalle", "u-ciusss-sud"]) };
+const NEAR = [CHUM, VERDUN, LASALLE];
+const SENT = "sent to Hôpital de Verdun (6 km), the nearest unit with room at that instant";
+
 const ask = (actions: ActionType[], over: Partial<Parameters<typeof optionsOf>[0]> = {}) =>
-  optionsOf({ actions, functions: FOLLOW, defs: DEFS, unit: UNIT, around: AROUND, metric: "occupancy", at: AT, reads: reads(), now: NOW, ...over });
+  optionsOf({ actions, functions: FOLLOW, defs: DEFS, unit: UNIT, around: AROUND, metric: "occupancy", at: AT, reads: reads(), receivers: async () => NEAR, now: NOW, ...over });
 const near = (got: number | null | undefined, want: number) => assert.ok(got !== null && got !== undefined && Math.abs(got - want) < 0.005, `${got} is not ${want}`);
 const figures = (follows: { key: string; value: number | null; low: number | null; high: number | null }[]) => Object.fromEntries(follows.map((f) => [f.key, [f.value, f.low, f.high]]));
 
@@ -226,6 +237,8 @@ test("each action type is counted on the forecast: its size, the measure after i
       sizeUnit: "units",
       sizedBy: null,
       changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 },
+      // Only a transfer goes somewhere.
+      to: null,
       after: null,
       follows: [],
       // No function gave the size: it is the most the type declares, and that is said.
@@ -244,8 +257,10 @@ test("each action type is counted on the forecast: its size, the measure after i
   near(ward!.after!.value, (110.38 / 53) * 100);
   assert.deepEqual(figures(ward!.follows), { patients_beyond: [57, 33, 81], nurses_needed: [23, 18, 27] });
 
-  // Five sent elsewhere, ready at once.
+  // Five sent elsewhere, ready at once: to Verdun, the nearest with room, which has room for the five.
   assert.deepEqual([divert!.size, divert!.inTime, divert!.changes!.by], [5, true, -5]);
+  assert.deepEqual(divert!.to, { id: "u-verdun", name: "Hôpital de Verdun", km: 6, room: 5, roomOn: "forecast" });
+  assert.deepEqual(divert!.assumed, ["5 patients, the most this type declares", SENT]);
   near(divert!.after!.value, (125.38 / 53) * 100);
   assert.deepEqual(figures(divert!.follows), { patients_beyond: [72, 48, 96], nurses_needed: [26, 21, 30] });
 
@@ -253,7 +268,82 @@ test("each action type is counted on the forecast: its size, the measure after i
   assert.deepEqual(out.together!.of, ["open-overflow-stretchers", "move-up-to-a-ward", "divert-ambulances"]);
   near(out.together!.after.value, (105.38 / 63) * 100);
   assert.deepEqual(figures(out.together!.follows), { patients_beyond: [42, 18, 66], nurses_needed: [22, 17, 26] });
-  assert.deepEqual(out.together!.assumed, ["10 units, the most this type declares", "20 patients, the most this type declares", "5 patients, the most this type declares"]);
+  assert.deepEqual(out.together!.assumed, ["10 units, the most this type declares", "20 patients, the most this type declares", "5 patients, the most this type declares", SENT]);
+});
+
+test("a transfer is counted to the nearest unit with room, and never for more than the room there", async () => {
+  const divert = (bounds: Partial<{ maxPerDay: number | null; to: string[] | null }>, key = "divert-ambulances") => ({ ...DIVERT, key, bounds: { ...DIVERT.bounds, ...bounds } }) as ActionType;
+  const one = async (t: ActionType, over: Partial<Parameters<typeof optionsOf>[0]> = {}) => (await ask([t], over)).options[0]!;
+
+  // Twelve a day at most, and room for five where they would go: five. The CHUM is nearer and full.
+  const capped = await one(divert({ maxPerDay: 12 }));
+  assert.deepEqual([capped.size, capped.sizedBy, capped.changes!.by, capped.to!.name], [5, null, -5, "Hôpital de Verdun"]);
+  assert.deepEqual(capped.assumed, [SENT, "5 patients, the room counted there on its forecast"]);
+  near(capped.after!.value, (125.38 / 53) * 100);
+
+  // A type that sends to one site only goes there, and says what its room was counted on.
+  const lasalle = await one(divert({ to: ["u-lasalle"] }));
+  assert.deepEqual([lasalle.size, lasalle.to], [3, { id: "u-lasalle", name: "Hôpital de LaSalle", km: 9.4, room: 3, roomOn: "measured" }]);
+  assert.deepEqual(lasalle.assumed, ["sent to Hôpital de LaSalle (9.4 km), the nearest unit with room at that instant", "3 patients, the room counted there on its last reading"]);
+  // Bounded to an establishment, it goes to the nearest of its units.
+  assert.equal((await one(divert({ to: ["u-ciusss-sud"] }))).to!.id, "u-verdun");
+
+  // Nowhere to go: no figure, and why.
+  const refused = async (t: ActionType, over: Partial<Parameters<typeof optionsOf>[0]> = {}) => {
+    const o = await one(t, over);
+    assert.deepEqual([o.size, o.to, o.after, o.follows], [null, null, null, []]);
+    return o.problem!;
+  };
+  assert.match(await refused(divert({ to: ["u-elsewhere"] })), /This type does not send patients to any of the 3 units nearest to Hôpital général juif/);
+  assert.match(await refused(DIVERT, { receivers: async () => [] }), /No unit near Hôpital général juif reports “Stretcher occupancy”, so nothing says where the patients would go/);
+  assert.match(await refused(DIVERT, { receivers: async () => [CHUM, { ...VERDUN, room: 0 }] }), /None of the 2 nearest units it can send to has room at that instant/);
+  assert.match(await refused(divert({ to: ["u-chum"] })), /The nearest unit it can send to has no room at that instant/);
+  assert.match(await refused(DIVERT, { receivers: async () => [{ ...CHUM, room: null, roomOn: null }, { ...VERDUN, room: null, roomOn: null }] }), /Room could not be counted at any of the 2 nearest units it can send to/);
+  assert.match(await refused(DIVERT, { receivers: undefined }), /Nothing here says where the patients would go/);
+
+  // The units around are read once for a list, and not at all when it holds no transfer.
+  let asked = 0;
+  const counting = async () => (asked++, NEAR);
+  await ask([DIVERT, divert({}, "send-by-taxi"), OVERFLOW], { receivers: counting });
+  assert.equal(asked, 1);
+  await ask([OVERFLOW, WARD], { receivers: counting });
+  assert.equal(asked, 1);
+});
+
+test("a transfer is sized where the patients arrive, and two transfers never count the same room", async () => {
+  // The room at a site, as an establishment would declare it: what is left of its stretchers at the hour.
+  const room = declare("room_at_the_site", { label: "Room at the receiving site", config: { values: READ, expression: "functional * (1 - occupancy_ahead / 100)", as: "room", ...AHEAD } });
+  const there: Partial<FunctionReads> = {
+    measureNow: async (unitId, metric) => (unitId === UNIT.id && metric in NOW_READ ? { value: NOW_READ[metric]!, ageSeconds: 3600 } : unitId === "u-verdun" && metric === "functional_stretchers" ? { value: 24, ageSeconds: 600 } : null),
+    forecast: async (unitId, metric) => (metric !== "occupancy" ? null : unitId === UNIT.id ? FORECAST : unitId === "u-verdun" ? { ...FORECAST, low: FORECAST.low.map(() => 70), likely: FORECAST.likely.map(() => 79), high: FORECAST.high.map(() => 90) } : null),
+  };
+  const sized = { ...DIVERT, sizedBy: "room_at_the_site", bounds: { ...DIVERT.bounds, maxPerDay: 20 } } as ActionType;
+  // Run at Verdun, not at the site patients leave: 24 stretchers at 79% leave 5.04, five whole patients.
+  const [o] = (await ask([sized], { functions: [...FOLLOW, room], reads: reads(there) })).options;
+  assert.deepEqual([o!.size, o!.sizedBy, o!.assumed, o!.problem], [5, { key: "room_at_the_site", label: "Room at the receiving site" }, [SENT], null]);
+  // A function that gives more than the room counted there does not send more: the size is that room, and no longer the function's.
+  const more = declare("ambulances_an_hour", { label: "Ambulances an hour", config: { values: [{ name: "k", assumed: 8, says: "8 ambulances an hour" }], expression: "k", as: "ambulances", unit: null, hoursAhead: null }, inputs: [] });
+  const [over] = (await ask([{ ...sized, sizedBy: "ambulances_an_hour" } as ActionType], { functions: [...FOLLOW, more] })).options;
+  assert.deepEqual([over!.size, over!.sizedBy, over!.assumed], [5, null, [SENT, "5 patients, the room counted there on its forecast"]]);
+
+  // Two transfers: the second is counted on the room the first leaves, so it goes further.
+  const taxi = { ...DIVERT, key: "send-by-taxi", name: "Send walk-ins by taxi", bounds: { ...DIVERT.bounds, maxPerDay: 4 } } as ActionType;
+  const both = await ask([DIVERT, taxi]);
+  assert.deepEqual(
+    both.options.map((x) => [x.key, x.size, x.to?.name]),
+    [
+      ["divert-ambulances", 5, "Hôpital de Verdun"],
+      ["send-by-taxi", 3, "Hôpital de LaSalle"],
+    ],
+  );
+  // Together they take eight patients, and no room is counted twice.
+  near(both.together!.after.value, (122.38 / 53) * 100);
+  // With nowhere else to go, the second has no figure, and says the room is taken.
+  const alone = await ask([DIVERT, taxi], { receivers: async () => [CHUM, VERDUN] });
+  assert.match(alone.options[1]!.problem!, /None of the 2 nearest units it can send to has room left at that instant/);
+  // A transfer that has no figure takes no room: the one after it keeps Verdun.
+  const kept = await ask([{ ...DIVERT, bounds: { ...DIVERT.bounds, measure: "waiting" } } as ActionType, taxi]);
+  assert.deepEqual([kept.options[0]!.after, kept.options[1]!.size, kept.options[1]!.to!.name], [null, 4, "Hôpital de Verdun"]);
 });
 
 test("a size comes from the function the type is sized by, run at the site and the hour on screen", async () => {
@@ -288,8 +378,6 @@ test("a size comes from the function the type is sized by, run at the site and t
     config: { values: [{ name: "k", assumed: 4, says: "4 beds" }], expression: "k", as: "beds", unit: null, hoursAhead: null },
   });
   assert.match(await refused({ ...WARD, sizedBy: "beds_upstairs" } as ActionType, [...FUNCTIONS, asks]), /takes "ward": this screen has only the site and the hour to give/);
-  // A transfer is sized where the patients arrive, and nothing here says where that is.
-  assert.match(await refused({ ...DIVERT, sizedBy: "patients_who_can_move_up" } as ActionType), /It is sized where the patients arrive, by “Patients who can move up”/);
 });
 
 test("what cannot be counted is listed with why, and carries no figure", async () => {
@@ -376,7 +464,7 @@ test("a scenario counts its actions at once, each from the step it would be read
   near(out.after!.low, (101 / 63) * 100);
   near(out.after!.high, (148.7 / 63) * 100);
   assert.deepEqual(figures(out.follows), { patients_beyond: [62, 38, 86], nurses_needed: [26, 21, 30] });
-  assert.deepEqual(out.assumed, ["5 patients, the most this type declares", "10 units, the most this type declares"]);
+  assert.deepEqual(out.assumed, ["5 patients, the most this type declares", SENT, "10 units, the most this type declares"]);
 
   // Step by step, from the one in progress: the ambulances at once, the stretchers three hours after the decision.
   assert.deepEqual(

@@ -28,6 +28,7 @@ const PEAK = new Date("2026-12-03T18:00:00.000Z");
 const NOW = new Date("2026-12-03T14:10:00.000Z");
 
 const option = (more: Partial<ForecastOption>): ForecastOption => ({
+  to: null,
   key: "open-stretchers",
   name: "Open overflow stretchers",
   effect: "capacity",

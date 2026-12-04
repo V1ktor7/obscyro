@@ -9,7 +9,7 @@ import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
-import { optionsOf, unitsAround } from "../services/forecast-options.js";
+import { optionsOf, unitsAround, type Receiver } from "../services/forecast-options.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
@@ -40,6 +40,49 @@ async function requireUserId(req: { apiKey?: { id: string } | null; db: DbClient
 const key = z.string().regex(/^[a-z][a-z0-9_]{2,47}$/);
 const record = z.record(z.unknown());
 const asRecord = (v: unknown) => v as Record<string, unknown>;
+
+/**
+ * The units as the network map places them: a site that counts one unit is
+ * that unit's place. `siteOf` names that site for each unit placed.
+ */
+function placedOn(network: Awaited<ReturnType<typeof getTwinNetwork>>, metric: string): { placed: PlacedUnit[]; siteOf: Map<string, string> } {
+  const siteOf = new Map<string, string>();
+  const placed = network.sites.flatMap((s): PlacedUnit[] => {
+    const only = s.contributingUnits.length === 1 ? s.contributingUnits[0]! : null;
+    if (!only) return [];
+    siteOf.set(only.id, s.id);
+    return [{ id: only.id, name: only.name, latitude: s.latitude, longitude: s.longitude, measures: metricValue(s.metrics, metric) !== null }];
+  });
+  return { placed, siteOf };
+}
+
+/**
+ * Where a transfer from a unit could send patients: the units around it with
+ * the room each has at the instant (A19), and what the bounds of an action
+ * type are matched against at each. Read only when a transfer is counted.
+ */
+function receiversOf(a: {
+  db: DbClient;
+  environmentId: string;
+  nodes: readonly { id: string; parentId: string | null }[];
+  defs: Parameters<typeof aroundOf>[0]["defs"];
+  unit: { id: string; name: string };
+  metric: string;
+  at: Date;
+  reads: Parameters<typeof aroundOf>[0]["reads"];
+}): () => Promise<Receiver[]> {
+  return async () => {
+    const { placed, siteOf } = placedOn(await getTwinNetwork(a.db, a.environmentId), a.metric);
+    const out = await aroundOf({ unit: a.unit, metric: a.metric, at: a.at, defs: a.defs, placed, reads: a.reads });
+    return out.units.map((u) => {
+      // A type bounded to the site a map shows for the unit sends there too.
+      const around = unitsAround(a.nodes, u.id);
+      const site = siteOf.get(u.id);
+      if (site) for (const id of unitsAround(a.nodes, site)) around.add(id);
+      return { id: u.id, name: u.name, km: u.km, room: u.room, roomOn: u.roomOn, around };
+    });
+  };
+}
 
 const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -392,13 +435,22 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "`size` here with what it is counted in (`sizeUnit`), where the size comes from (`sizedBy`: the function " +
           "of the project that gave it, run at this unit and instant, in whole units, kept within the type's bounds; " +
           "null: the most its bounds declare, which is then listed in `assumed`), the measure it changes and by " +
-          "how much (`changes`), the forecast measure with the change (`after`: `value`, `low`, `high`, the " +
+          "how much (`changes`), for a transfer the unit it is counted to (`to`: `id`, `name`, `km` in a " +
+          "straight line, the `room` counted there and whether on its forecast or its last reading, `roomOn`; " +
+          "null for anything else), the forecast measure with the change (`after`: `value`, `low`, `high`, the " +
           "count made at the likely value and at both ends of the model's range), each formula that follows the " +
           "forecast run again on the changed values (`follows`), and what the figures assume, in words " +
           "(`assumed`). An action type that cannot be counted has no figure and says why in `problem`: it names " +
           "no measure, the measure it names is not what the forecast measure is counted from, it has no size, its " +
-          "function cannot be read here, it is a transfer sized where patients arrive, or it is something only a " +
-          "run can apply or the twin does not hold. `together` counts at once every option that has a figure and " +
+          "function cannot be read here, it is a transfer and no unit near has room, or it is something only a " +
+          "run can apply or the twin does not hold. A transfer goes somewhere: it is counted to the nearest of the " +
+          AROUND_MOST +
+          " units around that report the measure (as `GET /forecasts/around` reads them) which the type may send " +
+          "to (`bounds.to`) and which has room for at least one at `at`. Its size is read there when a function " +
+          "gives it, since a transfer is sized where patients arrive, and is never more than the room counted " +
+          "there: past it, the size is that room and `sizedBy` is null. Both the unit and that room are listed in " +
+          "`assumed`: nothing says the patients would go there. Two transfers never count the same room: one " +
+          "listed after another is counted on the room the first leaves. `together` counts at once every option that has a figure and " +
           "would be ready in time (`of`, their keys), and is null when fewer than two are. Options are not " +
           "ranked. When no model is shown for the measure at the unit, or its forecast gives no value for the " +
           "instant, `before` is null, `options` is empty and `problem` says so. Every figure here is a count on " +
@@ -462,7 +514,8 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const around = unitsAround(tree.nodes, unit.id);
       if (req.query.site) for (const id of unitsAround(tree.nodes, req.query.site)) around.add(id);
       const [at, now] = [new Date(req.query.at), new Date()];
-      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, now });
+      const receivers = receiversOf({ db: req.db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric: req.query.metric, at, reads });
+      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, receivers, now });
       // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
       const scenarios = [];
       for (const asked of readSets(req.query.sets)) scenarios.push(await scenarioOf({ options: out, asked, functions, defs, unit, metric: req.query.metric, at, reads, now }));
@@ -531,11 +584,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const node = tree.nodes.find((n) => n.id === req.query.unit);
       if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
       const unit = { id: node.id, name: node.name };
-      // The units as the network map places them: a site that counts one unit is that unit's place.
-      const placed = network.sites.flatMap((s): PlacedUnit[] => {
-        const only = s.contributingUnits.length === 1 ? s.contributingUnits[0]! : null;
-        return only ? [{ id: only.id, name: only.name, latitude: s.latitude, longitude: s.longitude, measures: metricValue(s.metrics, req.query.metric) !== null }] : [];
-      });
+      const { placed } = placedOn(network, req.query.metric);
       const out = await aroundOf({ unit, metric: req.query.metric, at: req.query.at ? new Date(req.query.at) : null, defs, placed, reads });
       return { unit, metric: req.query.metric, at: req.query.at ?? null, here: asRecord(out.here), placed: out.placed, units: out.units.map(asRecord), withRoom: out.withRoom };
     },
@@ -594,7 +643,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const now = new Date();
       // The same count the page showed, made again: what is kept is what the server finds, not what a browser says it saw.
       const [options, forecast] = await Promise.all([
-        optionsOf({ actions, functions, defs, unit, around, metric: req.body.metric, at, reads, now }),
+        optionsOf({ actions, functions, defs, unit, around, metric: req.body.metric, at, reads, receivers: receiversOf({ db: req.db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric: req.body.metric, at, reads }), now }),
         reads.forecast(unit.id, req.body.metric),
       ]);
       const draft = draftForecastDecision({ options, forecast, action: req.body.action, seen: req.body.issuedAt, at, now });

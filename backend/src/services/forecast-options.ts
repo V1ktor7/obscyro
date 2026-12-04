@@ -20,6 +20,11 @@ import { isCountMeasure, type MetricDef, type MetricSelector } from "./twin-metr
 // and every formula that follows the forecast (A15) is run again on the
 // changed values. Nothing is recognised by its name.
 //
+// A transfer goes somewhere. It is counted to the nearest unit around that has
+// room at the instant (A19), among those the type may send to, and never for
+// more patients than the room counted there. Where no such unit is found it
+// has no figure: patients are not counted as gone when nothing says where.
+//
 // What this does not do:
 //   no run          nothing is simulated: no patient is routed, no stay ends
 //                   sooner. The change is counted at one instant;
@@ -189,6 +194,34 @@ export function appliesAt(t: ActionType, around: ReadonlySet<string>): boolean {
   return true;
 }
 
+/**
+ * A unit near the one asked about, where a transfer could send patients: what
+ * `aroundOf` (A19) read of it, and what the bounds of a type are matched
+ * against there.
+ */
+export interface Receiver {
+  id: string;
+  name: string;
+  /** Kilometres from the unit patients leave, in a straight line. */
+  km: number | null;
+  /** Whole units left there at the instant. Null: no room could be counted. */
+  room: number | null;
+  /** What the room was counted on: a shown model's forecast for the instant, or the last reading. */
+  roomOn: "forecast" | "measured" | null;
+  /** The unit, those above it and those under it. */
+  around: ReadonlySet<string>;
+}
+
+/** Where a transfer is counted to: the nearest unit with room at the instant. */
+export interface SentTo {
+  id: string;
+  name: string;
+  km: number | null;
+  /** The room counted there before this transfer. */
+  room: number;
+  roomOn: "forecast" | "measured";
+}
+
 /** A value with the two ends of the forecast's range. */
 export interface Figure {
   value: number;
@@ -224,6 +257,8 @@ export interface ForecastOption {
   sizedBy: { key: string; label: string } | null;
   /** The measure the size is counted in, and what it was and becomes at this instant. */
   changes: { measure: string; label: string; by: number } | null;
+  /** For a transfer with a figure: the unit it is counted to. Null for anything else. */
+  to: SentTo | null;
   /** The forecast measure at this instant with the change counted on it. */
   after: Figure | null;
   /** Each formula that follows the forecast, with the change. */
@@ -262,7 +297,11 @@ interface Sized {
   assumed: string[];
 }
 
-/** The size of an action type at a unit and an instant: what its function returns there, or the most its bounds declare. */
+/**
+ * The size of an action type at a unit and an instant: what its function
+ * returns there, or the most its bounds declare. For a transfer, `unit` is
+ * where the patients arrive: that is where it is sized (A14).
+ */
 async function sizeOf(t: SizedType, functions: readonly FunctionType[], unit: { id: string; name: string }, at: Date, reads: FunctionReads, now: Date): Promise<Sized | { problem: string }> {
   const most = t.effect === "capacity" ? t.bounds.maxUnits : t.effect === "transfer" ? t.bounds.maxPerDay : t.bounds.maxPatients;
   const least = t.effect === "capacity" ? t.bounds.minUnits : null;
@@ -277,8 +316,6 @@ async function sizeOf(t: SizedType, functions: readonly FunctionType[], unit: { 
   if (!fn.active || !givesSize(fn)) {
     return { problem: `The function it is sized by, “${fn.label}”, ${!fn.active ? "is switched off" : "no longer returns a size"}, so its size cannot be read.` };
   }
-  // A transfer is sized where the patients arrive (A14), and nothing here says where they would go.
-  if (t.effect === "transfer") return { problem: `It is sized where the patients arrive, by “${fn.label}”, and this list does not say where they would go: it has no figure here.` };
   const own = fn.block === "formula" ? [fn.config.unit && "input" in fn.config.unit ? fn.config.unit.input : null, fn.config.hoursAhead !== null && typeof fn.config.hoursAhead === "object" ? fn.config.hoursAhead.input : null] : [];
   const asked = fn.inputs.filter((i) => i.required && !own.includes(i.name));
   if (asked.length > 0) {
@@ -329,6 +366,8 @@ const counted = (f: { key: string; label: string; value: number | null; low: num
  * `around` are the unit, those above it and those under it: what the bounds of
  * a type are matched against. `defs` are the measures the organisation
  * defined: they say what a change counted in one measure does to another.
+ * `receivers` reads the units near this one, nearest first, with the room each
+ * has at the instant: it is asked once, and only when a transfer is counted.
  */
 export async function optionsOf(a: {
   actions: readonly ActionType[];
@@ -339,11 +378,35 @@ export async function optionsOf(a: {
   metric: string;
   at: Date;
   reads: FunctionReads;
+  receivers?: () => Promise<readonly Receiver[]>;
   now?: Date;
 }): Promise<ForecastOptions> {
   const { actions, functions, defs, unit, around, metric, at, reads } = a;
   const now = a.now ?? new Date();
   const label = (key: string) => defs.find((d) => d.key === key)?.label ?? key;
+
+  let near: Promise<readonly Receiver[]> | null = null;
+  // Room already counted to a transfer listed before: two transfers never count the same room.
+  const taken = new Map<string, number>();
+  /** Where a transfer would send patients: the nearest unit it may send to that still has room. Words when there is none. */
+  const receiverOf = async (t: Extract<ActionType, { effect: "transfer" }>): Promise<{ to: Receiver; left: number } | string> => {
+    if (!a.receivers) return "Nothing here says where the patients would go: it has no figure.";
+    const all = await (near ??= a.receivers());
+    if (all.length === 0) return `No unit near ${unit.name} reports “${label(metric)}”, so nothing says where the patients would go: it has no figure here.`;
+    const allowed = all.filter((r) => t.bounds.to === null || t.bounds.to.some((id) => r.around.has(id)));
+    if (allowed.length === 0) return `This type does not send patients to any of the ${all.length} units nearest to ${unit.name}: it has no figure here.`;
+    for (const r of allowed) {
+      const left = (r.room ?? 0) - (taken.get(r.id) ?? 0);
+      if (left >= 1) return { to: r, left };
+    }
+    const one = allowed.length === 1;
+    if (allowed.every((r) => r.room === null)) {
+      return `Room could not be counted at ${one ? "the nearest unit" : `any of the ${allowed.length} nearest units`} it can send to: it has no figure here.`;
+    }
+    // Room another transfer of the list already counts is not room.
+    const left = allowed.some((r) => taken.has(r.id)) ? "room left" : "room";
+    return `${one ? `The nearest unit it can send to has no ${left}` : `None of the ${allowed.length} nearest units it can send to has ${left}`} at that instant: it has no figure here.`;
+  };
 
   /** The forecast measure and what follows from it at the instant, through some reads. */
   const figuresWith = async (through: FunctionReads): Promise<{ figure: Figure; follows: CountedFollow[] } | { problem: string }> => {
@@ -381,6 +444,7 @@ export async function optionsOf(a: {
       sizeUnit: null,
       sizedBy: null,
       changes: null,
+      to: null,
       after: null,
       follows: [],
       assumed: [],
@@ -409,19 +473,37 @@ export async function optionsOf(a: {
       );
       continue;
     }
-    const sized = await sizeOf(t, functions, unit, at, reads, now);
-    if ("problem" in sized) {
-      options.push(none(sized.problem));
+    // A transfer goes somewhere: without a unit that has room, no patient is counted as gone.
+    const sent = t.effect === "transfer" ? await receiverOf(t) : null;
+    if (typeof sent === "string") {
+      options.push(none(sent));
       continue;
+    }
+    const found = await sizeOf(t, functions, sent ? { id: sent.to.id, name: sent.to.name } : unit, at, reads, now);
+    if ("problem" in found) {
+      options.push(none(found.problem));
+      continue;
+    }
+    let sized = found;
+    let to: SentTo | null = null;
+    if (sent) {
+      const where = `sent to ${sent.to.name}${sent.to.km === null ? "" : ` (${sent.to.km} km)`}, the nearest unit with room at that instant`;
+      // No more patients than the room counted there. The size is then that room, whatever gave more.
+      sized =
+        found.size > sent.left
+          ? { size: sent.left, sizedBy: null, assumed: [where, `${plural(sent.left, "patients")}, the room counted there on its ${sent.to.roomOn === "forecast" ? "forecast" : "last reading"}`] }
+          : { ...found, assumed: [...found.assumed, where] };
+      to = { id: sent.to.id, name: sent.to.name, km: sent.to.km, room: sent.to.room ?? sent.left, roomOn: sent.to.roomOn ?? "measured" };
     }
     // Units are added to the measure; patients who leave or are sent elsewhere are taken from it.
     const change: MeasureChange = { measure, by: t.effect === "capacity" ? sized.size : -sized.size };
-    const sizeSaid = { size: sized.size, sizeUnit: SIZE_UNIT[t.effect], sizedBy: sized.sizedBy, changes: { measure, label: label(measure), by: change.by }, assumed: sized.assumed };
+    const sizeSaid = { size: sized.size, sizeUnit: SIZE_UNIT[t.effect], sizedBy: sized.sizedBy, changes: { measure, label: label(measure), by: change.by }, to, assumed: sized.assumed };
     const after = await figuresWith(changedReads(reads, defs, unit, [change]));
     if ("problem" in after) {
       options.push(none(after.problem, sizeSaid));
       continue;
     }
+    if (to) taken.set(to.id, (taken.get(to.id) ?? 0) + sized.size);
     changesOf.set(t.key, change);
     options.push({ ...said, ...sizeSaid, after: after.figure, follows: after.follows, problem: null });
   }

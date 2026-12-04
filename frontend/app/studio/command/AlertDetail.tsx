@@ -14,11 +14,14 @@
  * timeline already follow; recording the decision stays in the site's panel,
  * where each figure is given with its range. Acknowledging an alert and its
  * thresholds stay on the Response page.
+ *
+ * What it reads around the site, and the transfer picked, it also hands to the
+ * page (`onMap`), which draws them where those units are.
  */
 
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import type { TwinAlert } from "@/lib/platform-api";
@@ -26,7 +29,7 @@ import type { TwinAlert } from "@/lib/platform-api";
 import { situationHref } from "../alert-feed-state";
 import type { ForecastAround, ForecastDecision, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
-import { aheadSummary, aheadText, aroundKey, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, togetherSaid, type AroundHeld } from "./alert-detail";
+import { aheadSummary, aheadText, aroundKey, aroundOnMap, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, togetherSaid, type AroundHeld, type AroundOnMap } from "./alert-detail";
 import { optionsKey, type OptionsHeld } from "./forecast-options";
 import { madeText, rangeText } from "./site-forecast";
 import { leverBoard, peakAhead, type SiteLevers } from "./site-levers";
@@ -65,6 +68,7 @@ export default function AlertDetail({
   decisions = [],
   picked,
   onPick,
+  onMap,
   onBack,
   now = Date.now(),
 }: {
@@ -93,6 +97,8 @@ export default function AlertDetail({
   /** The action picked for this measure, if any: the pick the site's panel and the timeline follow. */
   picked: string | null;
   onPick?: (key: string | null) => void;
+  /** Told what to draw on the map for this alert: the units around, and the transfer picked. Null when the alert closes. */
+  onMap?: (said: AroundOnMap | null) => void;
   onBack: () => void;
   now?: number;
 }) {
@@ -154,6 +160,18 @@ export default function AlertDetail({
       : [];
   const pickedCard = cards.find((c) => c.key === picked && c.canPick) ?? null;
   const together = togetherSaid(options, unit, when);
+
+  // The same account, for the map: a tag under each unit around, and the line of the transfer picked.
+  const pickedKey = pickedCard?.key ?? null;
+  const onMapSaid = useMemo(
+    () => aroundOnMap({ unitId: alert.unitInstanceId, around: aroundRead, unit, when, picked: pickedKey ? (options?.options.find((o) => o.key === pickedKey) ?? null) : null }),
+    [alert.unitInstanceId, aroundRead, unit, when, pickedKey, options],
+  );
+  useEffect(() => {
+    onMap?.(onMapSaid);
+  }, [onMap, onMapSaid]);
+  // Closed, the alert leaves nothing on the map.
+  useEffect(() => () => onMap?.(null), [onMap]);
   const several = "The site on the map counts several units, and a forecast is kept unit by unit: none is read for this one alone.";
   const where = (
     <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
@@ -252,7 +270,7 @@ export default function AlertDetail({
             </ul>
             <p className={cn(NOTE, "mt-1")}>
               The {around.around.units.length} nearest that report it, in a straight line: a reading order, not where to send anyone. Room is whole units before what “{measure.label}” is counted over is full; that is
-              read as it stands now, since nothing forecasts it.
+              read as it stands now, since nothing forecasts it. Each is tagged on the map.
             </p>
           </>
         )}
@@ -290,6 +308,7 @@ export default function AlertDetail({
                       <span className={cn("min-w-0 text-[11.5px] font-semibold", c.tone === "late" ? "text-ink-faint" : "text-ink")}>{c.name}</span>
                       <span className={cn("shrink-0 rounded-sm border px-1.5 py-px text-[10px] font-semibold", CHIP[c.tone])}>{c.chip}</span>
                     </span>
+                    {c.sent ? <span className="block text-[10.5px] leading-snug tabular-nums text-ink-body">{c.sent}</span> : null}
                     {c.counted ? <span className="block text-[10.5px] leading-snug tabular-nums text-ink-muted">{c.counted}</span> : null}
                     {c.says ? <span className="block text-[10.5px] leading-snug text-ink-faint">{c.says}</span> : null}
                     {c.decided ? <span className="block text-[10px] text-scenario">Already decided for this peak.</span> : null}
@@ -316,7 +335,8 @@ export default function AlertDetail({
             {together ? <p className="m-0 mt-1.5 text-[10.5px] leading-snug text-ink-muted">{together} No option is ranked.</p> : null}
             {board && board.undated.length > 0 ? <p className={cn(NOTE, "mt-1")}>No delay declared: {board.undated.join(", ")}.</p> : null}
             <p className={cn(NOTE, "mt-1")}>
-              A count on the forecast at its peak, not a run. {pickedCard ? `“${pickedCard.name}” is picked: it is drawn on the timeline, and not recorded. ` : ""}A decision is recorded in the site&apos;s panel, where each
+              A count on the forecast at its peak, not a run. {cards.some((c) => c.sent) ? "A transfer is counted to the nearest unit with room: where patients go is for a person to decide. " : ""}
+              {pickedCard ? `“${pickedCard.name}” is picked: it is drawn on the timeline${pickedCard.sent ? " and on the map" : ""}, and not recorded. ` : ""}A decision is recorded in the site&apos;s panel, where each
               figure is given with its range.
             </p>
           </>

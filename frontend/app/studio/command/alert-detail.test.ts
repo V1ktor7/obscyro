@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { AroundUnit, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
-import { aheadSummary, aheadText, aroundKey, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, railLabel, togetherSaid } from "./alert-detail";
+import { aheadSummary, aheadText, aroundKey, aroundOnMap, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, railLabel, togetherSaid } from "./alert-detail";
 import { leverBoard, peakAhead } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -97,7 +97,7 @@ const option = (more: Partial<ForecastOption> & Pick<ForecastOption, "key" | "na
 const OPTIONS: ForecastOptions = {
   before: { value: 250, low: 203, high: 294, follows: [follow(80)] },
   options: [
-    option({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", after: { value: 241, low: 194, high: 285 }, follows: [follow(75)] }),
+    option({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", to: { id: "verdun", name: "Hôpital de Verdun", km: 6, room: 5, roomOn: "forecast" }, after: { value: 241, low: 194, high: 285 }, follows: [follow(75)] }),
     option({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, problem: "It does not say which measure of a site its size is counted in." }),
     option({ key: "ward", name: "Open a closed ward", leadHours: 12, inTime: false, after: { value: 200, low: 160, high: 240 } }),
   ],
@@ -168,6 +168,36 @@ describe("an alert opened beside the map, in words", () => {
   });
 });
 
+describe("what an opened alert hands to the map", () => {
+  const said = (more: Partial<Parameters<typeof aroundOnMap>[0]> = {}) => aroundOnMap({ unitId: "hgj", around: AROUND, unit: "percent", when: WHEN, picked: null, ...more });
+
+  it("tags each unit around in the words of its row, and says which have room", () => {
+    expect(said()).toEqual({
+      from: "hgj",
+      tags: [
+        { unitId: "chum", text: "150% at 15:00 · no room", room: false },
+        { unitId: "verdun", text: "79% at 15:00 · room for 5", room: true },
+        { unitId: "cardio", text: "74% now · room for 4", room: true },
+        // No room could be counted: its reading alone, and no figure in place of the room.
+        { unitId: "clsc", text: "88% now", room: false },
+      ],
+      sent: null,
+    });
+    // A unit with neither a forecast nor a reading has nothing to say on the map.
+    const silent = { units: [{ ...AROUND.units[3]!, now: null }] };
+    expect(said({ around: silent })).toBeNull();
+  });
+
+  it("draws the transfer picked to the unit it is counted to, and no line for anything else", () => {
+    expect(said({ picked: OPTIONS.options[0]! })!.sent).toEqual({ to: "verdun", text: "5 patients" });
+    // Stretchers opened on the spot go nowhere.
+    expect(said({ picked: OPTIONS.options[1]! })!.sent).toBeNull();
+    // Before the units around are read, a transfer picked is still drawn.
+    expect(said({ around: null, picked: OPTIONS.options[0]! })).toEqual({ from: "hgj", tags: [], sent: { to: "verdun", text: "5 patients" } });
+    expect(said({ around: null })).toBeNull();
+  });
+});
+
 describe("the response options of an alert", () => {
   const cards = (more: Partial<Parameters<typeof optionCards>[0]> = {}) =>
     optionCards({ board: BOARD, options: OPTIONS, decisions: [], forecast: FORECAST, peakAt: PEAK.point.at, unit: "percent", when: WHEN, canPick: true, ...more });
@@ -177,6 +207,10 @@ describe("the response options of an alert", () => {
     // An action with no delay is not set against the peak.
     expect(list.map((c) => c.name)).toEqual(["Send ambulances elsewhere", "Open overflow stretchers", "Open a closed ward"]);
     expect(list[0]).toMatchObject({ chip: "READY NOW", tone: "ready", counted: "Counted on the forecast · 241% at 15:00 · Patients beyond its stretchers 75", says: null, canPick: true });
+    // A transfer goes somewhere: the unit the server counted it to, and for how many.
+    expect(list[0]!.sent).toBe("5 patients to Hôpital de Verdun · 6 km, the nearest with room");
+    // Nothing else is sent anywhere.
+    expect(list.slice(1).map((c) => c.sent)).toEqual([null, null]);
     // In time, and no figure: the server's reason, and nothing to pick.
     expect(list[1]).toMatchObject({ chip: "READY AT 12:15", tone: "later", counted: null, says: "It does not say which measure of a site its size is counted in.", canPick: false });
     // Too late: no figure is shown for it, even if one came back.
@@ -187,6 +221,7 @@ describe("the response options of an alert", () => {
   it("says no figure while nothing was counted, and offers nothing to pick", () => {
     const list = cards({ options: null });
     expect(list.map((c) => c.counted)).toEqual([null, null, null]);
+    expect(list.map((c) => c.sent)).toEqual([null, null, null]);
     expect(list.every((c) => !c.canPick)).toBe(true);
     expect(list[0]).toMatchObject({ chip: "READY NOW", says: null });
   });
@@ -198,6 +233,11 @@ describe("the response options of an alert", () => {
     expect(cards({ decisions: [{ ...decided, issuedAt: "2026-12-04T11:29:00.000Z" }] })[0]).toMatchObject({ canPick: true, decided: true });
     // A screen that cannot pick offers none.
     expect(cards({ canPick: false })[0]!.canPick).toBe(false);
+  });
+
+  it("says one patient as one, and leaves out a distance the map does not give", () => {
+    const one = { ...OPTIONS, options: [{ ...OPTIONS.options[0]!, size: 1, to: { id: "verdun", name: "Hôpital de Verdun", km: null, room: 1, roomOn: "measured" as const } }] };
+    expect(cards({ options: one })[0]!.sent).toBe("1 patient to Hôpital de Verdun · the nearest with room");
   });
 
   it("gives the count of several at once in one line, when there is one", () => {
