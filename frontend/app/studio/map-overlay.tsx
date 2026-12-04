@@ -51,6 +51,11 @@ export function OverlayPanel({
     <section
       className={cn(
         "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-surface/95 shadow-sm backdrop-blur",
+        // Folded, a panel is its title bar and keeps its height. In a column
+        // that runs out of room only the open panels give way, and scroll
+        // inside themselves: otherwise a long answer in one panel squeezes the
+        // folded ones beside it into empty strips.
+        !open && "shrink-0",
         className,
       )}
     >

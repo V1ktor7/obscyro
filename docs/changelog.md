@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 4 décembre 2026
+
+- **Modification · Scenarios.** Un panneau replié garde sa barre de titre. Quand le panneau Analyst devenait haut, après une réponse ou sur l'onglet « What it can use », les panneaux repliés au-dessus de lui (Start here, Layers) étaient écrasés en fines barres vides, sans titre. Ils restent maintenant entiers, et c'est le panneau ouvert qui défile.
+
 ## 3 décembre 2026
 
 - **Nouvelle fonction · Network.** Ce que chaque action changerait à un pic prévu. Dans la fiche d'un site, l'encadré « What may be done before the peak » donne maintenant des chiffres sous chaque action qui peut être prête à temps : ce qu'elle ajoute ou retire (dix civières de plus, vingt patients de moins), l'occupation prévue au pic avec elle, et ce qui en découle avec elle, par exemple les patients au-delà des civières. Au-dessus, les mêmes chiffres sans aucune action, pour comparer. Sous chaque action, une étiquette dit d'où vient sa taille : une fonction du projet, ou le maximum déclaré par le type, qui est alors marqué comme supposé. Quand plusieurs actions peuvent être prêtes, l'encadré donne aussi le résultat de toutes ensemble. C'est un compte fait par le programme sur la prévision, à l'heure du pic : ce n'est pas un run, aucun modèle de langage n'y prend part, et aucune action n'est classée ni recommandée. Une action qui arriverait trop tard n'a pas de chiffre ; une action qui ne peut pas être comptée dit pourquoi.

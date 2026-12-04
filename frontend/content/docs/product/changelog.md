@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "528e13eaa660d21c"
+translatedFrom: "d70e395c6ba6f639"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 4 December 2026
+
+- **Change · Scenarios.** A folded panel keeps its title bar. When the Analyst panel grew tall, after an answer or on the “What it can use” tab, the folded panels above it (Start here, Layers) were squeezed into thin empty strips, with no title. They now stay whole, and it is the open panel that scrolls.
 
 ## 3 December 2026
 
