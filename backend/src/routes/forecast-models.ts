@@ -6,6 +6,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
+import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { optionsOf, unitsAround } from "../services/forecast-options.js";
 import { functionReads } from "../services/function-reads.js";
@@ -442,6 +443,112 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         together: out.together ? asRecord(out.together) : null,
         problem: out.problem,
       };
+    },
+  );
+
+  app.post(
+    "/ontology/:env/forecasts/decisions",
+    {
+      schema: {
+        summary: "Record a decision taken on a forecast: the action a person retained before a forecast peak",
+        description:
+          "Records that the person asking retained one of the project's action types for a unit, on the forecast " +
+          "of a measure at an instant, usually its peak. The body names the unit, the measure, the instant, the " +
+          "action type by its key, and `issuedAt`, the time the forecast on the person's screen was made. Every " +
+          "figure of the record is counted again by the server, as `GET /forecasts/options` counts it: the " +
+          "forecast as the model gave it with what follows from it (`counted.before`), and the action with its " +
+          "size, where the size comes from, what is assumed, the forecast measure with it and what follows with it " +
+          "(`counted.option`). The caller sends no figure. It is refused when the model has forecast again since " +
+          "(409: the figures on screen are no longer those the server would keep), when the step of the forecast " +
+          "is over, when the action could not be counted, when it declares no delay, when it would not be ready " +
+          "by that instant if it were decided now, or when that action is already recorded for that instant on " +
+          "that forecast (409: the same action on a forecast made since is a new decision, and is accepted). " +
+          "`site`, optional, is the site a map shows for the unit, as in " +
+          "`/forecasts/options`. Nothing was run: this is not a decision on a tested option (`/decisions`). A " +
+          "decision is never edited, and nothing is triggered in the establishment's systems.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        body: z.object({
+          unit: z.string().uuid(),
+          metric: z.string().trim().min(1).max(200),
+          at: z.string().datetime(),
+          site: z.string().uuid().optional(),
+          action: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+          issuedAt: z.string().datetime(),
+          note: z.string().trim().max(1000).nullable().default(null),
+        }),
+        response: { 201: z.custom<ForecastDecision>((v) => typeof v === "object" && v !== null), 400: errorEnvelope, 404: errorEnvelope, 409: errorEnvelope },
+      },
+    },
+    async (req, reply) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const reads = functionReads(req.db, env);
+      const [tree, actions, functions, defs] = await Promise.all([
+        getUnitTree(req.db, env.id),
+        listActionTypes(req.db, env.id),
+        listFunctionTypes(req.db, env.id).then((r) => r.types),
+        listTwinMetrics(req.db, env.organizationId),
+      ]);
+      const node = tree.nodes.find((n) => n.id === req.body.unit);
+      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const unit = { id: node.id, name: node.name };
+      const around = unitsAround(tree.nodes, unit.id);
+      if (req.body.site) for (const id of unitsAround(tree.nodes, req.body.site)) around.add(id);
+      const at = new Date(req.body.at);
+      const now = new Date();
+      // The same count the page showed, made again: what is kept is what the server finds, not what a browser says it saw.
+      const [options, forecast] = await Promise.all([
+        optionsOf({ actions, functions, defs, unit, around, metric: req.body.metric, at, reads, now }),
+        reads.forecast(unit.id, req.body.metric),
+      ]);
+      const draft = draftForecastDecision({ options, forecast, action: req.body.action, seen: req.body.issuedAt, at, now });
+      const def = defs.find((d) => d.key === req.body.metric);
+      const decision = await insertForecastDecision(req.db, {
+        projectId: env.id,
+        userId,
+        unit,
+        metric: { key: req.body.metric, label: def?.label ?? req.body.metric, unit: def?.unit ?? "number" },
+        note: req.body.note || null,
+        draft,
+      });
+      await recordAudit(req.db, {
+        actorUserId: userId,
+        projectId: env.id,
+        action: "forecast_decision.record",
+        resourceType: "forecast_decision",
+        resourceId: decision.id,
+        metadata: { unit: unit.id, metric: req.body.metric, action: draft.action.key, aimedAt: draft.aimedAt },
+      });
+      return reply.code(201).send(decision);
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/decisions",
+    {
+      schema: {
+        summary: "The decisions taken on the forecasts of a unit, most recent first",
+        description:
+          "Each decision carries the unit, the measure, the instant it was taken for, the forecast it was counted " +
+          "on, the action retained with its delay and who can approve it, what the server counted when it was " +
+          "recorded (`counted`), who recorded it and when, and `readyAt`, the decision plus the action's delay. " +
+          "`measured` is what the twin held of the measure when the instant came: the reading in force then and " +
+          "the time it was written down. It is null until the instant has come and when nothing was kept. What " +
+          "was measured is set beside what was expected and never subtracted from it: a change measured after a " +
+          "decision is not its effect. The latest " +
+          FORECAST_DECISIONS_LISTED +
+          " are listed.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ unit: z.string().uuid() }),
+        response: { 200: z.object({ decisions: z.array(z.custom<ForecastDecision>((v) => typeof v === "object" && v !== null)) }), 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      return { decisions: await listForecastDecisions(req.db, env.id, req.query.unit) };
     },
   );
 };

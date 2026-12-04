@@ -82,6 +82,19 @@ fonction du projet l'a donnée et que rien n'est supposé, en `warn` quand elle
 est supposée. Aucune valeur n'y prend `danger`, `warn` ni `ok` : rien n'y est
 mesuré.
 
+Une action qu'une personne a choisie y a sa ligne sur `scenario-soft` et son
+bouton cerné de `scenario-line` : elle est retenue sur ce qu'un modèle annonce.
+Le bloc qui permet de l'enregistrer est sur `scenario-soft`, et son bouton en
+`brand`, comme tout geste du produit. Un refus du serveur s'y écrit en encre,
+jamais en `danger`. Les décisions prises sont listées sur `surface` : ce qui a
+été mesuré en encre pleine, ce qui ne l'est pas encore en encre estompée.
+
+Sur la frise, sous la prévision, l'action choisie et une décision enregistrée
+sont des barres en `scenario`, plus dense une fois enregistrée ; la revue d'une
+décision est en `brand` ; les autres actions encore possibles sont des contours
+pointillés en `ink-ghost` ; le repère du pic est un trait pointillé en
+`scenario`.
+
 Ce qui découle de la valeur visée est dans un autre encadré, sur `surface` lui
 aussi : c'est calculé par des formules du projet, pas annoncé par le modèle.
 Les chiffres y sont en encre. Sous chaque chiffre, une étiquette dit ce qui a

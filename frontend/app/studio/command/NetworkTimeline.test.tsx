@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { Investigated } from "../analyst-api";
+import type { ForecastDecision } from "../forecast-models-api";
+import type { TimelinePlan } from "./forecast-decisions";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
 import type { LaneForecast } from "./site-forecast";
 
@@ -189,3 +191,127 @@ describe("a forecast on the timeline of the network page", () => {
     expect(cx(series({ forecast: forecast() }))).toBeCloseTo(275, 0);
   });
 });
+
+describe("what was picked and decided, under the forecast on the timeline", () => {
+  const HOUR = 3_600_000;
+  const at = (h: number) => NOW.getTime() + h * HOUR;
+  const forecast: LaneForecast = {
+    modelLabel: "Chronos-2",
+    issuedAt: hoursAgo(1),
+    stepMs: HOUR,
+    points: Array.from({ length: 24 }, (_, h) => ({ at: at(h), low: 100 + h, likely: 120 + h, high: 140 + h })),
+    beyond: 0,
+  };
+  const decision = (): ForecastDecision => ({
+    id: "d-1",
+    unit: { id: "u1", name: "CHUM" },
+    metric: { key: "occupancy", label: "Stretcher occupancy", unit: "percent" },
+    aimedAt: new Date(at(6)).toISOString(),
+    stepSeconds: 3600,
+    model: "Chronos-2",
+    issuedAt: hoursAgo(1),
+    action: { key: "open-stretchers", name: "Open overflow stretchers", approver: "Head nurse on duty", leadHours: 3 },
+    counted: {
+      before: { value: 126, low: 106, high: 146, follows: [] },
+      option: {
+        key: "open-stretchers",
+        name: "Open overflow stretchers",
+        effect: "capacity",
+        leadHours: 3,
+        inTime: true,
+        approver: "Head nurse on duty",
+        size: 10,
+        sizeUnit: "units",
+        sizedBy: null,
+        changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 },
+        after: { value: 109, low: 92, high: 126 },
+        follows: [],
+        assumed: [],
+        problem: null,
+      },
+    },
+    note: null,
+    decidedBy: "A person",
+    decidedAt: NOW.toISOString(),
+    readyAt: new Date(at(3)).toISOString(),
+    measured: null,
+  });
+  const plan = (over: Partial<TimelinePlan> = {}): TimelinePlan => ({ peak: { at: at(6), stepMs: HOUR }, picked: null, others: [], decisions: [], ...over });
+  const drawn = (p: TimelinePlan | null, s: TimelineSeries | null = series({ forecast })) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} plan={p} />);
+    return container.querySelector('svg[role="img"]')!;
+  };
+  const bars = (svg: Element, kind: string) => Array.from(svg.querySelectorAll(`[data-lane="${kind}"]`));
+
+  it("draws nothing more when nothing is picked, decided or can be ready: the timeline keeps its height", () => {
+    for (const p of [null, plan()]) {
+      const svg = drawn(p);
+      expect(svg.querySelector("[data-lanes]")).toBeNull();
+      expect(svg.getAttribute("viewBox")).toBe("0 0 900 150");
+      expect(screen.queryByText(/Under the forecast/)).toBeNull();
+      cleanup();
+    }
+    // Without a series there is no axis to stand on.
+    expect(drawn(plan({ picked: { key: "a", name: "A", readyAt: at(1) } }), null).querySelector("[data-lanes]")).toBeNull();
+  });
+
+  it("puts the action picked under the forecast, from when it would be ready to the peak, and the others dashed below", () => {
+    const svg = drawn(
+      plan({
+        picked: { key: "open-stretchers", name: "Open overflow stretchers", readyAt: at(3) },
+        others: [
+          { key: "divert", name: "Divert ambulances", readyAt: at(1) },
+          { key: "ward", name: "Move patients up", readyAt: at(4) },
+        ],
+      }),
+    );
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED", "OTHERS"]);
+    // An axis of two days over 820: three hours past now is 531.25, the peak six hours past it 582.5.
+    const [picked] = bars(svg, "picked");
+    const rect = picked!.querySelector("rect")!;
+    expect(Number(rect.getAttribute("x"))).toBeCloseTo(531.25, 1);
+    expect(Number(rect.getAttribute("width"))).toBeCloseTo(51.25, 1);
+    // What a person retained on what a model says: the role of the forecast, never the ink of a measure.
+    expect(rect.getAttribute("class")).toBe("fill-scenario stroke-scenario");
+    expect(picked!.querySelector("text")!.textContent).toBe("Open overflow stretchers");
+    expect(picked!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: picked, not recorded\. Ready .+, before the peak .+\.$/);
+    // The others are outlines, dashed: nothing was retained.
+    const others = bars(svg, "other");
+    expect(others).toHaveLength(2);
+    expect(others[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBe("4 4");
+    expect(others[0]!.querySelector("rect")!.getAttribute("fill-opacity")).toBe("0");
+    expect(others[1]!.querySelector("title")!.textContent).toMatch(/^Move patients up: not picked\. It would be ready .+ if it were decided now\.$/);
+    // One row each, under the lane of what was picked: the drawing grows by what it holds.
+    expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(13);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 202");
+    // The peak is marked where the bars end.
+    const peak = svg.querySelector("[data-lanes] > line")!;
+    expect(Number(peak.getAttribute("x1"))).toBeCloseTo(582.5, 1);
+    expect(peak.querySelector("title")!.textContent).toBe("The peak of the forecast: what an action has to be ready for.");
+    expect(svg.getAttribute("aria-label")).toMatch(/over the next 24 h\. Below, what was picked or decided on that forecast, and the other actions that can be ready$/);
+    expect(
+      screen.getByText(
+        /Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready\. A person decides: nothing is triggered in the establishment's systems\.$/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("draws a recorded decision to its instant, then its review, and no row of others when there is none", () => {
+    const svg = drawn(plan({ decisions: [decision()] }));
+    const [decided] = bars(svg, "decided");
+    const [review] = bars(svg, "review");
+    expect(Number(decided!.querySelector("rect")!.getAttribute("x"))).toBeCloseTo(531.25, 1);
+    expect(decided!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: decided .+, ready .+, for the forecast .+\.$/);
+    // The review holds the step of the instant: an hour, 17.08 on this axis, in the role of the product and not of a model.
+    expect(Number(review!.querySelector("rect")!.getAttribute("x"))).toBeCloseTo(582.5, 1);
+    expect(Number(review!.querySelector("rect")!.getAttribute("width"))).toBeCloseTo(17.08, 1);
+    expect(review!.querySelector("rect")!.getAttribute("class")).toBe("fill-brand stroke-brand");
+    expect(review!.querySelector("title")!.textContent).toMatch(/^Review .+: what is measured then is set beside what was expected with Open overflow stretchers\.$/);
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED"]);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 172");
+    expect(screen.getByText(/a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected\./)).toBeTruthy();
+  });
+});
+

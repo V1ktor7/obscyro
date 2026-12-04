@@ -310,6 +310,54 @@ export async function fetchForecastOptions(env: string, unitId: string, metric: 
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}`);
 }
 
+/**
+ * A decision taken on a forecast: the action a person retained for a unit
+ * before a forecast instant, with what the server counted when it was
+ * recorded, and later what the twin held when that instant came.
+ */
+export interface ForecastDecision {
+  id: string;
+  unit: { id: string; name: string };
+  metric: { key: string; label: string; unit: string };
+  /** The start of the forecast step the decision was taken for, and how long that step is. */
+  aimedAt: string;
+  stepSeconds: number;
+  /** The forecast the count was made on. */
+  model: string;
+  issuedAt: string;
+  action: { key: string; name: string; approver: string; leadHours: number };
+  /** What the server counted: the forecast as it was, and the action with its figures. */
+  counted: { before: CountedFigure & { follows: CountedFollow[] }; option: ForecastOption };
+  note: string | null;
+  /** Who recorded it, by name; null when the account is gone. */
+  decidedBy: string | null;
+  decidedAt: string;
+  /** When the action would be ready: the decision plus its delay. */
+  readyAt: string;
+  /** The reading in force when the instant came. Null until it has come, and when nothing was kept. */
+  measured: { value: number | null; recordedAt: string } | null;
+}
+
+/** The decisions taken on the forecasts of a unit, most recent first. */
+export async function fetchForecastDecisions(env: string, unitId: string): Promise<ForecastDecision[]> {
+  const out = await apiFetch<{ decisions: ForecastDecision[] }>(`/v1/ontology/${enc(env)}/forecasts/decisions?unit=${enc(unitId)}`);
+  return out.decisions;
+}
+
+/**
+ * Records the action a person retained. No figure is sent: the server counts
+ * again, and refuses when the model has forecast again since `issuedAt`, the
+ * forecast that was on screen.
+ */
+export async function recordForecastDecision(
+  env: string,
+  body: { unit: string; metric: string; at: string; action: string; issuedAt: string; site?: string; note?: string | null },
+): Promise<ForecastDecision> {
+  // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out.
+  const site = body.site && body.site !== body.unit && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.site) ? body.site : undefined;
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/decisions`, { method: "POST", body: { ...body, site } });
+}
+
 /** What a screen may show for a unit. An empty list means no model has earned its place. */
 export async function fetchShownForecasts(env: string, unitId: string): Promise<{ forecasts: ShownForecast[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts?unit=${enc(unitId)}`);

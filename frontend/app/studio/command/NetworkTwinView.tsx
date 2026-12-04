@@ -111,7 +111,18 @@ import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./s
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
 import { SITE_ID, nameSelected } from "./site-label";
-import { fetchForecastFollows, fetchForecastOptions, fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
+import {
+  fetchForecastDecisions,
+  fetchForecastFollows,
+  fetchForecastOptions,
+  fetchForecastsByUnit,
+  fetchShownForecasts,
+  recordForecastDecision,
+  type ForecastDecision,
+  type ShownForecast,
+  type UnitForecast,
+} from "../forecast-models-api";
+import { decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -1671,6 +1682,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // that counts several units has none to show. The server decides which
   // models are shown; an empty answer draws nothing.
   const [forecastsHeld, setForecastsHeld] = useState<{ unitId: string; forecasts: ShownForecast[] } | null>(null);
+  // Raised to read the forecasts again at once: a decision was refused because the model has forecast since.
+  const [forecastsAsked, setForecastsAsked] = useState(0);
   useEffect(() => {
     if (!env || !readUnitId) return;
     let cancelled = false;
@@ -1685,7 +1698,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       cancelled = true;
       clearInterval(again);
     };
-  }, [env, readUnitId]);
+  }, [env, readUnitId, forecastsAsked]);
   // Kept with the unit they were read for: one unit's forecast never shows under another's name.
   const unitForecasts = useMemo(() => (forecastsHeld && forecastsHeld.unitId === readUnitId ? forecastsHeld.forecasts : []), [forecastsHeld, readUnitId]);
 
@@ -1732,6 +1745,64 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     // A type bounded to some sites is listed where one of them is this unit, or stands above or under it.
     return siteLeversOf(leversHeld, env, unitsAround(treeSnap?.nodes ?? [], [readUnitId, selected.id]));
   }, [selected, readUnitId, forecastOnScreen, leversHeld, env, treeSnap]);
+
+  // What a person retained on a forecast at that unit (A17, D10). The pick is
+  // held here because two places show it: the inspector, where it is made, and
+  // the timeline, where it is drawn. It is kept with its unit and its measure,
+  // and never shown at another. Recording names the action and the forecast on
+  // screen; the server counts again and keeps its own figures.
+  const [actionPick, setActionPick] = useState<{ unitId: string; metric: string; key: string } | null>(null);
+  const pickedHere = actionPick && actionPick.unitId === readUnitId ? actionPick : null;
+  const [decisionsHeld, setDecisionsHeld] = useState<{ unitId: string; list: ForecastDecision[] } | null>(null);
+  // Raised to read the decisions again at once: someone else recorded the same one.
+  const [decisionsAsked, setDecisionsAsked] = useState(0);
+  useEffect(() => {
+    if (!env || !readUnitId) return;
+    let cancelled = false;
+    const read = () =>
+      fetchForecastDecisions(env, readUnitId)
+        .then((list) => !cancelled && setDecisionsHeld({ unitId: readUnitId, list }))
+        // A read that fails keeps what was last read for this unit, and lists nothing for another.
+        .catch(() => !cancelled && setDecisionsHeld((held) => (held && held.unitId === readUnitId ? held : null)));
+    void read();
+    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(again);
+    };
+  }, [env, readUnitId, decisionsAsked]);
+  const unitDecisions = decisionsHeld && decisionsHeld.unitId === readUnitId ? decisionsHeld.list : null;
+  const recordDecision = useMemo(
+    () =>
+      env && readUnitId
+        ? async (d: { metric: string; at: string; action: string; issuedAt: string }) => {
+            try {
+              const kept = await recordForecastDecision(env, { unit: readUnitId, ...d, site: selectedSiteId ?? undefined });
+              setDecisionsHeld((held) => ({ unitId: readUnitId, list: [kept, ...(held && held.unitId === readUnitId ? held.list.filter((x) => x.id !== kept.id) : [])] }));
+              // Recorded: it is a decision now, and no longer a pick.
+              setActionPick(null);
+            } catch (err) {
+              // The model has forecast since: read it now, so that the figures on screen are those a decision can be recorded on.
+              if (refusalOf(err).again) setForecastsAsked((n) => n + 1);
+              // Already recorded, by someone else or a moment ago: read the list, so that it shows.
+              if ((err as { code?: string } | null)?.code === "ALREADY_DECIDED") setDecisionsAsked((n) => n + 1);
+              throw err;
+            }
+          }
+        : undefined,
+    [env, readUnitId, selectedSiteId],
+  );
+  // What the timeline draws under the forecast of the measure it draws. Computed at each render: "ready" is counted from now.
+  const planHere = readUnitId
+    ? timelinePlan({
+        forecast: unitForecasts.find((f) => f.metric === badgeMetric) ?? null,
+        rule: badgeRule,
+        levers: siteLevers,
+        picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
+        decisions: decisionsOf(unitDecisions, badgeMetric),
+        now: Date.now(),
+      })
+    : null;
 
   const timelineSeries: TimelineSeries | null = useMemo(() => {
     if (!selected || !laneKey) return null;
@@ -2559,7 +2630,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             levers={siteLevers}
             readFollows={readFollows}
             readOptions={readOptions}
+            picked={pickedHere ? { metric: pickedHere.metric, key: pickedHere.key } : null}
+            onPick={readUnitId ? (pick) => setActionPick(pick ? { unitId: readUnitId, ...pick } : null) : undefined}
+            onRecord={recordDecision}
+            decisions={unitDecisions}
             onClose={() => {
+              setActionPick(null);
               setPicked(null);
               setSelectedId(null);
             }}
@@ -2625,6 +2701,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         onOpen={setTimelineOpen}
         series={timelineSeries}
         investigation={investigationHere}
+        plan={planHere}
       />
         </div>
       </div>

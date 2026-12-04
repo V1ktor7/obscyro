@@ -7,18 +7,19 @@ import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { ForecastDecision, ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
 import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
 import { CHART, chartText, forecastChart } from "./forecast-chart";
+import { DECISIONS_SHOWN, decidedFor, decisionSaid, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
 import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
 import { atText, type Moment } from "./map-moment";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
-import { countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
+import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
@@ -60,6 +61,13 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // same figures as the model gave them. A count at one instant, not a run, and
 // no option is ranked.
 //
+// A person can pick one of the actions counted, which draws it on the timeline,
+// and record the decision (A17). The page names the action and the forecast on
+// screen; the server counts again and keeps its own figures. What was recorded
+// is listed under the forecast with what was expected of it, and, once its
+// instant has come, with what the twin held then: side by side, never
+// subtracted. Nothing is triggered in the establishment's systems.
+//
 // Between the two, the block says what follows from the value aimed at: the
 // formulas the project declared that read this forecast (A15), run at this site
 // for that hour. Patients beyond the stretchers, nurses needed: computed, not
@@ -99,6 +107,10 @@ export default function SiteInspector({
   levers,
   readFollows,
   readOptions,
+  picked = null,
+  onPick,
+  onRecord,
+  decisions = null,
   moment = 0,
   onClose,
   onEditLocation,
@@ -141,6 +153,19 @@ export default function SiteInspector({
    * Left out, the actions are listed with their delay and no figure.
    */
   readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
+  /** The action picked on the forecast of a measure here and not recorded yet. The page holds it: the timeline draws it too. */
+  picked?: { metric: string; key: string } | null;
+  /** Left out, no action can be picked. */
+  onPick?: (pick: { metric: string; key: string } | null) => void;
+  /**
+   * Records the decision to take the action picked. The page names the measure,
+   * the instant, the action and the forecast on screen, and no figure: the
+   * server counts again. Rejects with the server's refusal. Left out, an action
+   * can be picked and nothing recorded.
+   */
+  onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** The decisions recorded on the forecasts of the unit this site counts, most recent first. Null while they are not read. */
+  decisions?: ForecastDecision[] | null;
   /**
    * The moment the map is painted at: the forecast block aims at the same
    * hour, so that the dot and the panel beside it say the same thing.
@@ -185,6 +210,8 @@ export default function SiteInspector({
   const notes = sourceNotes(metricDefs, new Set(lines.map((l) => l.key)), reading.detail?.typeNotes);
   // The forecast of the measure the map paints comes first: it is the one being asked about.
   const forecastsShown = [...forecasts.filter((f) => f.metric === badgeMetric), ...forecasts.filter((f) => f.metric !== badgeMetric)];
+  // A decision outlives the forecast it was taken on: one whose measure has no forecast on screen is still listed.
+  const decidedApart = Array.from(new Set((decisions ?? []).map((d) => d.metric.key))).filter((key) => !forecasts.some((f) => f.metric === key));
 
   return (
     <aside className={cn(OVERLAY_BAR, "flex max-h-full w-[328px] flex-col", className ?? "shrink-0")} aria-label={`${site.name}, inspector`}>
@@ -288,12 +315,25 @@ export default function SiteInspector({
                 levers={levers}
                 readFollows={readFollows}
                 readOptions={readOptions}
+                pickedAction={picked && picked.metric === f.metric ? picked.key : null}
+                onPick={onPick ? (key) => onPick(key ? { metric: f.metric, key } : null) : undefined}
+                onRecord={onRecord}
+                decisions={decisionsOf(decisions, f.metric)}
                 // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
                 history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
                 moment={moment}
                 now={Date.parse(nowIso)}
               />
             ))}
+            {decidedApart.map((key) => {
+              const list = decisionsOf(decisions, key);
+              const label = metricDefs.find((d) => d.key === key)?.label ?? list[0]!.metric.label;
+              return (
+                <div key={key} className="mb-2.5">
+                  <Decisions decisions={list} label={label} now={Date.parse(nowIso)} apart />
+                </div>
+              );
+            })}
 
             {hourly.length > 0 ? (
               <Section title="Also reports" open={!!open.reports} onToggle={() => toggle("reports")}>
@@ -434,6 +474,10 @@ function Forecast({
   levers,
   readFollows,
   readOptions,
+  pickedAction,
+  onPick,
+  onRecord,
+  decisions,
   history,
   moment,
   now,
@@ -446,6 +490,12 @@ function Forecast({
   levers?: SiteLevers;
   readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
   readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
+  /** The action picked on this forecast, by its key. */
+  pickedAction: string | null;
+  onPick?: (key: string | null) => void;
+  onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** The decisions recorded on the forecasts of this measure, most recent first. */
+  decisions: ForecastDecision[];
   /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
   history: TwinUnitHistory | null;
   /** The moment the map is painted at: the block opens on the same hour. */
@@ -589,7 +639,22 @@ function Forecast({
 
       {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
 
-      {peak && levers ? <Levers peak={peak} levers={levers} counted={counted} forecast={f} measure={{ key: f.metric, label, unit }} now={now} /> : null}
+      {peak && levers ? (
+        <Levers
+          peak={peak}
+          levers={levers}
+          counted={counted}
+          forecast={f}
+          measure={{ key: f.metric, label, unit }}
+          picked={pickedAction}
+          onPick={onPick}
+          onRecord={onRecord}
+          decisions={decisions}
+          now={now}
+        />
+      ) : null}
+
+      {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} /> : null}
 
       <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
       {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
@@ -697,6 +762,14 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
  * the server's; nothing is computed here. An action that could not be counted
  * says why, and one that would come too late is given no figure: it cannot
  * change this peak.
+ *
+ * An action that has a figure can be picked: one at a time, and the page draws
+ * it on the timeline. What is picked can be recorded as a decision. The page
+ * sends no figure: the server counts again, and refuses when the forecast was
+ * made again, when the instant has passed, or when the action would no longer
+ * be ready. Its refusal is said in its own words. An action already recorded
+ * for this peak on this forecast says so and is not picked a second time; on a
+ * forecast made since, its figures have changed and it can be retained again.
  */
 function Levers({
   peak,
@@ -704,6 +777,10 @@ function Levers({
   counted,
   forecast: f,
   measure,
+  picked,
+  onPick,
+  onRecord,
+  decisions,
   now,
 }: {
   peak: Peak;
@@ -712,6 +789,11 @@ function Levers({
   counted: OptionsHeld | null;
   forecast: ShownForecast;
   measure: { key: string; label: string; unit: TwinMetric["unit"] };
+  picked: string | null;
+  onPick?: (key: string | null) => void;
+  onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** The decisions recorded on the forecasts of this measure, most recent first. */
+  decisions: ForecastDecision[];
   now: number;
 }) {
   const unit = measure.unit;
@@ -722,6 +804,27 @@ function Levers({
   const together = read?.together ?? null;
   const nameOf = (key: string) => read?.options.find((o) => o.key === key)?.name ?? key;
   const anyFigure = !!board && !!before && board.rows.some((r) => r.inTime && optionOf(r.key)?.after);
+  // Only what can be ready and has a figure can be picked. A pick that no longer is one is not shown as picked.
+  // What was already retained for this peak. Recorded on this very forecast, it is not picked again: it would be the same record.
+  const decidedOf = (key: string) => decidedFor(decisions, key, peak.point.at);
+  const onThisForecast = (d: ForecastDecision) => Date.parse(d.issuedAt) === Date.parse(f.issuedAt);
+  const canPick = (r: { key: string; inTime: boolean }) => {
+    const decided = decidedOf(r.key);
+    return !!onPick && r.inTime && !!before && !!optionOf(r.key)?.after && !(decided && onThisForecast(decided));
+  };
+  const pickedRow = board?.rows.find((r) => r.key === picked && canPick(r)) ?? null;
+  const [recording, setRecording] = useState<Recording>({ state: "idle" });
+  // A refusal was about what was picked then: another pick starts again.
+  useEffect(() => setRecording({ state: "idle" }), [picked]);
+  const peakIso = new Date(peak.point.at).toISOString();
+  const record = () => {
+    if (!onRecord || !pickedRow) return;
+    setRecording({ state: "recording" });
+    onRecord({ metric: f.metric, at: peakIso, action: pickedRow.key, issuedAt: f.issuedAt }).then(
+      () => setRecording({ state: "idle" }),
+      (err) => setRecording(refusalOf(err)),
+    );
+  };
   const where = (
     <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
       Ontology, Action types
@@ -757,7 +860,7 @@ function Levers({
           ) : null}
           <ul className="m-0 mt-0.5 list-none p-0">
             {board.rows.map((r) => (
-              <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
+              <li key={r.key} className={cn("border-b border-line-faint py-1 last:border-0", pickedRow?.key === r.key && "-mx-1 rounded-sm bg-scenario-soft px-1")}>
                 <div className="flex items-baseline justify-between gap-2 text-[11px]">
                   <span className={cn("min-w-0", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</span>
                   <span className="shrink-0 text-[10px] text-ink-faint">{r.delay}</span>
@@ -770,9 +873,60 @@ function Levers({
                 </div>
                 {r.inTime && before ? <Option option={optionOf(r.key)} before={before} measure={measure} /> : null}
                 {r.approver ? <p className="m-0 text-[10px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
+                {decidedOf(r.key) ? (
+                  <p className="m-0 text-[10px] leading-relaxed text-scenario">
+                    Decided {clockText(Date.parse(decidedOf(r.key)!.decidedAt), now)} for this peak
+                    {onThisForecast(decidedOf(r.key)!) ? ": listed under the decisions recorded." : ", on a forecast made before this one: its figures have changed since."}
+                  </p>
+                ) : null}
+                {canPick(r) ? (
+                  <button
+                    type="button"
+                    aria-pressed={pickedRow?.key === r.key}
+                    onClick={() => onPick!(pickedRow?.key === r.key ? null : r.key)}
+                    className={cn(
+                      "mt-1 rounded border px-1.5 py-0.5 text-[10px]",
+                      pickedRow?.key === r.key ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line text-ink-body hover:border-brand",
+                    )}
+                  >
+                    {pickedRow?.key === r.key ? "Picked" : "Pick this action"}
+                    <span className="sr-only">: {r.name}</span>
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
+          {pickedRow ? (
+            <div role="group" aria-label="Decision" className="mt-1 rounded border border-scenario-line bg-scenario-soft px-2 py-1.5">
+              <p className="m-0 text-[10.5px] font-medium text-ink">Picked: {pickedRow.name}</p>
+              <p className="m-0 text-[10px] leading-relaxed text-ink-muted">
+                {pickedRow.says}. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.
+              </p>
+              {onRecord ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={recording.state === "recording"}
+                    onClick={record}
+                    className="mt-1 rounded bg-brand px-2.5 py-1 text-[11px] font-medium text-white hover:bg-brand-deep disabled:opacity-60"
+                  >
+                    {recording.state === "recording" ? "Recording…" : "Record the decision"}
+                  </button>
+                  <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+                    Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when.
+                    {pickedRow.approver ? ` It can be approved by ${pickedRow.approver}.` : ""} Nothing is triggered in the establishment&apos;s systems.
+                  </p>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {recording.state === "refused" ? (
+            // In ink: in this block red is what a measure crossed, and a refusal crossed nothing.
+            <p role="alert" className="m-0 mt-1 text-[10px] leading-relaxed text-ink">
+              <span className="font-medium">Not recorded.</span> {recording.says}
+              {recording.again ? " The page is reading them again now." : ""}
+            </p>
+          ) : null}
           {before && together ? (
             <div role="group" aria-label={togetherTitle(together.of)} className="mt-1 border-t border-line pt-1">
               <p className="m-0 text-[10.5px] font-medium text-ink">{togetherTitle(together.of)}</p>
@@ -798,6 +952,47 @@ function Levers({
           </p>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The decisions recorded on the forecasts of one measure: what a person
+ * retained, what was expected of it then, and, once the instant it was taken
+ * for has come, what the twin held of the measure. The two are set side by
+ * side and never subtracted: a change measured after a decision is not its
+ * effect.
+ *
+ * `apart`: no forecast of the measure is on screen, so the box stands alone
+ * and says so.
+ */
+function Decisions({ decisions, label, now, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; apart?: boolean }) {
+  const shown = decisions.slice(0, DECISIONS_SHOWN);
+  return (
+    <div role="group" aria-label={`Decisions recorded on the forecast of ${label}`} className={cn("rounded border border-line-soft bg-surface px-2 py-1.5", !apart && "mt-2")}>
+      <p className={LABEL}>Decisions recorded</p>
+      {apart ? <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">Taken on a forecast of {label}. No forecast of it is shown now.</p> : null}
+      <ul className="m-0 list-none p-0">
+        {shown.map((d) => {
+          const said = decisionSaid(d, now);
+          return (
+            <li key={said.id} className="border-b border-line-faint py-1 last:border-0">
+              <p className="m-0 text-[11px] text-ink">{said.name}</p>
+              <p className="m-0 text-[10px] tabular-nums text-ink-muted">{said.decided}</p>
+              <p className="m-0 text-[10px] leading-relaxed tabular-nums text-ink-body">{said.expected}</p>
+              <p className={cn("m-0 text-[10px] leading-relaxed tabular-nums", said.wasMeasured ? "text-ink" : "text-ink-faint")}>{said.measured}</p>
+              {said.assumed ? (
+                <span className="mt-0.5 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[10px] leading-snug text-warn-ink">{said.assumed}</span>
+              ) : null}
+              {d.note ? <p className="m-0 text-[10px] leading-relaxed text-ink-muted">Note: {d.note}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {decisions.length > shown.length ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">Only the latest {DECISIONS_SHOWN} are listed here.</p> : null}
+      <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+        What a person retained, counted on a forecast and not run. Nothing was triggered in the establishment&apos;s systems.
+      </p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,8 @@ vi.mock("next/link", () => ({
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
 import type { ActionType } from "../analyst-api";
-import type { ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { ForecastDecision, ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import { decisionSaid } from "./forecast-decisions";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
 import { clockText, type SiteLevers } from "./site-levers";
@@ -737,6 +738,174 @@ describe("what an action would change, counted on the forecast at its peak", () 
     inspector({ forecasts: [forecast()], levers: { state: "read", types: [...TYPES, builtIn] }, readOptions: vi.fn().mockResolvedValue(ANSWER) });
     await screen.findByRole("group", { name: "As forecast, with no action" });
     expect(within(box()).getByText("No delay declared: Add or close capacity. Nothing says they would be in place at the peak, so they are not counted on it.")).toBeTruthy();
+  });
+
+  describe("a decision taken on the forecast", () => {
+    const pick = (name: string, pressed = false) => screen.getByRole("button", { name: `${pressed ? "Picked" : "Pick this action"}: ${name}` });
+    const counted = async (props: Partial<Parameters<typeof SiteInspector>[0]> = {}) => {
+      const out = inspector({ forecasts: [forecast()], levers, readOptions: vi.fn().mockResolvedValue(ANSWER), onPick: vi.fn(), ...props });
+      await screen.findByRole("group", { name: "As forecast, with no action" });
+      return out;
+    };
+    const decision = (over: Partial<ForecastDecision> = {}): ForecastDecision => ({
+      id: "d-1",
+      unit: { id: "u1", name: "Hôpital général juif" },
+      metric: { key: "occupancy", label: "Occupation des civières", unit: "percent" },
+      aimedAt: new Date(NOW + 6 * HOUR).toISOString(),
+      stepSeconds: 3600,
+      model: "Chronos-2",
+      issuedAt: forecast().issuedAt,
+      action: { key: "overflow", name: "Open overflow stretchers", approver: "Director of nursing", leadHours: 3 },
+      counted: { before: ANSWER.before!, option: OVERFLOW },
+      note: null,
+      decidedBy: "A person",
+      decidedAt: new Date(NOW - 5 * 60_000).toISOString(),
+      readyAt: new Date(NOW - 5 * 60_000 + 3 * HOUR).toISOString(),
+      measured: null,
+      ...over,
+    });
+
+    it("lets a person pick an action that can be ready and has a figure, and no other", async () => {
+      const { props } = await counted();
+      // Three actions were counted in time. The one that comes too late has no figure, and cannot be picked.
+      expect(within(box()).getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Pick this action: Divert ambulances",
+        "Pick this action: Move patients up to a ward",
+        "Pick this action: Open overflow stretchers",
+      ]);
+      expect(within(row("Call in staff, next shift")).queryByRole("button")).toBeNull();
+      expect(pick("Open overflow stretchers").getAttribute("aria-pressed")).toBe("false");
+      fireEvent.click(pick("Open overflow stretchers"));
+      // The page holds the pick, with the measure it was made on: the timeline draws it too.
+      expect(props.onPick).toHaveBeenCalledWith({ metric: "occupancy", key: "overflow" });
+      expect(screen.queryByRole("group", { name: "Decision" })).toBeNull();
+    });
+
+    it("offers no pick when the page gave no way to hold one, or before anything was counted", async () => {
+      await counted({ onPick: undefined });
+      expect(within(box()).queryAllByRole("button")).toEqual([]);
+      cleanup();
+      inspector({ forecasts: [forecast()], levers, onPick: vi.fn() });
+      expect(within(box()).queryAllByRole("button")).toEqual([]);
+    });
+
+    it("shows what is picked, says it is not recorded, and unpicks it when asked", async () => {
+      const { props } = await counted({ picked: { metric: "occupancy", key: "overflow" } });
+      expect(pick("Open overflow stretchers", true).getAttribute("aria-pressed")).toBe("true");
+      expect(pick("Divert ambulances").getAttribute("aria-pressed")).toBe("false");
+      const group = screen.getByRole("group", { name: "Decision" });
+      expect(group.textContent).toBe(
+        `Picked: Open overflow stretchersReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peak. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.`,
+      );
+      // No way to record was given: nothing offers to.
+      expect(within(group).queryByRole("button")).toBeNull();
+      fireEvent.click(pick("Open overflow stretchers", true));
+      expect(props.onPick).toHaveBeenCalledWith(null);
+    });
+
+    it("does not show as picked an action that comes too late, or a pick made on another measure", async () => {
+      await counted({ picked: { metric: "occupancy", key: "staff" } });
+      expect(screen.queryByRole("group", { name: "Decision" })).toBeNull();
+      cleanup();
+      await counted({ picked: { metric: "waiting", key: "overflow" } });
+      expect(screen.queryByRole("group", { name: "Decision" })).toBeNull();
+      expect(pick("Open overflow stretchers").getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("records by naming the measure, the peak, the action and the forecast on screen, and sends no figure", async () => {
+      let done: () => void = () => {};
+      const onRecord = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
+      await counted({ picked: { metric: "occupancy", key: "overflow" }, onRecord });
+      const group = screen.getByRole("group", { name: "Decision" });
+      expect(group.textContent).toContain(
+        "Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when. It can be approved by Director of nursing. Nothing is triggered in the establishment's systems.",
+      );
+      fireEvent.click(within(group).getByRole("button", { name: "Record the decision" }));
+      expect(onRecord).toHaveBeenCalledTimes(1);
+      // Four names and no figure: the server counts again, and keeps its own.
+      expect(onRecord).toHaveBeenCalledWith({ metric: "occupancy", at: new Date(NOW + 6 * HOUR).toISOString(), action: "overflow", issuedAt: forecast().issuedAt });
+      // While it is being recorded, it cannot be recorded twice.
+      const busy = within(group).getByRole("button", { name: "Recording…" }) as HTMLButtonElement;
+      expect(busy.disabled).toBe(true);
+      done();
+      await waitFor(() => expect(within(group).getByRole("button", { name: "Record the decision" })).toBeTruthy());
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("says a refusal in the server's words, and that the figures are read again when the forecast was made again", async () => {
+      const refusal = (code: string, message: string) => Object.assign(new Error(message), { status: 409, code });
+      const onRecord = vi.fn().mockRejectedValue(refusal("FORECAST_MADE_AGAIN", "The model has forecast again since these figures were shown. Read them again, then record the decision."));
+      await counted({ picked: { metric: "occupancy", key: "overflow" }, onRecord });
+      fireEvent.click(screen.getByRole("button", { name: "Record the decision" }));
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Not recorded. The model has forecast again since these figures were shown. Read them again, then record the decision. The page is reading them again now.",
+      );
+      cleanup();
+      const late = vi.fn().mockRejectedValue(refusal("ACTION_NOT_IN_TIME", "“Open overflow stretchers” takes 3 hours before it can apply: decided now, it would not be ready by that instant."));
+      await counted({ picked: { metric: "occupancy", key: "overflow" }, onRecord: late });
+      fireEvent.click(screen.getByRole("button", { name: "Record the decision" }));
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Not recorded. “Open overflow stretchers” takes 3 hours before it can apply: decided now, it would not be ready by that instant.",
+      );
+    });
+
+    it("lists what was recorded under the forecast, with what was expected and, once the instant has come, what was measured", async () => {
+      const ahead = decision();
+      const past = decision({
+        id: "d-0",
+        aimedAt: new Date(NOW - 20 * HOUR).toISOString(),
+        decidedAt: new Date(NOW - 26 * HOUR).toISOString(),
+        readyAt: new Date(NOW - 23 * HOUR).toISOString(),
+        measured: { value: 231.4, recordedAt: new Date(NOW - 20.3 * HOUR).toISOString() },
+      });
+      await counted({ decisions: [ahead, past] });
+      const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
+      // Inside the forecast block, under what may be done.
+      expect(screen.getByRole("region", { name: "Forecast of Occupation des civières" }).contains(group)).toBe(true);
+      expect(box().compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const [first, second] = within(group).getAllByRole("listitem");
+      const said = decisionSaid(ahead, NOW);
+      expect(first!.textContent).toBe(`Open overflow stretchers${said.decided}${said.expected}Not measured yet: that instant has not come.Assumed: 10 units, the most this type declares`);
+      expect(said.expected).toContain("with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%.");
+      // Once measured: set beside what was expected, and no difference is written.
+      expect(second!.textContent).toContain("Measured then: 231%, as read ");
+      expect(second!.textContent).toContain("It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
+      expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
+      expect(group.textContent).toContain("What a person retained, counted on a forecast and not run. Nothing was triggered in the establishment's systems.");
+      expect(group.textContent).not.toContain("Only the latest");
+    });
+
+    it("says that an action is already decided for this peak, and does not offer to pick it twice on the same forecast", async () => {
+      const { props } = await counted({ decisions: [decision()], picked: { metric: "occupancy", key: "overflow" } });
+      expect(row("Open overflow stretchers").textContent).toContain(`Decided ${clockText(NOW - 5 * 60_000, NOW)} for this peak: listed under the decisions recorded.`);
+      expect(within(row("Open overflow stretchers")).queryByRole("button")).toBeNull();
+      // A pick left over from before the recording is not shown as one.
+      expect(screen.queryByRole("group", { name: "Decision" })).toBeNull();
+      expect(within(row("Divert ambulances")).getByRole("button", { name: "Pick this action: Divert ambulances" })).toBeTruthy();
+      expect(props.onPick).not.toHaveBeenCalled();
+      cleanup();
+      // The model has forecast since: the figures are other figures, and the action can be retained again.
+      await counted({ decisions: [decision({ issuedAt: new Date(ORIGIN - HOUR).toISOString() })] });
+      expect(row("Open overflow stretchers").textContent).toContain("for this peak, on a forecast made before this one: its figures have changed since.");
+      expect(pick("Open overflow stretchers")).toBeTruthy();
+      cleanup();
+      // Decided for another hour: nothing is said on the row of this peak.
+      await counted({ decisions: [decision({ aimedAt: new Date(NOW + 2 * HOUR).toISOString() })] });
+      expect(row("Open overflow stretchers").textContent).not.toContain("Decided");
+    });
+
+    it("keeps the decisions of a measure on screen when no forecast of it is shown, and says how many it lists", () => {
+      const list = [1, 2, 3, 4].map((n) => decision({ id: `d-${n}`, action: { key: "overflow", name: `Decision ${n}`, approver: "", leadHours: 3 } }));
+      inspector({ forecasts: [], decisions: list });
+      const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
+      expect(group.textContent).toContain("Taken on a forecast of Occupation des civières. No forecast of it is shown now.");
+      expect(within(group).getAllByRole("listitem").map((li) => li.querySelector("p")!.textContent)).toEqual(["Decision 1", "Decision 2", "Decision 3"]);
+      expect(group.textContent).toContain("Only the latest 3 are listed here.");
+      // A decision on a forecast that is on screen is listed in its block, not a second time apart.
+      cleanup();
+      inspector({ forecasts: [forecast()], decisions: list });
+      expect(screen.getAllByRole("group", { name: /^Decisions recorded/ })).toHaveLength(1);
+    });
   });
 });
 

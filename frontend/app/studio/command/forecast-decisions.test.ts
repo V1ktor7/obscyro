@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+
+import type { ActionType } from "../analyst-api";
+import type { ForecastDecision } from "../forecast-models-api";
+import { OTHER_ROWS, decidedFor, decisionLanes, decisionSaid, decisionsOf, lanesText, refusalOf, timelinePlan } from "./forecast-decisions";
+import type { SiteLevers } from "./site-levers";
+
+const TZ = "America/Toronto";
+// 09:10 in Montréal.
+const NOW = Date.parse("2026-12-03T14:10:00.000Z");
+const HOUR = 3_600_000;
+
+const decision = (more: Partial<ForecastDecision> = {}): ForecastDecision => ({
+  id: "d-1",
+  unit: { id: "u-1", name: "Hôpital général juif" },
+  metric: { key: "occupancy", label: "Stretcher occupancy", unit: "percent" },
+  aimedAt: "2026-12-03T20:00:00.000Z",
+  stepSeconds: 3600,
+  model: "Chronos-2",
+  issuedAt: "2026-12-03T13:26:00.000Z",
+  action: { key: "open-stretchers", name: "Open overflow stretchers", approver: "Head nurse on duty", leadHours: 3 },
+  counted: {
+    before: { value: 260, low: 240, high: 280, follows: [] },
+    option: {
+      key: "open-stretchers",
+      name: "Open overflow stretchers",
+      effect: "capacity",
+      leadHours: 3,
+      inTime: true,
+      approver: "Head nurse on duty",
+      size: 10,
+      sizeUnit: "units",
+      sizedBy: null,
+      changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 },
+      after: { value: 218.7, low: 201.9, high: 235.6 },
+      follows: [],
+      assumed: ["10 units, the most this type declares"],
+      problem: null,
+    },
+  },
+  note: null,
+  decidedBy: "A person",
+  decidedAt: "2026-12-03T14:05:00.000Z",
+  readyAt: "2026-12-03T17:05:00.000Z",
+  measured: null,
+  ...more,
+});
+
+describe("a decision taken on a forecast, as the inspector words it", () => {
+  it("says who decided and when, when the action is ready, and what was expected with it and without", () => {
+    const said = decisionSaid(decision(), NOW, TZ);
+    expect(said.name).toBe("Open overflow stretchers");
+    expect(said.decided).toBe("Decided at 09:05 by A person · ready at 12:05");
+    expect(said.expected).toBe("Expected at 15:00 with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%.");
+    expect(said.assumed).toBe("Assumed: 10 units, the most this type declares");
+    // An account that is gone leaves no name, and nothing stands in for it.
+    expect(decisionSaid(decision({ decidedBy: null }), NOW, TZ).decided).toBe("Decided at 09:05 · ready at 12:05");
+    const sized = decision();
+    sized.counted.option.assumed = [];
+    expect(decisionSaid(sized, NOW, TZ).assumed).toBeNull();
+  });
+
+  it("sets what was measured beside what was expected once the instant has come, and never subtracts", () => {
+    const ahead = decisionSaid(decision(), NOW, TZ);
+    expect(ahead.measured).toBe("Not measured yet: that instant has not come.");
+    expect(ahead.wasMeasured).toBe(false);
+
+    const later = Date.parse("2026-12-03T20:30:00.000Z");
+    const read = decisionSaid(decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } }), later, TZ);
+    expect(read.measured).toBe(
+      "Measured then: 231%, as read at 14:42. It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.",
+    );
+    expect(read.wasMeasured).toBe(true);
+    // No difference is written anywhere.
+    expect(`${read.expected} ${read.measured}`).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
+
+    // The instant came and the twin kept nothing, or kept a reading that says the measure had no value: said, not filled in.
+    expect(decisionSaid(decision(), later, TZ).measured).toBe("The twin kept no reading of Stretcher occupancy for that instant.");
+    const blank = decisionSaid(decision({ measured: { value: null, recordedAt: "2026-12-03T19:42:00.000Z" } }), later, TZ);
+    expect(blank.measured).toBe("The twin had no value of Stretcher occupancy when that instant came.");
+    expect(blank.wasMeasured).toBe(false);
+  });
+
+  it("keeps the decisions of the measure asked for, and of no other", () => {
+    const all = [decision(), decision({ id: "d-2", metric: { key: "waiting", label: "Waiting to be seen", unit: "count" } })];
+    expect(decisionsOf(all, "occupancy").map((d) => d.id)).toEqual(["d-1"]);
+    expect(decisionsOf(all, "stay")).toEqual([]);
+    expect(decisionsOf(null, "occupancy")).toEqual([]);
+  });
+});
+
+describe("what the page gives the timeline for the measure it draws", () => {
+  // Hourly, from 09:00 in Montréal: 150% now, rising to 260% at 15:00, then back down. The threshold is 100%.
+  const LIKELY = [150, 170, 190, 210, 230, 250, 260, 240, 220];
+  const FORECAST = { origin: "2026-12-03T14:00:00.000Z", step: "hour" as const, low: LIKELY.map((v) => v - 20), likely: LIKELY, high: LIKELY.map((v) => v + 20) };
+  const RULE = { metric: "occupancy", op: ">" as const, threshold: 100 };
+  const type = (key: string, name: string, leadHours: number | null): ActionType =>
+    ({ key, name, description: "", effect: "capacity", bounds: {}, leadHours, firstRunDay: null, sizedBy: null, runs: true, approver: "", active: true, builtIn: false, declared: true, missing: null }) as unknown as ActionType;
+  const LEVERS: SiteLevers = {
+    state: "read",
+    types: [type("staff", "Call in staff", 12), type("overflow", "Open overflow stretchers", 3), type("divert", "Divert ambulances", 0), type("ward", "Move patients up", null)],
+  };
+  const PEAK_AT = Date.parse("2026-12-03T20:00:00.000Z");
+
+  it("gives the peak, the action picked and the others that would be ready before it, soonest first", () => {
+    const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: "overflow", decisions: [decision()], now: NOW });
+    expect(plan.peak).toEqual({ at: PEAK_AT, stepMs: HOUR });
+    expect(plan.picked).toEqual({ key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR });
+    // Twelve hours is past the peak, and a type with no delay cannot be set against it: neither is given.
+    expect(plan.others).toEqual([{ key: "divert", name: "Divert ambulances", readyAt: NOW }]);
+    expect(plan.decisions.map((d) => d.id)).toEqual(["d-1"]);
+    // Nothing picked: all that would be ready are the others.
+    expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).others.map((o) => o.key)).toEqual(["divert", "overflow"]);
+    // A daily forecast holds its instant for a day.
+    expect(timelinePlan({ forecast: { ...FORECAST, step: "day" }, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).peak!.stepMs).toBe(24 * HOUR);
+  });
+
+  it("no longer lists among the others an action already decided for the step of the peak", () => {
+    const decided = decision({ action: { key: "overflow", name: "Open overflow stretchers", approver: "", leadHours: 3 } });
+    const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [decided], now: NOW });
+    expect(plan.others.map((o) => o.key)).toEqual(["divert"]);
+    // Decided for another hour, it is still one of the actions for this peak.
+    const earlier = decision({ aimedAt: "2026-12-03T18:00:00.000Z", action: decided.action });
+    expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [earlier], now: NOW }).others.map((o) => o.key)).toEqual(["divert", "overflow"]);
+    // The step of an instant holds every moment of that hour, and the latest decision is the one given.
+    expect(decidedFor([decided], "overflow", PEAK_AT + 40 * 60_000)?.id).toBe("d-1");
+    expect(decidedFor([decided], "overflow", PEAK_AT + HOUR)).toBeNull();
+    expect(decidedFor([decided], "divert", PEAK_AT)).toBeNull();
+    expect(decidedFor([decision({ id: "d-2", action: decided.action }), decided], "overflow", PEAK_AT)?.id).toBe("d-2");
+  });
+
+  it("gives no pick that would come too late, and none while the list is not read", () => {
+    expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: "staff", decisions: [], now: NOW }).picked).toBeNull();
+    for (const levers of [undefined, { state: "reading", types: [] } as SiteLevers, { state: "failed", types: [] } as SiteLevers]) {
+      const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers, picked: "overflow", decisions: [], now: NOW });
+      expect([plan.picked, plan.others]).toEqual([null, []]);
+      expect(plan.peak).toEqual({ at: PEAK_AT, stepMs: HOUR });
+    }
+  });
+
+  it("keeps only what was decided when there is no peak to be ready for", () => {
+    const calm = { ...FORECAST, likely: LIKELY.map(() => 80) };
+    for (const a of [{ forecast: calm, rule: RULE }, { forecast: FORECAST, rule: null }, { forecast: null, rule: RULE }]) {
+      const plan = timelinePlan({ ...a, levers: LEVERS, picked: "overflow", decisions: [decision()], now: NOW });
+      expect([plan.peak, plan.picked, plan.others]).toEqual([null, null, []]);
+      expect(plan.decisions).toHaveLength(1);
+    }
+  });
+});
+
+describe("a recording the server refused", () => {
+  const refusal = (code: string, message: string) => Object.assign(new Error(message), { status: 400, code });
+
+  it("is said in the server's words, and says when the figures are being read again", () => {
+    expect(refusalOf(refusal("ACTION_NOT_IN_TIME", "“Open a unit” takes 8 hours before it can apply: decided now, it would not be ready by that instant."))).toEqual({
+      state: "refused",
+      says: "“Open a unit” takes 8 hours before it can apply: decided now, it would not be ready by that instant.",
+      again: false,
+    });
+    expect(refusalOf(refusal("FORECAST_MADE_AGAIN", "The model has forecast again since these figures were shown. Read them again, then record the decision.")).again).toBe(true);
+  });
+
+  it("says nothing was kept when the server did not answer, and never shows the browser's own words", () => {
+    const lost = refusalOf(new TypeError("Failed to fetch"));
+    expect(lost.says).toBe("The decision could not be recorded: the server did not answer. Nothing was kept.");
+    expect(lost.again).toBe(false);
+    expect(refusalOf("nope").says).toBe(lost.says);
+  });
+});
+
+describe("what was picked and decided, on the timeline's axis", () => {
+  // An axis from 03:10 to 21:10 in Montréal, drawn from 100 to 1000: fifty to the hour, now at 400.
+  const AXIS = { start: NOW - 6 * HOUR, end: NOW + 12 * HOUR, now: NOW, x0: 100, x1: 1000, timeZone: TZ };
+  const PEAK = { at: Date.parse("2026-12-03T20:00:00.000Z"), stepMs: HOUR };
+  const none = { peak: PEAK, picked: null, others: [], decisions: [] };
+
+  it("draws nothing when nothing is picked, decided, or can still be ready", () => {
+    expect(decisionLanes({ ...AXIS, ...none })).toBeNull();
+    // Without a peak there is nothing to be ready for: a pick and the other actions are not drawn.
+    expect(decisionLanes({ ...AXIS, peak: null, picked: { key: "a", name: "A", readyAt: NOW }, others: [{ key: "b", name: "B", readyAt: NOW }], decisions: [] })).toBeNull();
+  });
+
+  it("runs a pick from when it would be ready to the peak, and says it is not recorded", () => {
+    const lanes = decisionLanes({ ...AXIS, ...none, picked: { key: "open-stretchers", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR } })!;
+    expect(lanes.picked).toHaveLength(1);
+    const [bar] = lanes.picked;
+    expect(bar).toMatchObject({ kind: "picked", x: 550, label: "Open overflow stretchers" });
+    // The peak starts 5 h 50 min from now: 291.67 past the mark of now.
+    expect(bar!.x + bar!.width).toBeCloseTo(691.67, 1);
+    expect(bar!.title).toBe("Open overflow stretchers: picked, not recorded. Ready at 12:10, before the peak at 15:00.");
+    expect(lanes.peakX).toBeCloseTo(691.67, 1);
+    expect(lanes.others).toEqual([]);
+  });
+
+  it("runs a decision from when its action is ready to its instant, then holds its review over the step", () => {
+    const lanes = decisionLanes({ ...AXIS, ...none, decisions: [decision()] })!;
+    expect(lanes.picked.map((b) => b.kind)).toEqual(["decided", "review"]);
+    const [decided, review] = lanes.picked;
+    // Ready at 12:05, for 15:00.
+    expect(decided!.x).toBeCloseTo(545.83, 1);
+    expect(decided!.x + decided!.width).toBeCloseTo(691.67, 1);
+    expect(decided!.title).toBe("Open overflow stretchers: decided at 09:05, ready at 12:05, for the forecast at 15:00.");
+    expect(review!.x).toBeCloseTo(691.67, 1);
+    expect(review!.width).toBeCloseTo(50, 1);
+    expect(review!.label).toBe("Review");
+    expect(review!.title).toBe("Review at 15:00: what is measured then is set beside what was expected with Open overflow stretchers.");
+    // Once measured, the review says both, side by side.
+    const measured = decisionLanes({ ...AXIS, ...none, decisions: [decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } })] })!;
+    expect(measured.picked[1]!.title).toBe(
+      "Review at 15:00: 231% measured, beside 219% expected with Open overflow stretchers. Not subtracted: a change after a decision is not its effect.",
+    );
+  });
+
+  it("never lets the name of a decision run into its review, nor a label into the bar that starts after it", () => {
+    // Ready at 14:05 for 15:00: 45.8 of bar, room for eight characters.
+    const short = decision({ readyAt: "2026-12-03T19:05:00.000Z", action: { key: "open-stretchers", name: "Open overflow stretchers", approver: "", leadHours: 5 } });
+    const lanes = decisionLanes({ ...AXIS, ...none, decisions: [short] })!;
+    const [decided, review] = lanes.picked;
+    expect(decided!.label).toBe("Open ov…");
+    expect(decided!.x + 4 + decided!.label.length * 4.9).toBeLessThanOrEqual(review!.x);
+    // Nothing starts after the review: its word is whole, and the whole name stays in the title.
+    expect(review!.label).toBe("Review");
+    expect(decided!.title).toContain("Open overflow stretchers: decided");
+    // A pick that starts before a decision is cut where the decision starts.
+    const both = decisionLanes({ ...AXIS, ...none, decisions: [short], picked: { key: "divert", name: "Divert ambulances from the south shore", readyAt: NOW + 4 * HOUR } })!;
+    const pick = both.picked.find((b) => b.kind === "picked")!;
+    // 45.8 before the decision starts: eight characters, and no blank left before the mark of the cut.
+    expect(pick.label).toBe("Divert…");
+  });
+
+  it("leaves out a decision whose instant is behind the axis, and draws a pick over the decisions", () => {
+    const old = decision({ id: "d-0", aimedAt: "2026-12-02T20:00:00.000Z", readyAt: "2026-12-02T17:05:00.000Z", decidedAt: "2026-12-02T14:05:00.000Z" });
+    expect(decisionLanes({ ...AXIS, ...none, decisions: [old] })).toBeNull();
+    const lanes = decisionLanes({ ...AXIS, ...none, decisions: [decision(), old], picked: { key: "divert", name: "Divert ambulances", readyAt: NOW } })!;
+    expect(lanes.picked.map((b) => b.kind)).toEqual(["decided", "review", "picked"]);
+  });
+
+  it("dashes the other actions from when each would be ready to the end, one row each, and counts what it leaves out", () => {
+    const others = ["Divert ambulances", "Move patients up", "Open a unit", "Call the on-call team"].map((name, i) => ({ key: `o${i}`, name, readyAt: NOW + i * HOUR }));
+    const lanes = decisionLanes({ ...AXIS, ...none, others })!;
+    expect(lanes.others).toHaveLength(OTHER_ROWS);
+    expect(lanes.more).toBe(1);
+    expect(lanes.others[0]).toMatchObject({ kind: "other", x: 400, width: 600, label: "Divert ambulances, ready at 09:10" });
+    expect(lanes.others[1]!.title).toBe("Move patients up: not picked. It would be ready at 10:10 if it were decided now.");
+    expect(lanesText(lanes)).toBe(
+      " Under the forecast: the actions that can be ready in time are dashed, from when each would be ready (1 more not drawn); none is picked. A person decides: nothing is triggered in the establishment's systems.",
+    );
+    // Beside a pick, they are the others.
+    const beside = decisionLanes({ ...AXIS, ...none, others: others.slice(0, 1), picked: { key: "p", name: "Open a unit", readyAt: NOW } })!;
+    expect(lanesText(beside)).toBe(
+      " Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready. A person decides: nothing is triggered in the establishment's systems.",
+    );
+  });
+
+  it("cuts a label to the room the axis leaves it, and writes none where there is no room", () => {
+    const late = decisionLanes({ ...AXIS, ...none, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
+    // 350 of room at 4.9 a character: 70 characters, the whole name fits.
+    expect(late.picked[0]!.label).toBe("Open ten overflow stretchers on the second floor");
+    const tight = decisionLanes({ ...AXIS, ...none, x1: 700, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
+    // 229 of room: 46 characters, the last of them the mark that it was cut.
+    expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on the second fl…");
+    const none_ = decisionLanes({ ...AXIS, ...none, x1: 420, picked: { key: "a", name: "Open ten overflow stretchers", readyAt: NOW + 11 * HOUR } })!;
+    expect(none_.picked[0]!.label).toBe("");
+  });
+
+  it("says what the lanes hold, and that a person decides", () => {
+    const lanes = decisionLanes({ ...AXIS, ...none, decisions: [decision()], picked: { key: "divert", name: "Divert ambulances", readyAt: NOW } })!;
+    expect(lanesText(lanes)).toBe(
+      " Under the forecast: the action picked runs from when it would be ready to the peak; a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected. A person decides: nothing is triggered in the establishment's systems.",
+    );
+  });
+});

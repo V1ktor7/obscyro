@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "d70e395c6ba6f639"
+translatedFrom: "923ee58d715552ca"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 4 December 2026
 
+- **New feature · Network.** Pick an action before a forecast peak, and record the decision. In the inspector of a site, under each action that can be ready in time and has a figure, a button “Pick this action” retains it: it is drawn on the timeline, from the time it would be ready to the peak, beside the other actions still possible. “Record the decision” records it, with who decided and when. The server then makes the count again itself: no figure comes from the page, and if the model has forecast again in the meantime, the decision is refused and the figures are read again. The decisions taken are listed under the forecast, with what was expected; once the hour has come, what the twin read then is set beside it, and never subtracted: a change measured after a decision is not its effect. Nothing is triggered in the establishment's systems.
 - **Change · Scenarios.** A folded panel keeps its title bar. When the Analyst panel grew tall, after an answer or on the “What it can use” tab, the folded panels above it (Start here, Layers) were squeezed into thin empty strips, with no title. They now stay whole, and it is the open panel that scrolls.
 
 ## 3 December 2026

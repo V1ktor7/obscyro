@@ -9,6 +9,7 @@ Une entrée est écrite le jour où le changement est livré, dans le même comm
 
 ## 4 décembre 2026
 
+- **Nouvelle fonction · Network.** Choisir une action avant un pic prévu, et enregistrer la décision. Dans la fiche d'un site, sous chaque action qui peut être prête à temps et qui a un chiffre, un bouton « Pick this action » la retient : elle est dessinée sur la frise, de l'heure où elle serait prête jusqu'au pic, à côté des autres actions encore possibles. « Record the decision » l'enregistre, avec qui a décidé et quand. Le serveur refait alors le compte lui-même : aucun chiffre ne vient de la page, et si le modèle a prévu de nouveau entre temps, la décision est refusée et les chiffres sont relus. Les décisions prises sont listées sous la prévision, avec ce qui était attendu ; une fois l'heure venue, ce que le jumeau relevait alors est posé à côté, sans jamais être soustrait : un changement mesuré après une décision n'est pas son effet. Rien n'est déclenché dans les systèmes de l'établissement.
 - **Modification · Scenarios.** Un panneau replié garde sa barre de titre. Quand le panneau Analyst devenait haut, après une réponse ou sur l'onglet « What it can use », les panneaux repliés au-dessus de lui (Start here, Layers) étaient écrasés en fines barres vides, sans titre. Ils restent maintenant entiers, et c'est le panneau ouvert qui défile.
 
 ## 3 décembre 2026

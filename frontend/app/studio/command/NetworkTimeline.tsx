@@ -18,6 +18,11 @@
  * after it, in the colour of what a model says. It is drawn as far ahead as
  * the window looks behind, at most.
  *
+ * Under the forecast, two more lanes when there is something to put in them:
+ * the action picked in the inspector and the decisions recorded, each followed
+ * by its review; and the other actions that can still be ready, dashed. They
+ * are what a person retained or may retain: nothing there is triggered.
+ *
  * Folded to its counts on arrival, like every panel on the map.
  */
 
@@ -30,6 +35,7 @@ import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
+import { decisionLanes, lanesText, type LaneBar, type TimelinePlan } from "./forecast-decisions";
 import { SPANS, spanLabel, type Pairing } from "./investigation";
 import { seriesLane } from "./series-lane";
 import { whenText, type LaneForecast } from "./site-forecast";
@@ -60,6 +66,16 @@ const LEFT = 70;
 const RIGHT = W - 10;
 const BOX = { x0: LEFT, x1: RIGHT, y0: 66, y1: 116 };
 const EVENTS_Y = 132;
+/** The lane of what was picked or decided, and the rows of the other actions under it. */
+const PICK_Y = 144;
+const OTHER_Y = 162;
+const OTHER_ROW = 13;
+const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number; dash?: string }> = {
+  picked: { rect: "fill-scenario stroke-scenario", text: "fill-ink", opacity: 0.22 },
+  decided: { rect: "fill-scenario stroke-scenario", text: "fill-ink", opacity: 0.45 },
+  review: { rect: "fill-brand stroke-brand", text: "fill-ink", opacity: 0.3 },
+  other: { rect: "fill-canvas stroke-ink-ghost", text: "fill-ink-muted", opacity: 0, dash: "4 4" },
+};
 const MARK: Record<Pairing, string> = { before: "stroke-brand fill-brand", inside: "stroke-warn fill-warn", none: "stroke-ink-ghost fill-ink-ghost", unplaced: "stroke-ink-ghost fill-ink-ghost" };
 
 export default function NetworkTimeline({
@@ -71,6 +87,7 @@ export default function NetworkTimeline({
   onOpen,
   series,
   investigation,
+  plan,
   className,
 }: {
   alerts: TwinAlert[];
@@ -83,6 +100,8 @@ export default function NetworkTimeline({
   series: TimelineSeries | null;
   /** The investigation on screen, when it is of the unit and the measure drawn. */
   investigation: Investigated | null;
+  /** What was picked and decided on the forecast of the measure drawn, and what else can be ready. Null when there is nothing. */
+  plan?: TimelinePlan | null;
   className?: string;
 }) {
   const now = Date.now();
@@ -121,7 +140,20 @@ export default function NetworkTimeline({
     [readings, windowHours, series?.threshold, investigation, forecast],
   );
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
-  const height = series ? 150 : 64;
+  // What was picked and decided stands on the same axis as the series it was decided on.
+  const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
+  const height = !series ? 64 : !lanes ? 150 : PICK_Y + 28 + (lanes.others.length > 0 ? 4 + lanes.others.length * OTHER_ROW : 0);
+  const laneBar = (b: LaneBar, y: number, h: number) => (
+    <g key={b.key} data-lane={b.kind}>
+      <rect x={b.x} y={y} width={b.width} height={h} className={BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} strokeWidth="1" strokeDasharray={BAR[b.kind].dash} />
+      {b.label ? (
+        <text x={b.x + 4} y={y + h - 3} fontSize="9" className={BAR[b.kind].text}>
+          {b.label}
+        </text>
+      ) : null}
+      <title>{b.title}</title>
+    </g>
+  );
 
   return (
     <div className={cn(OVERLAY_BAR, "px-3 py-1.5", className)}>
@@ -162,7 +194,7 @@ export default function NetworkTimeline({
               series
                 ? `Timeline: alerts, feed events, and ${series.label} at ${series.unitName} over the last ${spanLabel(windowHours)}${
                     forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""
-                  }`
+                  }${lanes ? ". Below, what was picked or decided on that forecast, and the other actions that can be ready" : ""}`
                 : "Timeline lanes for alerts and feed events"
             }
           >
@@ -243,6 +275,25 @@ export default function NetworkTimeline({
                     </title>
                   </g>
                 ))}
+                {lanes ? (
+                  <g data-lanes="true">
+                    <text x={4} y={PICK_Y + 9} fontSize="9" className="fill-ink-faint">
+                      PICKED
+                    </text>
+                    {lanes.others.length > 0 ? (
+                      <text x={4} y={OTHER_Y + 9} fontSize="9" className="fill-ink-faint">
+                        OTHERS
+                      </text>
+                    ) : null}
+                    {lanes.peakX !== null ? (
+                      <line x1={lanes.peakX} y1={BOX.y0 - 4} x2={lanes.peakX} y2={height - 12} className="stroke-scenario" strokeWidth="1" strokeDasharray="3 3">
+                        <title>The peak of the forecast: what an action has to be ready for.</title>
+                      </line>
+                    ) : null}
+                    {lanes.picked.map((b) => laneBar(b, PICK_Y, 12))}
+                    {lanes.others.map((b, i) => laneBar(b, OTHER_Y + i * OTHER_ROW, 11))}
+                  </g>
+                ) : null}
               </>
             ) : null}
 
@@ -293,6 +344,7 @@ export default function NetworkTimeline({
                     lane && lane.marksOutside > 0 ? ` ${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.` : ""
                   }`
                 : ""}
+              {lanes ? lanesText(lanes) : ""}
             </p>
           ) : (
             <p className="mt-0.5 text-[10.5px] text-ink-faint">Select a site that counts one unit to see its series here.</p>

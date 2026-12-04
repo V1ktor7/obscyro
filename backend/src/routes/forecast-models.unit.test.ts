@@ -37,6 +37,8 @@ test("the forecast model routes register and compile", async () => {
     ["GET", "/v1/ontology/:env/forecasts/by-unit"],
     ["GET", "/v1/ontology/:env/forecasts/follows"],
     ["GET", "/v1/ontology/:env/forecasts/options"],
+    ["POST", "/v1/ontology/:env/forecasts/decisions"],
+    ["GET", "/v1/ontology/:env/forecasts/decisions"],
   ] as const) {
     assert.ok(app.hasRoute({ method, url }), `${method} ${url}`);
   }
@@ -101,5 +103,31 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   // The site a map shows for that unit can be named too, by its identifier.
   assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=the-hospital`)).statusCode, 400);
   assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`)).statusCode, 401);
+  await app.close();
+});
+
+test("a decision on a forecast names a unit, a measure, an instant, an action and the forecast on screen, and no figure", async () => {
+  const app = await server();
+  const post = (payload: object) => app.inject({ method: "POST", url: "/v1/ontology/mtl/forecasts/decisions", payload });
+  const DECISION = { unit: "5f0c1a3e-8b1d-4c56-9a44-0b6d2f1e7a90", metric: "occupancy", at: "2026-12-03T20:00:00.000Z", action: "open-stretchers", issuedAt: "2026-12-03T14:26:00.000Z" };
+
+  assert.equal((await post({ ...DECISION, unit: "the-chum" })).statusCode, 400);
+  assert.equal((await post({ ...DECISION, at: "20:00" })).statusCode, 400);
+  assert.equal((await post({ ...DECISION, action: "Open stretchers" })).statusCode, 400);
+  assert.equal((await post({ ...DECISION, site: "the-hospital" })).statusCode, 400);
+  assert.equal((await post({ ...DECISION, note: "x".repeat(1001) })).statusCode, 400);
+  // The forecast the person had on screen is named: without it nothing says the figures kept are those they saw.
+  const { issuedAt: _seen, ...unseen } = DECISION;
+  assert.equal((await post(unseen)).statusCode, 400);
+  // Well formed: it stops at the door, for want of a key.
+  assert.equal((await post(DECISION)).statusCode, 401);
+  assert.equal((await post({ ...DECISION, site: "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d", note: "Agreed with the head nurse." })).statusCode, 401);
+  // Figures sent along are not part of what a decision is made from: they are dropped at validation.
+  assert.equal((await post({ ...DECISION, counted: { option: { after: { value: 100 } } } })).statusCode, 401);
+
+  // The decisions of a unit are asked by its identifier.
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/decisions" })).statusCode, 400);
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/decisions?unit=the-chum" })).statusCode, 400);
+  assert.equal((await app.inject({ method: "GET", url: `/v1/ontology/mtl/forecasts/decisions?unit=${DECISION.unit}` })).statusCode, 401);
   await app.close();
 });

@@ -1,0 +1,294 @@
+import type { ForecastDecision, ShownForecast } from "../forecast-models-api";
+import { formatMetricValue } from "../twin-ui";
+import { countedLines } from "./forecast-options";
+import { clockText, leverBoard, peakAhead, type SiteLevers } from "./site-levers";
+import type { BandRule } from "./site-metric";
+
+// ---------------------------------------------------------------------------
+// A decision taken on a forecast, as the network page words and draws it. No
+// screen here.
+//
+// A person picks one of the actions counted on a forecast and records it
+// (A17). The server keeps what it counted then: the forecast as it was, and
+// the action with its figures. Once the instant the decision was taken for has
+// come, it also gives what the twin held of the measure then.
+//
+// This file words a recorded decision for the inspector, and places on the
+// timeline what was picked, what was decided, and the other actions that can
+// still be ready. Nothing is computed here, and nothing is subtracted: what
+// was measured is written beside what was expected. A change measured after a
+// decision is not its effect.
+// ---------------------------------------------------------------------------
+
+type Unit = "percent" | "ratio" | "count" | "number" | "hours";
+const UNITS: readonly string[] = ["percent", "ratio", "count", "number", "hours"];
+const unitOf = (u: string): Unit => (UNITS.includes(u) ? (u as Unit) : "number");
+
+/** Where the recording of a decision stands. `again` says the figures are being read again, because the forecast changed. */
+export type Recording = { state: "idle" } | { state: "recording" } | { state: "refused"; says: string; again: boolean };
+
+/**
+ * What a refused recording says. A refusal of the server is said in its own
+ * words: it knows why. A forecast made again is read again by the page, and the
+ * person is told the figures will change under their eyes.
+ */
+export function refusalOf(err: unknown): Extract<Recording, { state: "refused" }> {
+  const code = typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : "";
+  const said = code && err instanceof Error ? err.message.trim() : "";
+  return {
+    state: "refused",
+    says: said || "The decision could not be recorded: the server did not answer. Nothing was kept.",
+    again: code === "FORECAST_MADE_AGAIN",
+  };
+}
+
+/** How many decisions the inspector lists under a forecast: the latest ones. */
+export const DECISIONS_SHOWN = 3;
+
+/**
+ * The latest decision that retained an action for the forecast step holding an
+ * instant, or null. `decisions` are those of one measure, most recent first.
+ */
+export function decidedFor(decisions: readonly ForecastDecision[], action: string, at: number): ForecastDecision | null {
+  return (
+    decisions.find((d) => {
+      const aimed = Date.parse(d.aimedAt);
+      return d.action.key === action && aimed <= at && at < aimed + d.stepSeconds * 1000;
+    }) ?? null
+  );
+}
+
+/** The decisions taken on one measure, as the list gives them: most recent first. */
+export function decisionsOf(decisions: readonly ForecastDecision[] | null | undefined, metric: string): ForecastDecision[] {
+  return (decisions ?? []).filter((d) => d.metric.key === metric);
+}
+
+/** A recorded decision in the inspector's words. */
+export interface DecisionSaid {
+  id: string;
+  name: string;
+  /** "Decided at 09:12 by A person · ready at 12:12" */
+  decided: string;
+  /** "Expected at 15:00 with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%." */
+  expected: string;
+  /** What the twin held when the instant came, or why there is nothing to set beside what was expected. */
+  measured: string;
+  /** True when a reading is set beside what was expected. */
+  wasMeasured: boolean;
+  /** "Assumed: 10 units, the most this type declares", or null when nothing was. */
+  assumed: string | null;
+}
+
+const figure = (d: ForecastDecision, f: { value: number; low: number; high: number }): string =>
+  countedLines({ key: d.metric.key, label: d.metric.label, unit: unitOf(d.metric.unit) }, f, [])[0]!.figure ?? "";
+
+/** The lines of one decision. `timeZone` is for tests. */
+export function decisionSaid(d: ForecastDecision, now: number, timeZone?: string): DecisionSaid {
+  const aimed = Date.parse(d.aimedAt);
+  const clock = (iso: string) => clockText(Date.parse(iso), now, timeZone);
+  const after = d.counted.option.after;
+  const expected = `Expected ${clock(d.aimedAt)}${after ? ` with it: ${figure(d, after)}` : ""}. As forecast then, with no action: ${figure(d, d.counted.before)}.`;
+  let measured: string;
+  if (d.measured && d.measured.value !== null) {
+    measured = `Measured then: ${formatMetricValue(d.measured.value, unitOf(d.metric.unit))}, as read ${clock(d.measured.recordedAt)}. It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.`;
+  } else if (d.measured) {
+    measured = `The twin had no value of ${d.metric.label} when that instant came.`;
+  } else if (aimed > now) {
+    measured = "Not measured yet: that instant has not come.";
+  } else {
+    measured = `The twin kept no reading of ${d.metric.label} for that instant.`;
+  }
+  return {
+    id: d.id,
+    name: d.action.name,
+    decided: `Decided ${clock(d.decidedAt)}${d.decidedBy ? ` by ${d.decidedBy}` : ""} · ready ${clock(d.readyAt)}`,
+    expected,
+    measured,
+    wasMeasured: !!d.measured && d.measured.value !== null,
+    assumed: d.counted.option.assumed.length > 0 ? `Assumed: ${d.counted.option.assumed.join("; ")}` : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The lanes of the timeline.
+// ---------------------------------------------------------------------------
+
+/** What the timeline is given to draw under a forecast. */
+export interface TimelinePlan {
+  /** The peak of the forecast drawn: the start of its step, and how long a step is. Null when it passes no threshold. */
+  peak: { at: number; stepMs: number } | null;
+  /** The action picked in the inspector and not recorded yet. */
+  picked: { key: string; name: string; readyAt: number } | null;
+  /** The other actions that can be ready before the peak. */
+  others: readonly { key: string; name: string; readyAt: number }[];
+  /** The decisions recorded on the measure drawn. */
+  decisions: readonly ForecastDecision[];
+}
+
+/**
+ * What the timeline is given for the measure it draws at a unit: the peak of
+ * its forecast, the action picked on it, the other actions that would be ready
+ * before that peak if decided now, and the decisions recorded on that measure.
+ *
+ * Without a peak there is nothing to be ready for: no pick and no other action
+ * is given, only what was decided. An action is "ready in time" by its declared
+ * delay alone, as in the inspector's list. An action already decided for the
+ * step of the peak is drawn as that decision, and no longer among the others.
+ */
+export function timelinePlan(a: {
+  /** The forecast shown for the measure drawn, or null. */
+  forecast: Pick<ShownForecast, "origin" | "step" | "low" | "likely" | "high"> | null;
+  rule: BandRule | null;
+  levers: SiteLevers | undefined;
+  /** The key of the action picked on that measure, or null. */
+  picked: string | null;
+  /** The decisions recorded on that measure. */
+  decisions: readonly ForecastDecision[];
+  now: number;
+}): TimelinePlan {
+  const peak = a.forecast ? peakAhead(a.forecast, a.rule, a.now) : null;
+  const rows = peak && a.levers?.state === "read" ? leverBoard(a.levers.types, peak, a.now).rows.filter((r) => r.inTime) : [];
+  const bar = (r: { key: string; name: string; readyAt: number }) => ({ key: r.key, name: r.name, readyAt: r.readyAt });
+  const picked = rows.find((r) => r.key === a.picked) ?? null;
+  const decided = (key: string) => !!peak && decidedFor(a.decisions, key, peak.point.at) !== null;
+  return {
+    peak: peak && a.forecast ? { at: peak.point.at, stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000 } : null,
+    picked: picked ? bar(picked) : null,
+    others: rows.filter((r) => r !== picked && !decided(r.key)).map(bar),
+    decisions: a.decisions,
+  };
+}
+
+export interface LaneBar {
+  key: string;
+  kind: "picked" | "decided" | "review" | "other";
+  x: number;
+  width: number;
+  /** What is written on the bar, cut to what the lane has room for. */
+  label: string;
+  /** The whole of it, for the pointer and a screen reader. */
+  title: string;
+}
+
+export interface DecisionLanes {
+  /** What was picked or decided, and the review that follows a decision. */
+  picked: LaneBar[];
+  /** The other actions, one row each. */
+  others: LaneBar[];
+  /** How many other actions were left out for want of rows. */
+  more: number;
+  /** Where the peak stands on the axis. Null when there is none, or it is off the axis. */
+  peakX: number | null;
+}
+
+/** Rows the lane of the other actions may take. */
+export const OTHER_ROWS = 3;
+/** The width one character takes at the lane's font size, for cutting a label. */
+const CHAR = 4.9;
+
+const cut = (text: string, room: number): string => {
+  const fits = Math.floor(room / CHAR);
+  if (text.length <= fits) return text;
+  return fits >= 4 ? `${text.slice(0, fits - 1).trimEnd()}…` : "";
+};
+
+/**
+ * Where the plan stands on the timeline's axis, from `start` to `end`, drawn
+ * between `x0` and `x1`. Null when there is nothing to draw.
+ *
+ * A pick runs from when the action would be ready to the peak. A decision
+ * runs from when its action is ready to the instant it was taken for, then its
+ * review holds the step of that instant: where what is measured is set beside
+ * what was expected. Another action runs, dashed, from when it would be ready
+ * to the end of the axis.
+ */
+export function decisionLanes(a: TimelinePlan & { start: number; end: number; now: number; x0: number; x1: number; timeZone?: string }): DecisionLanes | null {
+  const { start, end, now, x0, x1 } = a;
+  if (end <= start) return null;
+  const x = (t: number) => x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - start) / (end - start)));
+  const clock = (t: number) => clockText(t, now, a.timeZone);
+  const on = (from: number, to: number) => to > start && from < end;
+  const bar = (key: string, kind: LaneBar["kind"], from: number, to: number, text: string, title: string, least: number): LaneBar => {
+    const left = x(from);
+    const width = Math.max(least, x(to) - left);
+    // A label may run past its bar, but not past the axis. On a lane that holds several bars it is cut again below.
+    return { key, kind, x: left, width, label: cut(text, x1 - left - 4), title };
+  };
+  /** The bars of one lane, each label cut so that it never runs into the bar that starts after it. */
+  const onOneLane = (bars: { bar: LaneBar; text: string }[]): LaneBar[] =>
+    bars.map(({ bar: b, text }) => {
+      const next = bars.map((o) => o.bar.x).filter((left) => left > b.x + 0.5).sort((p, q) => p - q)[0];
+      return { ...b, label: cut(text, (next ?? x1) - b.x - 4) };
+    });
+
+  const picked: { bar: LaneBar; text: string }[] = [];
+  // Oldest first, so that the latest decision is drawn over the ones before it.
+  for (const d of [...a.decisions].reverse()) {
+    const aimed = Date.parse(d.aimedAt);
+    const ready = Date.parse(d.readyAt);
+    const stepMs = d.stepSeconds * 1000;
+    if (!on(Math.min(ready, aimed), aimed + stepMs)) continue;
+    const until = Math.max(aimed, ready);
+    picked.push({
+      text: d.action.name,
+      bar: bar(d.id, "decided", ready, until, d.action.name, `${d.action.name}: decided ${clock(Date.parse(d.decidedAt))}, ready ${clock(ready)}, for the forecast ${clock(aimed)}.`, 3),
+    });
+    const measured = d.measured && d.measured.value !== null ? formatMetricValue(d.measured.value, unitOf(d.metric.unit)) : null;
+    const after = d.counted.option.after;
+    const expected = after ? formatMetricValue(after.value, unitOf(d.metric.unit)) : null;
+    picked.push({
+      text: "Review",
+      bar: bar(
+        `${d.id}:review`,
+        "review",
+        until,
+        Math.max(until, aimed + stepMs),
+        "Review",
+        measured && expected
+          ? `Review ${clock(aimed)}: ${measured} measured, beside ${expected} expected with ${d.action.name}. Not subtracted: a change after a decision is not its effect.`
+          : `Review ${clock(aimed)}: what is measured then is set beside what was expected with ${d.action.name}.`,
+        6,
+      ),
+    });
+  }
+  if (a.peak && a.picked && on(a.picked.readyAt, a.peak.at + a.peak.stepMs)) {
+    picked.push({
+      text: a.picked.name,
+      bar: bar(
+        `pick:${a.picked.key}`,
+        "picked",
+        a.picked.readyAt,
+        Math.max(a.picked.readyAt, a.peak.at),
+        a.picked.name,
+        `${a.picked.name}: picked, not recorded. Ready ${clock(a.picked.readyAt)}, before the peak ${clock(a.peak.at)}.`,
+        3,
+      ),
+    });
+  }
+
+  const listed = a.peak ? a.others.filter((o) => o.readyAt < end) : [];
+  const others = listed
+    .slice(0, OTHER_ROWS)
+    .map((o) => bar(`other:${o.key}`, "other", o.readyAt, end, `${o.name}, ready ${clock(o.readyAt)}`, `${o.name}: not picked. It would be ready ${clock(o.readyAt)} if it were decided now.`, 3));
+
+  if (picked.length === 0 && others.length === 0) return null;
+  const peakX = a.peak && a.peak.at > start && a.peak.at < end ? x(a.peak.at) : null;
+  return { picked: onOneLane(picked), others, more: Math.max(0, listed.length - OTHER_ROWS), peakX };
+}
+
+/** The sentence under the timeline that says what the two lanes hold. */
+export function lanesText(lanes: DecisionLanes): string {
+  const decided = lanes.picked.some((b) => b.kind === "decided");
+  const pick = lanes.picked.some((b) => b.kind === "picked");
+  const parts: string[] = [];
+  if (pick) parts.push("the action picked runs from when it would be ready to the peak");
+  if (decided) parts.push("a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected");
+  if (lanes.others.length > 0) {
+    // "Other" than what was retained: with nothing picked or decided, they are simply the actions.
+    const which = pick || decided ? "the other actions" : "the actions";
+    parts.push(`${which} that can be ready in time are dashed, from when each would be ready${lanes.more > 0 ? ` (${lanes.more} more not drawn)` : ""}`);
+    if (!pick && !decided) parts.push("none is picked");
+  }
+  const said = parts.join("; ");
+  return ` Under the forecast: ${said}. A person decides: nothing is triggered in the establishment's systems.`;
+}
