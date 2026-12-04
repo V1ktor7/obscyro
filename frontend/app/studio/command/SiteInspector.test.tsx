@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
 import type { ActionType } from "../analyst-api";
-import type { ForecastFollow, ShownForecast } from "../forecast-models-api";
+import type { ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
 import { clockText, type SiteLevers } from "./site-levers";
@@ -375,7 +375,7 @@ describe("what may be done before the peak, in the forecast block", () => {
     ({
       description: "",
       effect: "capacity",
-      bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null },
+      bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null },
       leadHours: null,
       firstRunDay: null,
       sizedBy: null,
@@ -390,8 +390,8 @@ describe("what may be done before the peak, in the forecast block", () => {
   const TYPES = [
     type({ key: "staff", name: "Call in staff, next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, runs: false }),
     type({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, approver: "Director of nursing" }),
-    type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null }, leadHours: 0 }),
-    type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null }, leadHours: 2, runs: false }),
+    type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null, measure: null }, leadHours: 0 }),
+    type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null, measure: null }, leadHours: 2, runs: false }),
   ];
   const read = (types: ActionType[] = TYPES): SiteLevers => ({ state: "read", types });
   const box = () => screen.getByRole("group", { name: "What may be done before the peak" });
@@ -476,6 +476,267 @@ describe("what may be done before the peak, in the forecast block", () => {
     inspector({ forecasts: [forecast(Array.from({ length: 72 }, (_, h) => 80 + h))], levers: read() });
     expect(within(box()).getByText(`The forecast is still rising at its last step: 151%, ${clockText(NOW + 66 * HOUR, NOW)}, in 2 d 18 h. What follows is not forecast.`)).toBeTruthy();
     expect(within(box()).getByText("All 4 can be ready before the peak, if decided now.")).toBeTruthy();
+  });
+});
+
+describe("what an action would change, counted on the forecast at its peak", () => {
+  const HOUR = 3_600_000;
+  const NOW = Date.parse(AT);
+  // Made five hours before the reading. It climbs to 260% six hours from now, between 240% and 280%, then comes back down.
+  const ORIGIN = NOW - 5 * HOUR;
+  const LIKELY = Array.from({ length: 72 }, (_, h) => (h <= 11 ? 150 + 10 * h : Math.max(60, 260 - 5 * (h - 11))));
+  const forecast = (over: Partial<ShownForecast> = {}): ShownForecast => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service", said: null },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    origin: new Date(ORIGIN).toISOString(),
+    issuedAt: new Date(ORIGIN + 26 * 60_000).toISOString(),
+    low: LIKELY.map((v) => v - 20),
+    likely: LIKELY,
+    high: LIKELY.map((v) => v + 20),
+    record: { overall: { n: 1284, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8 }, why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    shown: { historySteps: 336, companions: [] },
+    ...over,
+  });
+  const type = (over: Partial<ActionType> & Pick<ActionType, "key" | "name">): ActionType =>
+    ({
+      description: "",
+      effect: "capacity",
+      bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null },
+      leadHours: null,
+      firstRunDay: null,
+      sizedBy: null,
+      runs: true,
+      approver: "",
+      active: true,
+      builtIn: false,
+      declared: true,
+      missing: null,
+      ...over,
+    }) as ActionType;
+  const TYPES = [
+    type({ key: "staff", name: "Call in staff, next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, runs: false }),
+    type({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, approver: "Director of nursing", bounds: { activity: null, minUnits: 5, maxUnits: 10, sites: null, mode: null, measure: "functional_stretchers" } }),
+    type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: 5, from: null, to: null, measure: "occupied_stretchers" }, leadHours: 0 }),
+    type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null, measure: "occupied_stretchers" }, leadHours: 2, runs: false, sizedBy: "can_move_up" }),
+  ];
+  const levers: SiteLevers = { state: "read", types: TYPES };
+
+  // What the server counted, with 53 stretchers as last read: 260% is 137.8 patients on them.
+  const follow = (key: string, label: string, value: number, low: number, high: number) => ({ key, label, value, low, high, problem: null });
+  const beyond = (value: number, low: number, high: number) => follow("patients_beyond", "Patients beyond its stretchers", value, low, high);
+  const nurses = (value: number, low: number, high: number) => follow("nurses_needed", "Nurses needed, evening shift", value, low, high);
+  type Option = ForecastOptions["options"][number];
+  const said: Omit<Option, "key" | "name" | "effect"> = { leadHours: 0, inTime: true, approver: "", size: null, sizeUnit: null, sizedBy: null, changes: null, after: null, follows: [], assumed: [], problem: null };
+  const DIVERT: Option = {
+    ...said,
+    key: "divert",
+    name: "Divert ambulances",
+    effect: "transfer",
+    size: 5,
+    sizeUnit: "patients",
+    changes: { measure: "occupied_stretchers", label: "Patients on stretchers", by: -5 },
+    after: { value: 250.57, low: 230.57, high: 270.57 },
+    follows: [beyond(80, 69, 90), nurses(27, 25, 29)],
+    assumed: ["5 patients, the most this type declares"],
+  };
+  const MOVE_UP: Option = {
+    ...said,
+    key: "move-up",
+    name: "Move patients up to a ward",
+    effect: "release",
+    leadHours: 2,
+    size: 12,
+    sizeUnit: "patients",
+    sizedBy: { key: "can_move_up", label: "Patients who can move up" },
+    changes: { measure: "occupied_stretchers", label: "Patients on stretchers", by: -12 },
+    after: { value: 237.36, low: 217.36, high: 257.36 },
+    follows: [beyond(73, 62, 83), nurses(26, 24, 28)],
+  };
+  const OVERFLOW: Option = {
+    ...said,
+    key: "overflow",
+    name: "Open overflow stretchers",
+    effect: "capacity",
+    leadHours: 3,
+    approver: "Director of nursing",
+    size: 10,
+    sizeUnit: "units",
+    changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 },
+    after: { value: 218.73, low: 201.9, high: 235.56 },
+    // Ten stretchers more leave as many patients to care for: the nurses needed do not move.
+    follows: [beyond(75, 64, 85), nurses(28, 26, 30)],
+    assumed: ["10 units, the most this type declares"],
+  };
+  const STAFF: Option = {
+    ...said,
+    key: "staff",
+    name: "Call in staff, next shift",
+    effect: "unmodelled",
+    leadHours: 12,
+    inTime: false,
+    problem: "The twin does not hold what it acts on: it is listed with its delay, never with a figure.",
+  };
+  const ANSWER: ForecastOptions = {
+    before: { value: 260, low: 240, high: 280, follows: [beyond(85, 74, 95), nurses(28, 26, 30)] },
+    // In the order of the project's list, as the server gives them.
+    options: [STAFF, OVERFLOW, DIVERT, MOVE_UP],
+    together: {
+      of: ["overflow", "divert", "move-up"],
+      after: { value: 191.75, low: 174.92, high: 208.57 },
+      follows: [beyond(58, 47, 68), nurses(25, 23, 27)],
+      assumed: ["10 units, the most this type declares", "5 patients, the most this type declares"],
+    },
+    problem: null,
+  };
+  const box = () => screen.getByRole("group", { name: "What may be done before the peak" });
+  const option = (name: string) => screen.getByRole("group", { name: `${name}, counted on the forecast` });
+  const row = (name: string) => within(box()).getByText(name).closest("li")!;
+
+  it("asks for the peak, and gives under each action that can be ready what it would change, beside the forecast as it is", async () => {
+    const readOptions = vi.fn().mockResolvedValue(ANSWER);
+    inspector({ forecasts: [forecast()], levers, readOptions });
+    const asIs = await screen.findByRole("group", { name: "As forecast, with no action" });
+    // The count is the server's, asked once, for the hour of the peak.
+    expect(readOptions).toHaveBeenCalledTimes(1);
+    expect(readOptions).toHaveBeenCalledWith("occupancy", new Date(NOW + 6 * HOUR).toISOString());
+    expect(asIs.textContent).toBe(
+      "As forecast at the peak, with no actionOccupation des civières260% · 240% to 280%Patients beyond its stretchers85 · 74 to 95Nurses needed, evening shift28 · 26 to 30",
+    );
+
+    expect(option("Divert ambulances").textContent).toBe(
+      "Counted on the forecast · 5 patients taken from “Patients on stretchers”Occupation des civières251% · 231% to 271%Patients beyond its stretchers80 · 69 to 90Nurses needed, evening shift27 · 25 to 29Assumed: 5 patients, the most this type declares",
+    );
+    expect(option("Move patients up to a ward").textContent).toBe(
+      "Counted on the forecast · 12 patients taken from “Patients on stretchers”Occupation des civières237% · 217% to 257%Patients beyond its stretchers73 · 62 to 83Nurses needed, evening shift26 · 24 to 28Sized by “Patients who can move up” · nothing assumed",
+    );
+    expect(option("Open overflow stretchers").textContent).toBe(
+      "Counted on the forecast · 10 units added to “Functional stretchers”Occupation des civières219% · 202% to 236%Patients beyond its stretchers75 · 64 to 85Nurses needed, evening shift28 · 26 to 30 · unchangedAssumed: 10 units, the most this type declares",
+    );
+    // Each count sits in the row of its action, and the rows are still in the order of the delay.
+    expect(row("Open overflow stretchers").contains(option("Open overflow stretchers"))).toBe(true);
+    expect(within(box()).getAllByRole("listitem").map((li) => li.querySelector("span")!.textContent)).toEqual([
+      "Divert ambulances",
+      "Move patients up to a ward",
+      "Open overflow stretchers",
+      "Call in staff, next shift",
+    ]);
+    // An action that would come too late cannot change this peak: no figure, and nothing said of one.
+    expect(row("Call in staff, next shift").textContent).toBe(`Call in staff, next shiftTakes 12 hoursReady ${clockText(NOW + 12 * HOUR, NOW)} · too late for this peak`);
+
+    // All that can be ready, counted at once: named, never ranked.
+    expect(screen.getByRole("group", { name: "All 3 together" }).textContent).toBe(
+      "All 3 togetherOpen overflow stretchers, Divert ambulances and Move patients up to a ward, counted at once.Occupation des civières192% · 175% to 209%Patients beyond its stretchers58 · 47 to 68Nurses needed, evening shift25 · 23 to 27Assumed: 10 units, the most this type declares; 5 patients, the most this type declares",
+    );
+    expect(box().textContent).toContain("The figures under an action are a count on the forecast at its peak, not a run");
+    expect(box().textContent).toContain("What Occupation des civières is counted over is taken as last read. Nothing is simulated, and no option is ranked.");
+    expect(box().textContent).not.toContain("Nothing here says what an action would change");
+  });
+
+  it("colours only what says where a size comes from: a figure never takes the colour of a measure", async () => {
+    inspector({ forecasts: [forecast()], levers, readOptions: vi.fn().mockResolvedValue(ANSWER) });
+    await screen.findByRole("group", { name: "As forecast, with no action" });
+    const coloured = Array.from(box().querySelectorAll('[class*="danger"], [class*="warn"], [class*="-ok"]'));
+    expect(coloured.map((el) => el.textContent)).toEqual([
+      "Assumed: 5 patients, the most this type declares",
+      "Sized by “Patients who can move up” · nothing assumed",
+      "Assumed: 10 units, the most this type declares",
+      "Assumed: 10 units, the most this type declares; 5 patients, the most this type declares",
+    ]);
+    // A size the type only declares is a hypothesis; one a function of the project gave is not.
+    expect(coloured[0]!.className).toContain("text-warn-ink");
+    expect(coloured[1]!.className).toContain("text-ok-ink");
+    // What an action leaves as it was is said in a fainter ink, and what it moves in ink.
+    expect(within(option("Open overflow stretchers")).getByText("28 · 26 to 30 · unchanged").className).toContain("text-ink-faint");
+    expect(within(option("Open overflow stretchers")).getByText("219% · 202% to 236%").className).toContain("text-ink");
+  });
+
+  it("says why an action is not counted, in the server's words, and gives it no figure", async () => {
+    const unnamed: Option = {
+      ...said,
+      key: "overflow",
+      name: "Open overflow stretchers",
+      effect: "capacity",
+      leadHours: 3,
+      problem: "It does not say which measure of a site its size is counted in, so it is not counted on a forecast. That is said under Ontology, Action types.",
+    };
+    inspector({ forecasts: [forecast()], levers, readOptions: vi.fn().mockResolvedValue({ ...ANSWER, options: [unnamed, DIVERT], together: null }) });
+    await screen.findByRole("group", { name: "Divert ambulances, counted on the forecast" });
+    expect(row("Open overflow stretchers").textContent).toContain(
+      "Not counted on the forecast. It does not say which measure of a site its size is counted in, so it is not counted on a forecast. That is said under Ontology, Action types.",
+    );
+    expect(screen.queryByRole("group", { name: "Open overflow stretchers, counted on the forecast" })).toBeNull();
+    // An action the count did not list for this site says so, and is never given a figure.
+    expect(row("Move patients up to a ward").textContent).toContain("Not counted on the forecast: the count did not list it for this site.");
+    // Fewer than two were counted: nothing is said of them together.
+    expect(screen.queryByRole("group", { name: "All 3 together" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Both together" })).toBeNull();
+  });
+
+  it("says so while counting, when the count failed, and when there is no forecast to count on", async () => {
+    inspector({ forecasts: [forecast()], levers, readOptions: () => new Promise<ForecastOptions>(() => undefined) });
+    expect(within(box()).getByText("Counting them on the forecast…")).toBeTruthy();
+    cleanup();
+
+    inspector({ forecasts: [forecast()], levers, readOptions: vi.fn().mockRejectedValue(new Error("network")) });
+    expect(await within(box()).findByText("What they would change could not be counted. Nothing stands in for it.")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "As forecast, with no action" })).toBeNull();
+    cleanup();
+
+    const none: ForecastOptions = { before: null, options: [], together: null, problem: "No model is shown for “Occupation des civières” at HÔPITAL GÉNÉRAL JUIF." };
+    inspector({ forecasts: [forecast()], levers, readOptions: vi.fn().mockResolvedValue(none) });
+    expect(await within(box()).findByText("No model is shown for “Occupation des civières” at HÔPITAL GÉNÉRAL JUIF.")).toBeTruthy();
+    // The count adds to the list of delays; it never replaces it.
+    expect(within(box()).getAllByRole("listitem").length).toBe(4);
+    expect(box().textContent).toContain("Nothing here says what an action would change: no run was made.");
+  });
+
+  it("counts again on a forecast made again, and never leaves the figures of the one before on screen", async () => {
+    let answer: (o: ForecastOptions) => void = () => undefined;
+    const readOptions = vi
+      .fn()
+      .mockResolvedValueOnce(ANSWER)
+      .mockImplementationOnce(() => new Promise<ForecastOptions>((resolve) => (answer = resolve)));
+    const { props, rerender } = inspector({ forecasts: [forecast()], levers, readOptions });
+    await within(box()).findByText("260% · 240% to 280%");
+
+    // An hour later the model forecasts again: the same hour of peak, from another forecast.
+    rerender(<SiteInspector {...props} forecasts={[forecast({ issuedAt: new Date(ORIGIN + 86 * 60_000).toISOString() })]} />);
+    expect(readOptions).toHaveBeenCalledTimes(2);
+    expect(within(box()).getByText("Counting them on the forecast…")).toBeTruthy();
+    expect(within(box()).queryByText("260% · 240% to 280%")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Divert ambulances, counted on the forecast" })).toBeNull();
+
+    answer({ ...ANSWER, before: { ...ANSWER.before!, value: 255, low: 236, high: 275 } });
+    expect(await within(box()).findByText("255% · 236% to 275%")).toBeTruthy();
+  });
+
+  it("asks for no count when no action declares a delay, when no shortage is forecast, or when the page gave no way to", () => {
+    const readOptions = vi.fn().mockResolvedValue(ANSWER);
+    const undated = TYPES.map((t) => ({ ...t, leadHours: null }) as ActionType);
+    inspector({ forecasts: [forecast()], levers: { state: "read", types: undated }, readOptions });
+    expect(readOptions).not.toHaveBeenCalled();
+    cleanup();
+    // The likely value never passes 100%: there is no peak to count on.
+    inspector({ forecasts: [forecast({ likely: LIKELY.map(() => 90) })], levers, readOptions });
+    expect(readOptions).not.toHaveBeenCalled();
+    cleanup();
+    // The list is still on its way: nothing is asked before it is read.
+    inspector({ forecasts: [forecast()], levers: { state: "reading", types: [] }, readOptions });
+    expect(readOptions).not.toHaveBeenCalled();
+    cleanup();
+    // Without a way to count, the list stands as it did: delays, and no figure.
+    inspector({ forecasts: [forecast()], levers });
+    expect(box().textContent).toContain("Nothing here says what an action would change: no run was made.");
+    expect(within(box()).queryByText("Counting them on the forecast…")).toBeNull();
+  });
+
+  it("names the actions with no delay apart, and says why they are not counted", async () => {
+    const builtIn = type({ key: "capacity", name: "Add or close capacity", builtIn: true, declared: false });
+    inspector({ forecasts: [forecast()], levers: { state: "read", types: [...TYPES, builtIn] }, readOptions: vi.fn().mockResolvedValue(ANSWER) });
+    await screen.findByRole("group", { name: "As forecast, with no action" });
+    expect(within(box()).getByText("No delay declared: Add or close capacity. Nothing says they would be in place at the peak, so they are not counted on it.")).toBeTruthy();
   });
 });
 

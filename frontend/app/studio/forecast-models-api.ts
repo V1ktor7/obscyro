@@ -241,6 +241,75 @@ export async function fetchForecastFollows(env: string, unitId: string, metric: 
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/follows?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}`);
 }
 
+/** A value with the two ends of the forecast's range. */
+export interface CountedFigure {
+  value: number;
+  low: number;
+  high: number;
+}
+
+/** A formula that follows the forecast, as it comes out with or without an option's change. */
+export interface CountedFollow {
+  key: string;
+  label: string;
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  /** Why there is no figure, when there is none. */
+  problem: string | null;
+}
+
+/**
+ * One action type of the project counted on a forecast: its size added to, or
+ * taken from, the measure of the site it names. A count at one instant, not a
+ * run, and never said by a language model.
+ */
+export interface ForecastOption {
+  key: string;
+  name: string;
+  effect: "capacity" | "measure" | "transfer" | "response" | "release" | "unmodelled";
+  leadHours: number | null;
+  /** Whether it would be ready at the instant if it were decided now. Null: it declares no delay. */
+  inTime: boolean | null;
+  approver: string;
+  /** Its size here, and what it is counted in ("units", "patients"). Null when it has none. */
+  size: number | null;
+  sizeUnit: string | null;
+  /** The function of the project that gave the size. Null: the most its bounds declare, which is assumed. */
+  sizedBy: { key: string; label: string } | null;
+  /** The measure the size is counted in, and by how much it moves. */
+  changes: { measure: string; label: string; by: number } | null;
+  /** The forecast measure at the instant with the change counted on it. */
+  after: CountedFigure | null;
+  /** Each formula that follows the forecast, run again with the change. */
+  follows: CountedFollow[];
+  /** What the figures assume, in words. */
+  assumed: string[];
+  /** Why there is no figure, when there is none. */
+  problem: string | null;
+}
+
+export interface ForecastOptions {
+  /** The forecast at the instant as the model gave it, with what follows from it. Null: no forecast a screen may show there. */
+  before: (CountedFigure & { follows: CountedFollow[] }) | null;
+  options: ForecastOption[];
+  /** Every option that has a figure and would be ready in time, counted at once. Null when fewer than two are. */
+  together: { of: string[]; after: CountedFigure; follows: CountedFollow[]; assumed: string[] } | null;
+  /** Why nothing is counted, when nothing is. */
+  problem: string | null;
+}
+
+/**
+ * What each action type of the project would change on the forecast of a
+ * measure at a unit, for an instant. `siteId` is the site a map shows for that
+ * unit, when it is another object: a type bounded to it applies too.
+ */
+export async function fetchForecastOptions(env: string, unitId: string, metric: string, at: string, siteId?: string): Promise<ForecastOptions> {
+  // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out, not sent to fail.
+  const site = siteId && siteId !== unitId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteId) ? `&site=${enc(siteId)}` : "";
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}`);
+}
+
 /** What a screen may show for a unit. An empty list means no model has earned its place. */
 export async function fetchShownForecasts(env: string, unitId: string): Promise<{ forecasts: ShownForecast[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts?unit=${enc(unitId)}`);

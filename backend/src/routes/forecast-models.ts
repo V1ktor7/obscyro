@@ -5,13 +5,17 @@ import { z } from "zod";
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
+import { listActionTypes } from "../services/action-types.js";
 import { followsOf } from "../services/forecast-follows.js";
+import { optionsOf, unitsAround } from "../services/forecast-options.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
 import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel, listModels, modelDraft, modelOffer, removeModel, verifyModel } from "../services/forecast-models.js";
 import { DISPLAY_MIN_STEPS, DISPLAY_WINDOW_DAYS, MAP_FORECAST_DAYS, TRIAL_AFTER_MINUTES, TRIAL_LATE_MINUTES, TRIAL_RHYTHMS, computeStanding, nextRunAt, runTrial, setTrial, shownForecasts, shownForecastsOfMetric } from "../services/forecast-trial.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
+import { getUnitTree } from "../services/twin.js";
+import { listTwinMetrics } from "../services/twin-metrics.js";
 
 // ---------------------------------------------------------------------------
 // Imported forecasting models: plugged in, checked, replayed on the past.
@@ -358,6 +362,86 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const { types } = await listFunctionTypes(req.db, env.id);
       const follows = await followsOf(types, unit, req.query.metric, new Date(req.query.at), reads);
       return { unit, metric: req.query.metric, at: req.query.at, follows: follows.map(asRecord) };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/options",
+    {
+      schema: {
+        summary: "What each action type would change on a forecast, at a unit and an instant",
+        description:
+          "A project declares what its establishment can do (action types). This counts each of them on the " +
+          "forecast of the measure `metric` at the unit `unit`, for the instant `at`. It is a count, not a run and " +
+          "not a forecast of its own: nothing is simulated, and no language model takes part. An action type that " +
+          "has a size (capacity, a transfer, a release) names the measure of a site that size is counted in " +
+          "(`bounds.measure`): units are added to it, patients are taken from it. The change reaches the forecast " +
+          "measure through the twin's own definitions: a measure that is one aggregate over another is made again " +
+          "from its two parts, what it is counted over being read as the twin reads it now, since nothing forecasts " +
+          "it. `before` is the forecast at that instant as the model gave it (`value`, `low`, `high`) with what " +
+          "follows from it (`follows`, as `GET /forecasts/follows` computes it). `options` lists every action " +
+          "type that is on and applies at the unit (bounded to no site, or to the unit, one above it or one under " +
+          "it; `site`, optional, is the site a map shows for that unit when it is another object of the twin: a " +
+          "type bounded to it, or to one above or under it, applies too), in the order of the project's list: its " +
+          "`key`, `name`, `effect`, `leadHours`, `approver`, whether " +
+          "it would be ready at `at` if it were decided now (`inTime`; null when it declares no delay), its " +
+          "`size` here with what it is counted in (`sizeUnit`), where the size comes from (`sizedBy`: the function " +
+          "of the project that gave it, run at this unit and instant, in whole units, kept within the type's bounds; " +
+          "null: the most its bounds declare, which is then listed in `assumed`), the measure it changes and by " +
+          "how much (`changes`), the forecast measure with the change (`after`: `value`, `low`, `high`, the " +
+          "count made at the likely value and at both ends of the model's range), each formula that follows the " +
+          "forecast run again on the changed values (`follows`), and what the figures assume, in words " +
+          "(`assumed`). An action type that cannot be counted has no figure and says why in `problem`: it names " +
+          "no measure, the measure it names is not what the forecast measure is counted from, it has no size, its " +
+          "function cannot be read here, it is a transfer sized where patients arrive, or it is something only a " +
+          "run can apply or the twin does not hold. `together` counts at once every option that has a figure and " +
+          "would be ready in time (`of`, their keys), and is null when fewer than two are. Options are not " +
+          "ranked. When no model is shown for the measure at the unit, or its forecast gives no value for the " +
+          "instant, `before` is null, `options` is empty and `problem` says so. Every figure here is a count on " +
+          "a forecast, not a measurement. Reads only. Aggregate values about a unit, never about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ unit: z.string().uuid(), metric: z.string().trim().min(1).max(200), at: z.string().datetime(), site: z.string().uuid().optional() }),
+        response: {
+          200: z.object({
+            unit: z.object({ id: z.string(), name: z.string() }),
+            metric: z.string(),
+            at: z.string(),
+            before: record.nullable(),
+            options: z.array(record),
+            together: record.nullable(),
+            problem: z.string().nullable(),
+          }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const reads = functionReads(req.db, env);
+      const [tree, actions, functions, defs] = await Promise.all([
+        getUnitTree(req.db, env.id),
+        listActionTypes(req.db, env.id),
+        listFunctionTypes(req.db, env.id).then((r) => r.types),
+        listTwinMetrics(req.db, env.organizationId),
+      ]);
+      const node = tree.nodes.find((n) => n.id === req.query.unit);
+      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const unit = { id: node.id, name: node.name };
+      // A map shows a site, which counts the unit and may be another object: a type bounded to either applies.
+      const around = unitsAround(tree.nodes, unit.id);
+      if (req.query.site) for (const id of unitsAround(tree.nodes, req.query.site)) around.add(id);
+      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at: new Date(req.query.at), reads });
+      return {
+        unit,
+        metric: req.query.metric,
+        at: req.query.at,
+        before: out.before ? asRecord(out.before) : null,
+        options: out.options.map(asRecord),
+        together: out.together ? asRecord(out.together) : null,
+        problem: out.problem,
+      };
     },
   );
 };

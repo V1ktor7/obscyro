@@ -86,14 +86,14 @@ test("a project's own types come after the built-in ones, by name, and a built-i
   const changed = types[0]! as ActionType & { effect: "capacity" };
   assert.equal(changed.name, "Beds, within reason");
   // A bound left out is no bound, not a zero.
-  assert.deepEqual(changed.bounds, { activity: null, minUnits: null, maxUnits: 40, sites: null, mode: null });
+  assert.deepEqual(changed.bounds, { activity: null, minUnits: null, maxUnits: 40, sites: null, mode: null, measure: null });
   assert.equal(isConfigured(types), true);
 });
 
 test("a row that cannot be read any more keeps its type on the list, without the bound", () => {
   const t = capacity({ bounds: { minUnits: "ten", sites: "everywhere" } });
   assert.equal(t.name, "Open overflow beds");
-  assert.deepEqual(t.bounds, { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null });
+  assert.deepEqual(t.bounds, { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null });
 });
 
 test("a built-in type keeps what it changes, whatever a row under its key says", () => {
@@ -111,7 +111,7 @@ test("a draft is read with its bounds, and what it leaves out is no bound", () =
     name: "Open overflow beds",
     description: "",
     effect: "capacity",
-    bounds: { activity: null, minUnits: 10, maxUnits: 60, sites: null, mode: null },
+    bounds: { activity: null, minUnits: 10, maxUnits: 60, sites: null, mode: null, measure: null },
     leadHours: 48,
     sizedBy: null,
     approver: "Director of nursing",
@@ -246,6 +246,7 @@ const OFFER: TwinOffer = {
   responses: [{ id: "load-balance", name: "Transfer when full" }],
   modes: { lit: [{ mode: "standard", leadDays: 14 }, { mode: "rush", leadDays: 3 }] },
   functions: [],
+  measures: [],
 };
 
 test("an action type that points at what the twin declares can be tested", () => {
@@ -304,7 +305,11 @@ test("a delay is a whole number of hours, a year at most, and the former field i
 
 test("a release and something the twin does not hold are written with their own bounds", () => {
   const release = readDraft(draft({ name: "Bring discharges forward", effect: "release", bounds: { activity: "lit", maxPatients: 12 }, leadHours: 2 }));
-  assert.deepEqual(release.bounds, { activity: "lit", maxPatients: 12, sites: null });
+  assert.deepEqual(release.bounds, { activity: "lit", maxPatients: 12, sites: null, measure: null });
+  // The measure of a site its size is counted in: what lets it be counted on a forecast.
+  const counted = readDraft(draft({ name: "Bring discharges forward", effect: "release", bounds: { maxPatients: 12, measure: " occupied_stretchers " }, leadHours: 2 }));
+  assert.equal((counted.bounds as { measure: string | null }).measure, "occupied_stretchers");
+  assert.throws(() => readDraft(draft({ effect: "release", bounds: { measure: "" } })), /The bounds cannot be read: measure/);
   assert.equal(release.leadHours, 2);
   const staff = readDraft(draft({ name: "Recall staff", effect: "unmodelled", bounds: { lacks: " It holds no roster by shift. " }, leadHours: 6, approver: "Staffing office" }));
   assert.deepEqual(staff.bounds, { lacks: "It holds no roster by shift." });

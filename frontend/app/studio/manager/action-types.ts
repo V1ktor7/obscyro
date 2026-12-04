@@ -4,16 +4,16 @@ import type { ActionEffect, ActionType, ActionTypeDraft, TwinOffer } from "../an
 // Action types, as the ontology manager words and edits them. No screen here.
 //
 // An action type is something the establishment can do in a project: what it
-// changes, within what bounds, in how many hours, what gives its size, and who
-// can approve it. The server holds the rules; this file says a type in
+// changes, within what bounds, in how many hours, what gives its size, which
+// measure of a site that size is counted in, and who can approve it. The server holds the rules; this file says a type in
 // sentences, and turns what a person fills in into what the server reads.
 //
 // Four effects are what a run applies: the analyst tests them. Two are listed
 // and never run: a release, and something the twin does not hold. They carry a
 // delay and an approver, and the second never carries a number.
 //
-// Nothing here is typed by name: an activity, a layer, a site, a response or a
-// function is picked from what the project declares (`TwinOffer`).
+// Nothing here is typed by name: an activity, a layer, a site, a response, a
+// function or a measure is picked from what the project declares (`TwinOffer`).
 // ---------------------------------------------------------------------------
 
 export const EFFECTS: { key: ActionEffect; label: string; says: string; runs: boolean }[] = [
@@ -48,6 +48,9 @@ export const LEAD_HOURS_MAX = 365 * 24;
 const days = (n: number): string => `${n} day${n === 1 ? "" : "s"}`;
 const some = (names: string[], most = 4): string => (names.length <= most ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`);
 const nameOf = (list: readonly { id: string; name: string }[] | undefined, id: string): string => list?.find((x) => x.id === id)?.name ?? id;
+/** The line that says which measure of a site a size is counted in. Nothing is said of a type that names none. */
+const countedIn = (measure: string | null | undefined, offer: TwinOffer | null): string[] =>
+  measure ? [`Counted on a forecast in “${offer?.measures?.find((m) => m.key === measure)?.label ?? measure}”`] : [];
 
 /** A range of units in words. Negative units are units closed. */
 export function unitsText(min: number | null, max: number | null): string {
@@ -69,6 +72,7 @@ export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
     if (b.minUnits !== null || b.maxUnits !== null) lines.push(unitsText(b.minUnits, b.maxUnits));
     lines.push(b.sites === null ? "At any site that provides it" : `At ${some(b.sites.map((id) => nameOf(offer?.sites, id)))}`);
     if (b.mode) lines.push(`Opened in mode “${b.mode}” of the price list`);
+    lines.push(...countedIn(b.measure, offer));
   } else if (t.effect === "measure") {
     const b = t.bounds;
     lines.push(b.layers === null ? "On any contact layer the twin declares" : b.layers.map((l) => `${l.layer}, factor ${l.minFactor} to ${l.maxFactor}`).join(" · "));
@@ -79,6 +83,7 @@ export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
     if (b.maxPerDay !== null) lines.push(`${b.maxPerDay} patient${b.maxPerDay === 1 ? "" : "s"} a day at most`);
     lines.push(b.from === null ? "From any site a route leaves" : `From ${some(b.from.map((id) => nameOf(offer?.sites, id)))}`);
     lines.push(b.to === null ? "To any site a route reaches" : `To ${some(b.to.map((id) => nameOf(offer?.sites, id)))}`);
+    lines.push(...countedIn(b.measure, offer));
   } else if (t.effect === "response") {
     const allowed = t.bounds.responses;
     lines.push(allowed === null ? "Any recorded response" : `Only ${some(allowed.map((id) => nameOf(offer?.responses, id)))}`);
@@ -87,6 +92,7 @@ export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
     lines.push(b.activity ? `On ${b.activity}` : "On any activity a site provides");
     if (b.maxPatients !== null) lines.push(`${b.maxPatients} patient${b.maxPatients === 1 ? "" : "s"} at most`);
     lines.push(b.sites === null ? "At any site that provides it" : `At ${some(b.sites.map((id) => nameOf(offer?.sites, id)))}`);
+    lines.push(...countedIn(b.measure, offer));
   }
   return lines;
 }
@@ -151,6 +157,8 @@ export interface ActionForm {
   leadUnit: "hours" | "days";
   /** The key of the function that gives its size; "": none. */
   sizedBy: string;
+  /** The key of the measure of a site its size is counted in on a forecast; "": it is not counted on one. */
+  measure: string;
   active: boolean;
   // capacity, and a release for the first and the fourth
   activity: string;
@@ -185,6 +193,7 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
     lead: "",
     leadUnit: "hours",
     sizedBy: "",
+    measure: "",
     active: true,
     activity: "",
     minUnits: "",
@@ -205,7 +214,8 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
 
 /**
  * The same form for another effect: what a type is keeps, what it bounds starts
- * again. The function stays only where a size still means something.
+ * again. The function and the measure a size is counted in stay only where a
+ * size still means something.
  */
 export function withEffect(f: ActionForm, effect: ActionEffect): ActionForm {
   return {
@@ -216,6 +226,7 @@ export function withEffect(f: ActionForm, effect: ActionEffect): ActionForm {
     lead: f.lead,
     leadUnit: f.leadUnit,
     sizedBy: SIZED.includes(effect) ? f.sizedBy : "",
+    measure: SIZED.includes(effect) ? f.measure : "",
     active: f.active,
   };
 }
@@ -234,7 +245,7 @@ export function formOf(t: ActionType): ActionForm {
     sizedBy: t.sizedBy ?? "",
     active: t.active,
   };
-  if (t.effect === "capacity") return { ...f, activity: t.bounds.activity ?? "", minUnits: text(t.bounds.minUnits), maxUnits: text(t.bounds.maxUnits), sites: t.bounds.sites, mode: t.bounds.mode ?? "" };
+  if (t.effect === "capacity") return { ...f, activity: t.bounds.activity ?? "", minUnits: text(t.bounds.minUnits), maxUnits: text(t.bounds.maxUnits), sites: t.bounds.sites, mode: t.bounds.mode ?? "", measure: t.bounds.measure ?? "" };
   if (t.effect === "measure") {
     return {
       ...f,
@@ -243,8 +254,8 @@ export function formOf(t: ActionType): ActionForm {
       catchments: t.bounds.catchments,
     };
   }
-  if (t.effect === "transfer") return { ...f, maxPerDay: text(t.bounds.maxPerDay), from: t.bounds.from, to: t.bounds.to };
-  if (t.effect === "release") return { ...f, activity: t.bounds.activity ?? "", maxPatients: text(t.bounds.maxPatients), sites: t.bounds.sites };
+  if (t.effect === "transfer") return { ...f, maxPerDay: text(t.bounds.maxPerDay), from: t.bounds.from, to: t.bounds.to, measure: t.bounds.measure ?? "" };
+  if (t.effect === "release") return { ...f, activity: t.bounds.activity ?? "", maxPatients: text(t.bounds.maxPatients), sites: t.bounds.sites, measure: t.bounds.measure ?? "" };
   if (t.effect === "unmodelled") return { ...f, lacks: t.bounds.lacks ?? "" };
   return { ...f, responses: t.bounds.responses };
 }
@@ -280,7 +291,7 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
     const maxUnits = numberIn(f.maxUnits, "The most units", problems);
     if (minUnits !== null && maxUnits !== null && minUnits > maxUnits) problems.push(`The fewest units (${minUnits}) is above the most (${maxUnits}).`);
     if (f.sites !== null && f.sites.length === 0) problems.push("Pick at least one site, or allow any site.");
-    bounds = { activity: f.activity || null, minUnits, maxUnits, sites: f.sites, mode: f.mode || null };
+    bounds = { activity: f.activity || null, minUnits, maxUnits, sites: f.sites, mode: f.mode || null, measure: f.measure || null };
   } else if (f.effect === "measure") {
     const layers =
       f.layers === null
@@ -302,12 +313,12 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
     if (maxPerDay !== null && maxPerDay < 1) problems.push("A transfer sends at least one patient a day.");
     if (f.from !== null && f.from.length === 0) problems.push("Pick at least one site to send from, or allow any.");
     if (f.to !== null && f.to.length === 0) problems.push("Pick at least one site to send to, or allow any.");
-    bounds = { maxPerDay, from: f.from, to: f.to };
+    bounds = { maxPerDay, from: f.from, to: f.to, measure: f.measure || null };
   } else if (f.effect === "release") {
     const maxPatients = numberIn(f.maxPatients, "The most patients", problems);
     if (maxPatients !== null && maxPatients < 1) problems.push("A release frees at least one place.");
     if (f.sites !== null && f.sites.length === 0) problems.push("Pick at least one site, or allow any site.");
-    bounds = { activity: f.activity || null, maxPatients, sites: f.sites };
+    bounds = { activity: f.activity || null, maxPatients, sites: f.sites, measure: f.measure || null };
   } else if (f.effect === "unmodelled") {
     bounds = { lacks: f.lacks.trim() };
   } else {
@@ -354,6 +365,28 @@ export function sizersFor(offer: TwinOffer | null, current: string): { key: stri
   }
   return out;
 }
+
+/**
+ * The measures a size can be counted in: those of the twin that are a count.
+ * A ratio is not one of them, since units or patients cannot be added to a
+ * percentage. The one a type already names stays on the list whatever became
+ * of it, with what became of it.
+ */
+export function measuresFor(offer: TwinOffer | null, current: string): { key: string; label: string; note: string | null }[] {
+  const all = offer?.measures ?? [];
+  const out = all.filter((m) => m.counts || m.key === current).map((m) => ({ key: m.key, label: m.label, note: m.counts ? null : "a ratio: a size cannot be counted in it" }));
+  if (current && !all.some((m) => m.key === current)) {
+    out.push({ key: current, label: current, note: offer ? "not a measure of the twin any more" : "not listed: the twin could not be read" });
+  }
+  return out;
+}
+
+/** What a size is counted in, in the words of each effect that has one. */
+export const COUNTED_SAYS: Record<"capacity" | "transfer" | "release", string> = {
+  capacity: "Its units are added to that measure of the site.",
+  transfer: "Its patients are taken from that measure of the site they leave.",
+  release: "Its patients are taken from that measure of the site.",
+};
 
 /** Where a tool is offered, in the words of the screen's tabs. */
 export const WHERE: Record<string, string> = { ask: "Ask", options: "Options", events: "Event finder", investigate: "Investigate" };

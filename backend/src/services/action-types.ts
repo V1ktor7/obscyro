@@ -27,6 +27,11 @@ import { ROUTE_CAPACITY } from "./scenario-run.js";
 //   how big           the function of the project that gives its size, when
 //                     it has one (`sizedBy`): a size the function did not
 //                     return is refused;
+//   counted in what   the measure of a site its size is counted in, when it
+//                     has a size (`bounds.measure`): units added to it,
+//                     patients taken from it. It is what lets the type be
+//                     counted on a forecast (forecast-options.ts), with no
+//                     run. A type that names none is not counted on one;
 //   who approves      in words;
 //   whether it is on.
 //
@@ -84,6 +89,8 @@ export interface CapacityBounds {
   sites: string[] | null;
   /** The mode of the price list it opens units in, with that mode's price and delay; null: any. */
   mode: string | null;
+  /** The measure of a site its units are added to when it is counted on a forecast; null: it is not counted on one. */
+  measure: string | null;
 }
 
 /** Contact layers scaled in some catchments for some days. */
@@ -101,6 +108,8 @@ export interface TransferBounds {
   /** Sites patients may be sent from, and to, by id; null: any end of a route. */
   from: string[] | null;
   to: string[] | null;
+  /** The measure of the site patients leave from that they are taken from when it is counted on a forecast; null: it is not counted on one. */
+  measure: string | null;
 }
 
 /** A recorded response the run follows. */
@@ -116,6 +125,8 @@ export interface ReleaseBounds {
   maxPatients: number | null;
   /** The sites it may be done at, by id; null: any site that provides the activity. */
   sites: string[] | null;
+  /** The measure of a site its patients are taken from when it is counted on a forecast; null: it is not counted on one. */
+  measure: string | null;
 }
 
 /** Something the twin does not hold: staff, stocks. Listed with its delay, never with a figure. */
@@ -177,7 +188,7 @@ export const DEFAULT_ACTION_TYPES: readonly ActionType[] = [
     name: "Add or close capacity",
     description: "Units of an activity added at a site from a day until the end of the run. A negative number closes units.",
     effect: "capacity",
-    bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null },
+    bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null },
   },
   {
     ...builtIn,
@@ -193,7 +204,7 @@ export const DEFAULT_ACTION_TYPES: readonly ActionType[] = [
     name: "Transfer waiting patients",
     description: "Waiting patients sent each day from one site to another, along a transfer route the twin holds.",
     effect: "transfer",
-    bounds: { maxPerDay: null, from: null, to: null },
+    bounds: { maxPerDay: null, from: null, to: null, measure: null },
   },
   {
     ...builtIn,
@@ -209,6 +220,8 @@ export const DEFAULT_ACTION_TYPES: readonly ActionType[] = [
 
 const ids = z.array(z.string().trim().min(1).max(200)).max(200).nullable().default(null);
 const whole = z.number().int().min(-100_000).max(100_000).nullable().default(null);
+/** A measure of the twin, by its key. A row written before it existed reads as none. */
+const measure = z.string().trim().min(1).max(200).nullable().default(null);
 
 const boundsOf = {
   capacity: z.object({
@@ -217,6 +230,7 @@ const boundsOf = {
     maxUnits: whole,
     sites: ids,
     mode: z.string().trim().min(1).max(120).nullable().default(null),
+    measure,
   }),
   measure: z.object({
     layers: z
@@ -228,12 +242,13 @@ const boundsOf = {
     maxDays: z.number().int().min(1).max(365).nullable().default(null),
     catchments: ids,
   }),
-  transfer: z.object({ maxPerDay: z.number().int().min(1).max(ROUTE_CAPACITY).nullable().default(null), from: ids, to: ids }),
+  transfer: z.object({ maxPerDay: z.number().int().min(1).max(ROUTE_CAPACITY).nullable().default(null), from: ids, to: ids, measure }),
   response: z.object({ responses: ids }),
   release: z.object({
     activity: z.string().trim().min(1).max(120).nullable().default(null),
     maxPatients: z.number().int().min(1).max(100_000).nullable().default(null),
     sites: ids,
+    measure,
   }),
   unmodelled: z.object({ lacks: z.string().trim().max(300).default("") }),
 } as const;
@@ -473,6 +488,11 @@ export interface TwinOffer {
   modes: Record<string, { mode: string; leadDays: number }[]>;
   /** The project's function types, with whether each returns a number an action can be sized by. They are the project's, not the twin's. */
   functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
+  /**
+   * The measures the organisation defined, with whether a size can be counted in each (`counts`): one that is a
+   * count or a total, not one aggregate over another. It is what an action type names to be counted on a forecast.
+   */
+  measures: { key: string; label: string; counts: boolean }[];
 }
 
 /** The project's function types, as an action type's "sized by" is offered them. */

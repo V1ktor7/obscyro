@@ -26,7 +26,7 @@ const type = (over: Partial<ActionType> & Pick<ActionType, "key" | "name">): Act
   ({
     description: "",
     effect: "capacity",
-    bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null },
+    bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null },
     leadHours: null,
     firstRunDay: null,
     sizedBy: null,
@@ -39,8 +39,8 @@ const type = (over: Partial<ActionType> & Pick<ActionType, "key" | "name">): Act
     ...over,
   }) as ActionType;
 
-const DIVERT = type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null }, leadHours: 0 });
-const MOVE_UP = type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null }, leadHours: 2, runs: false, approver: "Bed manager" });
+const DIVERT = type({ key: "divert", name: "Divert ambulances", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null, measure: null }, leadHours: 0 });
+const MOVE_UP = type({ key: "move-up", name: "Move patients up to a ward", effect: "release", bounds: { activity: null, maxPatients: 20, sites: null, measure: null }, leadHours: 2, runs: false, approver: "Bed manager" });
 const OVERFLOW = type({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, approver: "Director of nursing" });
 const STAFF = type({ key: "staff", name: "Call in staff, next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, runs: false });
 const MEASURE = type({ key: "measure", name: "Apply a measure", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null }, builtIn: true, declared: false });
@@ -94,18 +94,18 @@ describe("the peak a forecast holds ahead of now", () => {
 
 describe("the action types that can be done at a site", () => {
   const units = new Set(["hgj", "hgj-er"]);
-  const at = (sites: string[] | null) => type({ key: "c", name: "Open stretchers", bounds: { activity: null, minUnits: null, maxUnits: null, sites, mode: null } });
+  const at = (sites: string[] | null) => type({ key: "c", name: "Open stretchers", bounds: { activity: null, minUnits: null, maxUnits: null, sites, mode: null, measure: null } });
 
   it("keeps a type bounded to no site, or to one of the site's units", () => {
     expect(leversAt([at(null)], units).length).toBe(1);
     expect(leversAt([at(["hgj-er"])], units).length).toBe(1);
     expect(leversAt([at(["verdun"])], units).length).toBe(0);
-    const release = type({ key: "r", name: "Bring discharges forward", effect: "release", bounds: { activity: null, maxPatients: null, sites: ["verdun"] } });
+    const release = type({ key: "r", name: "Bring discharges forward", effect: "release", bounds: { activity: null, maxPatients: null, sites: ["verdun"], measure: null } });
     expect(leversAt([release], units).length).toBe(0);
   });
 
   it("keeps a transfer by where patients leave from, not by where they arrive", () => {
-    const transfer = (from: string[] | null, to: string[] | null) => type({ key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: null, from, to } });
+    const transfer = (from: string[] | null, to: string[] | null) => type({ key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: null, from, to, measure: null } });
     expect(leversAt([transfer(["hgj"], ["verdun"])], units).length).toBe(1);
     expect(leversAt([transfer(["verdun"], ["hgj"])], units).length).toBe(0);
     expect(leversAt([transfer(null, ["verdun"])], units).length).toBe(1);

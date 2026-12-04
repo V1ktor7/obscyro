@@ -75,15 +75,21 @@ Dans ce bloc, ce qui peut encore être fait avant le pic prévu est dans un
 encadré à part, sur `surface` : c'est déclaré par l'établissement, pas annoncé
 par le modèle. Une action prête à temps a sa barre en `brand` ; une action qui
 arrive trop tard est en encre estompée, et se dit en mots. Seul le repère du
-pic y est en `scenario`. Ni `danger`, ni `warn`, ni `ok` : rien n'y est mesuré.
+pic y est en `scenario`. Ce qu'une action changerait à la prévision y est écrit
+en encre, et un chiffre qu'elle laisse tel quel en encre estompée. Sous ces
+chiffres, une étiquette dit d'où vient la taille de l'action : en `ok` quand une
+fonction du projet l'a donnée et que rien n'est supposé, en `warn` quand elle
+est supposée. Aucune valeur n'y prend `danger`, `warn` ni `ok` : rien n'y est
+mesuré.
 
 Ce qui découle de la valeur visée est dans un autre encadré, sur `surface` lui
 aussi : c'est calculé par des formules du projet, pas annoncé par le modèle.
 Les chiffres y sont en encre. Sous chaque chiffre, une étiquette dit ce qui a
 été supposé : en `warn` quand un nombre l'a été, puisque `warn` est aussi le
-rôle d'une hypothèse, et en `ok` quand rien ne l'a été. Ce sont les deux seules
-touches de ces couleurs dans le bloc, et elles ne portent sur aucune valeur : la
-prévision elle-même ne prend toujours ni `danger` ni `warn`.
+rôle d'une hypothèse, et en `ok` quand rien ne l'a été. Avec l'étiquette de la
+taille d'une action, ce sont les seules touches de ces couleurs dans le bloc, et
+elles ne portent sur aucune valeur : la prévision elle-même ne prend toujours ni
+`danger` ni `warn`.
 
 Le dessin de ce bloc suit la même règle. Les relevés y sont en encre
 (`ink-body`), la prévision et sa fourchette en `scenario`, le repère de

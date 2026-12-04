@@ -26,7 +26,12 @@ import type { SimExport } from "./twin-export.js";
  * never typed by hand. With it, the project's function types: what a type can
  * be sized by.
  */
-export function twinOffer(system: SimExport, stored: readonly StoredResponse[], functions: readonly FunctionType[] = []): TwinOffer {
+export function twinOffer(
+  system: SimExport,
+  stored: readonly StoredResponse[],
+  functions: readonly FunctionType[] = [],
+  measures: readonly { key: string; label: string; denominator?: unknown }[] = [],
+): TwinOffer {
   const ctx = twinContext(system);
   const modes: TwinOffer["modes"] = {};
   for (const e of catalogueOf(system).entries) {
@@ -50,6 +55,8 @@ export function twinOffer(system: SimExport, stored: readonly StoredResponse[], 
     responses: listedResponses(stored, system).map((r) => ({ id: r.stampRef, name: r.name })),
     modes,
     functions: sizingOffer(functions),
+    // A size is a count: it is counted in a measure that is one aggregate, not in a ratio.
+    measures: measures.map((m) => ({ key: m.key, label: m.label, counts: !m.denominator })),
   };
 }
 

@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
 source: "docs/analyst.md"
-translatedFrom: "d8dff79a1ae8f9e4"
+translatedFrom: "72025f23c5d7d54c"
 ---
 
 The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
@@ -77,7 +77,7 @@ The Event finder tab uses the web search of the Claude API. It has no variable o
 | `GET /v1/ontology/:env/prepared-responses` | The project's prepared responses, in the order they were kept (`signalTypeId` for a single kind of signal) |
 | `DELETE /v1/ontology/:env/prepared-responses/:id` | Retires a prepared response: it is no longer offered, without being erased |
 | `POST /v1/ontology/:env/signals/:id/engage` | Engages a prepared response on a signal: records the decision, writes it on the signal's trail, and moves the signal one stage forward |
-| `GET /v1/ontology/:env/action-types` | The project's action types, what the twin offers a type, and for each what it lacks to be tested |
+| `GET /v1/ontology/:env/action-types` | The project's action types, what the twin offers a type (including the measures a size can be counted in), and for each what it lacks to be tested |
 | `POST /v1/ontology/:env/action-types` | Adds an action type; its key is made from its name |
 | `PUT /v1/ontology/:env/action-types/:key` | Changes a type, or what the project changes of a built-in one |
 | `DELETE /v1/ontology/:env/action-types/:key` | Removes a type of the project, or resets a built-in one to what it was |
@@ -223,6 +223,7 @@ An action type says, in the institution's words:
 | On what, and within what bounds | The activity “civières”, from 5 to 10 units, at one site only |
 | In how many hours it is ready | Three hours, counted from the decision |
 | Where its size comes from | A function of the project, “Room at the receiving site”, or none: the size is then the one the bounds declare |
+| In which measure of the site its size is counted | “Functional stretchers”, or none: it is then counted on no forecast |
 | Who can approve it | “The director of nursing” |
 | Whether it is on | Switched off, it is no longer proposed |
 
@@ -242,6 +243,8 @@ A bound left empty is not a bound at zero: nothing limits on that side. Nothing 
 **The delay, in hours.** A type says how many hours it takes before it can apply, counted from the decision; the screen lets a person type hours or days. Zero means ready at once. Left empty, no delay is declared, and the screen writes so: it is not the same thing. A run counts in whole days: a type that takes three hours can start on day 1 of a run, not on day 0, and the screen says so on the type.
 
 **The size, from a function.** Capacity, a transfer and a release can name a function of the project (under **Ontology › Functions**) that gives their size: a formula, or an aggregate that returns one value or one value per site. It is what a person can open before approving. Without a function, the size is the one the bounds declare: an assumption, not a reading, and the screen says so.
+
+**The measure the size is counted in.** Capacity, a transfer and a release can say in which measure of a site their size is counted (“Counted on a forecast in”): units are added to it, patients are taken from it. The screen offers only the measures that are a count, not a percentage. That field changes nothing in what the analyst proposes nor in what a run tests: it serves the Network page, which writes under an action what it would change at a forecast peak, by a count of the program ([Algorithms](/docs/product/algorithms), section A16). The analyst does not have that count among its tools.
 
 **What is listed without being simulated.** A release and what the twin does not hold have a delay and someone who can approve them, but no run can apply them: the engine frees a place only when a stay ends, and it can say nothing of staff or stocks. No option can contain one. The screen writes “Listed, not tested” on each, and what the twin does not hold never has a figure.
 
@@ -471,7 +474,7 @@ Under the figures, three folded lines, which open on a click: “Why this option
 - the sites the answer talks about, which point the map at them;
 - the questions to ask next.
 
-**The action types** (`manager/ActionTypes.tsx`, under Ontology › Action types). At the top, a sentence that says whether the project declared its types or the four built-in ones stand. Then a card per type: its name, what it changes, where it comes from (built-in, built-in and changed here, or the project's), its key, its bounds in words, who can approve it, a switch, “Edit”, and “Remove” or “Reset”. A type the twin does not let the analyst test carries a banner with what is missing. The form offers only what the twin declares, and says what to correct before sending. Under the list, “What the analyst can use”: one line per tool, with its switch.
+**The action types** (`manager/ActionTypes.tsx`, under Ontology › Action types). At the top, a sentence that says whether the project declared its types or the four built-in ones stand. Then a card per type: its name, what it changes, where it comes from (built-in, built-in and changed here, or the project's), its key, its bounds in words, the measure its size is counted in when it names one, who can approve it, a switch, “Edit”, and “Remove” or “Reset”. A type the twin does not let the analyst test carries a banner with what is missing. The form offers only what the twin declares, and says what to correct before sending. Under the list, “What the analyst can use”: one line per tool, with its switch.
 
 **The function types** (`manager/FunctionTypes.tsx`, under Ontology › Functions, between the list of tools and the cost formulas). At the top, a sentence that says what a function type is, and “Declare a tool”. Then a card per declared tool: its label, its block, the name the analyst calls it by, its description, a sentence that says again what it reads (“Counts the Ventilator where status is “available”, by site.”), what it is given, a switch, “Try”, “Edit” and “Remove”. A tool that cannot run on this project carries a banner with what is missing; a kept row that can no longer be read is named above the list. The form changes with the block and offers only what the project holds: its object types and their properties, the measures the twin keeps, its datasets and their columns. In a formula, each value says what it is: a count or a total over objects, a measure of the site, read or forecast, or an assumed number with what it stands for; the form then asks for the site, and for the number of hours when a forecast is read. It says what to correct before sending, and shows the server's sentence when the server refuses. “Try” opens under the card one box per input and “Run it once”: the result is shown as the analyst would read it, with its duration, or the sentence of the refusal. Declaring, changing or removing a tool reads again the “What the analyst can use” list above.
 

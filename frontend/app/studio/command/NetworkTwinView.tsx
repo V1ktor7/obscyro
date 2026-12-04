@@ -111,7 +111,7 @@ import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./s
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
 import { SITE_ID, nameSelected } from "./site-label";
-import { fetchForecastFollows, fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
+import { fetchForecastFollows, fetchForecastOptions, fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -1697,6 +1697,15 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     [env, readUnitId],
   );
 
+  // What each action type would change on that forecast (A16): counted on the
+  // server for the instant of its peak, at the unit, with the site on screen
+  // named too since a type can be bounded to either.
+  const selectedSiteId = selected?.id ?? null;
+  const readOptions = useMemo(
+    () => (env && readUnitId ? (metric: string, at: string) => fetchForecastOptions(env, readUnitId, metric, at, selectedSiteId ?? undefined) : undefined),
+    [env, readUnitId, selectedSiteId],
+  );
+
   // What the establishment can do, set against the peak of a forecast (A14, D10).
   // Read only once a forecast is on screen: without one there is no peak to be
   // ready for. As declared, without the twin: the inspector ranks the types by
@@ -2549,6 +2558,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             moment={momentShown}
             levers={siteLevers}
             readFollows={readFollows}
+            readOptions={readOptions}
             onClose={() => {
               setPicked(null);
               setSelectedId(null);

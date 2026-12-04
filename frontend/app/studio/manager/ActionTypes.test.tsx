@@ -42,13 +42,18 @@ const OFFER: TwinOffer = {
     { key: "can_move_up", label: "Patients who can move up", active: false, givesSize: true },
     { key: "closed_beds", label: "Closed beds", active: true, givesSize: false },
   ],
+  measures: [
+    { key: "functional_stretchers", label: "Functional stretchers", counts: true },
+    { key: "occupied_stretchers", label: "Patients on stretchers", counts: true },
+    { key: "occupancy", label: "Stretcher occupancy", counts: false },
+  ],
 };
 
 const common = { description: "", leadHours: null, firstRunDay: null, sizedBy: null, runs: true, approver: "", active: true, builtIn: true, declared: false, missing: null };
 const BUILT_IN: ActionType[] = [
-  { ...common, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null } },
+  { ...common, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null } },
   { ...common, key: "measure", name: "Apply a measure", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null } },
-  { ...common, key: "transfer", name: "Transfer waiting patients", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null } },
+  { ...common, key: "transfer", name: "Transfer waiting patients", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null, measure: null } },
   { ...common, key: "response", name: "Follow a recorded response", effect: "response", bounds: { responses: null } },
 ];
 const OVERFLOW: ActionType = {
@@ -57,7 +62,7 @@ const OVERFLOW: ActionType = {
   name: "Open overflow beds",
   description: "Beds opened in the old wing.",
   effect: "capacity",
-  bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
+  bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null, measure: null },
   leadHours: 48,
   firstRunDay: 2,
   approver: "Director of nursing",
@@ -70,7 +75,7 @@ const MOVE_UP: ActionType = {
   key: "move-up",
   name: "Move admitted patients up to a ward",
   effect: "release",
-  bounds: { activity: "civiere", maxPatients: 20, sites: null },
+  bounds: { activity: "civiere", maxPatients: 20, sites: null, measure: null },
   leadHours: 2,
   firstRunDay: 1,
   sizedBy: "can_move_up",
@@ -184,7 +189,7 @@ describe("the action types of a project", () => {
       name: "Move admitted patients up to a ward",
       description: "",
       effect: "release",
-      bounds: { activity: "civiere", maxPatients: 20, sites: null },
+      bounds: { activity: "civiere", maxPatients: 20, sites: null, measure: null },
       leadHours: 2,
       sizedBy: "can_move_up",
       approver: "Bed manager",
@@ -206,7 +211,7 @@ describe("the action types of a project", () => {
       name: "Open overflow beds",
       description: "Beds opened in the old wing.",
       effect: "capacity",
-      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
+      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null, measure: null },
       leadHours: 48,
       sizedBy: null,
       approver: "Director of nursing",
@@ -290,7 +295,7 @@ describe("declaring an action type", () => {
       name: "Open overflow beds",
       description: "",
       effect: "capacity",
-      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null },
+      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake"], mode: null, measure: null },
       leadHours: 3,
       sizedBy: null,
       approver: "Director of nursing",
@@ -376,8 +381,44 @@ describe("declaring an action type", () => {
     const form = await open();
     fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "measure" } });
     expect(within(form).queryByLabelText("Sized by")).toBeNull();
+    expect(within(form).queryByLabelText("Counted on a forecast in")).toBeNull();
     fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "response" } });
     expect(within(form).queryByLabelText("Sized by")).toBeNull();
+    expect(within(form).queryByLabelText("Counted on a forecast in")).toBeNull();
+  });
+
+  it("offers the measures a size can be counted in, and writes the one picked", async () => {
+    const form = await open();
+    const counted = within(form).getByLabelText("Counted on a forecast in") as HTMLSelectElement;
+    // A ratio is not offered: units cannot be added to a percentage.
+    expect(Array.from(counted.options).map((o) => o.textContent)).toEqual(["No measure: not counted on a forecast", "Functional stretchers", "Patients on stretchers"]);
+    expect(within(form).getByText(/Its units are added to that measure of the site\. On Network, a forecast of that measure, or of a ratio counted from it, is then given again with this action counted on it: a count at one instant, not a run\./)).toBeTruthy();
+    fireEvent.change(counted, { target: { value: "functional_stretchers" } });
+    fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Open overflow stretchers" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
+    expect(api.createActionType.mock.calls[0]![1].bounds.measure).toBe("functional_stretchers");
+  });
+
+  it("says what a size is counted in for a transfer and a release, and where a measure is defined when the twin has none", async () => {
+    await page(list(BUILT_IN, { offer: { ...OFFER, measures: [{ key: "occupancy", label: "Stretcher occupancy", counts: false }] } }));
+    fireEvent.click(screen.getByRole("button", { name: /Add an action type/ }));
+    const form = screen.getByRole("form", { name: "New action type" });
+    expect(within(form).getByText(/The twin defines no measure that is a count yet: one is defined on the Units page, under Measures\./)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "transfer" } });
+    expect(within(form).getByText(/Its patients are taken from that measure of the site they leave\./)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "release" } });
+    expect(within(form).getByText(/Its patients are taken from that measure of the site\. On Network/)).toBeTruthy();
+  });
+
+  it("keeps the measure a type names on the list when the twin no longer defines it, and says so", async () => {
+    await page(list([...BUILT_IN, { ...OVERFLOW, bounds: { ...OVERFLOW.bounds, measure: "stretchers_gone" } } as ActionType]));
+    expect(within(card("Open overflow beds")).getByText("Counted on a forecast in “stretchers_gone”")).toBeTruthy();
+    fireEvent.click(within(card("Open overflow beds")).getByRole("button", { name: /Edit/ }));
+    const form = screen.getByRole("form", { name: "Open overflow beds" });
+    const counted = within(form).getByLabelText("Counted on a forecast in") as HTMLSelectElement;
+    expect(counted.value).toBe("stretchers_gone");
+    expect(Array.from(counted.options).at(-1)!.textContent).toBe("stretchers_gone (not a measure of the twin any more)");
   });
 
   it("declares a release: an activity, the patients at most, the sites, and the function that gives its size", async () => {
@@ -399,7 +440,7 @@ describe("declaring an action type", () => {
       name: "Move admitted patients up to a ward",
       description: "",
       effect: "release",
-      bounds: { activity: "civiere", maxPatients: 20, sites: null },
+      bounds: { activity: "civiere", maxPatients: 20, sites: null, measure: null },
       leadHours: 2,
       sizedBy: "room_at_site",
       approver: "",

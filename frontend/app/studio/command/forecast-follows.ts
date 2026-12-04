@@ -21,8 +21,12 @@ type Measure = { key: string; label: string; unit: Unit };
 /** What the page holds of what follows from one forecast at one instant. */
 export type FollowsHeld = { key: string; state: "reading" } | { key: string; state: "failed" } | { key: string; state: "read"; rows: ForecastFollow[] };
 
-/** The instant and the measure a list of follows was read for: what tells a stale answer from the one on screen. */
-export const followsKey = (metric: string, at: number): string => `${metric}|${at}`;
+/**
+ * The measure, the instant and the forecast a list of follows was read for:
+ * what tells a stale answer from the one on screen. A forecast made again is
+ * another one, even for the same instant.
+ */
+export const followsKey = (metric: string, at: number, issuedAt = ""): string => `${metric}|${at}|${issuedAt}`;
 
 const plain = (n: number): string => n.toLocaleString("en-CA", { maximumFractionDigits: 2 });
 

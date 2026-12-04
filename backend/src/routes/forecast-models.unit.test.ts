@@ -36,6 +36,7 @@ test("the forecast model routes register and compile", async () => {
     ["GET", "/v1/ontology/:env/forecasts"],
     ["GET", "/v1/ontology/:env/forecasts/by-unit"],
     ["GET", "/v1/ontology/:env/forecasts/follows"],
+    ["GET", "/v1/ontology/:env/forecasts/options"],
   ] as const) {
     assert.ok(app.hasRoute({ method, url }), `${method} ${url}`);
   }
@@ -92,5 +93,13 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   assert.equal((await follows(`${UNIT}&metric=occupancy&at=15:00`)).statusCode, 400);
   assert.equal((await follows("unit=the-chum&metric=occupancy&at=2026-12-03T20:00:00.000Z")).statusCode, 400);
   assert.equal((await follows(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z`)).statusCode, 401);
+  // What an action would change on it is asked the same way.
+  const options = (query: string) => app.inject({ method: "GET", url: `/v1/ontology/mtl/forecasts/options?${query}` });
+  assert.equal((await options(`${UNIT}&metric=occupancy`)).statusCode, 400);
+  assert.equal((await options("unit=the-chum&metric=occupancy&at=2026-12-03T20:00:00.000Z")).statusCode, 400);
+  assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z`)).statusCode, 401);
+  // The site a map shows for that unit can be named too, by its identifier.
+  assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=the-hospital`)).statusCode, 400);
+  assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`)).statusCode, 401);
   await app.close();
 });

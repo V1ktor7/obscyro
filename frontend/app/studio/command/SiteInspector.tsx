@@ -7,7 +7,7 @@ import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { ForecastFollow, ShownForecast } from "../forecast-models-api";
+import type { ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
 import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
@@ -15,6 +15,7 @@ import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
 import { CHART, chartText, forecastChart } from "./forecast-chart";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
+import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
 import { atText, type Moment } from "./map-moment";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
@@ -53,8 +54,11 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // establishment can still do before the peak: the project's action types (A14)
 // that apply at this site, each with when it would be ready if decided now. It
 // is in a box of its own inside the block, because it is declared by people
-// and not said by the model, and it gives no figure of an effect: no run was
-// made.
+// and not said by the model. An action that can be ready in time and says
+// which measure of a site its size is counted in is counted on the forecast at
+// its peak (A16): the measure with it, and what follows with it, beside the
+// same figures as the model gave them. A count at one instant, not a run, and
+// no option is ranked.
 //
 // Between the two, the block says what follows from the value aimed at: the
 // formulas the project declared that read this forecast (A15), run at this site
@@ -94,6 +98,7 @@ export default function SiteInspector({
   forecasts = [],
   levers,
   readFollows,
+  readOptions,
   moment = 0,
   onClose,
   onEditLocation,
@@ -130,6 +135,12 @@ export default function SiteInspector({
    * Left out, the block says nothing of it.
    */
   readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
+  /**
+   * Reads what each action type of the project would change on the forecast of
+   * a measure at this site's unit, for an instant: a count made on the server.
+   * Left out, the actions are listed with their delay and no figure.
+   */
+  readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
   /**
    * The moment the map is painted at: the forecast block aims at the same
    * hour, so that the dot and the panel beside it say the same thing.
@@ -276,6 +287,7 @@ export default function SiteInspector({
                 measures={metricDefs}
                 levers={levers}
                 readFollows={readFollows}
+                readOptions={readOptions}
                 // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
                 history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
                 moment={moment}
@@ -421,6 +433,7 @@ function Forecast({
   measures,
   levers,
   readFollows,
+  readOptions,
   history,
   moment,
   now,
@@ -432,6 +445,7 @@ function Forecast({
   measures: TwinMetric[];
   levers?: SiteLevers;
   readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
+  readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
   /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
   history: TwinUnitHistory | null;
   /** The moment the map is painted at: the block opens on the same hour. */
@@ -451,7 +465,7 @@ function Forecast({
   const [followsHeld, setFollowsHeld] = useState<FollowsHeld | null>(null);
   useEffect(() => {
     if (!readFollows || aimedAt === null) return;
-    const key = followsKey(f.metric, aimedAt);
+    const key = followsKey(f.metric, aimedAt, f.issuedAt);
     let cancelled = false;
     setFollowsHeld((held) => (held && held.key === key ? held : { key, state: "reading" }));
     readFollows(f.metric, new Date(aimedAt).toISOString()).then(
@@ -461,9 +475,29 @@ function Forecast({
     return () => {
       cancelled = true;
     };
-  }, [readFollows, f.metric, aimedAt]);
-  // An answer for another hour is not shown under this one.
-  const follows = readFollows && aimedAt !== null ? (followsHeld && followsHeld.key === followsKey(f.metric, aimedAt) ? followsHeld : ({ key: "", state: "reading" } as FollowsHeld)) : null;
+  }, [readFollows, f.metric, f.issuedAt, aimedAt]);
+  // An answer for another hour, or for a forecast made before this one, is not shown under this one.
+  const follows =
+    readFollows && aimedAt !== null ? (followsHeld && followsHeld.key === followsKey(f.metric, aimedAt, f.issuedAt) ? followsHeld : ({ key: "", state: "reading" } as FollowsHeld)) : null;
+  // What an action would change is counted at the peak: what there is to be ready for.
+  // Asked only once an action declares a delay: without one, nothing can be said to be in place by then.
+  const peakAt = peak && levers?.state === "read" && levers.types.some((t) => t.leadHours !== null) ? peak.point.at : null;
+  const [optionsHeld, setOptionsHeld] = useState<OptionsHeld | null>(null);
+  useEffect(() => {
+    if (!readOptions || peakAt === null) return;
+    const key = optionsKey(f.metric, peakAt, f.issuedAt);
+    let cancelled = false;
+    setOptionsHeld((held) => (held && held.key === key ? held : { key, state: "reading" }));
+    readOptions(f.metric, new Date(peakAt).toISOString()).then(
+      (options) => !cancelled && setOptionsHeld({ key, state: "read", options }),
+      () => !cancelled && setOptionsHeld({ key, state: "failed" }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [readOptions, f.metric, f.issuedAt, peakAt]);
+  const counted =
+    readOptions && peakAt !== null ? (optionsHeld && optionsHeld.key === optionsKey(f.metric, peakAt, f.issuedAt) ? optionsHeld : ({ key: "", state: "reading" } as OptionsHeld)) : null;
   const unit = measure?.unit ?? "number";
   const label = measure?.label ?? f.metric;
   const record = recordOf(f);
@@ -555,7 +589,7 @@ function Forecast({
 
       {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
 
-      {peak && levers ? <Levers peak={peak} levers={levers} forecast={f} unit={measure?.unit ?? "number"} now={now} /> : null}
+      {peak && levers ? <Levers peak={peak} levers={levers} counted={counted} forecast={f} measure={{ key: f.metric, label, unit }} now={now} /> : null}
 
       <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
       {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
@@ -655,11 +689,39 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
  * decided now.
  *
  * Declared by the establishment, not said by the model: a box of its own, in
- * no colour of a measure. The order is the delay, not advice, and nothing says
- * what an action would change.
+ * no colour of a measure. The order is the delay, not advice.
+ *
+ * An action that can be ready in time is counted on the forecast at its peak
+ * when the server could count it (`counted`): the measure with it and what
+ * follows with it, under the same figures as the model gave them. The count is
+ * the server's; nothing is computed here. An action that could not be counted
+ * says why, and one that would come too late is given no figure: it cannot
+ * change this peak.
  */
-function Levers({ peak, levers, forecast: f, unit, now }: { peak: Peak; levers: SiteLevers; forecast: ShownForecast; unit: TwinMetric["unit"]; now: number }) {
+function Levers({
+  peak,
+  levers,
+  counted,
+  forecast: f,
+  measure,
+  now,
+}: {
+  peak: Peak;
+  levers: SiteLevers;
+  /** What each action would change at the peak, as the server counted it. Null: not asked for. */
+  counted: OptionsHeld | null;
+  forecast: ShownForecast;
+  measure: { key: string; label: string; unit: TwinMetric["unit"] };
+  now: number;
+}) {
+  const unit = measure.unit;
   const board = levers.state === "read" ? leverBoard(levers.types, peak, now) : null;
+  const read = counted && counted.state === "read" ? counted.options : null;
+  const before = read?.before ?? null;
+  const optionOf = (key: string) => read?.options.find((o) => o.key === key) ?? null;
+  const together = read?.together ?? null;
+  const nameOf = (key: string) => read?.options.find((o) => o.key === key)?.name ?? key;
+  const anyFigure = !!board && !!before && board.rows.some((r) => r.inTime && optionOf(r.key)?.after);
   const where = (
     <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
       Ontology, Action types
@@ -682,6 +744,17 @@ function Levers({ peak, levers, forecast: f, unit, now }: { peak: Peak; levers: 
       {board && board.rows.length > 0 ? (
         <>
           <p className="m-0 mt-1 text-[10.5px] font-medium leading-snug text-ink">{countText(board)}</p>
+          {counted?.state === "reading" && board.inTime > 0 ? <p className="m-0 mt-1 text-[10px] text-ink-faint">Counting them on the forecast…</p> : null}
+          {counted?.state === "failed" && board.inTime > 0 ? (
+            <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">What they would change could not be counted. Nothing stands in for it.</p>
+          ) : null}
+          {read && !before && board.inTime > 0 ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">{read.problem ?? "Nothing could be counted on this forecast."}</p> : null}
+          {before && board.inTime > 0 ? (
+            <div role="group" aria-label="As forecast, with no action" className="mt-1 border-t border-line-faint pt-1">
+              <p className="m-0 text-[10px] text-ink-muted">As forecast at the peak, with no action</p>
+              <Counted lines={countedLines(measure, before, before.follows)} />
+            </div>
+          ) : null}
           <ul className="m-0 mt-0.5 list-none p-0">
             {board.rows.map((r) => (
               <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
@@ -695,17 +768,89 @@ function Levers({ peak, levers, forecast: f, unit, now }: { peak: Peak; levers: 
                   <span className={cn("absolute inset-y-0 left-0 min-w-[3px]", r.inTime ? "bg-brand" : "bg-ink-ghost")} style={{ width: `${100 * r.bar}%` }} />
                   <span className="absolute -bottom-[2px] -top-[2px] w-0 border-l-2 border-scenario" style={{ left: `${100 * board.peakAt}%` }} />
                 </div>
+                {r.inTime && before ? <Option option={optionOf(r.key)} before={before} measure={measure} /> : null}
                 {r.approver ? <p className="m-0 text-[10px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
               </li>
             ))}
           </ul>
-          {board.undated.length > 0 ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No delay declared: {board.undated.join(", ")}.</p> : null}
+          {before && together ? (
+            <div role="group" aria-label={togetherTitle(together.of)} className="mt-1 border-t border-line pt-1">
+              <p className="m-0 text-[10.5px] font-medium text-ink">{togetherTitle(together.of)}</p>
+              <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{namesText(together.of.map(nameOf))}, counted at once.</p>
+              <Counted lines={countedLines(measure, together.after, together.follows, before)} />
+              {together.assumed.length > 0 ? (
+                <span className="mt-0.5 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[10px] leading-snug text-warn-ink">
+                  Assumed: {together.assumed.join("; ")}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {board.undated.length > 0 ? (
+            <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+              No delay declared: {board.undated.join(", ")}.{before ? " Nothing says they would be in place at the peak, so they are not counted on it." : ""}
+            </p>
+          ) : null}
           <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-            Each bar runs from now to when the action would be ready; the mark is the peak. The list is set under {where}. Nothing here says what an
-            action would change: no run was made.
+            Each bar runs from now to when the action would be ready; the mark is the peak. The list is set under {where}.{" "}
+            {anyFigure
+              ? `The figures under an action are a count on the forecast at its peak, not a run: its size is added to, or taken from, the measure of the site it names, and the formulas that follow the forecast are run again. What ${measure.label} is counted over is taken as last read. Nothing is simulated, and no option is ranked.`
+              : "Nothing here says what an action would change: no run was made."}
           </p>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** The lines of one count: the forecast measure, then what follows from it. */
+function Counted({ lines }: { lines: CountedLine[] }) {
+  return (
+    <div>
+      {lines.map((l) => (
+        <p key={l.key} className="m-0 flex items-baseline justify-between gap-2 text-[10.5px]">
+          <span className="min-w-0 text-ink-muted">{l.label}</span>
+          {l.figure ? (
+            <span className={cn("shrink-0 tabular-nums", l.unchanged ? "text-ink-faint" : "font-medium text-ink")}>
+              {l.figure}
+              {l.unchanged ? " · unchanged" : ""}
+            </span>
+          ) : (
+            <span className="min-w-0 text-right text-[10px] text-ink-faint">{l.problem}</span>
+          )}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One action counted on the forecast at its peak: what it changes, the
+ * measure with it, what follows with it, and where its size comes from. An
+ * action the server could not count says why instead.
+ */
+function Option({
+  option: o,
+  before,
+  measure,
+}: {
+  option: ForecastOptions["options"][number] | null;
+  before: NonNullable<ForecastOptions["before"]>;
+  measure: { key: string; label: string; unit: TwinMetric["unit"] };
+}) {
+  // The server lists what applies at the unit; a type it did not list is said so, never given a figure.
+  if (!o) return <p className="m-0 text-[10px] leading-relaxed text-ink-faint">Not counted on the forecast: the count did not list it for this site.</p>;
+  if (!o.after) return <p className="m-0 text-[10px] leading-relaxed text-ink-faint">Not counted on the forecast. {o.problem}</p>;
+  const tag = optionTag(o);
+  const change = changeText(o);
+  return (
+    <div role="group" aria-label={`${o.name}, counted on the forecast`} className="mb-0.5">
+      <p className="m-0 text-[10px] text-ink-muted">Counted on the forecast{change ? ` · ${change}` : ""}</p>
+      <Counted lines={countedLines(measure, o.after, o.follows, before)} />
+      <span
+        className={cn("mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[10px] leading-snug", tag.assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-ok-line bg-ok-soft text-ok-ink")}
+      >
+        {tag.text}
+      </span>
     </div>
   );
 }

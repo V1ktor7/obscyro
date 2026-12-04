@@ -761,6 +761,8 @@ export interface CapacityBounds {
   sites: string[] | null;
   /** The mode of the price list it opens units in; null: any. */
   mode: string | null;
+  /** The measure of a site its units are added to when it is counted on a forecast; null: not counted on one. */
+  measure: string | null;
 }
 export interface MeasureBounds {
   layers: { layer: string; minFactor: number; maxFactor: number }[] | null;
@@ -771,6 +773,8 @@ export interface TransferBounds {
   maxPerDay: number | null;
   from: string[] | null;
   to: string[] | null;
+  /** The measure of a site its patients are taken from when it is counted on a forecast; null: not counted on one. */
+  measure: string | null;
 }
 export interface ResponseBounds {
   responses: string[] | null;
@@ -780,6 +784,8 @@ export interface ReleaseBounds {
   activity: string | null;
   maxPatients: number | null;
   sites: string[] | null;
+  /** The measure of a site its patients are taken from when it is counted on a forecast; null: not counted on one. */
+  measure: string | null;
 }
 /** Something the twin does not hold: staff, stocks. */
 export interface UnmodelledBounds {
@@ -828,6 +834,11 @@ export interface TwinOffer {
   modes: Record<string, { mode: string; leadDays: number }[]>;
   /** The project's function types, with whether each returns a number an action can be sized by. */
   functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
+  /**
+   * The measures of the twin, with whether a size can be counted in each: a
+   * count can take units or patients, a ratio cannot.
+   */
+  measures: { key: string; label: string; counts: boolean }[];
 }
 
 export interface ActionTypeDraft {

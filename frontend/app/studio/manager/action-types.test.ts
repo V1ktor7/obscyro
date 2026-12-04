@@ -12,6 +12,7 @@ import {
   effectLabel,
   effectRuns,
   formOf,
+  measuresFor,
   modesFor,
   runDayNote,
   sizeLabel,
@@ -38,6 +39,11 @@ const OFFER: TwinOffer = {
     { key: "can_move_up", label: "Patients who can move up", active: false, givesSize: true },
     { key: "closed_beds", label: "Closed beds", active: true, givesSize: false },
   ],
+  measures: [
+    { key: "functional_stretchers", label: "Functional stretchers", counts: true },
+    { key: "occupied_stretchers", label: "Patients on stretchers", counts: true },
+    { key: "occupancy", label: "Stretcher occupancy", counts: false },
+  ],
 };
 
 const base = { description: "", leadHours: null, firstRunDay: null, sizedBy: null, runs: true, approver: "", active: true, builtIn: false, declared: true, missing: null };
@@ -46,19 +52,19 @@ const overflow: ActionType = {
   key: "overflow-beds",
   name: "Open overflow beds",
   effect: "capacity",
-  bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake", "site:north"], mode: "rush" },
+  bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake", "site:north"], mode: "rush", measure: null },
   leadHours: 48,
   firstRunDay: 2,
   approver: "Director of nursing",
 };
-const builtIn: ActionType = { ...base, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null }, builtIn: true, declared: false };
+const builtIn: ActionType = { ...base, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null }, builtIn: true, declared: false };
 const release: ActionType = {
   ...base,
   key: "move-up",
   name: "Move admitted patients up to a ward",
   effect: "release",
   runs: false,
-  bounds: { activity: "civiere", maxPatients: 20, sites: null },
+  bounds: { activity: "civiere", maxPatients: 20, sites: null, measure: null },
   leadHours: 2,
   firstRunDay: 1,
   sizedBy: "can_move_up",
@@ -89,7 +95,7 @@ describe("an action type, in sentences", () => {
   it("gives the bounds of a measure, a transfer and a response", () => {
     const measure: ActionType = { ...base, key: "m", name: "Close schools", effect: "measure", bounds: { layers: [{ layer: "ecole", minFactor: 0, maxFactor: 0.5 }], maxDays: 14, catchments: ["pop:west"] } };
     expect(boundsLines(measure, OFFER)).toEqual(["ecole, factor 0 to 0.5", "14 days at most", "In Ouest-de-l'Île"]);
-    const transfer: ActionType = { ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: 1, from: ["site:lake"], to: null } };
+    const transfer: ActionType = { ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: 1, from: ["site:lake"], to: null, measure: null } };
     expect(boundsLines(transfer, OFFER)).toEqual(["1 patient a day at most", "From Lakeshore", "To any site a route reaches"]);
     const response: ActionType = { ...base, key: "r", name: "Approved plans", effect: "response", bounds: { responses: ["load-balance"] } };
     expect(boundsLines(response, OFFER)).toEqual(["Only Transfer when full"]);
@@ -98,9 +104,22 @@ describe("an action type, in sentences", () => {
 
   it("gives the bounds of a release, and none for what the twin does not hold", () => {
     expect(boundsLines(release, OFFER)).toEqual(["On civiere", "20 patients at most", "At any site that provides it"]);
-    expect(boundsLines({ ...release, bounds: { activity: null, maxPatients: 1, sites: ["site:lake"] } }, OFFER)).toEqual(["On any activity a site provides", "1 patient at most", "At Lakeshore"]);
+    expect(boundsLines({ ...release, bounds: { activity: null, maxPatients: 1, sites: ["site:lake"], measure: null } }, OFFER)).toEqual(["On any activity a site provides", "1 patient at most", "At Lakeshore"]);
     // Nothing of the twin says how much staff there is: there is no bound to say.
     expect(boundsLines(staff, OFFER)).toEqual([]);
+  });
+
+  it("says which measure of a site a size is counted in, by the label the twin gives it", () => {
+    const counted = { ...overflow, bounds: { ...overflow.bounds, measure: "functional_stretchers" } } as ActionType;
+    expect(boundsLines(counted, OFFER).at(-1)).toBe("Counted on a forecast in “Functional stretchers”");
+    expect(boundsLines({ ...release, bounds: { ...release.bounds, measure: "occupied_stretchers" } } as ActionType, OFFER).at(-1)).toBe("Counted on a forecast in “Patients on stretchers”");
+    const transfer: ActionType = { ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: 5, from: null, to: null, measure: "occupied_stretchers" } };
+    expect(boundsLines(transfer, OFFER).at(-1)).toBe("Counted on a forecast in “Patients on stretchers”");
+    // A measure the twin no longer defines is said by its key, and one the twin could not give too.
+    expect(boundsLines({ ...counted, bounds: { ...counted.bounds, measure: "gone" } } as ActionType, OFFER).at(-1)).toBe("Counted on a forecast in “gone”");
+    expect(boundsLines(counted, null).at(-1)).toBe("Counted on a forecast in “functional_stretchers”");
+    // A type that names none says nothing of it.
+    expect(boundsLines(overflow, OFFER).some((l) => l.startsWith("Counted"))).toBe(false);
   });
 
   it("shortens a long list of sites, and says how many it left out", () => {
@@ -160,9 +179,9 @@ describe("the size of an action type", () => {
     expect(sizeLabel(overflow, OFFER)).toBe("No function: the size is the one declared");
     // A type that bounds nothing declares no size either: the line does not promise one.
     expect(sizeLabel(builtIn, OFFER)).toBe("No function, and no size declared");
-    expect(sizeLabel({ ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null } }, OFFER)).toBe("No function, and no size declared");
-    expect(sizeLabel({ ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: 5, from: null, to: null } }, OFFER)).toBe("No function: the size is the one declared");
-    expect(sizeLabel({ ...release, sizedBy: null, bounds: { activity: null, maxPatients: null, sites: null } }, OFFER)).toBe("No function, and no size declared");
+    expect(sizeLabel({ ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: null, from: null, to: null, measure: null } }, OFFER)).toBe("No function, and no size declared");
+    expect(sizeLabel({ ...base, key: "t", name: "Divert", effect: "transfer", bounds: { maxPerDay: 5, from: null, to: null, measure: null } }, OFFER)).toBe("No function: the size is the one declared");
+    expect(sizeLabel({ ...release, sizedBy: null, bounds: { activity: null, maxPatients: null, sites: null, measure: null } }, OFFER)).toBe("No function, and no size declared");
     expect(sizeLabel(staff, OFFER)).toBe("Listed with its delay, never with a number");
     // A measure and a recorded response have no size a function could give.
     expect(sizeLabel({ ...base, key: "m", name: "m", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null } }, OFFER)).toBeNull();
@@ -182,6 +201,44 @@ describe("the size of an action type", () => {
   });
 });
 
+describe("the measure a size is counted in", () => {
+  it("offers the measures that are a count, and keeps the one a type names whatever became of it", () => {
+    expect(measuresFor(OFFER, "")).toEqual([
+      { key: "functional_stretchers", label: "Functional stretchers", note: null },
+      { key: "occupied_stretchers", label: "Patients on stretchers", note: null },
+    ]);
+    // Units cannot be added to a percentage: a ratio is offered only to a type that already names it.
+    expect(measuresFor(OFFER, "occupancy").at(-1)).toEqual({ key: "occupancy", label: "Stretcher occupancy", note: "a ratio: a size cannot be counted in it" });
+    expect(measuresFor(OFFER, "gone").at(-1)).toEqual({ key: "gone", label: "gone", note: "not a measure of the twin any more" });
+    expect(measuresFor(null, "functional_stretchers")).toEqual([{ key: "functional_stretchers", label: "functional_stretchers", note: "not listed: the twin could not be read" }]);
+    expect(measuresFor(null, "")).toEqual([]);
+    // A list written before measures were offered reads as none.
+    expect(measuresFor({ ...OFFER, measures: undefined } as unknown as TwinOffer, "")).toEqual([]);
+  });
+
+  it("reads the measure into the form and back, for the three effects that have a size", () => {
+    const counted = { ...overflow, bounds: { ...overflow.bounds, measure: "functional_stretchers" } } as ActionType;
+    expect(formOf(counted).measure).toBe("functional_stretchers");
+    expect(draftOf(formOf(counted)).draft.bounds.measure).toBe("functional_stretchers");
+    expect(draftOf(formOf({ ...release, bounds: { ...release.bounds, measure: "occupied_stretchers" } } as ActionType)).draft.bounds.measure).toBe("occupied_stretchers");
+    expect(draftOf({ ...blankForm("transfer"), name: "Divert", measure: "occupied_stretchers" }).draft.bounds.measure).toBe("occupied_stretchers");
+    // None picked is sent as none, never as an empty name.
+    expect(draftOf(formOf(overflow)).draft.bounds.measure).toBeNull();
+    // A type written before the field existed reads as none.
+    const old = { ...overflow, bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: null, mode: null } } as unknown as ActionType;
+    expect(formOf(old).measure).toBe("");
+  });
+
+  it("keeps the measure only where a size still means something", () => {
+    const filled = { ...blankForm("capacity"), name: "Beds", measure: "functional_stretchers" };
+    expect(withEffect(filled, "release").measure).toBe("functional_stretchers");
+    expect(withEffect(filled, "measure").measure).toBe("");
+    expect(withEffect(filled, "unmodelled").measure).toBe("");
+    expect("measure" in draftOf({ ...blankForm("measure"), name: "Close schools", measure: "functional_stretchers" }).draft.bounds).toBe(false);
+    expect("measure" in draftOf({ ...blankForm("unmodelled"), name: "Call in staff", measure: "functional_stretchers" }).draft.bounds).toBe(false);
+  });
+});
+
 describe("the form of an action type", () => {
   it("reads a type into the form and back into the same type", () => {
     const { draft, problems } = draftOf(formOf(overflow));
@@ -190,7 +247,7 @@ describe("the form of an action type", () => {
       name: "Open overflow beds",
       description: "",
       effect: "capacity",
-      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake", "site:north"], mode: "rush" },
+      bounds: { activity: "lit", minUnits: 10, maxUnits: 60, sites: ["site:lake", "site:north"], mode: "rush", measure: null },
       leadHours: 48,
       sizedBy: null,
       approver: "Director of nursing",
@@ -204,7 +261,7 @@ describe("the form of an action type", () => {
         name: "Move admitted patients up to a ward",
         description: "",
         effect: "release",
-        bounds: { activity: "civiere", maxPatients: 20, sites: null },
+        bounds: { activity: "civiere", maxPatients: 20, sites: null, measure: null },
         leadHours: 2,
         sizedBy: "can_move_up",
         approver: "Bed manager",
@@ -230,7 +287,7 @@ describe("the form of an action type", () => {
   it("reads an empty box as no bound, never as a zero", () => {
     const { draft, problems } = draftOf({ ...blankForm("capacity"), name: "Beds" });
     expect(problems).toEqual([]);
-    expect(draft.bounds).toEqual({ activity: null, minUnits: null, maxUnits: null, sites: null, mode: null });
+    expect(draft.bounds).toEqual({ activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null });
     expect(draft.leadHours).toBeNull();
     expect(draft.sizedBy).toBeNull();
     // A zero typed is a zero.
@@ -269,14 +326,14 @@ describe("the form of an action type", () => {
       "Pick at least one site to send from, or allow any.",
       "Pick at least one site to send to, or allow any.",
     ]);
-    expect(draftOf({ ...blankForm("transfer"), name: "Divert", maxPerDay: "5", to: ["site:north"] }).draft.bounds).toEqual({ maxPerDay: 5, from: null, to: ["site:north"] });
+    expect(draftOf({ ...blankForm("transfer"), name: "Divert", maxPerDay: "5", to: ["site:north"] }).draft.bounds).toEqual({ maxPerDay: 5, from: null, to: ["site:north"], measure: null });
     expect(draftOf({ ...blankForm("response"), name: "Plans", responses: [] }).problems).toEqual(["Pick at least one recorded response, or allow any."]);
     expect(draftOf({ ...blankForm("response"), name: "Plans", responses: ["load-balance"] }).draft.bounds).toEqual({ responses: ["load-balance"] });
   });
 
   it("checks a release, and takes what the twin lacks as it was written", () => {
     expect(draftOf({ ...blankForm("release"), name: "Move up", maxPatients: "0", sites: [] }).problems).toEqual(["A release frees at least one place.", "Pick at least one site, or allow any site."]);
-    expect(draftOf({ ...blankForm("release"), name: "Move up", activity: "civiere", maxPatients: "20" }).draft.bounds).toEqual({ activity: "civiere", maxPatients: 20, sites: null });
+    expect(draftOf({ ...blankForm("release"), name: "Move up", activity: "civiere", maxPatients: "20" }).draft.bounds).toEqual({ activity: "civiere", maxPatients: 20, sites: null, measure: null });
     expect(draftOf({ ...blankForm("unmodelled"), name: "Call in staff", lacks: "  It holds no roster by shift. " }).draft.bounds).toEqual({ lacks: "It holds no roster by shift." });
   });
 

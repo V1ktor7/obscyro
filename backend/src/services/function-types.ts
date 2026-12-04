@@ -327,8 +327,12 @@ export interface FunctionReads {
   history(unitId: string, metric: string, from: Date, to: Date): Promise<ReadingsBetween>;
   datasets(): Promise<{ id: string; name: string; slug: string; columns: string[] }[]>;
   rows(datasetId: string): Promise<{ rows: Record<string, unknown>[]; capped: boolean }>;
-  /** A measure at a unit as the twin reads it now, and how old that reading is. Null: the unit has no value for it. */
-  measureNow(unitId: string, metric: string): Promise<{ value: number; ageSeconds: number | null } | null>;
+  /**
+   * A measure at a unit as the twin reads it now, and how old that reading is. Null: the unit has no value for it.
+   * `changedBy` is set when the value is not the reading itself but the reading with an option's change counted
+   * on it (forecast-options.ts): by how much.
+   */
+  measureNow(unitId: string, metric: string): Promise<{ value: number; ageSeconds: number | null; changedBy?: number } | null>;
   /** The forecast a screen may show of a measure at a unit (C6): the latest one of a model the display rule lets through. Null: none. */
   forecast(unitId: string, metric: string): Promise<ForecastRead | null>;
 }
@@ -343,6 +347,8 @@ export interface ForecastRead {
   low: (number | null)[];
   likely: (number | null)[];
   high: (number | null)[];
+  /** True when these are not the model's values but its values with an option's change counted on them. */
+  changed?: boolean;
 }
 
 /**
@@ -513,7 +519,15 @@ async function runFormula(c: FormulaConfig, given: Given, reads: FunctionReads, 
         const got = await reads.measureNow(site.id, v.measure);
         if (!got) throw new ToolError(`"${v.name}" has no value here: ${site.name} has no reading of "${v.measure}". ${NOT_EVALUATED}`);
         set(v.name, got.value);
-        rests.push({ name: v.name, is: "measured", measure: v.measure, value: got.value, ...(got.ageSeconds !== null ? { read_seconds_ago: got.ageSeconds } : {}) });
+        rests.push({
+          name: v.name,
+          is: "measured",
+          measure: v.measure,
+          value: got.value,
+          ...(got.ageSeconds !== null ? { read_seconds_ago: got.ageSeconds } : {}),
+          // Not the reading itself: the reading with an option's change counted on it.
+          ...(got.changedBy ? { changed_by: got.changedBy } : {}),
+        });
       } else {
         const f = await reads.forecast(site.id, v.measure);
         if (!f) {
@@ -525,7 +539,18 @@ async function runFormula(c: FormulaConfig, given: Given, reads: FunctionReads, 
         }
         set(v.name, step.likely, step);
         forecastFor = step.at;
-        rests.push({ name: v.name, is: "forecast", measure: v.measure, value: step.likely, low: step.low, high: step.high, for: new Date(step.at).toISOString(), model: f.model, made_at: f.issuedAt });
+        rests.push({
+          name: v.name,
+          is: "forecast",
+          measure: v.measure,
+          value: step.likely,
+          low: step.low,
+          high: step.high,
+          for: new Date(step.at).toISOString(),
+          model: f.model,
+          made_at: f.issuedAt,
+          ...(f.changed ? { changed: true } : {}),
+        });
       }
     } else {
       const read = await reads.objects(v.type);

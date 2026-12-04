@@ -47,5 +47,7 @@ describe("what follows from a forecast, in words", () => {
     expect(followsKey("occupancy", 1_000)).not.toBe(followsKey("occupancy", 2_000));
     expect(followsKey("occupancy", 1_000)).not.toBe(followsKey("waiting", 1_000));
     expect(followsKey("occupancy", 1_000)).toBe(followsKey("occupancy", 1_000));
+    // A forecast made again is another one, even for the same hour.
+    expect(followsKey("occupancy", 1_000, "2026-12-03T14:00:00.000Z")).not.toBe(followsKey("occupancy", 1_000, "2026-12-03T15:00:00.000Z"));
   });
 });

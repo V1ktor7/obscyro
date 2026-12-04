@@ -24,6 +24,7 @@ import { recordAudit } from "../services/audit.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment, type EnvironmentRow } from "../services/ontology.js";
 import { listSimPolicies } from "../services/sim-policies.js";
+import { listTwinMetrics } from "../services/twin-metrics.js";
 import { buildTwinExport } from "../services/twin-export.js";
 
 // ---------------------------------------------------------------------------
@@ -49,12 +50,13 @@ const typeOut = z.record(z.unknown());
 /** What the twin offers an action type to point at, or why it could not be read. */
 async function offerFor(db: DbClient, env: EnvironmentRow): Promise<{ offer: TwinOffer | null; problem: string | null }> {
   try {
-    const [system, stored, functions] = await Promise.all([
+    const [system, stored, functions, measures] = await Promise.all([
       buildTwinExport(db, env.id, env.slug, undefined),
       listSimPolicies(db, env.id).then((rows) => rows.map((r) => ({ id: r.id, name: r.name, description: r.description, rules: r.rules }))),
       listFunctionTypes(db, env.id).then((r) => r.types),
+      listTwinMetrics(db, env.organizationId),
     ]);
-    return { offer: twinOffer(system, stored, functions), problem: null };
+    return { offer: twinOffer(system, stored, functions, measures), problem: null };
   } catch {
     return { offer: null, problem: "The twin could not be read, so what an action type can point at is not listed and no type is checked against it." };
   }
@@ -99,7 +101,9 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
           "measure: the contact layers with the range of their factor, the days, the catchments; for a transfer: the " +
           "patients a day and the two ends; for a response: the recorded responses it may be; for a release: the " +
           "activity, the patients at most, the sites; for `unmodelled`: `lacks`, what the twin lacks to count it, in " +
-          "words), `leadHours` (the hours before it can apply, counted from the decision; 0 is at once, null is none " +
+          "words; and, for capacity, a transfer and a release, `measure`: the key of the measure of a site its size " +
+          "is counted in, units added to it or patients taken from it, which is what lets the type be counted on a " +
+          "forecast by `GET /forecasts/options`; null: it is not counted on one), `leadHours` (the hours before it can apply, counted from the decision; 0 is at once, null is none " +
           "declared; `firstRunDay` is the same delay as a run counts it, in whole days rounded up, so three hours is " +
           "day 1), `sizedBy` (the key of a function type of the project that gives its size, for capacity, a transfer " +
           "or a release; a test of an option then refuses a size the function did not return in the same exchange; " +
@@ -112,9 +116,11 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
           "price list does not hold, a function it is sized by that is gone, switched off or no longer returns a " +
           "size), or is null when it can. `offer` is what the twin declares that a type can " +
           "point at: activities, contact layers, sites with the activities each provides, catchments, transfer " +
-          "routes, recorded responses, the modes the price list holds for each activity, and `functions`, the " +
+          "routes, recorded responses, the modes the price list holds for each activity, `functions`, the " +
           "project's function types with whether each returns a number an action can be sized by (`givesSize`: a " +
-          "formula, or an aggregate that returns one value or one value per site). It is null, with " +
+          "formula, or an aggregate that returns one value or one value per site), and `measures`, the measures " +
+          "the organisation defined with whether a size can be counted in each (`counts`: a count or a total, " +
+          "not one aggregate over another). It is null, with " +
           "`offerProblem`, when the twin could not be read. With `?offer=none` the twin is not read at all: the types " +
           "come back as declared, `offer` and `offerProblem` are null and `missing` is null on every type, which " +
           "then says nothing about whether it can be tested. It is the read of a screen that only ranks the types " +

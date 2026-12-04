@@ -5,8 +5,8 @@
  *
  * What an option of the analyst can contain used to be written in the code. It
  * is set here. A person declares an action type in their own words: what it
- * changes, within what bounds, in how many hours, what gives its size, and who
- * can approve it. The analyst reads the list, proposes only what it holds, and
+ * changes, within what bounds, in how many hours, what gives its size, which
+ * measure of a site that size is counted in, and who can approve it. The analyst reads the list, proposes only what it holds, and
  * every proposal is still tested by the engine and applied by a person.
  *
  * Four built-in types cover what the analyst could already propose. A project
@@ -18,8 +18,8 @@
  * says so on each, so nobody reads a listed lever as a tested one.
  *
  * Nothing is typed by name: an activity, a contact layer, a site, a recorded
- * response or the function that gives a size is picked from what the project
- * declares. A type that points at something that is not there says so.
+ * response, the function that gives a size or the measure it is counted in is
+ * picked from what the project declares. A type that points at something that is not there says so.
  *
  * Under the list, the analyst's tools. They are code and cannot be written
  * here; a project can switch one off.
@@ -44,6 +44,7 @@ import {
   type TwinOffer,
 } from "../analyst-api";
 import {
+  COUNTED_SAYS,
   EFFECTS,
   SIZED,
   WHERE,
@@ -54,6 +55,7 @@ import {
   effectLabel,
   effectRuns,
   formOf,
+  measuresFor,
   modesFor,
   runDayNote,
   sizeLabel,
@@ -374,6 +376,7 @@ function TypeForm({
   const routeTargets = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.target === s.id));
   const modes = modesFor(offer, f.activity);
   const sizers = sizersFor(offer, f.sizedBy);
+  const measures = measuresFor(offer, f.measure);
   const runsIt = effectRuns(f.effect);
 
   async function save() {
@@ -624,6 +627,27 @@ function TypeForm({
               {runsIt ? "The analyst has to call it before a test, and a change cannot ask for more than it returned. " : ""}
               Without one, the size is the one declared above: an assumption, not a reading.
               {sizers.some((s) => s.note === null) ? "" : " This project has no function that returns a size yet: one is declared under Ontology, Functions."}
+            </span>
+          </div>
+        ) : null}
+        {f.effect === "capacity" || f.effect === "transfer" || f.effect === "release" ? (
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Counted on a forecast in</span>
+              <select value={f.measure} onChange={(e) => set("measure", e.target.value)} className={cn(FIELD, "sm:w-1/2")}>
+                <option value="">No measure: not counted on a forecast</option>
+                {measures.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                    {m.note ? ` (${m.note})` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="text-[10.5px] leading-snug text-ink-faint">
+              A measure of a site that is a count, such as its stretchers or the patients on them. {COUNTED_SAYS[f.effect]} On Network, a forecast of that measure, or of a ratio counted from it, is
+              then given again with this action counted on it: a count at one instant, not a run. Without one, the action is listed with its delay and no figure.
+              {measures.some((m) => m.note === null) ? "" : " The twin defines no measure that is a count yet: one is defined on the Units page, under Measures."}
             </span>
           </div>
         ) : null}

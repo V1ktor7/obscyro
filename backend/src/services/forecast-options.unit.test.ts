@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { ActionType } from "./action-types.js";
+import { appliesAt, changedReads, optionsOf, partOf, unitsAround } from "./forecast-options.js";
+import { functionTypeDraft, readFunctionDraft, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
+
+/**
+ * What a declared action would change on a forecast.
+ *
+ * One emergency room: 53 functional stretchers, read an hour ago, and a shown
+ * model that forecasts its occupancy at 246% at 14:00 (19:00 UTC), between
+ * 200% and 290%: 130.38 patients forecast on 53 stretchers. The project
+ * declares what it can do, and two formulas that follow the forecast.
+ */
+const NOW = new Date("2026-12-03T14:15:00.000Z");
+const AT = new Date("2026-12-03T19:00:00.000Z");
+const UNIT = { id: "u-hgj", name: "Hôpital général juif" };
+const AROUND = new Set([UNIT.id, "u-ciusss"]);
+
+const FORECAST: ForecastRead = {
+  model: "Chronos-2",
+  step: "hour",
+  origin: "2026-12-03T14:00:00.000Z",
+  issuedAt: "2026-12-03T12:29:00.000Z",
+  low: [160, 170, 180, 190, 195, 200, 203],
+  likely: [192, 200, 215, 228, 240, 246, 250],
+  high: [230, 240, 255, 270, 280, 290, 294],
+};
+
+const sum = (property: string) => ({ ofType: "Urgence", agg: "sum" as const, property });
+const DEFS = [
+  { key: "occupancy", label: "Stretcher occupancy", unit: "percent" as const, numerator: sum("occupied"), denominator: sum("functional") },
+  { key: "functional_stretchers", label: "Functional stretchers", unit: "count" as const, numerator: sum("functional") },
+  { key: "occupied_stretchers", label: "Stretchers occupied", unit: "count" as const, numerator: sum("occupied") },
+  { key: "waiting", label: "Waiting to be seen", unit: "count" as const, numerator: sum("waiting") },
+  { key: "waiting_share", label: "Share waiting", unit: "ratio" as const, numerator: sum("waiting"), denominator: sum("present") },
+];
+
+const NOW_READ: Record<string, number> = { functional_stretchers: 53, occupied_stretchers: 102, occupancy: (102 / 53) * 100, waiting: 31 };
+
+function reads(over: Partial<FunctionReads> = {}): FunctionReads {
+  const never = async (): Promise<never> => {
+    throw new Error("not read when an option is counted");
+  };
+  return {
+    objects: never,
+    units: async () => [UNIT],
+    standing: never,
+    metrics: async () => [],
+    history: never,
+    datasets: never,
+    rows: never,
+    measureNow: async (unitId, metric) => (unitId === UNIT.id && metric in NOW_READ ? { value: NOW_READ[metric]!, ageSeconds: 3600 } : null),
+    forecast: async (unitId, metric) => (unitId === UNIT.id && metric === "occupancy" ? FORECAST : null),
+    ...over,
+  };
+}
+
+const SITE_AND_HOURS = [
+  { name: "site", kind: "text", says: "The site, by its name." },
+  { name: "hours_ahead", kind: "number", says: "How many hours ahead of now.", min: 0, max: 72 },
+];
+const AHEAD = { unit: { input: "site" }, hoursAhead: { input: "hours_ahead" } };
+const READ = [
+  { name: "functional", measure: "functional_stretchers", at: "latest" },
+  { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+];
+const declare = (key: string, over: Record<string, unknown>): FunctionType =>
+  readFunctionDraft(key, functionTypeDraft.parse({ label: key, description: "Read at a site, at an hour ahead of now.", inputs: SITE_AND_HOURS, block: "formula", ...over }), new Set());
+
+const BEYOND = declare("patients_beyond", {
+  label: "Patients beyond its stretchers",
+  config: { values: READ, expression: "round(occupancy_ahead / 100 * functional - functional)", as: "patients_beyond", ...AHEAD },
+});
+const NURSES = declare("nurses_needed", {
+  label: "Nurses needed, evening shift",
+  config: { values: [...READ, { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" }], expression: "ceil(occupancy_ahead / 100 * functional / patients_per_nurse)", as: "nurses", ...AHEAD },
+});
+/** A third of the patients forecast beyond the stretchers can move up, the establishment assumes. */
+const CAN_MOVE = declare("patients_who_can_move_up", {
+  label: "Patients who can move up",
+  config: { values: [...READ, { name: "share", assumed: 3, says: "1 patient in 3 beyond the stretchers has a bed upstairs" }], expression: "(occupancy_ahead / 100 * functional - functional) / share", as: "can_move", ...AHEAD },
+});
+/** The two that follow the forecast on screen, then those with the one an action is sized by: it reads the forecast, so it follows it too. */
+const FOLLOW = [BEYOND, NURSES];
+const FUNCTIONS = [...FOLLOW, CAN_MOVE];
+
+const common = { description: "", sizedBy: null, approver: "", active: true, builtIn: false, declared: true };
+const OVERFLOW: ActionType = {
+  ...common,
+  key: "open-overflow-stretchers",
+  name: "Open overflow stretchers",
+  effect: "capacity",
+  bounds: { activity: null, minUnits: 5, maxUnits: 10, sites: [UNIT.id], mode: null, measure: "functional_stretchers" },
+  leadHours: 3,
+  approver: "Director of nursing",
+};
+const WARD: ActionType = {
+  ...common,
+  key: "move-up-to-a-ward",
+  name: "Move admitted patients up to a ward",
+  effect: "release",
+  bounds: { activity: null, maxPatients: 20, sites: null, measure: "occupied_stretchers" },
+  leadHours: 2,
+};
+const DIVERT: ActionType = {
+  ...common,
+  key: "divert-ambulances",
+  name: "Divert ambulances",
+  effect: "transfer",
+  bounds: { maxPerDay: 5, from: null, to: null, measure: "occupied_stretchers" },
+  leadHours: 0,
+};
+const STAFF: ActionType = { ...common, key: "call-in-staff", name: "Call in staff for the next shift", effect: "unmodelled", bounds: { lacks: "no roster by shift" }, leadHours: 12 };
+const BUILT_IN: ActionType = { ...common, key: "capacity", name: "Add or close capacity", effect: "capacity", bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null }, leadHours: null, builtIn: true, declared: false };
+
+const ask = (actions: ActionType[], over: Partial<Parameters<typeof optionsOf>[0]> = {}) =>
+  optionsOf({ actions, functions: FOLLOW, defs: DEFS, unit: UNIT, around: AROUND, metric: "occupancy", at: AT, reads: reads(), now: NOW, ...over });
+const near = (got: number | null | undefined, want: number) => assert.ok(got !== null && got !== undefined && Math.abs(got - want) < 0.005, `${got} is not ${want}`);
+const figures = (follows: { key: string; value: number | null; low: number | null; high: number | null }[]) => Object.fromEntries(follows.map((f) => [f.key, [f.value, f.low, f.high]]));
+
+test("a size counted in a measure reaches another through the twin's own definitions", () => {
+  // The stretchers are what the occupancy is counted over, the patients on them what it is counted from.
+  assert.equal(partOf(DEFS, "functional_stretchers", "occupancy"), "denominator");
+  assert.equal(partOf(DEFS, "occupied_stretchers", "occupancy"), "numerator");
+  // A count is changed by a size counted in it, and by no other.
+  assert.equal(partOf(DEFS, "waiting", "waiting"), "itself");
+  assert.equal(partOf(DEFS, "waiting", "occupied_stretchers"), null);
+  // People waiting are not what the occupancy of the stretchers is made of.
+  assert.equal(partOf(DEFS, "waiting", "occupancy"), null);
+  // A size is a count: it is not added to a ratio, nor counted in one.
+  assert.equal(partOf(DEFS, "occupancy", "occupancy"), null);
+  assert.equal(partOf(DEFS, "occupancy", "functional_stretchers"), null);
+  // A measure the organisation does not define reaches nothing.
+  assert.equal(partOf(DEFS, "ward_beds", "occupancy"), null);
+  // The same selection written another way is the same selection.
+  const loose = [DEFS[0]!, { ...DEFS[1]!, key: "f2", numerator: { ofType: "Urgence", ofRole: null, where: [], inUse: false, agg: "sum" as const, property: "functional" } }];
+  assert.equal(partOf(loose, "f2", "occupancy"), "denominator");
+});
+
+test("a change is counted on the reading and on every step of the forecast, and on nothing else", async () => {
+  const changed = changedReads(reads(), DEFS, UNIT, [{ measure: "functional_stretchers", by: 10 }]);
+  assert.deepEqual(await changed.measureNow(UNIT.id, "functional_stretchers"), { value: 63, ageSeconds: 3600, changedBy: 10 });
+  // The patients are who they were: only what they are counted over moved.
+  assert.deepEqual(await changed.measureNow(UNIT.id, "occupied_stretchers"), { value: 102, ageSeconds: 3600 });
+  near((await changed.measureNow(UNIT.id, "occupancy"))!.value, (102 / 63) * 100);
+  const f = (await changed.forecast(UNIT.id, "occupancy"))!;
+  assert.equal(f.changed, true);
+  near(f.likely[5], (246 * 53) / 63);
+  near(f.low[5], (200 * 53) / 63);
+  near(f.high[0], (230 * 53) / 63);
+  // Another unit is read as it is, and so is everything when nothing changes.
+  assert.equal(await changed.measureNow("u-other", "functional_stretchers"), null);
+  const same = reads();
+  assert.equal(changedReads(same, DEFS, UNIT, [{ measure: "functional_stretchers", by: 0 }]), same);
+
+  // Patients taken from the stretchers: the forecast loses them, and never goes under zero.
+  const fewer = changedReads(reads(), DEFS, UNIT, [{ measure: "occupied_stretchers", by: -5 }]);
+  near((await fewer.forecast(UNIT.id, "occupancy"))!.likely[5], ((130.38 - 5) / 53) * 100);
+  const none = changedReads(reads(), DEFS, UNIT, [{ measure: "occupied_stretchers", by: -1000 }]);
+  assert.equal((await none.forecast(UNIT.id, "occupancy"))!.likely[5], 0);
+  // Closing every stretcher leaves nothing to count an occupancy over.
+  const closed = changedReads(reads(), DEFS, UNIT, [{ measure: "functional_stretchers", by: -53 }]);
+  await assert.rejects(closed.forecast(UNIT.id, "occupancy"), /It would leave nothing for “Stretcher occupancy” to be counted over at Hôpital général juif/);
+});
+
+test("with no measure of what a ratio is counted over, it is what it is counted from divided by the ratio", async () => {
+  const defs = DEFS.filter((d) => d.key !== "functional_stretchers");
+  const fewer = changedReads(reads(), defs, UNIT, [{ measure: "occupied_stretchers", by: -5 }]);
+  near((await fewer.forecast(UNIT.id, "occupancy"))!.likely[5], ((130.38 - 5) / 53) * 100);
+  // Without a reading of either, nothing stands in for it.
+  const blind = changedReads(reads({ measureNow: async () => null }), defs, UNIT, [{ measure: "occupied_stretchers", by: -5 }]);
+  await assert.rejects(blind.forecast(UNIT.id, "occupancy"), /has no reading of what “Stretcher occupancy” is counted over/);
+});
+
+test("an action type applies at a unit through its bounds, and at the units around it", () => {
+  const nodes = [
+    { id: "u-ciusss", parentId: null },
+    { id: "u-hgj", parentId: "u-ciusss" },
+    { id: "u-er", parentId: "u-hgj" },
+    { id: "u-other", parentId: "u-ciusss" },
+  ];
+  assert.deepEqual([...unitsAround(nodes, "u-hgj")].sort(), ["u-ciusss", "u-er", "u-hgj"]);
+  // A twin whose links loop does not hang the request.
+  assert.deepEqual([...unitsAround([{ id: "a", parentId: "b" }, { id: "b", parentId: "a" }], "a")].sort(), ["a", "b"]);
+  assert.equal(appliesAt(OVERFLOW, AROUND), true);
+  assert.equal(appliesAt(OVERFLOW, new Set(["u-other"])), false);
+  assert.equal(appliesAt({ ...OVERFLOW, active: false }, AROUND), false);
+  // Bounded to no site, or not bounded to sites at all.
+  assert.equal(appliesAt(WARD, new Set(["u-other"])), true);
+  assert.equal(appliesAt(STAFF, new Set(["u-other"])), true);
+  // A transfer is kept by where patients leave from.
+  assert.equal(appliesAt({ ...DIVERT, bounds: { ...DIVERT.bounds, from: ["u-other"], to: [UNIT.id] } } as ActionType, AROUND), false);
+});
+
+test("each action type is counted on the forecast: its size, the measure after it, and every formula that follows", async () => {
+  const out = await ask([OVERFLOW, WARD, DIVERT]);
+  assert.equal(out.problem, null);
+  // The forecast as the model gave it: 246% of 53 stretchers is 130.38 patients, 77 beyond.
+  assert.deepEqual([out.before!.value, out.before!.low, out.before!.high], [246, 200, 290]);
+  assert.deepEqual(figures(out.before!.follows), { patients_beyond: [77, 53, 101], nurses_needed: [27, 22, 31] });
+
+  const [overflow, ward, divert] = out.options;
+  // Ten stretchers more: the same patients, counted over 63.
+  assert.deepEqual(
+    { ...overflow, after: null, follows: [] },
+    {
+      key: "open-overflow-stretchers",
+      name: "Open overflow stretchers",
+      effect: "capacity",
+      leadHours: 3,
+      inTime: true,
+      approver: "Director of nursing",
+      size: 10,
+      sizeUnit: "units",
+      sizedBy: null,
+      changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 },
+      after: null,
+      follows: [],
+      // No function gave the size: it is the most the type declares, and that is said.
+      assumed: ["10 units, the most this type declares"],
+      problem: null,
+    },
+  );
+  near(overflow!.after!.value, 130.38 / 0.63);
+  near(overflow!.after!.low, 106 / 0.63);
+  near(overflow!.after!.high, 153.7 / 0.63);
+  // Fewer beyond the stretchers, and as many nurses: nobody left.
+  assert.deepEqual(figures(overflow!.follows), { patients_beyond: [67, 43, 91], nurses_needed: [27, 22, 31] });
+
+  // Twenty patients fewer on the same 53 stretchers.
+  assert.deepEqual([ward!.size, ward!.sizeUnit, ward!.changes, ward!.assumed], [20, "patients", { measure: "occupied_stretchers", label: "Stretchers occupied", by: -20 }, ["20 patients, the most this type declares"]]);
+  near(ward!.after!.value, (110.38 / 53) * 100);
+  assert.deepEqual(figures(ward!.follows), { patients_beyond: [57, 33, 81], nurses_needed: [23, 18, 27] });
+
+  // Five sent elsewhere, ready at once.
+  assert.deepEqual([divert!.size, divert!.inTime, divert!.changes!.by], [5, true, -5]);
+  near(divert!.after!.value, (125.38 / 53) * 100);
+  assert.deepEqual(figures(divert!.follows), { patients_beyond: [72, 48, 96], nurses_needed: [26, 21, 30] });
+
+  // The three at once: 25 patients fewer, counted over 63 stretchers.
+  assert.deepEqual(out.together!.of, ["open-overflow-stretchers", "move-up-to-a-ward", "divert-ambulances"]);
+  near(out.together!.after.value, (105.38 / 63) * 100);
+  assert.deepEqual(figures(out.together!.follows), { patients_beyond: [42, 18, 66], nurses_needed: [22, 17, 26] });
+  assert.deepEqual(out.together!.assumed, ["10 units, the most this type declares", "20 patients, the most this type declares", "5 patients, the most this type declares"]);
+});
+
+test("a size comes from the function the type is sized by, run at the site and the hour on screen", async () => {
+  const sized = { ...WARD, sizedBy: "patients_who_can_move_up" } as ActionType;
+  const [o] = (await ask([sized], { functions: FUNCTIONS })).options;
+  // (130.38 - 53) / 3 is 25.79: 25 whole patients, and the type allows 20 at most.
+  assert.deepEqual([o!.size, o!.sizedBy, o!.assumed, o!.problem], [20, { key: "patients_who_can_move_up", label: "Patients who can move up" }, ["1 patient in 3 beyond the stretchers has a bed upstairs"], null]);
+  const [free] = (await ask([{ ...sized, bounds: { ...WARD.bounds, maxPatients: null } } as ActionType], { functions: FUNCTIONS })).options;
+  assert.equal(free!.size, 25);
+  near(free!.after!.value, (105.38 / 53) * 100);
+  // The function reads the forecast, so it follows it: with 25 patients gone, a third of the 52.38 left beyond.
+  near(free!.follows.find((f) => f.key === "patients_who_can_move_up")!.value, 52.38 / 3);
+
+  // A function that is gone, switched off, or that returns nothing here gives no size, and no figure.
+  const refused = async (t: ActionType, functions: FunctionType[] = FUNCTIONS, over: Partial<FunctionReads> = {}) => {
+    const [x] = (await ask([t], { functions, reads: reads(over) })).options;
+    assert.deepEqual([x!.size, x!.after, x!.follows], [null, null, []]);
+    return x!.problem!;
+  };
+  assert.match(await refused({ ...sized, sizedBy: "gone" } as ActionType), /The function it is sized by \("gone"\) is no longer in this project/);
+  assert.match(await refused(sized, [BEYOND, { ...CAN_MOVE, active: false } as FunctionType]), /“Patients who can move up”, is switched off, so its size cannot be read/);
+  // Fewer patients than stretchers: nobody is beyond them, so there is nobody to move.
+  const calm: ForecastRead = { ...FORECAST, low: FORECAST.low.map(() => 60), likely: FORECAST.likely.map(() => 80), high: FORECAST.high.map(() => 95) };
+  assert.match(await refused(sized, FUNCTIONS, { forecast: async () => calm }), /“Patients who can move up”, which sizes it, gives -3\.5\d* here: there is nothing to size it on/);
+  // Under the fewest units the type allows.
+  const three = declare("stretchers_to_open", { label: "Stretchers to open", config: { values: [{ name: "k", assumed: 3, says: "3 spare stretchers in the corridor" }], expression: "k", as: "to_open", unit: null, hoursAhead: null }, inputs: [] });
+  assert.match(await refused({ ...OVERFLOW, sizedBy: "stretchers_to_open" } as ActionType, [...FUNCTIONS, three]), /gives 3 here, under the fewest units this type allows \(5\)/);
+  // A function that asks for more than a screen has to give.
+  const asks = declare("beds_upstairs", {
+    label: "Beds upstairs",
+    inputs: [{ name: "ward", kind: "text", says: "The ward, by its name." }],
+    config: { values: [{ name: "k", assumed: 4, says: "4 beds" }], expression: "k", as: "beds", unit: null, hoursAhead: null },
+  });
+  assert.match(await refused({ ...WARD, sizedBy: "beds_upstairs" } as ActionType, [...FUNCTIONS, asks]), /takes "ward": this screen has only the site and the hour to give/);
+  // A transfer is sized where the patients arrive, and nothing here says where that is.
+  assert.match(await refused({ ...DIVERT, sizedBy: "patients_who_can_move_up" } as ActionType), /It is sized where the patients arrive, by “Patients who can move up”/);
+});
+
+test("what cannot be counted is listed with why, and carries no figure", async () => {
+  const out = await ask([BUILT_IN, STAFF, { ...WARD, bounds: { ...WARD.bounds, measure: "waiting" } } as ActionType, { ...WARD, key: "w2", bounds: { ...WARD.bounds, measure: "ward_beds" } } as ActionType, { ...WARD, key: "w3", bounds: { ...WARD.bounds, maxPatients: null } } as ActionType]);
+  const said = out.options.map((o) => [o.key, o.inTime, o.after, o.problem]);
+  assert.equal(said.length, 5);
+  assert.deepEqual(said[0]!.slice(0, 3), ["capacity", null, null]);
+  assert.match(String(said[0]![3]), /It does not say which measure of a site its size is counted in/);
+  // Staff are not in the twin: a delay, and never a figure. Twelve hours is too late for an instant under five hours away.
+  assert.deepEqual(said[1]!.slice(0, 3), ["call-in-staff", false, null]);
+  assert.match(String(said[1]![3]), /The twin does not hold what it acts on/);
+  assert.match(String(said[2]![3]), /Its size is counted in “Waiting to be seen”, which “Stretcher occupancy” is not counted from/);
+  assert.match(String(said[3]![3]), /a measure \("ward_beds"\) the organisation no longer defines/);
+  assert.match(String(said[4]![3]), /It has no size here: it names no function, and its bounds declare no most/);
+  // Nothing is ready with a figure: nothing is counted together.
+  assert.equal(out.together, null);
+});
+
+test("only what is ready in time is counted together, and one option alone is not a total", async () => {
+  // Decided an hour before the instant: three hours of stretchers and two of ward moves come too late.
+  const late = await ask([OVERFLOW, WARD, DIVERT], { now: new Date("2026-12-03T18:00:00.000Z") });
+  assert.deepEqual(
+    late.options.map((o) => [o.key, o.inTime]),
+    [
+      ["open-overflow-stretchers", false],
+      ["move-up-to-a-ward", false],
+      ["divert-ambulances", true],
+    ],
+  );
+  // They keep their figure: the screen says they are too late, the count is still the count.
+  assert.equal(late.options[0]!.problem, null);
+  assert.equal(late.together, null);
+  const two = await ask([OVERFLOW, DIVERT]);
+  assert.deepEqual(two.together!.of, ["open-overflow-stretchers", "divert-ambulances"]);
+  // A type that is off, or bounded to another site, is not listed at all.
+  const none = await ask([{ ...OVERFLOW, active: false } as ActionType, { ...WARD, bounds: { ...WARD.bounds, sites: ["u-other"] } } as ActionType]);
+  assert.deepEqual(none.options, []);
+});
+
+test("with no forecast a screen may show at that instant, nothing is counted", async () => {
+  const none = await ask([OVERFLOW], { reads: reads({ forecast: async () => null }) });
+  assert.deepEqual([none.before, none.options, none.together], [null, [], null]);
+  assert.match(none.problem!, /No model is shown for “Stretcher occupancy” at Hôpital général juif/);
+  const past = await ask([OVERFLOW], { at: new Date("2026-12-05T20:00:00.000Z") });
+  assert.match(past.problem!, /gives no value for that instant/);
+  // A failure of ours is not passed off as a refusal.
+  const broken = reads({
+    forecast: async () => {
+      throw new Error("connection lost");
+    },
+  });
+  await assert.rejects(ask([OVERFLOW], { reads: broken }), /connection lost/);
+});
