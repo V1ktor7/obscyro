@@ -208,7 +208,7 @@ describe("the measure a size is counted in", () => {
       { key: "occupied_stretchers", label: "Patients on stretchers", note: null },
     ]);
     // Units cannot be added to a percentage: a ratio is offered only to a type that already names it.
-    expect(measuresFor(OFFER, "occupancy").at(-1)).toEqual({ key: "occupancy", label: "Stretcher occupancy", note: "a ratio: a size cannot be counted in it" });
+    expect(measuresFor(OFFER, "occupancy").at(-1)).toEqual({ key: "occupancy", label: "Stretcher occupancy", note: "not a count: a size cannot be counted in it" });
     expect(measuresFor(OFFER, "gone").at(-1)).toEqual({ key: "gone", label: "gone", note: "not a measure of the twin any more" });
     expect(measuresFor(null, "functional_stretchers")).toEqual([{ key: "functional_stretchers", label: "functional_stretchers", note: "not listed: the twin could not be read" }]);
     expect(measuresFor(null, "")).toEqual([]);

@@ -2,7 +2,7 @@ import type { ActionType } from "./action-types.js";
 import { ToolError } from "./analyst-tools.js";
 import { followsOf } from "./forecast-follows.js";
 import { givesSize, runFunction, sizesIn, stepAt, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
-import type { MetricDef, MetricSelector } from "./twin-metrics.js";
+import { isCountMeasure, type MetricDef, type MetricSelector } from "./twin-metrics.js";
 
 // ---------------------------------------------------------------------------
 // What a declared action would change on a forecast.
@@ -58,7 +58,8 @@ export type Part = "itself" | "numerator" | "denominator";
 export function partOf(defs: readonly Def[], changed: string, of: string): Part | null {
   const from = defs.find((d) => d.key === changed);
   const to = defs.find((d) => d.key === of);
-  if (!from || !to || from.denominator) return null;
+  // A size is added to a count or to a total, and to nothing else: not to a ratio, nor to a mean.
+  if (!from || !to || !isCountMeasure(from)) return null;
   if (!to.denominator) return changed === of ? "itself" : null;
   const key = selectorKey(from.numerator);
   if (key === selectorKey(to.numerator)) return "numerator";
@@ -379,12 +380,14 @@ export async function optionsOf(a: {
       continue;
     }
     if (partOf(defs, measure, metric) === null) {
-      const known = defs.some((d) => d.key === measure);
+      const known = defs.find((d) => d.key === measure);
       options.push(
         none(
-          known
-            ? `Its size is counted in “${label(measure)}”, which “${label(metric)}” is not counted from: it is not counted on this forecast.`
-            : `Its size is counted in a measure ("${measure}") the organisation no longer defines, so it is not counted on a forecast.`,
+          !known
+            ? `Its size is counted in a measure ("${measure}") the organisation no longer defines, so it is not counted on a forecast.`
+            : !isCountMeasure(known)
+              ? `Its size is counted in “${label(measure)}”, which is not a count nor a total: a size cannot be added to it, so it is not counted on a forecast.`
+              : `Its size is counted in “${label(measure)}”, which “${label(metric)}” is not counted from: it is not counted on this forecast.`,
         ),
       );
       continue;

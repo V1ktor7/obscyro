@@ -126,6 +126,24 @@ test("what an action type can be sized by is the project's functions, each with 
   ]);
 });
 
+test("a size can be counted in a measure that is a count or a total, and in no other", () => {
+  const offer = twinOffer(fixture.twin, [], [], [
+    { key: "stretchers", label: "Functional stretchers", numerator: { agg: "sum" } },
+    { key: "rooms", label: "Rooms", numerator: { agg: "count" } },
+    { key: "occupancy", label: "Stretcher occupancy", numerator: { agg: "sum" }, denominator: { agg: "sum" } },
+    // Already an average when it arrives, a highest, a mean: units do not add up in any of them.
+    { key: "stay", label: "Average stay", numerator: { agg: "only" } },
+    { key: "air", label: "Air quality index", numerator: { agg: "max" } },
+    { key: "mean", label: "Mean waiting", numerator: { agg: "mean" } },
+  ]);
+  assert.deepEqual(
+    offer.measures.map((m) => [m.key, m.counts]),
+    [["stretchers", true], ["rooms", true], ["occupancy", false], ["stay", false], ["air", false], ["mean", false]],
+  );
+  // With no measure handed over, none is offered.
+  assert.deepEqual(twinOffer(fixture.twin, []).measures, []);
+});
+
 // --- list_actions ---------------------------------------------------------------------
 
 test("list_actions gives each active action type with its bounds, its delay and who approves", async () => {

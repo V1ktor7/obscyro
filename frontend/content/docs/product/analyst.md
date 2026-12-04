@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
 source: "docs/analyst.md"
-translatedFrom: "72025f23c5d7d54c"
+translatedFrom: "d47044c545c71ce9"
 ---
 
 The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
@@ -244,7 +244,7 @@ A bound left empty is not a bound at zero: nothing limits on that side. Nothing 
 
 **The size, from a function.** Capacity, a transfer and a release can name a function of the project (under **Ontology › Functions**) that gives their size: a formula, or an aggregate that returns one value or one value per site. It is what a person can open before approving. Without a function, the size is the one the bounds declare: an assumption, not a reading, and the screen says so.
 
-**The measure the size is counted in.** Capacity, a transfer and a release can say in which measure of a site their size is counted (“Counted on a forecast in”): units are added to it, patients are taken from it. The screen offers only the measures that are a count, not a percentage. That field changes nothing in what the analyst proposes nor in what a run tests: it serves the Network page, which writes under an action what it would change at a forecast peak, by a count of the program ([Algorithms](/docs/product/algorithms), section A16). The analyst does not have that count among its tools.
+**The measure the size is counted in.** Capacity, a transfer and a release can say in which measure of a site their size is counted (“Counted on a forecast in”): units are added to it, patients are taken from it. The screen offers only the measures that are a count or a total, not a percentage nor an average. That field changes nothing in what the analyst proposes nor in what a run tests: it serves the Network page, which writes under an action what it would change at a forecast peak, by a count of the program ([Algorithms](/docs/product/algorithms), section A16). The analyst does not have that count among its tools.
 
 **What is listed without being simulated.** A release and what the twin does not hold have a delay and someone who can approve them, but no run can apply them: the engine frees a place only when a stay ends, and it can say nothing of staff or stocks. No option can contain one. The screen writes “Listed, not tested” on each, and what the twin does not hold never has a figure.
 

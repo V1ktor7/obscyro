@@ -236,6 +236,18 @@ export function withheldOf(def: MetricDef, instances: readonly MetricInstance[])
 }
 
 /**
+ * Whether a measure is a count: one aggregate that adds up (`count`, `sum`),
+ * with nothing it is divided by.
+ *
+ * Only such a measure can take a size. Ten more stretchers are ten more in a
+ * total of stretchers; they are not ten more in a ratio, a mean, a lowest, a
+ * highest, or a figure that is already an average when it arrives (`only`).
+ */
+export function isCountMeasure(def: { numerator?: { agg?: string } | null; denominator?: unknown }): boolean {
+  return !def.denominator && (def.numerator?.agg === "count" || def.numerator?.agg === "sum");
+}
+
+/**
  * Evaluate a metric over a unit's subtree.
  *
  * A null denominator means "no basis to compare against", which is not the same

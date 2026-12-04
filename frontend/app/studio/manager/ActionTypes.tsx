@@ -645,7 +645,7 @@ function TypeForm({
               </select>
             </label>
             <span className="text-[10.5px] leading-snug text-ink-faint">
-              A measure of a site that is a count, such as its stretchers or the patients on them. {COUNTED_SAYS[f.effect]} On Network, a forecast of that measure, or of a ratio counted from it, is
+              A measure of a site that is a count or a total, such as its stretchers or the patients on them: not a percentage, nor an average. {COUNTED_SAYS[f.effect]} On Network, a forecast of that measure, or of a ratio counted from it, is
               then given again with this action counted on it: a count at one instant, not a run. Without one, the action is listed with its delay and no figure.
               {measures.some((m) => m.note === null) ? "" : " The twin defines no measure that is a count yet: one is defined on the Units page, under Measures."}
             </span>

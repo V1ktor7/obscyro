@@ -490,7 +490,7 @@ export interface TwinOffer {
   functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
   /**
    * The measures the organisation defined, with whether a size can be counted in each (`counts`): one that is a
-   * count or a total, not one aggregate over another. It is what an action type names to be counted on a forecast.
+   * count or a total: not one aggregate over another, nor a mean, a lowest, a highest or a figure that arrives as an average. It is what an action type names to be counted on a forecast.
    */
   measures: { key: string; label: string; counts: boolean }[];
 }

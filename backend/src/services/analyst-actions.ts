@@ -8,6 +8,7 @@ import { catalogueOf, fold } from "./price-catalogue.js";
 import { ROUTE_CAPACITY } from "./scenario-run.js";
 import { twinContext } from "./scenario-stamps.js";
 import type { SimExport } from "./twin-export.js";
+import { isCountMeasure } from "./twin-metrics.js";
 
 // ---------------------------------------------------------------------------
 // The action types, as the analyst reads them.
@@ -30,7 +31,7 @@ export function twinOffer(
   system: SimExport,
   stored: readonly StoredResponse[],
   functions: readonly FunctionType[] = [],
-  measures: readonly { key: string; label: string; denominator?: unknown }[] = [],
+  measures: readonly { key: string; label: string; numerator?: { agg?: string } | null; denominator?: unknown }[] = [],
 ): TwinOffer {
   const ctx = twinContext(system);
   const modes: TwinOffer["modes"] = {};
@@ -55,8 +56,8 @@ export function twinOffer(
     responses: listedResponses(stored, system).map((r) => ({ id: r.stampRef, name: r.name })),
     modes,
     functions: sizingOffer(functions),
-    // A size is a count: it is counted in a measure that is one aggregate, not in a ratio.
-    measures: measures.map((m) => ({ key: m.key, label: m.label, counts: !m.denominator })),
+    // A size is a count: it is counted in a measure that is a count or a total, not in a ratio nor in a mean.
+    measures: measures.map((m) => ({ key: m.key, label: m.label, counts: isCountMeasure(m) })),
   };
 }
 

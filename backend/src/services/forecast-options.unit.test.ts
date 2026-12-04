@@ -35,6 +35,9 @@ const DEFS = [
   { key: "occupied_stretchers", label: "Stretchers occupied", unit: "count" as const, numerator: sum("occupied") },
   { key: "waiting", label: "Waiting to be seen", unit: "count" as const, numerator: sum("waiting") },
   { key: "waiting_share", label: "Share waiting", unit: "ratio" as const, numerator: sum("waiting"), denominator: sum("present") },
+  // A figure that is already an average when it arrives, and a mean: neither adds up.
+  { key: "stay", label: "Average stay on a stretcher", unit: "hours" as const, numerator: { ofType: "Urgence", agg: "only" as const, property: "stay" } },
+  { key: "mean_waiting", label: "Mean waiting by room", unit: "number" as const, numerator: { ofType: "Urgence", agg: "mean" as const, property: "waiting" } },
 ];
 
 const NOW_READ: Record<string, number> = { functional_stretchers: 53, occupied_stretchers: 102, occupancy: (102 / 53) * 100, waiting: 31 };
@@ -132,6 +135,12 @@ test("a size counted in a measure reaches another through the twin's own definit
   // A size is a count: it is not added to a ratio, nor counted in one.
   assert.equal(partOf(DEFS, "occupancy", "occupancy"), null);
   assert.equal(partOf(DEFS, "occupancy", "functional_stretchers"), null);
+  // Nor to a mean, nor to a figure that arrives as an average: units do not add up in either, not even in itself.
+  assert.equal(partOf(DEFS, "stay", "stay"), null);
+  assert.equal(partOf(DEFS, "mean_waiting", "mean_waiting"), null);
+  // A plain count of objects adds up as a total does.
+  const counted = [...DEFS, { key: "rooms", label: "Rooms", unit: "count" as const, numerator: { ofType: "Urgence", agg: "count" as const } }];
+  assert.equal(partOf(counted, "rooms", "rooms"), "itself");
   // A measure the organisation does not define reaches nothing.
   assert.equal(partOf(DEFS, "ward_beds", "occupancy"), null);
   // The same selection written another way is the same selection.
@@ -283,9 +292,12 @@ test("a size comes from the function the type is sized by, run at the site and t
 });
 
 test("what cannot be counted is listed with why, and carries no figure", async () => {
-  const out = await ask([BUILT_IN, STAFF, { ...WARD, bounds: { ...WARD.bounds, measure: "waiting" } } as ActionType, { ...WARD, key: "w2", bounds: { ...WARD.bounds, measure: "ward_beds" } } as ActionType, { ...WARD, key: "w3", bounds: { ...WARD.bounds, maxPatients: null } } as ActionType]);
+  const out = await ask([BUILT_IN, STAFF, { ...WARD, bounds: { ...WARD.bounds, measure: "waiting" } } as ActionType, { ...WARD, key: "w2", bounds: { ...WARD.bounds, measure: "ward_beds" } } as ActionType, { ...WARD, key: "w3", bounds: { ...WARD.bounds, maxPatients: null } } as ActionType, { ...WARD, key: "w4", bounds: { ...WARD.bounds, measure: "stay" } } as ActionType]);
   const said = out.options.map((o) => [o.key, o.inTime, o.after, o.problem]);
-  assert.equal(said.length, 5);
+  assert.equal(said.length, 6);
+  // Patients are not taken from an average stay: it is not a count, and the refusal says so rather than "not counted from".
+  assert.equal(said[5]![2], null);
+  assert.match(String(said[5]![3]), /Its size is counted in “Average stay on a stretcher”, which is not a count nor a total: a size cannot be added to it/);
   assert.deepEqual(said[0]!.slice(0, 3), ["capacity", null, null]);
   assert.match(String(said[0]![3]), /It does not say which measure of a site its size is counted in/);
   // Staff are not in the twin: a delay, and never a figure. Twelve hours is too late for an instant under five hours away.

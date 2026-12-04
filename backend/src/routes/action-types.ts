@@ -120,7 +120,7 @@ const actionTypeRoutes: FastifyPluginAsync = async (fastify) => {
           "project's function types with whether each returns a number an action can be sized by (`givesSize`: a " +
           "formula, or an aggregate that returns one value or one value per site), and `measures`, the measures " +
           "the organisation defined with whether a size can be counted in each (`counts`: a count or a total, " +
-          "not one aggregate over another). It is null, with " +
+          "not one aggregate over another, nor a mean, a lowest or a highest). It is null, with " +
           "`offerProblem`, when the twin could not be read. With `?offer=none` the twin is not read at all: the types " +
           "come back as declared, `offer` and `offerProblem` are null and `missing` is null on every type, which " +
           "then says nothing about whether it can be tested. It is the read of a screen that only ranks the types " +

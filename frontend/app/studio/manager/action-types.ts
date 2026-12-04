@@ -374,7 +374,7 @@ export function sizersFor(offer: TwinOffer | null, current: string): { key: stri
  */
 export function measuresFor(offer: TwinOffer | null, current: string): { key: string; label: string; note: string | null }[] {
   const all = offer?.measures ?? [];
-  const out = all.filter((m) => m.counts || m.key === current).map((m) => ({ key: m.key, label: m.label, note: m.counts ? null : "a ratio: a size cannot be counted in it" }));
+  const out = all.filter((m) => m.counts || m.key === current).map((m) => ({ key: m.key, label: m.label, note: m.counts ? null : "not a count: a size cannot be counted in it" }));
   if (current && !all.some((m) => m.key === current)) {
     out.push({ key: current, label: current, note: offer ? "not a measure of the twin any more" : "not listed: the twin could not be read" });
   }
