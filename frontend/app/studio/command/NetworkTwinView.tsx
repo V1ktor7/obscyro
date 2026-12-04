@@ -110,7 +110,8 @@ import { laneForecast } from "./site-forecast";
 import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
-import { fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
+import { SITE_ID, nameSelected } from "./site-label";
+import { fetchForecastFollows, fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -352,6 +353,10 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const selectedRef = useRef<string | null>(null);
   useEffect(() => {
     selectedRef.current = selectedId;
+    // The markers outlive a change of selection: the name of the site picked
+    // before is taken down, and the one just picked gets its own, whether it
+    // was clicked on the map or picked from a list.
+    nameSelected(markersRef.current.map((m) => m.getElement()), selectedId);
   }, [selectedId]);
   const [panelTab, setPanelTab] = useState<
     "explorer" | "alerts" | "layers" | "views" | "replay" | "spread"
@@ -1310,11 +1315,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:${opacity};border:${outline};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
             <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}</div>
           </div>`;
+        el.dataset[SITE_ID] = site.id;
         const nameEl = el.querySelector<HTMLElement>(".site-name");
         const showName = (on: boolean) => {
           if (nameEl) nameEl.style.display = on || site.id === selectedRef.current ? "block" : "none";
         };
         showName(false);
+        // The selected site's name is not covered by a neighbour's dot.
+        if (site.id === selectedRef.current) el.style.zIndex = "2";
         el.addEventListener("mouseenter", () => showName(true));
         el.addEventListener("mouseleave", () => showName(false));
         el.addEventListener("click", (e) => {
@@ -1680,6 +1688,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   }, [env, readUnitId]);
   // Kept with the unit they were read for: one unit's forecast never shows under another's name.
   const unitForecasts = useMemo(() => (forecastsHeld && forecastsHeld.unitId === readUnitId ? forecastsHeld.forecasts : []), [forecastsHeld, readUnitId]);
+
+  // What follows from a forecast at that unit (A15, D10): the formulas the
+  // project declared that read it, run on the server for the hour the block
+  // aims at. Nothing is computed in the page.
+  const readFollows = useMemo(
+    () => (env && readUnitId ? (metric: string, at: string) => fetchForecastFollows(env, readUnitId, metric, at).then((r) => r.follows) : undefined),
+    [env, readUnitId],
+  );
 
   // What the establishment can do, set against the peak of a forecast (A14, D10).
   // Read only once a forecast is on screen: without one there is no peak to be
@@ -2532,6 +2548,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             forecasts={unitForecasts}
             moment={momentShown}
             levers={siteLevers}
+            readFollows={readFollows}
             onClose={() => {
               setPicked(null);
               setSelectedId(null);

@@ -1,4 +1,4 @@
-import type { FunctionAgg, FunctionBlock, FunctionFilter, FunctionInput, FunctionSlot, FunctionType, FunctionTypeDraft } from "../analyst-api";
+import type { FormulaValue, FunctionAgg, FunctionBlock, FunctionFilter, FunctionInput, FunctionSlot, FunctionType, FunctionTypeDraft } from "../analyst-api";
 
 // ---------------------------------------------------------------------------
 // Function types, as the ontology manager words and edits them. No screen here.
@@ -13,7 +13,11 @@ import type { FunctionAgg, FunctionBlock, FunctionFilter, FunctionInput, Functio
 export const BLOCKS: { key: FunctionBlock; label: string; says: string }[] = [
   { key: "aggregate", label: "Count or total", says: "A count, a sum, a mean, a minimum or a maximum over the objects of a type, in one value or by group: a property, the unit each is attached to, or its site." },
   { key: "objects", label: "List of objects", says: "The objects of a type, filtered, with the properties to return." },
-  { key: "formula", label: "Formula", says: "A calculation over named counts and totals. It is evaluated by the calculator, never run as code." },
+  {
+    key: "formula",
+    label: "Formula",
+    says: "A calculation over named values: a count or a total over objects, a measure of a site (as last read, or as a shown model forecasts it), or a number you declare as assumed. It is evaluated by the calculator, never run as code.",
+  },
   { key: "history", label: "History of a measure", says: "The readings the twin kept of a measure at a unit, over a window." },
   { key: "dataset", label: "Rows of a dataset", says: "Columns of a dataset of the project, filtered." },
 ];
@@ -26,6 +30,18 @@ export const AGGS: { key: FunctionAgg; label: string; verb: string }[] = [
   { key: "min", label: "Minimum", verb: "Takes the lowest" },
   { key: "max", label: "Maximum", verb: "Takes the highest" },
 ];
+
+/** What a name of a formula stands for. */
+export const readsMeasure = (v: FormulaValue): v is Extract<FormulaValue, { measure: string }> => "measure" in v;
+export const isAssumed = (v: FormulaValue): v is Extract<FormulaValue, { assumed: number }> => "assumed" in v;
+/**
+ * The numbers a formula that reads a measure may write as they are: a unit
+ * conversion, a number of decimals. The server holds the rule; this is said
+ * in the form so that a person is not surprised by it.
+ */
+export const PLAIN_NUMBERS: readonly number[] = [0, 1, 2, 10, 100, 1000];
+/** How far ahead of now a formula reads a forecast, in hours, at most. */
+export const AHEAD_MAX = 24 * 14;
 
 const slotText = (s: FunctionSlot): string => ("value" in s ? `“${s.value}”` : `the input ${s.input}`);
 const whereText = (where: readonly { property?: string; column?: string; equals: FunctionSlot }[]): string =>
@@ -53,7 +69,16 @@ export function saysOf(t: Pick<FunctionType, "block" | "config">): string {
   }
   if (t.block === "formula") {
     const c = t.config as Extract<FunctionType, { block: "formula" }>["config"];
-    return `Computes ${c.expression}, from ${c.values.map((v) => v.name).join(", ")}.`;
+    const from = `Computes ${c.expression}, from ${c.values.map((v) => v.name).join(", ")}.`;
+    const measures = c.values.filter(readsMeasure);
+    // A formula over objects alone is said as it always was.
+    if (measures.length === 0 && !c.values.some(isAssumed)) return from;
+    const read = measures.map((v) => `${v.name} is ${v.measure} ${v.at === "ahead" ? "as a shown model forecasts it" : "as last read"}`);
+    const ahead = c.hoursAhead ?? null;
+    const where = c.unit ? ` at ${slotText(c.unit)}` : "";
+    const when = !measures.some((v) => v.at === "ahead") || ahead === null ? "" : typeof ahead === "number" ? `, ${hoursText(ahead)} ahead of now` : `, as many hours ahead of now as ${ahead.input} says`;
+    const assumed = c.values.filter(isAssumed).map((v) => `${v.name} = ${v.assumed} (${v.says})`);
+    return [from, read.length ? `Read${where}${when}: ${read.join("; ")}.` : "", assumed.length ? `Assumed: ${assumed.join("; ")}.` : "Nothing assumed."].filter(Boolean).join(" ");
   }
   if (t.block === "history") {
     const c = t.config as Extract<FunctionType, { block: "history" }>["config"];
@@ -110,13 +135,64 @@ export interface FunctionForm {
   groupBy: string;
   as: string;
   // formula
-  values: { name: string; type: string; agg: FunctionAgg; property: string; where: FunctionFilter[] }[];
+  values: ValueForm[];
   expression: string;
+  /** formula: how far ahead of now a forecast is read. A number of hours, or "@<input>". */
+  ahead: string;
   // history
   metric: string;
+  /** history: the unit read. formula: the site whose measures are read. */
   unit: FilterForm;
   /** A number of hours, or "@<input>". */
   hours: string;
+}
+
+/** A named value of a formula, as it is filled in: what it stands for, then what that needs. */
+export interface ValueForm {
+  name: string;
+  /** A count or total over objects, a measure of the site, or a number nobody measured. */
+  kind: "objects" | "measure" | "assumed";
+  // objects
+  type: string;
+  agg: FunctionAgg;
+  property: string;
+  where: FunctionFilter[];
+  // measure
+  measure: string;
+  at: "latest" | "ahead";
+  // assumed: the number as typed, and what it stands for
+  assumed: string;
+  says: string;
+}
+export const blankValue = (kind: ValueForm["kind"] = "objects"): ValueForm => ({ name: "", kind, type: "", agg: "sum", property: "", where: [], measure: "", at: "latest", assumed: "", says: "" });
+
+/** The two inputs a formula over measures usually takes, so that a screen or the analyst can say where and when. */
+const SITE_INPUT: InputForm = { name: "site", kind: "text", required: true, says: "The site, by its name.", min: "", max: "", choices: "" };
+const AHEAD_INPUT: InputForm = { name: "hours_ahead", kind: "number", required: true, says: "How many hours ahead of now.", min: "0", max: String(AHEAD_MAX), choices: "" };
+
+/**
+ * A form whose formula reads a measure, with what it then needs filled in for
+ * the person: an input for the site, and one for the hours ahead when a name
+ * reads a forecast. Nothing a person already set is touched.
+ */
+export function withSiteInputs(f: FunctionForm): FunctionForm {
+  if (f.block !== "formula") return f;
+  const measures = f.values.filter((v) => v.kind === "measure");
+  if (measures.length === 0) return f;
+  let inputs = f.inputs;
+  let unit = f.unit;
+  let ahead = f.ahead;
+  const named = (name: string) => inputs.some((i) => i.name === name);
+  if (!unit.from && !unit.value.trim()) {
+    if (!named(SITE_INPUT.name) && inputs.length < 6) inputs = [...inputs, SITE_INPUT];
+    if (inputs.some((i) => i.name === SITE_INPUT.name && (i.kind === "text" || i.kind === "choice"))) unit = { ...unit, from: SITE_INPUT.name };
+  }
+  // The default of the form is a written number: only a formula that just started reading a forecast is pointed at an input.
+  if (measures.some((v) => v.at === "ahead") && ahead === "") {
+    if (!named(AHEAD_INPUT.name) && inputs.length < 6) inputs = [...inputs, AHEAD_INPUT];
+    ahead = inputs.some((i) => i.name === AHEAD_INPUT.name && i.kind === "number") ? `@${AHEAD_INPUT.name}` : "6";
+  }
+  return { ...f, inputs, unit, ahead };
 }
 
 export function blankFunctionForm(block: FunctionBlock = "aggregate"): FunctionForm {
@@ -136,6 +212,7 @@ export function blankFunctionForm(block: FunctionBlock = "aggregate"): FunctionF
     as: "",
     values: [],
     expression: "",
+    ahead: "",
     metric: "",
     unit: { on: "unit", from: "", value: "" },
     hours: "24",
@@ -170,7 +247,21 @@ export function formOfFunction(t: FunctionType): FunctionForm {
     };
   }
   if (t.block === "formula") {
-    return { ...f, values: t.config.values.map((v) => ({ name: v.name, type: v.type, agg: v.agg, property: v.property ?? "", where: v.where })), expression: t.config.expression, as: t.config.as };
+    const ahead = t.config.hoursAhead ?? null;
+    return {
+      ...f,
+      values: t.config.values.map((v): ValueForm =>
+        readsMeasure(v)
+          ? { ...blankValue("measure"), name: v.name, measure: v.measure, at: v.at }
+          : isAssumed(v)
+            ? { ...blankValue("assumed"), name: v.name, assumed: String(v.assumed), says: v.says }
+            : { ...blankValue("objects"), name: v.name, type: v.type, agg: v.agg, property: v.property ?? "", where: v.where },
+      ),
+      expression: t.config.expression,
+      as: t.config.as,
+      unit: t.config.unit ? filterForm("unit", t.config.unit) : f.unit,
+      ahead: ahead === null ? "" : typeof ahead === "number" ? String(ahead) : `@${ahead.input}`,
+    };
   }
   if (t.block === "history") {
     return { ...f, metric: t.config.metric, unit: filterForm("unit", t.config.unit), hours: typeof t.config.hours === "number" ? String(t.config.hours) : `@${t.config.hours.input}` };
@@ -248,14 +339,32 @@ export function draftOfFunction(f: FunctionForm): { draft: FunctionTypeDraft; pr
     };
   } else if (f.block === "formula") {
     if (f.values.length === 0) problems.push("A formula needs at least one named value to compute from.");
-    for (const v of f.values) {
+    const values: FormulaValue[] = f.values.map((v) => {
       named("The value", v.name, problems);
+      if (v.kind === "measure") {
+        if (!v.measure) problems.push(`Pick the measure the value “${v.name}” reads.`);
+        return { name: v.name, measure: v.measure, at: v.at };
+      }
+      if (v.kind === "assumed") {
+        const n = Number(v.assumed.trim().replace(",", "."));
+        if (v.assumed.trim() === "" || !Number.isFinite(n)) problems.push(`The value “${v.name}” is assumed: write the number.`);
+        if (!v.says.trim()) problems.push(`Say what the assumed value “${v.name}” stands for: it is what the screens show beside every figure that rests on it.`);
+        return { name: v.name, assumed: Number.isFinite(n) ? n : 0, says: v.says.trim() };
+      }
       if (!v.type) problems.push(`Pick the object type the value “${v.name}” is taken over.`);
       if (v.agg !== "count" && !v.property) problems.push(`The value “${v.name}” needs the property it is taken over.`);
-    }
+      return { name: v.name, type: v.type, where: v.where, agg: v.agg, property: v.agg === "count" ? null : v.property || null };
+    });
     if (!f.expression.trim()) problems.push("Write the formula, with the names of its values.");
     named("The result", f.as, problems);
-    config = { values: f.values.map((v) => ({ name: v.name, type: v.type, where: v.where, agg: v.agg, property: v.agg === "count" ? null : v.property || null })), expression: f.expression.trim(), as: f.as };
+    // Where and when: only a formula that reads a measure has a site, only one that reads a forecast has a distance ahead.
+    const measures = values.filter(readsMeasure);
+    const forecast = measures.some((v) => v.at === "ahead");
+    if (measures.length > 0 && !f.unit.from && !f.unit.value.trim()) problems.push("A formula that reads a measure needs its site: name it, or take it from an input.");
+    // An empty box is not "zero hours ahead": it is a question left open.
+    if (forecast && f.ahead.trim() === "") problems.push("A formula that reads a forecast needs how far ahead: a number of hours, or an input to take it from.");
+    const hoursAhead = !forecast || f.ahead.trim() === "" ? null : f.ahead.startsWith("@") ? { input: f.ahead.slice(1) } : whole(f.ahead, "How far ahead the forecast is read, in hours,", problems, 0, AHEAD_MAX);
+    config = { values, expression: f.expression.trim(), as: f.as, unit: measures.length > 0 ? slotOf(f.unit) : null, hoursAhead };
   } else if (f.block === "history") {
     if (!f.metric) problems.push("Pick the measure whose history it reads.");
     if (!f.unit.from && !f.unit.value.trim()) problems.push("Name the unit, or take it from an input.");

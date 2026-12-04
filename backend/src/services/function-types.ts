@@ -21,7 +21,9 @@ import type { ReadingsBetween } from "./twin-history.js";
 //   objects    the objects of a type, filtered, with the properties to return;
 //   aggregate  a count, sum, mean, minimum or maximum over them, by group:
 //              a property, the unit each object is attached to, or its site;
-//   formula    a calculation of the calculator over named aggregates;
+//   formula    a calculation of the calculator over named values: aggregates
+//              over objects, a measure of a site (its latest reading, or what
+//              a shown model forecasts for it), a number declared as assumed;
 //   history    the readings the twin kept of a measure at a unit;
 //   dataset    columns of a dataset of the project, filtered.
 //
@@ -50,10 +52,21 @@ export const POINTS_MAX = 60;
 /** The longest history read, in hours: what the twin's own history route allows. */
 export const HOURS_MAX = 24 * 90;
 export const INPUTS_MAX = 6;
+/** How far ahead of now a formula reads a forecast, in hours, at most. */
+export const AHEAD_MAX = 24 * 14;
+/**
+ * The numbers a formula that reads a measure may write as they are: a unit
+ * conversion or a number of decimals. Any other number is a hypothesis, and is
+ * declared as an assumed name so that a screen can say it.
+ */
+export const PLAIN_NUMBERS: readonly number[] = [0, 1, 2, 10, 100, 1000];
 /** The longest result a tool returns, in characters of JSON. Beyond it the call is refused, with what to narrow. */
 export const RESULT_MAX_CHARS = 24_000;
 
 const NAME = /^[a-z][a-z0-9_]{0,47}$/;
+/** The names and the numbers of an expression, one token each: `t2` is a name, `2.5` a number. */
+const NUMBER_OR_NAME = /[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?/g;
+const DIGIT = /^\d/;
 const name = z.string().regex(NAME, "lower-case letters, digits and underscores, starting with a letter");
 
 /** A value written in the declaration, or taken from one of the tool's inputs. */
@@ -79,6 +92,15 @@ const filter = z.object({ property: z.string().trim().min(1).max(120), equals: s
 const agg = z.enum(["count", "sum", "mean", "min", "max"]);
 const selection = { type: z.string().trim().min(1).max(200), where: z.array(filter).max(6).default([]) };
 
+// What a name of a formula can stand for. Three things, kept apart to the screen:
+//   an aggregate over the twin's objects;
+//   a measure of the site the formula is run at: its latest reading, or what a
+//   model that earned its place forecasts for it at the hour aimed at (C6);
+//   a number nobody measured, declared with what it stands for.
+const objectsValue = z.object({ name, ...selection, agg, property: z.string().trim().min(1).max(120).nullable().default(null) });
+const measureValue = z.object({ name, measure: z.string().trim().min(1).max(200), at: z.enum(["latest", "ahead"]) }).strict();
+const assumedValue = z.object({ name, assumed: z.number().finite(), says: z.string().trim().min(1).max(200) }).strict();
+
 const configOf = {
   objects: z.object({
     ...selection,
@@ -95,9 +117,13 @@ const configOf = {
     as: name,
   }),
   formula: z.object({
-    values: z.array(z.object({ name, ...selection, agg, property: z.string().trim().min(1).max(120).nullable().default(null) })).min(1).max(VALUES_MAX),
+    values: z.array(z.union([measureValue, assumedValue, objectsValue])).min(1).max(VALUES_MAX),
     expression: z.string().trim().min(1).max(600),
     as: name,
+    /** The site whose measures are read: written, or taken from an input. Needed when a name reads a measure. */
+    unit: slot.nullable().default(null),
+    /** How far ahead of now a forecast is read, in hours: written, or taken from a number input. Needed when a name reads a forecast. */
+    hoursAhead: z.union([z.number().min(0).max(AHEAD_MAX), z.object({ input: name }).strict()]).nullable().default(null),
   }),
   history: z.object({
     metric: z.string().trim().min(1).max(200),
@@ -118,6 +144,13 @@ export type AggregateConfig = z.infer<(typeof configOf)["aggregate"]>;
 export type FormulaConfig = z.infer<(typeof configOf)["formula"]>;
 export type HistoryConfig = z.infer<(typeof configOf)["history"]>;
 export type DatasetConfig = z.infer<(typeof configOf)["dataset"]>;
+
+export type FormulaValue = FormulaConfig["values"][number];
+export type MeasureValue = z.infer<typeof measureValue>;
+export type AssumedValue = z.infer<typeof assumedValue>;
+export const readsMeasure = (v: FormulaValue): v is MeasureValue => "measure" in v;
+export const isAssumed = (v: FormulaValue): v is AssumedValue => "assumed" in v;
+const readsObjects = (v: FormulaValue): v is z.infer<typeof objectsValue> => "type" in v;
 
 interface Common {
   /** The tool's name, as the model calls it. */
@@ -160,7 +193,9 @@ function fedBy(t: FunctionType): { input: string; needs: FunctionInput["kind"][]
     for (const f of t.config.where) from(f.equals, anyKind, `the filter on ${f.property}`);
     if (t.block === "aggregate" && t.config.groupBy && !("of" in t.config.groupBy)) from(t.config.groupBy, ["choice"], "the group");
   } else if (t.block === "formula") {
-    for (const v of t.config.values) for (const f of v.where) from(f.equals, anyKind, `the filter on ${f.property}`);
+    for (const v of t.config.values) if (readsObjects(v)) for (const f of v.where) from(f.equals, anyKind, `the filter on ${f.property}`);
+    from(t.config.unit, ["text", "choice"], "the site");
+    if (t.config.hoursAhead !== null && typeof t.config.hoursAhead === "object") out.push({ input: t.config.hoursAhead.input, needs: ["number"], for: "how far ahead the forecast is read" });
   } else if (t.block === "history") {
     from(t.config.unit, ["text", "choice"], "the unit");
     if (typeof t.config.hours === "object") out.push({ input: t.config.hours.input, needs: ["number"], for: "the window in hours" });
@@ -207,12 +242,29 @@ export function readFunctionDraft(key: string, draft: FunctionTypeDraft, reserve
     const names = "of" in g ? [g.of, "under"] : "value" in g ? [g.value] : (t.inputs.find((i) => i.name === g.input)?.choices ?? []);
     if (names.includes(t.config.as)) throw invalid(`The value is returned as "${t.config.as}", which is also the name its group is returned under. Give the value another name.`);
   }
-  if ((t.block === "aggregate" && t.config.agg !== "count" && !t.config.property) || (t.block === "formula" && t.config.values.some((v) => v.agg !== "count" && !v.property))) {
+  if ((t.block === "aggregate" && t.config.agg !== "count" && !t.config.property) || (t.block === "formula" && t.config.values.some((v) => readsObjects(v) && v.agg !== "count" && !v.property))) {
     throw invalid("A sum, a mean, a minimum or a maximum needs the property it is taken over. Only a count needs none.");
   }
   if (t.block === "formula") {
     const names = t.config.values.map((v) => v.name);
     if (new Set(names).size !== names.length) throw invalid("Two values of the formula have the same name. Give each its own.");
+    const measures = t.config.values.filter(readsMeasure);
+    if (measures.length > 0) {
+      if (!t.config.unit) throw invalid("A formula that reads a measure of a site needs to know which site: written, or taken from an input.");
+      if (measures.some((v) => v.at === "ahead") && t.config.hoursAhead === null) {
+        throw invalid("A formula that reads a forecast needs to know how far ahead: a number of hours, written or taken from a number input.");
+      }
+      // A number written in a formula is not said on any screen. One that reads a
+      // measure may only write a unit conversion or a number of decimals: what is
+      // a hypothesis is declared as an assumed name, and the screens say it.
+      const written = (t.config.expression.match(NUMBER_OR_NAME) ?? []).filter((tok) => DIGIT.test(tok)).map(Number);
+      const hidden = [...new Set(written.filter((n) => !PLAIN_NUMBERS.includes(n)))];
+      if (hidden.length > 0) {
+        throw invalid(
+          `The formula writes ${hidden.join(", ")}. A number that is a hypothesis is declared as an assumed name, with what it stands for, so that the screens can say it. Only ${PLAIN_NUMBERS.join(", ")} may be written in a formula that reads a measure.`,
+        );
+      }
+    }
     const numeric = t.inputs.filter((i) => i.kind === "number").map((i) => i.name);
     try {
       // Evaluated once on stand-in values: a name the formula does not have, or arithmetic that cannot be read, is said now.
@@ -275,6 +327,46 @@ export interface FunctionReads {
   history(unitId: string, metric: string, from: Date, to: Date): Promise<ReadingsBetween>;
   datasets(): Promise<{ id: string; name: string; slug: string; columns: string[] }[]>;
   rows(datasetId: string): Promise<{ rows: Record<string, unknown>[]; capped: boolean }>;
+  /** A measure at a unit as the twin reads it now, and how old that reading is. Null: the unit has no value for it. */
+  measureNow(unitId: string, metric: string): Promise<{ value: number; ageSeconds: number | null } | null>;
+  /** The forecast a screen may show of a measure at a unit (C6): the latest one of a model the display rule lets through. Null: none. */
+  forecast(unitId: string, metric: string): Promise<ForecastRead | null>;
+}
+
+/** A frozen forecast as a formula reads it: which model made it and when, and its three values step by step. */
+export interface ForecastRead {
+  model: string;
+  step: "hour" | "day";
+  /** The start of the first step. */
+  origin: string;
+  issuedAt: string;
+  low: (number | null)[];
+  likely: (number | null)[];
+  high: (number | null)[];
+}
+
+/**
+ * The step of a forecast that holds an instant: when it starts and its three
+ * values. Null when the forecast does not reach the instant, or when the model
+ * left that step without a value: a gap is not filled in.
+ */
+export function stepAt(f: ForecastRead, at: number): { at: number; low: number; likely: number; high: number } | null {
+  const step = f.step === "day" ? 86_400_000 : 3_600_000;
+  const origin = Date.parse(f.origin);
+  const h = Math.floor((at - origin) / step);
+  if (!Number.isFinite(h) || h < 0 || h >= f.likely.length) return null;
+  const [low, likely, high] = [f.low[h], f.likely[h], f.high[h]];
+  if (typeof low !== "number" || typeof likely !== "number" || typeof high !== "number") return null;
+  return { at: origin + h * step, low, likely, high };
+}
+
+/**
+ * Where and when a screen runs a formula, in place of what its inputs would
+ * say: the site on screen, and the instant the forecast on screen is aimed at.
+ */
+export interface RunAt {
+  unit?: { id: string; name: string };
+  ahead?: Date;
 }
 
 type Given = Record<string, string | number | undefined>;
@@ -374,20 +466,101 @@ async function runAggregate(c: AggregateConfig, given: Given, reads: FunctionRea
   };
 }
 
-async function runFormula(c: FormulaConfig, given: Given, reads: FunctionReads, inputs: readonly FunctionInput[]): Promise<Record<string, unknown>> {
-  const values: Record<string, number> = {};
-  let capped = false;
-  for (const v of c.values) {
-    const read = await reads.objects(v.type);
-    capped ||= read.capped;
-    const got = aggregate(read.rows, { ofType: v.type, where: filtersOf(v.where, given), agg: v.agg, property: v.property });
-    if (got === null) throw new ToolError(`"${v.name}" has no value here: no object of type ${v.type} that matches carries ${v.property ?? "anything to count"}. The formula was not evaluated, and nothing stands in for the missing value.`);
-    values[v.name] = got;
+const NOT_EVALUATED = "The formula was not evaluated, and nothing stands in for the missing value.";
+
+async function runFormula(c: FormulaConfig, given: Given, reads: FunctionReads, inputs: readonly FunctionInput[], now: Date, at?: RunAt): Promise<Record<string, unknown>> {
+  const measures = c.values.filter(readsMeasure);
+  // The site whose measures are read: the one on screen, or the one the call names.
+  let unit: { id: string; name: string } | null = null;
+  if (measures.length > 0) {
+    if (at?.unit) unit = at.unit;
+    else {
+      const asked = c.unit ? valueOf(c.unit, given) : null;
+      if (asked === null) throw new ToolError("Name the site whose measures to read.");
+      unit = pick(await reads.units(), asked, "unit");
+    }
   }
-  for (const i of inputs) if (i.kind === "number" && typeof given[i.name] === "number") values[i.name] = given[i.name] as number;
+  // The instant a forecast is read at: the one aimed at on screen, or so many hours from now.
+  let aimed: number | null = null;
+  if (measures.some((v) => v.at === "ahead")) {
+    if (at?.ahead) aimed = at.ahead.getTime();
+    else {
+      const hours = typeof c.hoursAhead === "number" ? c.hoursAhead : c.hoursAhead ? Number(given[c.hoursAhead.input] ?? Number.NaN) : Number.NaN;
+      if (!Number.isFinite(hours) || hours < 0 || hours > AHEAD_MAX) throw new ToolError(`How far ahead the forecast is read is counted in hours from now, from 0 to ${AHEAD_MAX}.`);
+      aimed = now.getTime() + hours * 3_600_000;
+    }
+  }
+
+  // Each name has one value, or three when it is a forecast: the likely one and the two ends of its range.
+  const likely: Record<string, number> = {};
+  const low: Record<string, number> = {};
+  const high: Record<string, number> = {};
+  const set = (key: string, value: number, range?: { low: number; high: number }) => {
+    likely[key] = value;
+    low[key] = range ? range.low : value;
+    high[key] = range ? range.high : value;
+  };
+  const rests: Record<string, unknown>[] = [];
+  let capped = false;
+  let forecastFor: number | null = null;
+  for (const v of c.values) {
+    if (isAssumed(v)) {
+      set(v.name, v.assumed);
+      rests.push({ name: v.name, is: "assumed", value: v.assumed, says: v.says });
+    } else if (readsMeasure(v)) {
+      const site = unit!;
+      if (v.at === "latest") {
+        const got = await reads.measureNow(site.id, v.measure);
+        if (!got) throw new ToolError(`"${v.name}" has no value here: ${site.name} has no reading of "${v.measure}". ${NOT_EVALUATED}`);
+        set(v.name, got.value);
+        rests.push({ name: v.name, is: "measured", measure: v.measure, value: got.value, ...(got.ageSeconds !== null ? { read_seconds_ago: got.ageSeconds } : {}) });
+      } else {
+        const f = await reads.forecast(site.id, v.measure);
+        if (!f) {
+          throw new ToolError(`"${v.name}" has no value here: no model is shown for "${v.measure}" at ${site.name}. A model is shown only while it beats both reference rules. ${NOT_EVALUATED}`);
+        }
+        const step = stepAt(f, aimed!);
+        if (!step) {
+          throw new ToolError(`"${v.name}" has no value here: the forecast of "${v.measure}" at ${site.name}, made at ${f.issuedAt}, gives no value for ${new Date(aimed!).toISOString()}. ${NOT_EVALUATED}`);
+        }
+        set(v.name, step.likely, step);
+        forecastFor = step.at;
+        rests.push({ name: v.name, is: "forecast", measure: v.measure, value: step.likely, low: step.low, high: step.high, for: new Date(step.at).toISOString(), model: f.model, made_at: f.issuedAt });
+      }
+    } else {
+      const read = await reads.objects(v.type);
+      capped ||= read.capped;
+      const got = aggregate(read.rows, { ofType: v.type, where: filtersOf(v.where, given), agg: v.agg, property: v.property });
+      if (got === null) throw new ToolError(`"${v.name}" has no value here: no object of type ${v.type} that matches carries ${v.property ?? "anything to count"}. ${NOT_EVALUATED}`);
+      set(v.name, got);
+      rests.push({ name: v.name, is: "read", read_from: `the twin's objects of type ${v.type}`, value: got });
+    }
+  }
+  for (const i of inputs) if (i.kind === "number" && typeof given[i.name] === "number") set(i.name, given[i.name] as number);
   try {
-    const out = evaluate(c.expression, values);
-    return { [c.as]: out.value, computed_from: out.used, formula: c.expression, ...(capped ? { limit: CAPPED } : {}), read_from: "a formula over the twin's objects" };
+    const out = evaluate(c.expression, likely);
+    const tail = { computed_from: out.used, formula: c.expression, ...(capped ? { limit: CAPPED } : {}) };
+    // A formula over objects alone returns what it always did.
+    if (measures.length === 0 && !c.values.some(isAssumed)) return { [c.as]: out.value, ...tail, read_from: "a formula over the twin's objects" };
+    const assumed = c.values.filter(isAssumed).map((v) => v.says);
+    if (forecastFor === null) {
+      return { [c.as]: out.value, ...(unit ? { site: unit.name } : {}), ...tail, rests_on: rests, ...(assumed.length ? { assumed } : {}), read_from: "a formula over the twin" };
+    }
+    // What rests on a forecast is a forecast. Its range is the formula at the two ends of the model's range.
+    const ends = [evaluate(c.expression, low).value, evaluate(c.expression, high).value];
+    return {
+      [c.as]: out.value,
+      [`${c.as}_low`]: Math.min(...ends),
+      [`${c.as}_high`]: Math.max(...ends),
+      is: "a forecast, not a measurement: it rests on what a model forecasts",
+      for: new Date(forecastFor).toISOString(),
+      range: "The formula evaluated with each forecast at the low end, then at the high end, of the range its model gave.",
+      ...(unit ? { site: unit.name } : {}),
+      ...tail,
+      rests_on: rests,
+      ...(assumed.length ? { assumed } : {}),
+      read_from: "a formula over the twin and a model's forecast",
+    };
   } catch (err) {
     if (err instanceof CalcError) throw new ToolError(`The formula could not be evaluated: ${err.message}`);
     throw err;
@@ -460,8 +633,8 @@ async function runDataset(c: DatasetConfig, given: Given, reads: FunctionReads):
  * What it returns is read by a model: a result too long to be read at once is
  * refused rather than cut, because a table cut without a word passes for whole.
  */
-export async function runFunction(t: FunctionType, given: Given, reads: FunctionReads, now: Date = new Date()): Promise<Record<string, unknown>> {
-  const out = await runBlock(t, given, reads, now);
+export async function runFunction(t: FunctionType, given: Given, reads: FunctionReads, now: Date = new Date(), at?: RunAt): Promise<Record<string, unknown>> {
+  const out = await runBlock(t, given, reads, now, at);
   const size = JSON.stringify(out).length;
   if (size > RESULT_MAX_CHARS) {
     throw new ToolError(`What this tool returns is too long to be read at once: ${size} characters, where the most is ${RESULT_MAX_CHARS}. Narrow it with a filter, or have it declared with fewer fields or a lower limit.`);
@@ -469,14 +642,14 @@ export async function runFunction(t: FunctionType, given: Given, reads: Function
   return out;
 }
 
-function runBlock(t: FunctionType, given: Given, reads: FunctionReads, now: Date): Promise<Record<string, unknown>> {
+function runBlock(t: FunctionType, given: Given, reads: FunctionReads, now: Date, at?: RunAt): Promise<Record<string, unknown>> {
   switch (t.block) {
     case "objects":
       return runObjects(t.config, given, reads);
     case "aggregate":
       return runAggregate(t.config, given, reads);
     case "formula":
-      return runFormula(t.config, given, reads, t.inputs);
+      return runFormula(t.config, given, reads, t.inputs, now, at);
     case "history":
       return runHistory(t.config, given, reads, now);
     case "dataset":
@@ -595,6 +768,11 @@ export function missingForFunction(t: FunctionType, offer: FunctionOffer): strin
   }
   if (t.block === "formula") {
     for (const v of t.config.values) {
+      if (isAssumed(v)) continue;
+      if (readsMeasure(v)) {
+        if (!offer.metrics.some((m) => m.key === v.measure)) return `The twin has no measure called "${v.measure}": a formula reads the measures the organisation defined.`;
+        continue;
+      }
       const why = selection(v.type, [...v.where.map((f) => f.property), v.property]);
       if (why) return why;
     }

@@ -7,13 +7,14 @@ import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { ShownForecast } from "../forecast-models-api";
+import type { ForecastFollow, ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
 import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
 import { CHART, chartText, forecastChart } from "./forecast-chart";
+import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
 import { atText, type Moment } from "./map-moment";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
@@ -55,6 +56,12 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // and not said by the model, and it gives no figure of an effect: no run was
 // made.
 //
+// Between the two, the block says what follows from the value aimed at: the
+// formulas the project declared that read this forecast (A15), run at this site
+// for that hour. Patients beyond the stretchers, nurses needed: computed, not
+// forecast by a model, each with its range, what it was computed from, and
+// what was assumed in the institution's own words.
+//
 // An overlay on the map, never a side panel: it folds to its title.
 // ---------------------------------------------------------------------------
 
@@ -86,6 +93,7 @@ export default function SiteInspector({
   reading,
   forecasts = [],
   levers,
+  readFollows,
   moment = 0,
   onClose,
   onEditLocation,
@@ -116,6 +124,12 @@ export default function SiteInspector({
    * forecast that passes its threshold; left out, nothing is listed.
    */
   levers?: SiteLevers;
+  /**
+   * Reads what follows from the forecast of a measure at this site's unit, for
+   * an instant: the project's formulas that read that forecast, run there.
+   * Left out, the block says nothing of it.
+   */
+  readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
   /**
    * The moment the map is painted at: the forecast block aims at the same
    * hour, so that the dot and the panel beside it say the same thing.
@@ -259,7 +273,9 @@ export default function SiteInspector({
                 forecast={f}
                 measure={metricDefs.find((d) => d.key === f.metric) ?? null}
                 rule={ruleForMetric(rules, f.metric)}
+                measures={metricDefs}
                 levers={levers}
+                readFollows={readFollows}
                 // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
                 history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
                 moment={moment}
@@ -402,7 +418,9 @@ function Forecast({
   forecast: f,
   measure,
   rule,
+  measures,
   levers,
+  readFollows,
   history,
   moment,
   now,
@@ -410,7 +428,10 @@ function Forecast({
   forecast: ShownForecast;
   measure: TwinMetric | null;
   rule: BandRule | null;
+  /** The measures the organisation defined: what a formula read is named by its label. */
+  measures: TwinMetric[];
   levers?: SiteLevers;
+  readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
   /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
   history: TwinUnitHistory | null;
   /** The moment the map is painted at: the block opens on the same hour. */
@@ -425,6 +446,24 @@ function Forecast({
   useEffect(() => setPicked(null), [moment]);
   const wanted = picked ?? (moment > 0 ? `${moment} h` : null);
   const aim = aims.find((a) => a.label === wanted) ?? defaultAim(aims);
+  // What follows is asked for the step aimed at: the figures under the big number are computed from that number.
+  const aimedAt = aim ? aim.point.at : null;
+  const [followsHeld, setFollowsHeld] = useState<FollowsHeld | null>(null);
+  useEffect(() => {
+    if (!readFollows || aimedAt === null) return;
+    const key = followsKey(f.metric, aimedAt);
+    let cancelled = false;
+    setFollowsHeld((held) => (held && held.key === key ? held : { key, state: "reading" }));
+    readFollows(f.metric, new Date(aimedAt).toISOString()).then(
+      (rows) => !cancelled && setFollowsHeld({ key, state: "read", rows }),
+      () => !cancelled && setFollowsHeld({ key, state: "failed" }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [readFollows, f.metric, aimedAt]);
+  // An answer for another hour is not shown under this one.
+  const follows = readFollows && aimedAt !== null ? (followsHeld && followsHeld.key === followsKey(f.metric, aimedAt) ? followsHeld : ({ key: "", state: "reading" } as FollowsHeld)) : null;
   const unit = measure?.unit ?? "number";
   const label = measure?.label ?? f.metric;
   const record = recordOf(f);
@@ -514,6 +553,8 @@ function Forecast({
         <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{overText(f)}</p>
       )}
 
+      {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
+
       {peak && levers ? <Levers peak={peak} levers={levers} forecast={f} unit={measure?.unit ?? "number"} now={now} /> : null}
 
       <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
@@ -534,6 +575,77 @@ function Forecast({
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
       <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{blindText(f, label)}</p>
     </section>
+  );
+}
+
+/**
+ * What follows from the value aimed at: the formulas of the project that read
+ * this forecast, run at this site for that hour.
+ *
+ * Computed by declared formulas, not said by the model: a box of its own. The
+ * figures stay in ink. The one place a colour of the palette speaks is the tag
+ * under each figure: `ok` when nothing was assumed, `warn` (the role of a
+ * hypothesis) when something was, with what, in the institution's own words.
+ */
+function Follows({ held, label, when, measures }: { held: FollowsHeld; label: string; when: string; measures: TwinMetric[] }) {
+  const where = (
+    <Link href="/studio/manager?view=functions" className="text-brand hover:underline">
+      Ontology, Functions
+    </Link>
+  );
+  return (
+    <div role="group" aria-label="What follows" className="mt-2 rounded border border-line-soft bg-surface px-2 py-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className={LABEL}>What follows</p>
+        <span className="shrink-0 text-[10px] text-ink-faint">{when}</span>
+      </div>
+      {held.state === "reading" ? <p className="m-0 mt-1 text-[10px] text-ink-faint">Computing what follows…</p> : null}
+      {held.state === "failed" ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">What follows could not be computed. Nothing stands in for it.</p> : null}
+      {held.state === "read" && held.rows.length === 0 ? (
+        <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+          No formula of this project follows this forecast. One is declared under {where}: a formula with a value that reads {label} as a shown model
+          forecasts it.
+        </p>
+      ) : null}
+      {held.state === "read" && held.rows.length > 0 ? (
+        <>
+          <ul className="m-0 mt-0.5 list-none p-0">
+            {held.rows.map((r) => {
+              const figure = followFigure(r);
+              const tag = assumedText(r);
+              const rests = restsText(r, measures);
+              return (
+                <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
+                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="min-w-0 text-ink-body">{r.label}</span>
+                    {figure ? <span className="shrink-0 font-medium tabular-nums text-ink">{figure}</span> : <span className="shrink-0 text-[10px] text-ink-faint">no figure</span>}
+                  </div>
+                  {figure ? (
+                    <>
+                      <span
+                        className={cn(
+                          "mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[10px] leading-snug",
+                          tag.assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-ok-line bg-ok-soft text-ok-ink",
+                        )}
+                      >
+                        {tag.text}
+                      </span>
+                      {rests ? <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{rests}</p> : null}
+                    </>
+                  ) : (
+                    <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{r.problem ?? "It returned no number."}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
+            Computed by formulas of this project, not forecast by a model: each figure is the formula at the likely value, then at the two ends of
+            the forecast&rsquo;s range. They are set under {where}.
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
 

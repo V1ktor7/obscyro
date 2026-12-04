@@ -7,7 +7,8 @@ import { WEB_SEARCH } from "./analyst-web.js";
 import { listDatasets, previewRows } from "./datasets.js";
 import { listFunctionTypes, toolOf, type FunctionOffer, type FunctionReads, type FunctionType, type ObjectRead, type Stand, type Standing } from "./function-types.js";
 import { listInstancesForEnv, listLinksForEnv } from "./ontology.js";
-import { aggregationEnds, attaches, getUnitTree, type LinkBehaviour, type TwinUnitNode } from "./twin.js";
+import { shownForecasts } from "./forecast-trial.js";
+import { aggregationEnds, attaches, getUnitTree, metricValue, rollupAllUnits, valueAgeOf, type LinkBehaviour, type TwinUnitNode } from "./twin.js";
 import { readReadingsBetween } from "./twin-history.js";
 import { listTwinMetrics } from "./twin-metrics.js";
 
@@ -106,6 +107,8 @@ export function functionReads(db: DbClient, env: Project): FunctionReads {
   let standing: Promise<Standing> | null = null;
   let metrics: Promise<{ key: string; label: string }[]> | null = null;
   let datasets: ReturnType<FunctionReads["datasets"]> | null = null;
+  let rollup: ReturnType<typeof rollupAllUnits> | null = null;
+  const forecasts = new Map<string, ReturnType<typeof shownForecasts>>();
   const unitTree = () => (tree ??= getUnitTree(db, env.id));
   const objectsOf = (type: string) => {
     let p = objects.get(type);
@@ -157,6 +160,25 @@ export function functionReads(db: DbClient, env: Project): FunctionReads {
         rows.set(datasetId, p);
       }
       return p;
+    },
+    // The same read the unit pages and the alerts make: a formula cannot disagree with the screen beside it.
+    async measureNow(unitId, metric) {
+      rollup ??= rollupAllUnits(db, env.id);
+      const m = (await rollup).get(unitId);
+      const value = m ? metricValue(m, metric) : null;
+      return m && value !== null ? { value, ageSeconds: valueAgeOf(m, metric).seconds } : null;
+    },
+    // Only what the display rule lets through (C6): a model that is not shown gives a formula nothing.
+    forecast(unitId, metric) {
+      let p = forecasts.get(unitId);
+      if (!p) {
+        p = shownForecasts(db, env, unitId);
+        forecasts.set(unitId, p);
+      }
+      return p.then((all) => {
+        const f = all.find((x) => x.metric === metric);
+        return f ? { model: f.model.label, step: f.step, origin: f.origin, issuedAt: f.issuedAt, low: f.low, likely: f.likely, high: f.high } : null;
+      });
     },
   };
 }

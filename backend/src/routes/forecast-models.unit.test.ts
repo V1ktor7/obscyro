@@ -35,6 +35,7 @@ test("the forecast model routes register and compile", async () => {
     ["POST", "/v1/ontology/:env/forecast-models/:key/trial"],
     ["GET", "/v1/ontology/:env/forecasts"],
     ["GET", "/v1/ontology/:env/forecasts/by-unit"],
+    ["GET", "/v1/ontology/:env/forecasts/follows"],
   ] as const) {
     assert.ok(app.hasRoute({ method, url }), `${method} ${url}`);
   }
@@ -84,5 +85,12 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   // What paints a map is asked for one measure, by its key: every unit at once.
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/by-unit" })).statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/by-unit?metric=occupancy" })).statusCode, 401);
+  // What follows from a forecast is asked for a unit, a measure and an instant: none is guessed.
+  const follows = (query: string) => app.inject({ method: "GET", url: `/v1/ontology/mtl/forecasts/follows?${query}` });
+  const UNIT = "unit=5f0c1a3e-8b1d-4c56-9a44-0b6d2f1e7a90";
+  assert.equal((await follows(`${UNIT}&metric=occupancy`)).statusCode, 400);
+  assert.equal((await follows(`${UNIT}&metric=occupancy&at=15:00`)).statusCode, 400);
+  assert.equal((await follows("unit=the-chum&metric=occupancy&at=2026-12-03T20:00:00.000Z")).statusCode, 400);
+  assert.equal((await follows(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z`)).statusCode, 401);
   await app.close();
 });

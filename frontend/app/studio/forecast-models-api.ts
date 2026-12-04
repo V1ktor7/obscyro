@@ -202,6 +202,45 @@ export async function fetchForecastsByUnit(env: string, metric: string): Promise
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/by-unit?metric=${enc(metric)}`);
 }
 
+/** What one name of a formula stood for when it was run. */
+export interface FollowRestsOn {
+  name: string;
+  /** Read by the twin, forecast by a model, declared as assumed, or counted over the twin's objects. */
+  is: "measured" | "forecast" | "assumed" | "read";
+  value: number;
+  measure?: string;
+  says?: string;
+}
+
+/**
+ * One thing that follows from a forecast: a formula the project declared, run
+ * at a unit for an instant. Computed, never forecast by a model of its own.
+ */
+export interface ForecastFollow {
+  key: string;
+  label: string;
+  /** With the likely value of the forecast. Null when the formula could not be run. */
+  value: number | null;
+  /** With the two ends of the range the model gave. */
+  low: number | null;
+  high: number | null;
+  restsOn: FollowRestsOn[];
+  /** What was assumed, in the institution's words. Empty: nothing was. */
+  assumed: string[];
+  formula: string;
+  /** Why there is no figure, when there is none. */
+  problem: string | null;
+}
+
+/**
+ * What follows from the forecast of a measure at a unit, for an instant: every
+ * active formula of the project that reads that measure ahead, run there. An
+ * empty list means the project declared none.
+ */
+export async function fetchForecastFollows(env: string, unitId: string, metric: string, at: string): Promise<{ follows: ForecastFollow[] }> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/follows?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}`);
+}
+
 /** What a screen may show for a unit. An empty list means no model has earned its place. */
 export async function fetchShownForecasts(env: string, unitId: string): Promise<{ forecasts: ShownForecast[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts?unit=${enc(unitId)}`);

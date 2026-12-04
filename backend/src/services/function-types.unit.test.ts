@@ -14,7 +14,9 @@ import {
   missingForFunction,
   readFunctionDraft,
   runFunction,
+  stepAt,
   toolOf,
+  type ForecastRead,
   type FunctionOffer,
   type FunctionReads,
   type FunctionType,
@@ -93,9 +95,29 @@ function reads(over: Partial<FunctionReads> = {}): FunctionReads & { asked: stri
       ],
       capped: false,
     }),
+    // The CHUM's emergency room: 53 functional stretchers read an hour ago, and no other reading.
+    async measureNow(unitId, metric) {
+      asked.push(`now|${unitId}|${metric}`);
+      return unitId === "u-chum" && metric === "functional_stretchers" ? { value: 53, ageSeconds: 3600 } : null;
+    },
+    // A shown model forecasts its occupancy hour by hour from 18:00: 250% at the seventh hour, between 203% and 294%.
+    async forecast(unitId, metric) {
+      asked.push(`ahead|${unitId}|${metric}`);
+      return unitId === "u-chum" && metric === "occupancy" ? FORECAST : null;
+    },
     ...over,
   };
 }
+
+const FORECAST: ForecastRead = {
+  model: "Chronos-2",
+  step: "hour",
+  origin: "2026-11-25T18:00:00.000Z",
+  issuedAt: "2026-11-25T17:29:00.000Z",
+  low: [160, 170, 180, 190, 195, 200, 203, null],
+  likely: [192, 200, 215, 228, 240, 246, 250, null],
+  high: [230, 240, 255, 270, 280, 290, 294, null],
+};
 
 const NONE = new Set<string>();
 const draft = (over: Record<string, unknown>) =>
@@ -244,6 +266,139 @@ test("a formula with a value missing is refused, not computed on a zero", async 
     config: { values: [{ name: "flow", type: "Ventilator", where: [{ property: "site", equals: { value: "Est" } }], agg: "sum", property: "flow_l_min" }], expression: "flow / 2", as: "half_flow" },
   });
   await assert.rejects(runFunction(t, {}, reads()), refused(/"flow" has no value here.*The formula was not evaluated, and nothing stands in for the missing value/));
+});
+
+// --- a formula that reads a measure of a site ------------------------------------
+
+const SITE_AND_HOURS = [
+  { name: "site", kind: "text", says: "The site, by its name." },
+  { name: "hours_ahead", kind: "number", says: "How many hours ahead of now.", min: 0, max: 72 },
+];
+const AHEAD = { unit: { input: "site" }, hoursAhead: { input: "hours_ahead" } };
+const BEYOND = {
+  label: "Patients beyond its stretchers",
+  inputs: SITE_AND_HOURS,
+  block: "formula",
+  config: {
+    values: [
+      { name: "functional", measure: "functional_stretchers", at: "latest" },
+      { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+    ],
+    expression: "round(occupancy_ahead / 100 * functional - functional)",
+    as: "patients_beyond",
+    ...AHEAD,
+  },
+};
+
+test("the step of a forecast that holds an instant is read, and a gap is not filled in", () => {
+  const at = (iso: string) => stepAt(FORECAST, Date.parse(iso));
+  // 00:15 falls in the step that starts at 00:00, the seventh.
+  assert.deepEqual(at("2026-11-26T00:15:00.000Z"), { at: Date.parse("2026-11-26T00:00:00.000Z"), low: 203, likely: 250, high: 294 });
+  assert.equal(at("2026-11-25T17:59:00.000Z"), null, "before the forecast begins");
+  assert.equal(at("2026-11-26T01:00:00.000Z"), null, "a step the model left blank");
+  assert.equal(at("2026-11-26T02:00:00.000Z"), null, "past its last step");
+});
+
+test("a formula reads a measure of a site, as last read and as a shown model forecasts it, and what it gives is a forecast with a range", async () => {
+  const t = declare("patients_beyond_stretchers", BEYOND);
+  const r = reads();
+  assert.deepEqual(await runFunction(t, { site: "CHUM", hours_ahead: 6 }, r, NOW), {
+    // 250% of 53 stretchers is 132.5 patients: 79.5 beyond, rounded.
+    patients_beyond: 80,
+    // The same formula at the two ends of the range the model gave: 203% and 294%.
+    patients_beyond_low: 55,
+    patients_beyond_high: 103,
+    is: "a forecast, not a measurement: it rests on what a model forecasts",
+    for: "2026-11-26T00:00:00.000Z",
+    range: "The formula evaluated with each forecast at the low end, then at the high end, of the range its model gave.",
+    site: "CHUM",
+    computed_from: { occupancy_ahead: 250, functional: 53 },
+    formula: "round(occupancy_ahead / 100 * functional - functional)",
+    rests_on: [
+      { name: "functional", is: "measured", measure: "functional_stretchers", value: 53, read_seconds_ago: 3600 },
+      { name: "occupancy_ahead", is: "forecast", measure: "occupancy", value: 250, low: 203, high: 294, for: "2026-11-26T00:00:00.000Z", model: "Chronos-2", made_at: "2026-11-25T17:29:00.000Z" },
+    ],
+    read_from: "a formula over the twin and a model's forecast",
+  });
+  // The twin's objects were not read: the formula names none.
+  assert.deepEqual(r.asked, ["now|u-chum|functional_stretchers", "ahead|u-chum|occupancy"]);
+});
+
+test("a number nobody measured is declared as assumed, and the result says what was assumed", async () => {
+  const t = declare("nurses_needed", {
+    label: "Nurses needed",
+    inputs: SITE_AND_HOURS,
+    block: "formula",
+    config: {
+      values: [...BEYOND.config.values, { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" }],
+      expression: "ceil(occupancy_ahead / 100 * functional / patients_per_nurse)",
+      as: "nurses",
+      ...AHEAD,
+    },
+  });
+  const out = await runFunction(t, { site: "CHUM", hours_ahead: 6 }, reads(), NOW);
+  // 132.5 patients at one nurse for five; 107.6 and 155.8 patients at the two ends of the range.
+  assert.deepEqual([out.nurses, out.nurses_low, out.nurses_high], [27, 22, 32]);
+  assert.deepEqual(out.assumed, ["1 nurse for 5 patients"]);
+  assert.deepEqual((out.rests_on as { name: string; is: string }[]).map((x) => `${x.name}: ${x.is}`), ["functional: measured", "occupancy_ahead: forecast", "patients_per_nurse: assumed"]);
+});
+
+test("a formula that reads only what was measured gives no range, and says it is not a forecast by saying nothing of one", async () => {
+  const t = declare("stretchers_in_reserve", {
+    inputs: [SITE_AND_HOURS[0]],
+    block: "formula",
+    config: { values: [{ name: "functional", measure: "functional_stretchers", at: "latest" }, { name: "kept_free", assumed: 0.1, says: "one stretcher in ten is kept free" }], expression: "round(functional * kept_free)", as: "reserve", unit: { input: "site" } },
+  });
+  assert.deepEqual(await runFunction(t, { site: "CHUM" }, reads(), NOW), {
+    reserve: 5,
+    site: "CHUM",
+    computed_from: { functional: 53, kept_free: 0.1 },
+    formula: "round(functional * kept_free)",
+    rests_on: [
+      { name: "functional", is: "measured", measure: "functional_stretchers", value: 53, read_seconds_ago: 3600 },
+      { name: "kept_free", is: "assumed", value: 0.1, says: "one stretcher in ten is kept free" },
+    ],
+    assumed: ["one stretcher in ten is kept free"],
+    read_from: "a formula over the twin",
+  });
+});
+
+test("a screen runs a formula at the site and the instant it shows, whatever the inputs would say", async () => {
+  const t = declare("patients_beyond_stretchers", BEYOND);
+  const out = await runFunction(t, {}, reads(), NOW, { unit: { id: "u-chum", name: "CHUM" }, ahead: new Date("2026-11-25T21:40:00.000Z") });
+  // 21:40 is in the step that starts at 21:00: 228% of 53 stretchers.
+  assert.equal(out.patients_beyond, 68);
+  assert.equal(out.for, "2026-11-25T21:00:00.000Z");
+});
+
+test("a formula with no reading, no shown model or no forecast that far is refused, and nothing stands in", async () => {
+  const t = declare("patients_beyond_stretchers", BEYOND);
+  // Notre-Dame has neither a reading of its stretchers nor a model shown for it.
+  await assert.rejects(runFunction(t, { site: "Notre-Dame", hours_ahead: 6 }, reads(), NOW), refused(/"functional" has no value here: Notre-Dame has no reading of "functional_stretchers".*nothing stands in for the missing value/));
+  const noModel = reads({ forecast: async () => null });
+  await assert.rejects(runFunction(t, { site: "CHUM", hours_ahead: 6 }, noModel, NOW), refused(/no model is shown for "occupancy" at CHUM\. A model is shown only while it beats both reference rules/));
+  // The forecast has seven steps with a value: a day ahead is beyond it.
+  await assert.rejects(runFunction(t, { site: "CHUM", hours_ahead: 24 }, reads(), NOW), refused(/the forecast of "occupancy" at CHUM, made at 2026-11-25T17:29:00.000Z, gives no value for 2026-11-26T18:00:00.000Z/));
+  await assert.rejects(runFunction(t, { site: "CHUM" }, reads(), NOW), refused(/counted in hours from now, from 0 to 336/));
+  await assert.rejects(runFunction(t, { hours_ahead: 6 }, reads(), NOW), refused(/Name the site whose measures to read/));
+});
+
+test("a formula that reads a measure says which site and how far ahead, and writes no hidden hypothesis", () => {
+  const config = (over: Record<string, unknown>) => ({ ...BEYOND, config: { ...BEYOND.config, ...over } });
+  assert.throws(() => declare("x_fn", config({ unit: null })), invalid(/needs to know which site/));
+  assert.throws(() => declare("x_fn", config({ hoursAhead: null })), invalid(/needs to know how far ahead/));
+  // A number of hours can be written instead of asked.
+  assert.doesNotThrow(() => declare("x_fn", { ...config({ hoursAhead: 6 }), inputs: [SITE_AND_HOURS[0]] }));
+  // One nurse for five patients is a hypothesis: written as a bare 5, no screen could say it.
+  assert.throws(
+    () => declare("x_fn", config({ expression: "ceil(occupancy_ahead / 100 * functional / 5)" })),
+    invalid(/The formula writes 5\. A number that is a hypothesis is declared as an assumed name.*Only 0, 1, 2, 10, 100, 1000 may be written/),
+  );
+  // A conversion and a number of decimals are not hypotheses, and a name that ends in a digit is a name.
+  assert.doesNotThrow(() => declare("x_fn", config({ expression: "round(occupancy_ahead / 100 * functional, 1)" })));
+  assert.doesNotThrow(() => declare("x_fn", config({ values: [{ name: "t2", measure: "occupancy", at: "ahead" }], expression: "t2 / 100" })));
+  // A formula over objects alone keeps writing what it likes.
+  assert.doesNotThrow(() => declare("x_fn", { block: "formula", config: { values: [{ name: "closed", type: "Bed", agg: "sum", property: "closed" }], expression: "closed * 37.5", as: "cost" } }));
 });
 
 test("a history is read for a unit named in the call, over the window declared", async () => {
@@ -498,4 +653,8 @@ test("a function type that points at something the project does not hold says wh
   assert.match(missingForFunction(declare("d_fn", { block: "dataset", config: { dataset: "inspq-admissions", columns: ["deaths"] } }), OFFER)!, /has no column called "deaths"/);
   const formula = declare("f_fn", { block: "formula", config: { values: [{ name: "a", type: "Stock", agg: "count" }], expression: "a * 2", as: "double" } });
   assert.match(missingForFunction(formula, OFFER)!, /no object type called "Stock"/);
+  // A measure a formula reads is one the organisation defined; an assumed number points at nothing.
+  const follows = declare("f_fn", { inputs: [{ name: "site", kind: "text", says: "The site, by its name." }], block: "formula", config: { values: [{ name: "o", measure: "occupancy", at: "latest" }, { name: "k", assumed: 3, says: "three" }], expression: "o * k", as: "x", unit: { input: "site" } } });
+  assert.equal(missingForFunction(follows, OFFER), null);
+  assert.match(missingForFunction(follows, { ...OFFER, metrics: [] })!, /The twin has no measure called "occupancy"/);
 });

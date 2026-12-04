@@ -252,6 +252,109 @@ describe("declaring a tool", () => {
     type(f.getByRole("combobox", { name: "Block" }), "formula");
     expect(f.getByText(/A value that is missing\s+stops the formula: nothing stands in for it\./)).toBeTruthy();
   });
+
+  it("declares a formula that follows a forecast: a reading, a forecast, and a number said to be assumed", async () => {
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: "Declare a tool" }));
+    const form = screen.getByRole("form", { name: "New tool" });
+    const f = within(form);
+    type(f.getByPlaceholderText("Ventilators available by site"), "Nurses needed, evening shift");
+    type(f.getByRole("combobox", { name: "Block" }), "formula");
+    type(f.getByPlaceholderText(/The ventilators that are free/), "The nurses the forecast occupancy calls for, at one nurse for five patients.");
+
+    // Nothing is asked about a site or an hour while the formula only counts objects.
+    fireEvent.click(f.getByRole("button", { name: "Add a value" }));
+    expect(f.queryByRole("combobox", { name: "Site: taken from" })).toBeNull();
+
+    // A value that reads a measure: the site is set up as an input, without a word typed.
+    type(f.getByLabelText("Value 1: name"), "occupancy_ahead");
+    type(f.getByRole("combobox", { name: "Value 1: what it stands for" }), "measure");
+    expect(Array.from((f.getByRole("combobox", { name: "Value 1: measure" }) as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(["pick a measure…", "Occupancy"]);
+    type(f.getByRole("combobox", { name: "Value 1: measure" }), "occupancy");
+    expect((f.getByRole("combobox", { name: "Site: taken from" }) as HTMLSelectElement).value).toBe("site");
+    expect(f.queryByRole("combobox", { name: "Hours ahead: taken from" })).toBeNull();
+    // As a model forecasts it: the distance ahead is set up the same way, and the form says what that makes of the result.
+    type(f.getByRole("combobox", { name: "Value 1: read when" }), "ahead");
+    expect((f.getByRole("combobox", { name: "Hours ahead: taken from" }) as HTMLSelectElement).value).toBe("@hours_ahead");
+    expect(f.getByText(/may only write 0, 1, 2, 10, 100, 1000\./)).toBeTruthy();
+    expect(f.getByText(/A formula that reads a forecast gives a forecast, with a range/)).toBeTruthy();
+    expect((f.getByLabelText("Input 1: name") as HTMLInputElement).value).toBe("site");
+    expect((f.getByLabelText("Input 2: name") as HTMLInputElement).value).toBe("hours_ahead");
+
+    // A number nobody measured is written with what it stands for.
+    fireEvent.click(f.getByRole("button", { name: "Add a value" }));
+    type(f.getByLabelText("Value 2: name"), "patients_per_nurse");
+    type(f.getByRole("combobox", { name: "Value 2: what it stands for" }), "assumed");
+    type(f.getByLabelText("Value 2: the number assumed"), "5");
+    fireEvent.click(f.getByRole("button", { name: "Save" }));
+    expect(within(form).getByRole("alert").textContent).toContain("Say what the assumed value “patients_per_nurse” stands for");
+    expect(api.createFunctionType).not.toHaveBeenCalled();
+    type(f.getByLabelText("Value 2: what the number stands for"), "1 nurse for 5 patients");
+
+    type(f.getByPlaceholderText("round(closed / (closed + staffed) * 100, 1)"), "ceil(occupancy_ahead / patients_per_nurse)");
+    type(f.getByPlaceholderText("beds_closed_pct"), "nurses");
+    fireEvent.click(f.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createFunctionType).toHaveBeenCalledTimes(1));
+    expect(api.createFunctionType).toHaveBeenCalledWith(
+      "mtl",
+      expect.objectContaining({
+        label: "Nurses needed, evening shift",
+        block: "formula",
+        inputs: [
+          { name: "site", kind: "text", required: true, says: "The site, by its name.", min: null, max: null, choices: [] },
+          { name: "hours_ahead", kind: "number", required: true, says: "How many hours ahead of now.", min: 0, max: 336, choices: [] },
+        ],
+        config: {
+          values: [
+            { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+            { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" },
+          ],
+          expression: "ceil(occupancy_ahead / patients_per_nurse)",
+          as: "nurses",
+          unit: { input: "site" },
+          hoursAhead: { input: "hours_ahead" },
+        },
+      }),
+    );
+  });
+
+  it("says on its card where a formula over measures reads, and what it assumed", async () => {
+    const nurses: FunctionType = {
+      key: "nurses_needed",
+      label: "Nurses needed, evening shift",
+      description: "The nurses the forecast occupancy calls for.",
+      inputs: [
+        { name: "site", kind: "text", required: true, says: "The site, by its name.", min: null, max: null, choices: [] },
+        { name: "hours_ahead", kind: "number", required: true, says: "How many hours ahead of now.", min: 0, max: 336, choices: [] },
+      ],
+      active: true,
+      missing: null,
+      block: "formula",
+      config: {
+        values: [
+          { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+          { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" },
+        ],
+        expression: "ceil(occupancy_ahead / patients_per_nurse)",
+        as: "nurses",
+        unit: { input: "site" },
+        hoursAhead: { input: "hours_ahead" },
+      },
+    };
+    await page(list([nurses]));
+    expect(
+      within(card("Nurses needed, evening shift")).getByText(
+        "Computes ceil(occupancy_ahead / patients_per_nurse), from occupancy_ahead, patients_per_nurse. Read at the input site, as many hours ahead of now as hours_ahead says: occupancy_ahead is occupancy as a shown model forecasts it. Assumed: patients_per_nurse = 5 (1 nurse for 5 patients).",
+      ),
+    ).toBeTruthy();
+    // Opened to be edited, it shows each value as what it stands for.
+    fireEvent.click(within(card("Nurses needed, evening shift")).getByRole("button", { name: "Edit" }));
+    const f = within(screen.getByRole("form", { name: "Nurses needed, evening shift" }));
+    expect((f.getByRole("combobox", { name: "Value 1: what it stands for" }) as HTMLSelectElement).value).toBe("measure");
+    expect((f.getByRole("combobox", { name: "Value 2: what it stands for" }) as HTMLSelectElement).value).toBe("assumed");
+    expect((f.getByLabelText("Value 2: what the number stands for") as HTMLInputElement).value).toBe("1 nurse for 5 patients");
+    expect((f.getByRole("combobox", { name: "Hours ahead: taken from" }) as HTMLSelectElement).value).toBe("@hours_ahead");
+  });
 });
 
 describe("trying a declared tool", () => {

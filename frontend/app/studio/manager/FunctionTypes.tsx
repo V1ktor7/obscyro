@@ -36,7 +36,25 @@ import {
   type FunctionType,
   type FunctionTypeList,
 } from "../analyst-api";
-import { AGGS, BLOCKS, STANDINGS, blankFunctionForm, blockLabel, draftOfFunction, formOfFunction, inputText, saysOf, trialInput, type FilterForm, type FunctionForm, type InputForm } from "./function-types";
+import {
+  AGGS,
+  BLOCKS,
+  PLAIN_NUMBERS,
+  STANDINGS,
+  blankFunctionForm,
+  blankValue,
+  blockLabel,
+  draftOfFunction,
+  formOfFunction,
+  inputText,
+  saysOf,
+  trialInput,
+  withSiteInputs,
+  type FilterForm,
+  type FunctionForm,
+  type InputForm,
+  type ValueForm,
+} from "./function-types";
 
 const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
@@ -599,31 +617,110 @@ function FunctionTypeForm({
             <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
               <legend className={LABEL}>Named values the formula is computed from</legend>
               {f.values.map((v, i) => {
-                const put = (patch: Partial<FunctionForm["values"][number]>) => set("values", f.values.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+                // A value that starts reading a measure needs a site, and an hour when it reads a forecast: both are set up as it is picked.
+                const put = (patch: Partial<ValueForm>) => setF((cur) => withSiteInputs({ ...cur, values: cur.values.map((x, k) => (k === i ? { ...x, ...patch } : x)) }));
                 return (
                   <div key={i} className="flex flex-wrap items-center gap-1.5">
-                    <input value={v.name} onChange={(e) => put({ name: e.target.value })} aria-label={`Value ${i + 1}: name`} placeholder="closed" className={cn(FIELD, "w-28 font-mono")} />
-                    <span className="text-ink-faint">is the</span>
-                    <select value={v.agg} onChange={(e) => put({ agg: e.target.value as FunctionForm["agg"] })} aria-label={`Value ${i + 1}: what is computed`} className={FIELD}>
-                      {AGGS.map((a) => (
-                        <option key={a.key} value={a.key}>
-                          {a.label.toLowerCase()}
-                        </option>
-                      ))}
+                    <input value={v.name} onChange={(e) => put({ name: e.target.value })} aria-label={`Value ${i + 1}: name`} placeholder="closed" className={cn(FIELD, "w-40 font-mono")} />
+                    <span className="text-ink-faint">is</span>
+                    <select value={v.kind} onChange={(e) => put({ kind: e.target.value as ValueForm["kind"] })} aria-label={`Value ${i + 1}: what it stands for`} className={FIELD}>
+                      <option value="objects">a count or total over objects</option>
+                      <option value="measure">a measure of the site</option>
+                      <option value="assumed">a number that is assumed</option>
                     </select>
-                    {v.agg === "count" ? null : propertySelect(v.type, v.property, (p) => put({ property: p }), `Value ${i + 1}: property`)}
-                    <span className="text-ink-faint">of</span>
-                    {typeSelect(v.type, (t) => put({ type: t, property: "" }), `Value ${i + 1}: object type`)}
+                    {v.kind === "objects" ? (
+                      <>
+                        <span className="text-ink-faint">: the</span>
+                        <select value={v.agg} onChange={(e) => put({ agg: e.target.value as FunctionForm["agg"] })} aria-label={`Value ${i + 1}: what is computed`} className={FIELD}>
+                          {AGGS.map((a) => (
+                            <option key={a.key} value={a.key}>
+                              {a.label.toLowerCase()}
+                            </option>
+                          ))}
+                        </select>
+                        {v.agg === "count" ? null : propertySelect(v.type, v.property, (p) => put({ property: p }), `Value ${i + 1}: property`)}
+                        <span className="text-ink-faint">of</span>
+                        {typeSelect(v.type, (t) => put({ type: t, property: "" }), `Value ${i + 1}: object type`)}
+                      </>
+                    ) : null}
+                    {v.kind === "measure" ? (
+                      <>
+                        <select value={v.measure} onChange={(e) => put({ measure: e.target.value })} aria-label={`Value ${i + 1}: measure`} className={FIELD}>
+                          <option value="">pick a measure…</option>
+                          {offer.metrics.map((m) => (
+                            <option key={m.key} value={m.key}>
+                              {m.label}
+                            </option>
+                          ))}
+                          {v.measure && !offer.metrics.some((m) => m.key === v.measure) ? <option value={v.measure}>{v.measure} (not a measure of the twin)</option> : null}
+                        </select>
+                        <select value={v.at} onChange={(e) => put({ at: e.target.value as ValueForm["at"] })} aria-label={`Value ${i + 1}: read when`} className={FIELD}>
+                          <option value="latest">as last read</option>
+                          <option value="ahead">as a shown model forecasts it</option>
+                        </select>
+                      </>
+                    ) : null}
+                    {v.kind === "assumed" ? (
+                      <>
+                        <input value={v.assumed} onChange={(e) => put({ assumed: e.target.value })} inputMode="decimal" aria-label={`Value ${i + 1}: the number assumed`} placeholder="5" className={cn(FIELD, "w-16")} />
+                        <input
+                          value={v.says}
+                          onChange={(e) => put({ says: e.target.value })}
+                          aria-label={`Value ${i + 1}: what the number stands for`}
+                          placeholder="1 nurse for 5 patients"
+                          className={cn(FIELD, "min-w-40 flex-1")}
+                        />
+                      </>
+                    ) : null}
                     <button type="button" onClick={() => set("values", f.values.filter((_, k) => k !== i))} aria-label={`Remove value ${i + 1}`} className="text-ink-faint hover:text-ink">
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 );
               })}
-              <button type="button" disabled={f.values.length >= 6} onClick={() => set("values", [...f.values, { name: "", type: "", agg: "sum", property: "", where: [] }])} className={cn(SMALL, "self-start")}>
+              <button type="button" disabled={f.values.length >= 6} onClick={() => set("values", [...f.values, blankValue()])} className={cn(SMALL, "self-start")}>
                 Add a value
               </button>
             </fieldset>
+            {f.values.some((v) => v.kind === "measure") ? (
+              <div className="flex flex-col gap-1">
+                <span className={LABEL}>Site whose measures are read</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select value={f.unit.from} onChange={(e) => set("unit", { ...f.unit, from: e.target.value })} aria-label="Site: taken from" className={FIELD}>
+                    <option value="">a unit named here</option>
+                    {f.inputs.filter((x) => x.name && (x.kind === "text" || x.kind === "choice")).map((x) => (
+                      <option key={x.name} value={x.name}>
+                        the input {x.name}
+                      </option>
+                    ))}
+                  </select>
+                  {f.unit.from ? null : <input value={f.unit.value} onChange={(e) => set("unit", { ...f.unit, value: e.target.value })} aria-label="Site: name" placeholder="CHUM" className={cn(FIELD, "w-40")} />}
+                </div>
+              </div>
+            ) : null}
+            {f.values.some((v) => v.kind === "measure" && v.at === "ahead") ? (
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>How far ahead the forecast is read, in hours</span>
+                <select value={f.ahead.startsWith("@") ? f.ahead : "="} onChange={(e) => set("ahead", e.target.value === "=" ? "6" : e.target.value)} aria-label="Hours ahead: taken from" className={FIELD}>
+                  <option value="=">a number of hours written here</option>
+                  {numberInputs.map((x) => (
+                    <option key={x.name} value={`@${x.name}`}>
+                      the input {x.name}
+                    </option>
+                  ))}
+                </select>
+                {f.ahead.startsWith("@") ? null : <input value={f.ahead} onChange={(e) => set("ahead", e.target.value)} inputMode="numeric" aria-label="Hours ahead: hours" className={cn(FIELD, "w-24")} />}
+              </label>
+            ) : null}
+            {f.values.some((v) => v.kind === "measure") ? (
+              <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">
+                A number that is a hypothesis is declared as an assumed value, so that every screen can say it beside the figure: a formula that reads a
+                measure may only write {PLAIN_NUMBERS.join(", ")}.{" "}
+                {f.values.some((v) => v.kind === "measure" && v.at === "ahead")
+                  ? "A formula that reads a forecast gives a forecast, with a range: the formula at both ends of the range the model gave. It is listed under that forecast on the Network page, run at the site and the hour on screen; the analyst gives it the site and the hours."
+                  : ""}
+              </p>
+            ) : null}
             <label className="flex flex-col gap-1">
               <span className={LABEL}>Formula</span>
               <input value={f.expression} onChange={(e) => set("expression", e.target.value)} placeholder="round(closed / (closed + staffed) * 100, 1)" className={cn(FIELD, "font-mono")} />
@@ -633,7 +730,7 @@ function FunctionTypeForm({
               <input value={f.as} onChange={(e) => set("as", e.target.value)} placeholder="beds_closed_pct" className={cn(FIELD, "font-mono")} />
             </label>
             <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">
-              The formula may name its values{numberInputs.length ? ` and the number inputs (${numberInputs.map((i) => i.name).join(", ")})` : ""}, with + − × ÷, parentheses and round, min, max, sum, mean. A value that is missing
+              The formula may name its values{numberInputs.length ? ` and the number inputs (${numberInputs.map((i) => i.name).join(", ")})` : ""}, with + − × ÷, parentheses and round, floor, ceil, min, max, sum, mean. A value that is missing
               stops the formula: nothing stands in for it.
             </p>
           </>

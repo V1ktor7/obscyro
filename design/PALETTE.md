@@ -77,6 +77,14 @@ par le modèle. Une action prête à temps a sa barre en `brand` ; une action qu
 arrive trop tard est en encre estompée, et se dit en mots. Seul le repère du
 pic y est en `scenario`. Ni `danger`, ni `warn`, ni `ok` : rien n'y est mesuré.
 
+Ce qui découle de la valeur visée est dans un autre encadré, sur `surface` lui
+aussi : c'est calculé par des formules du projet, pas annoncé par le modèle.
+Les chiffres y sont en encre. Sous chaque chiffre, une étiquette dit ce qui a
+été supposé : en `warn` quand un nombre l'a été, puisque `warn` est aussi le
+rôle d'une hypothèse, et en `ok` quand rien ne l'a été. Ce sont les deux seules
+touches de ces couleurs dans le bloc, et elles ne portent sur aucune valeur : la
+prévision elle-même ne prend toujours ni `danger` ni `warn`.
+
 Le dessin de ce bloc suit la même règle. Les relevés y sont en encre
 (`ink-body`), la prévision et sa fourchette en `scenario`, le repère de
 maintenant en `ink-faint`. Le seuil d'alerte est un trait pointillé en

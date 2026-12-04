@@ -5,6 +5,9 @@ import { z } from "zod";
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
+import { followsOf } from "../services/forecast-follows.js";
+import { functionReads } from "../services/function-reads.js";
+import { listFunctionTypes } from "../services/function-types.js";
 import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel, listModels, modelDraft, modelOffer, removeModel, verifyModel } from "../services/forecast-models.js";
 import { DISPLAY_MIN_STEPS, DISPLAY_WINDOW_DAYS, MAP_FORECAST_DAYS, TRIAL_AFTER_MINUTES, TRIAL_LATE_MINUTES, TRIAL_RHYTHMS, computeStanding, nextRunAt, runTrial, setTrial, shownForecasts, shownForecastsOfMetric } from "../services/forecast-trial.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
@@ -314,6 +317,47 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { metric: req.query.metric, forecasts: (await shownForecastsOfMetric(req.db, env, req.query.metric)).map(asRecord) };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/follows",
+    {
+      schema: {
+        summary: "What follows from a forecast, at a unit and an instant",
+        description:
+          "A model forecasts one measure. What follows from it (patients beyond the stretchers, nurses needed) is " +
+          "not forecast by any model: it is computed by the formulas the project declared as function types, from " +
+          "the forecast and from what the twin reads. This runs every active formula that has a name reading the " +
+          "measure `metric` ahead, at the unit `unit` and for the instant `at`, and returns one entry per formula, " +
+          "in the order of the project's list: its `key` and `label`, the `value` with the likely forecast, `low` " +
+          "and `high` with the two ends of the range the model gave (the formula evaluated at each end), what each " +
+          "name stood for (`restsOn`: `measured`, a reading of the twin; `forecast`, a shown model's value for " +
+          "that instant; `assumed`, a number the project declared with what it stands for; `read`, counted over " +
+          "the twin's objects), what was assumed in the institution's words (`assumed`, empty when nothing was), " +
+          "and the `formula`. A formula that cannot be run has no figure: `value` is null and `problem` says why " +
+          "(no model is shown for the measure at this unit, the forecast does not reach the instant, a reading is " +
+          "missing, or the formula asks for an input a screen cannot give). Every figure here is a forecast, not a " +
+          "measurement, and none comes from a language model. Reads only. Aggregate values about a unit, never " +
+          "about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ unit: z.string().uuid(), metric: z.string().trim().min(1).max(200), at: z.string().datetime() }),
+        response: {
+          200: z.object({ unit: z.object({ id: z.string(), name: z.string() }), metric: z.string(), at: z.string(), follows: z.array(record) }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const reads = functionReads(req.db, env);
+      const unit = (await reads.units()).find((u) => u.id === req.query.unit);
+      if (!unit) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const { types } = await listFunctionTypes(req.db, env.id);
+      const follows = await followsOf(types, unit, req.query.metric, new Date(req.query.at), reads);
+      return { unit, metric: req.query.metric, at: req.query.at, follows: follows.map(asRecord) };
     },
   );
 };

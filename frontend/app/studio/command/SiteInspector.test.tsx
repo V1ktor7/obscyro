@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
 import type { ActionType } from "../analyst-api";
-import type { ShownForecast } from "../forecast-models-api";
+import type { ForecastFollow, ShownForecast } from "../forecast-models-api";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
 import { clockText, type SiteLevers } from "./site-levers";
@@ -476,5 +476,150 @@ describe("what may be done before the peak, in the forecast block", () => {
     inspector({ forecasts: [forecast(Array.from({ length: 72 }, (_, h) => 80 + h))], levers: read() });
     expect(within(box()).getByText(`The forecast is still rising at its last step: 151%, ${clockText(NOW + 66 * HOUR, NOW)}, in 2 d 18 h. What follows is not forecast.`)).toBeTruthy();
     expect(within(box()).getByText("All 4 can be ready before the peak, if decided now.")).toBeTruthy();
+  });
+});
+
+describe("what follows from the value aimed at, in the forecast block", () => {
+  const HOUR = 3_600_000;
+  const NOW = Date.parse(AT);
+  // Made five hours before the reading. Six hours from now it says 250%, between 203% and 294%.
+  const ORIGIN = NOW - 5 * HOUR;
+  const LIKELY = Array.from({ length: 72 }, (_, h) => (h <= 11 ? 140 + 10 * h : Math.max(60, 250 - 5 * (h - 11))));
+  const forecast = (over: Partial<ShownForecast> = {}): ShownForecast => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service", said: null },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    origin: new Date(ORIGIN).toISOString(),
+    issuedAt: new Date(ORIGIN + 26 * 60_000).toISOString(),
+    low: LIKELY.map((v) => v - 47),
+    likely: LIKELY,
+    high: LIKELY.map((v) => v + 44),
+    record: { overall: { n: 1284, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8 }, why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    shown: { historySteps: 336, companions: [] },
+    ...over,
+  });
+  const MEASURES = [...DEFS, census("functional_stretchers", "Functional stretchers", "count")];
+  const READS: ForecastFollow["restsOn"] = [
+    { name: "functional", is: "measured", value: 53, measure: "functional_stretchers" },
+    { name: "occupancy_ahead", is: "forecast", value: 250, measure: "occupancy" },
+  ];
+  const BEYOND: ForecastFollow = {
+    key: "patients_beyond",
+    label: "Patients beyond its stretchers",
+    value: 80,
+    low: 55,
+    high: 103,
+    restsOn: READS,
+    assumed: [],
+    formula: "round(occupancy_ahead / 100 * functional - functional)",
+    problem: null,
+  };
+  const NURSES: ForecastFollow = {
+    key: "nurses_needed",
+    label: "Nurses needed, evening shift",
+    value: 27,
+    low: 22,
+    high: 32,
+    restsOn: [...READS, { name: "patients_per_nurse", is: "assumed", value: 5, says: "1 nurse for 5 patients" }],
+    assumed: ["1 nurse for 5 patients"],
+    formula: "ceil(occupancy_ahead / 100 * functional / patients_per_nurse)",
+    problem: null,
+  };
+  const iso = (hoursAhead: number) => new Date(NOW + hoursAhead * HOUR).toISOString();
+  const box = () => screen.getByRole("group", { name: "What follows" });
+  const noBox = () => screen.queryByRole("group", { name: "What follows" });
+
+  it("asks for the hour aimed at, and gives each figure with its range, what it was computed from and what was assumed", async () => {
+    const readFollows = vi.fn().mockResolvedValue([BEYOND, NURSES]);
+    inspector({ forecasts: [forecast()], readFollows, moment: 6, metricDefs: MEASURES });
+    await screen.findByText("Patients beyond its stretchers");
+    // The step that holds "in 6 hours" starts six hours from now: the figures are computed from the big number above them.
+    expect(readFollows).toHaveBeenCalledTimes(1);
+    expect(readFollows).toHaveBeenCalledWith("occupancy", iso(6));
+    const b = within(box());
+    expect(b.getByText(whenText(NOW + 6 * HOUR))).toBeTruthy();
+    expect(b.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Patients beyond its stretchers80 · 55 to 103Nothing assumedFrom Functional stretchers 53 as last read and Occupation des civières 250% forecast.",
+      "Nurses needed, evening shift27 · 22 to 32Assumed: 1 nurse for 5 patientsFrom Functional stretchers 53 as last read and Occupation des civières 250% forecast.",
+    ]);
+    // A hypothesis is the one thing here that takes the colour of a hypothesis; a figure never does.
+    expect(b.getByText("Assumed: 1 nurse for 5 patients").className).toContain("text-warn-ink");
+    expect(b.getByText("Nothing assumed").className).toContain("text-ok-ink");
+    for (const figure of ["80 · 55 to 103", "27 · 22 to 32"]) {
+      expect(b.getByText(figure).className).toContain("text-ink");
+      expect(b.getByText(figure).className).not.toMatch(/warn|danger|ok/);
+    }
+    // Not forecast by a model: it says so, and where the formulas are set.
+    expect(box().textContent).toContain("Computed by formulas of this project, not forecast by a model: each figure is the formula at the likely value, then at the two ends of the forecast’s range.");
+    expect(b.getByRole("link", { name: "Ontology, Functions" }).getAttribute("href")).toBe("/studio/manager?view=functions");
+  });
+
+  it("is inside the forecast block, under the value it is computed from and before the record of the model", async () => {
+    inspector({ forecasts: [forecast()], readFollows: vi.fn().mockResolvedValue([BEYOND]), moment: 6, metricDefs: MEASURES });
+    await screen.findByText("Patients beyond its stretchers");
+    const block = screen.getByRole("region", { name: "Forecast of Occupation des civières" });
+    expect(block.contains(box())).toBe(true);
+    const text = block.textContent ?? "";
+    expect(text.indexOf("Likely value in 6 h")).toBeLessThan(text.indexOf("Patients beyond its stretchers"));
+    expect(text.indexOf("Patients beyond its stretchers")).toBeLessThan(text.indexOf("Its record"));
+    // Outside that box, the block still borrows no colour of a measure.
+    const coloured = Array.from(block.querySelectorAll('[class*="danger"], [class*="warn"], [class*="-ok"]'));
+    expect(coloured.every((el) => box().contains(el))).toBe(true);
+  });
+
+  it("asks again when a person aims elsewhere, and never leaves the answer of another hour on screen", async () => {
+    let answer: (rows: ForecastFollow[]) => void = () => undefined;
+    const readFollows = vi
+      .fn()
+      .mockResolvedValueOnce([BEYOND])
+      .mockImplementationOnce(() => new Promise<ForecastFollow[]>((resolve) => (answer = resolve)));
+    inspector({ forecasts: [forecast()], readFollows, moment: 6, metricDefs: MEASURES });
+    await screen.findByText("80 · 55 to 103");
+
+    fireEvent.click(screen.getByRole("button", { name: "in 24 h" }));
+    expect(readFollows).toHaveBeenLastCalledWith("occupancy", iso(24));
+    // Until the server answers for that hour, nothing computed for six hours ahead is shown under it.
+    expect(within(box()).getByText("Computing what follows…")).toBeTruthy();
+    expect(within(box()).queryByText("80 · 55 to 103")).toBeNull();
+    expect(within(box()).getByText(whenText(NOW + 24 * HOUR))).toBeTruthy();
+
+    answer([{ ...BEYOND, value: 16, low: -9, high: 39 }]);
+    expect(await within(box()).findByText("16 · -9 to 39")).toBeTruthy();
+  });
+
+  it("gives no figure for a formula that could not be run, and says why in the server's words", async () => {
+    const refused: ForecastFollow = { ...NURSES, value: null, low: null, high: null, restsOn: [], assumed: [], problem: "“functional” has no value here: HÔPITAL GÉNÉRAL JUIF has no reading of “functional_stretchers”. The formula was not evaluated, and nothing stands in for the missing value." };
+    inspector({ forecasts: [forecast()], readFollows: vi.fn().mockResolvedValue([refused]), moment: 6, metricDefs: MEASURES });
+    const row = (await screen.findByText("Nurses needed, evening shift")).closest("li")!;
+    expect(within(row).getByText("no figure")).toBeTruthy();
+    expect(within(row).getByText(/has no reading of “functional_stretchers”\. The formula was not evaluated/)).toBeTruthy();
+    // No figure, so nothing to say about what it assumed.
+    expect(within(row).queryByText(/assumed/i)).toBeNull();
+  });
+
+  it("says that no formula follows the forecast, and where one is declared", async () => {
+    inspector({ forecasts: [forecast()], readFollows: vi.fn().mockResolvedValue([]), moment: 6 });
+    await within(box()).findByText(/^No formula of this project follows this forecast\./);
+    expect(box().textContent).toContain("One is declared under Ontology, Functions: a formula with a value that reads Occupation des civières as a shown model forecasts it.");
+    expect(within(box()).queryByRole("list")).toBeNull();
+  });
+
+  it("says when what follows could not be computed, and puts nothing in its place", async () => {
+    inspector({ forecasts: [forecast()], readFollows: vi.fn().mockRejectedValue(new Error("network")), moment: 6 });
+    expect(await within(box()).findByText("What follows could not be computed. Nothing stands in for it.")).toBeTruthy();
+    expect(within(box()).queryByRole("list")).toBeNull();
+  });
+
+  it("says nothing of it when the page gave no way to read it, or when the forecast is over", () => {
+    inspector({ forecasts: [forecast()], moment: 6 });
+    expect(noBox()).toBeNull();
+    cleanup();
+    // Nothing ahead of now is forecast: there is no hour to compute for, and the server is not asked.
+    const readFollows = vi.fn().mockResolvedValue([BEYOND]);
+    const old = forecast({ origin: new Date(ORIGIN - 96 * HOUR).toISOString(), issuedAt: new Date(ORIGIN - 96 * HOUR + 26 * 60_000).toISOString() });
+    inspector({ forecasts: [old], readFollows });
+    expect(noBox()).toBeNull();
+    expect(readFollows).not.toHaveBeenCalled();
   });
 });

@@ -642,10 +642,24 @@ export interface AggregateConfig {
   groupBy: FunctionSlot | FunctionStanding | null;
   as: string;
 }
+/**
+ * What a name of a formula stands for. Three things, kept apart to the screen:
+ * a count or a total over the twin's objects; a measure of the site the formula
+ * is run at (its latest reading, or what a shown model forecasts for the hour
+ * aimed at); a number nobody measured, declared with what it stands for.
+ */
+export type FormulaValue =
+  | { name: string; type: string; where: FunctionFilter[]; agg: FunctionAgg; property: string | null }
+  | { name: string; measure: string; at: "latest" | "ahead" }
+  | { name: string; assumed: number; says: string };
 export interface FormulaConfig {
-  values: { name: string; type: string; where: FunctionFilter[]; agg: FunctionAgg; property: string | null }[];
+  values: FormulaValue[];
   expression: string;
   as: string;
+  /** The site whose measures are read: written, or taken from an input. Null when no name reads a measure. */
+  unit: FunctionSlot | null;
+  /** How far ahead of now a forecast is read, in hours. Null when no name reads a forecast. */
+  hoursAhead: number | { input: string } | null;
 }
 export interface HistoryConfig {
   metric: string;

@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
 source: "docs/analyst.md"
-translatedFrom: "af74a5fd6ae67f5f"
+translatedFrom: "d8dff79a1ae8f9e4"
 ---
 
 The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
@@ -273,7 +273,7 @@ It is not code. One picks one of five blocks, and sets it:
 |---|---|---|
 | Count or total (`aggregate`) | A count, a sum, a mean, a minimum or a maximum over the objects of a type, in one value or by group: a property, the unit each object is attached to, or its site | The ventilators whose status is “available”, by site |
 | List of objects (`objects`) | The objects of a type, filtered, with the properties to return | The first twenty ventilators in maintenance, with their model |
-| Formula (`formula`) | A calculation over named counts and totals | `round(closed / (closed + staffed) * 100, 1)` |
+| Formula (`formula`) | A calculation over named values: a count or a total over objects, a measure of a site (its last reading, or what a shown model forecasts), a number declared as assumed | `round(closed / (closed + staffed) * 100, 1)` |
 | History of a measure (`history`) | The readings the twin kept of a measure at a unit, over a window | The occupancy of a unit over the last 72 hours |
 | Rows of a dataset (`dataset`) | Columns of a dataset of the project, filtered | The admissions by day, for one region |
 
@@ -283,11 +283,13 @@ A function type also says:
 |---|---|
 | Its name, in the institution's words | It is what the trace of an answer shows. The tool's name is made from it (`ventilators_available_by_site`) and no longer changes |
 | What it reads, and when to use it | The analyst decides to call it from that sentence |
-| Its inputs, six at most | A text, a number with its bounds, a date, or one value among a list. An input can feed a filter, the group of a count, the unit or the window of a history |
+| Its inputs, six at most | A text, a number with its bounds, a date, or one value among a list. An input can feed a filter, the group of a count, the unit or the window of a history, the site of a formula or the number of hours ahead of now at which it reads a forecast |
 | The name of each value returned | A result carries its units in its names: `flow_litres_per_minute`, not `flow` |
 | Whether it is on | Off, it is no longer offered to the analyst. It can still be tried |
 
 Nothing is typed by its name: the object type and its properties, the measure, the dataset and its columns are picked from what the project holds.
+
+**A formula that reads a measure.** A value of a formula can be a measure of the site it is run at: as last read, or as a shown model forecasts it so many hours from now. The formula then says its site, and its number of hours when it reads a forecast; the form prepares those two inputs. What it returns says what each value rests on: a reading, a forecast, a count, or an assumed number. When a forecast goes into it, the result is a forecast, with a range: the formula at the two ends of the model's range. A number nobody measured (a staffing ratio, a reserve) is not written in the formula: it is declared as assumed, with what it stands for, and the analyst and the screens say it again. A formula that reads a measure may only write 0, 1, 2, 10, 100 and 1000. On the Network page, a formula that is on and reads the forecast of a measure is listed under that forecast, run at the site and the hour on screen: the analyst is not called.
 
 **Trying before trusting.** “Try” runs the tool once, with the inputs it is given, and shows what the analyst would read: the result, or the sentence of the refusal. No model is called and nothing is kept.
 
@@ -295,7 +297,7 @@ Nothing is typed by its name: the object type and its properties, the measure, t
 
 **What a declared tool says of itself.** Where what it returns comes from (the objects of a type, a formula, the kept readings, a dataset); how many objects it read and how many it lists; and when a read reached its ceiling, that the result rests on the first objects and not on all. A count by unit places each object at the unit it is attached to, not at the units above, and says so.
 
-**What it refuses**, in a sentence the analyst reads: an input outside its bounds, with the bound; a unit it does not find; a measure whose history the twin does not keep; a column the dataset does not have; a formula with a value missing (nothing stands in for it); a result too long to be read at once, with what to narrow.
+**What it refuses**, in a sentence the analyst reads: an input outside its bounds, with the bound; a unit it does not find; a measure whose history the twin does not keep; a column the dataset does not have; a formula with a value missing, whether it is a reading that is absent, a measure no model is shown for or a forecast that does not reach the hour asked for (nothing stands in for it); a result too long to be read at once, with what to narrow.
 
 **What it lacks to run** is written on its card: an object type the ontology does not have, a property the type does not declare, a measure that is not kept, a dataset that is absent. It is not a refusal at declaration: a tool can be declared before its data arrives.
 
@@ -471,7 +473,7 @@ Under the figures, three folded lines, which open on a click: “Why this option
 
 **The action types** (`manager/ActionTypes.tsx`, under Ontology › Action types). At the top, a sentence that says whether the project declared its types or the four built-in ones stand. Then a card per type: its name, what it changes, where it comes from (built-in, built-in and changed here, or the project's), its key, its bounds in words, who can approve it, a switch, “Edit”, and “Remove” or “Reset”. A type the twin does not let the analyst test carries a banner with what is missing. The form offers only what the twin declares, and says what to correct before sending. Under the list, “What the analyst can use”: one line per tool, with its switch.
 
-**The function types** (`manager/FunctionTypes.tsx`, under Ontology › Functions, between the list of tools and the cost formulas). At the top, a sentence that says what a function type is, and “Declare a tool”. Then a card per declared tool: its label, its block, the name the analyst calls it by, its description, a sentence that says again what it reads (“Counts the Ventilator where status is “available”, by site.”), what it is given, a switch, “Try”, “Edit” and “Remove”. A tool that cannot run on this project carries a banner with what is missing; a kept row that can no longer be read is named above the list. The form changes with the block and offers only what the project holds: its object types and their properties, the measures the twin keeps, its datasets and their columns. It says what to correct before sending, and shows the server's sentence when the server refuses. “Try” opens under the card one box per input and “Run it once”: the result is shown as the analyst would read it, with its duration, or the sentence of the refusal. Declaring, changing or removing a tool reads again the “What the analyst can use” list above.
+**The function types** (`manager/FunctionTypes.tsx`, under Ontology › Functions, between the list of tools and the cost formulas). At the top, a sentence that says what a function type is, and “Declare a tool”. Then a card per declared tool: its label, its block, the name the analyst calls it by, its description, a sentence that says again what it reads (“Counts the Ventilator where status is “available”, by site.”), what it is given, a switch, “Try”, “Edit” and “Remove”. A tool that cannot run on this project carries a banner with what is missing; a kept row that can no longer be read is named above the list. The form changes with the block and offers only what the project holds: its object types and their properties, the measures the twin keeps, its datasets and their columns. In a formula, each value says what it is: a count or a total over objects, a measure of the site, read or forecast, or an assumed number with what it stands for; the form then asks for the site, and for the number of hours when a forecast is read. It says what to correct before sending, and shows the server's sentence when the server refuses. “Try” opens under the card one box per input and “Run it once”: the result is shown as the analyst would read it, with its duration, or the sentence of the refusal. Declaring, changing or removing a tool reads again the “What the analyst can use” list above.
 
 **On the network map** (`command/NetworkAnalyst.tsx`). An “Analyst” `OverlayPanel` in the right column, under the inspector of the selected site, folded on arrival. Opening it folds the inspector. Two tabs: **Ask**, the same as everywhere else, with the selected unit; **Investigate** (`InvestigateTab.tsx`); and “What it can use”, the same as on the Scenarios page. The panel is built only when first opened, then keeps what was done in it when it is folded or the other tab is shown: an investigation under way goes on. From top to bottom, Investigate shows: the unit, the measure and the span; the sentence, under “The only thing that goes to the web”; the button; the investigations already kept for this unit; then, once started, the progress bar, what is under way, what the program read of the series, the candidates in two lines each (the title, then the date and the sentence that says how the event sits), the events already in the calendar, what the investigation cannot say, and the trace. A click on a candidate opens it: what is published, what is measured, the reasons to doubt, the dates and the two buttons. The timeline at the bottom (`NetworkTimeline.tsx`) draws what the investigation found. The “Analyst” button of the shell is not shown on this page.
 
