@@ -204,9 +204,9 @@ petites capitales. Les groupes sont déclarés dans
 - **Data** : les jeux de données et les séries gardées (sans titre), puis
   « Connect » (Sources, Syncs), « Lineage » (Graph, Builder), l'onglet Health
   seul, et « Legacy » (Channels).
-- **Ontology** : « Objects » (ce qui existe), « Actions and functions » (ce qu'on
-  peut faire, et comment un chiffre se lit), « More » (ce qu'on ouvre pour
-  entretenir l'ontologie).
+- **Ontology** : « Objects » (ce qui existe), « Actions, functions and rules »
+  (ce qu'on peut faire, comment un chiffre se lit, et quand une alerte se lève),
+  « More » (ce qu'on ouvre pour entretenir l'ontologie).
 - **Twin** : la carte d'où l'on travaille (Network, sans titre), puis
   « Library », ce qu'on prépare en temps calme (Scenarios, Events, Profiles),
   puis « Dashboards » (Boards), puis « Setup », les deux pages qui listent ce que

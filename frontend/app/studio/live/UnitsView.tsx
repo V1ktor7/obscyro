@@ -26,7 +26,6 @@ import { UNIT_PARAM, situationHref } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import { loadTwinPreferences, saveTwinPreferences } from "../twin-preferences";
 import { DISPLAY_METRIC_OPTIONS } from "../twin-ui";
-import AlertRuleEditor from "./AlertRuleEditor";
 import LiveMetricsDialog from "./LiveMetricsDialog";
 import MetricEditor from "./MetricEditor";
 import UnitSheet, { type OtherMeasure } from "./UnitSheet";
@@ -76,9 +75,9 @@ export default function UnitsView() {
   const [metricDefs, setMetricDefs] = useState<TwinMetric[] | null>(null);
   const [rules, setRules] = useState<TwinAlertRule[]>([]);
   const [metricsVersion, setMetricsVersion] = useState(0);
+  // The rules are set under Ontology, Rules. Here they are only read again, after the demo twin wrote its own.
   const [rulesVersion, setRulesVersion] = useState(0);
   const [editingMetrics, setEditingMetrics] = useState(false);
-  const [editingRules, setEditingRules] = useState(false);
   const [showMetrics, setShowMetrics] = useState(false);
 
   // New alerts are announced by the shell, on every page.
@@ -376,7 +375,6 @@ export default function UnitsView() {
         onKind={handleKind}
         onSelect={setSelectedUnitId}
         onEditMeasures={() => setEditingMetrics(true)}
-        onEditThresholds={() => setEditingRules(true)}
         onLiveMetrics={() => setShowMetrics(true)}
         onSeed={() => void handleSeedDemo()}
         seeding={seeding}
@@ -398,17 +396,6 @@ export default function UnitsView() {
       />
 
       {showMetrics ? <LiveMetricsDialog env={env} hasKey={hasKey} onClose={() => setShowMetrics(false)} /> : null}
-
-      {editingRules ? (
-        <AlertRuleEditor
-          env={env}
-          onClose={() => {
-            setEditingRules(false);
-            // A threshold just changed moves the colours and the ticks.
-            setRulesVersion((v) => v + 1);
-          }}
-        />
-      ) : null}
 
       {editingMetrics ? (
         <MetricEditor

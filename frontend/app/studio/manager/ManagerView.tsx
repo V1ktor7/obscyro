@@ -103,13 +103,14 @@ import { listQualityFlags, type QualityFlag } from "../quality-api";
 import LinkBehaviourDialog from "./LinkBehaviourDialog";
 import ToolsTab from "../simulation/hex/ToolsTab";
 import { ActionTypesPage } from "./ActionTypes";
+import { AlertRulesPage } from "./AlertRules";
 import { FunctionTypesPage } from "./FunctionTypes";
 import { PriceListPage, TypePrices } from "./PriceList";
 import { forgetPriceLists } from "./price-list";
 import SchemaGraphCanvas from "./SchemaGraphCanvas";
 import { useStudio } from "../StudioShell";
 
-const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","typeGroups","valueSets","functions","proposals","history","health","cleanup","config"] as const;
+const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","typeGroups","valueSets","functions","rules","proposals","history","health","cleanup","config"] as const;
 
 type View =
   | "discover"
@@ -122,6 +123,7 @@ type View =
   | "typeGroups"
   | "valueSets"
   | "functions"
+  | "rules"
   | "proposals"
   | "history"
   | "health"
@@ -1891,6 +1893,14 @@ function ResourcePages({
     return (
       <PageShell title="Action types">
         <ActionTypesPage env={env} />
+      </PageShell>
+    );
+  }
+  // When the twin raises an alert: the rules that used to be set from the Units page.
+  if (view === "rules") {
+    return (
+      <PageShell title="Rules">
+        <AlertRulesPage env={env} />
       </PageShell>
     );
   }

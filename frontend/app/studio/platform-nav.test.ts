@@ -181,8 +181,10 @@ describe("six sections instead of ten", () => {
       "/studio/admin?view=environments",
       "/studio/admin?view=keys",
     ];
+    // What came since: the alert rules, which were a dialog of the Units page and had no address.
+    const added = ["/studio/manager?view=rules"];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
-    expect([...now].sort()).toEqual([...before].sort());
+    expect([...now].sort()).toEqual([...before, ...added].sort());
   });
 
   it("file a page under the section that took its own in", () => {
@@ -201,7 +203,7 @@ describe("six sections instead of ten", () => {
     const ontology = NAV_SECTIONS.find((s) => s.id === "ontology")!;
     expect(ontology.groups.map((g) => [g.title, g.items.map((i) => i.label)])).toEqual([
       ["Objects", ["Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets"]],
-      ["Actions and functions", ["Action types", "Functions"]],
+      ["Actions, functions and rules", ["Action types", "Functions", "Rules"]],
       ["More", ["Proposals", "History", "Health issues", "Cleanup", "Configuration"]],
     ]);
   });
@@ -242,7 +244,7 @@ describe("what one person sees of a section", () => {
         "Ontology",
         [
           "Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets",
-          "Action types", "Functions",
+          "Action types", "Functions", "Rules",
           "Proposals", "History", "Health issues", "Cleanup", "Configuration",
         ],
       ],
@@ -283,13 +285,14 @@ describe("where the command palette can take one person", () => {
     expect(labelOf("/studio/flux")).toBe("Data · Health");
     expect(labelOf("/studio/dashboards")).toBe("Twin · Dashboards · Boards");
     expect(labelOf("/studio/admin?view=keys")).toBe("Govern · Admin · API keys");
+    expect(labelOf("/studio/manager?view=rules")).toBe("Ontology · Actions, functions and rules · Rules");
     // A group with no title adds nothing between the section and the page.
     expect(labelOf("/studio/command")).toBe("Twin · Network");
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(41);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(41);
+    expect(destinationsFor(OWNER)).toHaveLength(42);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(42);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

@@ -3,7 +3,7 @@
 title: "The Units page"
 description: "Every unit of the twin, live, ranked on one measure: the ones in alert first, and the sheet of the unit you pick beside the list."
 source: "docs/units-page.md"
-translatedFrom: "268ad667cc2e1846"
+translatedFrom: "c4785cf8c56f9042"
 ---
 
 Every unit of the twin, live, ranked on one measure. The page answers one question: which unit to read first. The ones in alert come first, the ones that report nothing for the measure chosen are folded away, and the sheet of the unit you pick stays beside the list.
@@ -77,9 +77,21 @@ From top to bottom: the name, where the unit stands against its threshold, its v
 
 ## The other controls
 
-- **Measures**: define what the twin measures. A measure can be a duration (“Duration”, written “5 h 59”), and the `only` aggregate takes the value of the one object that carries it, never averaging averages. **Alert thresholds**: set the thresholds that raise an alert; the list takes its colours again when the editor closes. A rule also says there what it looks at, under “Looked at”: the measure as read, a shown model's forecast with a notice in hours, or both; the list of rules writes it on each line (“as measured, and 6 h ahead”). An alert raised ahead is read on the Network page, not on this one ([Algorithms](/docs/product/algorithms), A20). **Live metrics**: the project's counts, live.
+- **Measures**: define what the twin measures. A measure can be a duration (“Duration”, written “5 h 59”), and the `only` aggregate takes the value of the one object that carries it, never averaging averages. **Alert thresholds**: a link to the Rules page of the ontology, where the thresholds that raise an alert are set (see below). The Units page reads the rules again when it opens: they are what colours the list. An alert raised ahead is read on the Network page, not on this one ([Algorithms](/docs/product/algorithms), A20). **Live metrics**: the project's counts, live.
 - The chip says how the list keeps up to date. “Connecting”: the stream has been asked for, nothing has arrived through it yet. “Live stream”: the stream has delivered a reading, and the list follows the twin continuously. “Polling”: the stream failed six times in a row, and the list is read again every five seconds. The page writes “Live stream” only after a first piece of data received through the stream, never on the mere request.
 - “Seed demo” is offered only on a project with no unit.
+
+## The alert rules, under Ontology › Rules
+
+The rules that raise an alert are no longer set in a dialog of the Units page. They have their own page, **Rules**, under Ontology (`/studio/manager?view=rules`): a rule declares something about what the twin measures, so it sits with the object types, the action types and the functions.
+
+- **On the left, the list**, “When to raise an alert”, with the number of rules. Each rule is a card, named the way one says it: “Occupation des civières over 100”. Its severity is a tag, in the colour of the alerts of that severity. A rule that looks at a forecast carries a violet tag: “Also ahead” if it also looks at the measure, “Ahead only” otherwise. The line below says on which object type its measure is read, which kind of unit it is limited to, and what it looks at: “On Installation · as measured, and 6 hours ahead on a shown forecast”.
+- **Where its alert leads.** A rule that looks at the measure says under which signal type its alert reaches Response, or warns that it reaches nobody when no signal type claims its measure. A rule that only looks ahead raises no signal: the card speaks of signals only if the rule raised some, back when it looked at the measure.
+- **What became of its signals**: how many raised, open, closed, and the share of false positives among the closed ([Algorithms](/docs/product/algorithms), D5).
+- **What a rule that looks ahead sets off**, in five steps, under the list: a shown model's forecast passes the threshold with the notice asked for; an alert opens on the Network page, marked as raised ahead; the action types that apply to the site are read; each is counted on the forecast; a person compares and records a decision. Nothing is applied on its own.
+- **On the right, the form** of the rule picked, or of a new rule, in three parts. “When”: the measure, the comparison in words (“over”, “at or over”, “under”, “at or under”, “equal to”), the threshold, and the kind of unit. “Looked at”: the measure as read, a shown model's forecast with a notice in hours, from 1 to 336, or both; a rule looks at one of the two at least. “Then”: the severity of the alert, its message and its recommendation. Below, the wiring of a measured alert to a signal type is read and fixed on the spot.
+
+A rule is deleted from its card, after a confirmation: the measured alerts it opened stay, those it raised ahead go with it.
 
 ## Limits
 

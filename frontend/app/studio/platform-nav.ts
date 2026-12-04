@@ -176,11 +176,13 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
-        // What may be done, and how a figure is read.
-        title: "Actions and functions",
+        // What may be done, how a figure is read, and when an alert is raised.
+        title: "Actions, functions and rules",
         items: [
           { label: "Action types", href: "/studio/manager?view=actionTypes", view: "actionTypes" },
           { label: "Functions", href: "/studio/manager?view=functions", view: "functions" },
+          // The alert rules: they were set from a dialog of the Units page.
+          { label: "Rules", href: "/studio/manager?view=rules", view: "rules" },
         ],
       },
       {

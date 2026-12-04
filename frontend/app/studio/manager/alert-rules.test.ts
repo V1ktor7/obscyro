@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+
+import type { TwinAlertRule } from "@/lib/platform-api";
+
+import { aheadTag, blankRule, draftOfRule, lookedAt, lookedAtDraft, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
+
+describe("what became of the signals a rule raised", () => {
+  it("gives the share of false positives among the signals that were closed", () => {
+    expect(ruleOutcomeLines({ raised: 2878, open: 46, closed: 2832, falsePositives: 3, clearedOnOwn: 2810 })).toEqual([
+      "2,878 signals raised: 46 open, 2,832 closed.",
+      "3 of the 2,832 closed were dismissed as false positives: 0.1%.",
+      "2,810 were closed after the alert cleared on its own, with nobody having had to act.",
+    ]);
+  });
+
+  it("gives no share while no signal is closed: an open signal has not been judged", () => {
+    expect(ruleOutcomeLines({ raised: 12, open: 12, closed: 0, falsePositives: 0, clearedOnOwn: 0 })).toEqual([
+      "12 signals raised: 12 open, 0 closed.",
+      "None is closed yet, so there is no share of false positives to give.",
+    ]);
+  });
+
+  it("says when a rule has raised nothing, and why that can be", () => {
+    expect(ruleOutcomeLines({ raised: 0, open: 0, closed: 0, falsePositives: 0, clearedOnOwn: 0 })).toEqual([
+      "This rule has raised no signal yet. An alert only becomes a signal when a signal type claims its measure.",
+    ]);
+  });
+
+  it("writes one signal as one signal", () => {
+    expect(ruleOutcomeLines({ raised: 1, open: 0, closed: 1, falsePositives: 1, clearedOnOwn: 0 })).toEqual([
+      "1 signal raised: 0 open, 1 closed.",
+      "1 of the 1 closed was dismissed as a false positive: 100%.",
+    ]);
+  });
+
+  it("claims nothing when the API said nothing of the rule's signals", () => {
+    expect(ruleOutcomeLines(undefined)).toEqual([]);
+    expect(ruleOutcomeLines(null)).toEqual([]);
+  });
+});
+
+describe("a share a person can read", () => {
+  it("is never rounded to zero when it is not zero", () => {
+    expect(sharePct(0, 2832)).toBe("0%");
+    expect(sharePct(1, 2832)).toBe("less than 0.1%");
+    expect(sharePct(3, 2832)).toBe("0.1%");
+    expect(sharePct(12, 300)).toBe("4%");
+    expect(sharePct(45, 300)).toBe("15%");
+    expect(sharePct(7, 7)).toBe("100%");
+  });
+
+  it("gives no share of nothing", () => {
+    expect(sharePct(0, 0)).toBe("0%");
+  });
+});
+
+describe("what a rule looks at", () => {
+  it("is said in the list: the measure, a forecast with its hours of notice, or both", () => {
+    expect(lookedAt({ asMeasured: true, aheadHours: null })).toBe("as measured only");
+    expect(lookedAt({ asMeasured: true, aheadHours: 6 })).toBe("as measured, and 6 hours ahead on a shown forecast");
+    expect(lookedAt({ asMeasured: false, aheadHours: 6 })).toBe("6 hours ahead on a shown forecast, not as measured");
+    expect(lookedAt({ asMeasured: true, aheadHours: 1 })).toBe("as measured, and 1 hour ahead on a shown forecast");
+    // A rule read from a server that does not say: it looks at the measure, as every rule did.
+    expect(lookedAt({})).toBe("as measured only");
+  });
+
+  it("is a tag on a rule that looks at a forecast, and none on one that does not", () => {
+    expect(aheadTag({ asMeasured: true, aheadHours: 6 })).toBe("Also ahead");
+    expect(aheadTag({ asMeasured: false, aheadHours: 6 })).toBe("Ahead only");
+    expect(aheadTag({ asMeasured: true, aheadHours: null })).toBeNull();
+    expect(aheadTag({})).toBeNull();
+  });
+
+  it("is checked before it is sent: one of the two at least, and whole hours from 1 to 336", () => {
+    expect(lookedAtDraft(true, false, "6")).toEqual({ aheadHours: null, problem: null });
+    expect(lookedAtDraft(true, true, " 6 ")).toEqual({ aheadHours: 6, problem: null });
+    expect(lookedAtDraft(false, true, "336")).toEqual({ aheadHours: 336, problem: null });
+    expect(lookedAtDraft(false, false, "6").problem).toBe("A rule looks at the measure, at a shown forecast, or at both. Tick one at least.");
+    for (const bad of ["", "0", "337", "2.5", "six"]) {
+      expect(lookedAtDraft(true, true, bad)).toEqual({ aheadHours: null, problem: "The hours of notice are a whole number from 1 to 336." });
+    }
+  });
+});
+
+const RULE: TwinAlertRule = {
+  id: "r1",
+  environmentId: "e1",
+  unitKind: null,
+  metric: "occupancy",
+  op: ">",
+  threshold: 100,
+  severity: "critical",
+  messageTemplate: "{unit} is at {value}%",
+  recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: 6,
+};
+
+describe("a rule, the way a person says it", () => {
+  it("is named by its measure, its comparison in words and its threshold", () => {
+    expect(ruleTitle(RULE, "Occupation des civières")).toBe("Occupation des civières over 100");
+    expect(ruleTitle({ metric: "occupancy", op: ">=", threshold: 92.5 }, "Occupancy")).toBe("Occupancy at or over 92.5");
+    // A measure the project no longer defines: the rule is named by the key it kept.
+    expect(ruleTitle({ metric: "old_key", op: "<", threshold: 3 }, null)).toBe("old_key under 3");
+  });
+
+  it("says every comparison in words, and leaves one it does not know as written", () => {
+    expect([">", ">=", "<", "<=", "=="].map(opWords)).toEqual(["over", "at or over", "under", "at or under", "equal to"]);
+    expect(opWords("!=")).toBe("!=");
+  });
+
+  it("says what it is read on, on which units, and what it looks at", () => {
+    expect(ruleScope(RULE, "Installation")).toBe("On Installation · as measured, and 6 hours ahead on a shown forecast");
+    expect(ruleScope({ unitKind: "hospital", asMeasured: true, aheadHours: null }, "Installation")).toBe("On Installation, units of kind hospital only · as measured only");
+    expect(ruleScope({ unitKind: null }, null)).toBe("On a measure this project no longer defines · as measured only");
+  });
+});
+
+describe("the form of a rule", () => {
+  it("starts a new rule on the first measure, as measured, without looking ahead", () => {
+    expect(blankRule("occupancy")).toEqual({
+      metric: "occupancy",
+      op: ">=",
+      threshold: "90",
+      severity: "critical",
+      unitKind: "",
+      message: "{unit} — {value}",
+      recommendation: "",
+      asMeasured: true,
+      lookAhead: false,
+      aheadHours: "6",
+    });
+  });
+
+  it("opens a rule as the server holds it, and sends it back unchanged", () => {
+    const draft = draftOfRule(RULE);
+    expect(draft).toEqual({
+      metric: "occupancy",
+      op: ">",
+      threshold: "100",
+      severity: "critical",
+      unitKind: "",
+      message: "{unit} is at {value}%",
+      recommendation: "",
+      asMeasured: true,
+      lookAhead: true,
+      aheadHours: "6",
+    });
+    expect(ruleBody(draft)).toEqual({
+      body: {
+        metric: "occupancy",
+        op: ">",
+        threshold: 100,
+        severity: "critical",
+        unitKind: null,
+        messageTemplate: "{unit} is at {value}%",
+        recommendationTemplate: undefined,
+        asMeasured: true,
+        aheadHours: 6,
+      },
+      problem: null,
+    });
+  });
+
+  it("opens a rule of an older server as one that looks at the measure only", () => {
+    const old: TwinAlertRule = { ...RULE };
+    delete old.asMeasured;
+    delete old.aheadHours;
+    expect(draftOfRule(old)).toMatchObject({ asMeasured: true, lookAhead: false, aheadHours: "6" });
+  });
+
+  it("sends null for the hours of a rule that stops looking ahead", () => {
+    const sent = ruleBody({ ...draftOfRule(RULE), lookAhead: false });
+    expect(sent.body?.aheadHours).toBeNull();
+    expect(sent.body?.asMeasured).toBe(true);
+  });
+
+  it("refuses a rule with no measure, no threshold, a threshold that is not a number, or no message", () => {
+    const good = draftOfRule(RULE);
+    const problem = "A measure, a numeric threshold and a message are required.";
+    for (const bad of [{ metric: "" }, { threshold: "" }, { threshold: "  " }, { threshold: "high" }, { message: "   " }]) {
+      expect(ruleBody({ ...good, ...bad })).toEqual({ body: null, problem });
+    }
+  });
+
+  it("refuses a rule that looks at nothing, or asks for hours that are not whole", () => {
+    const good = draftOfRule(RULE);
+    expect(ruleBody({ ...good, asMeasured: false, lookAhead: false }).problem).toBe("A rule looks at the measure, at a shown forecast, or at both. Tick one at least.");
+    expect(ruleBody({ ...good, aheadHours: "2.5" }).problem).toBe("The hours of notice are a whole number from 1 to 336.");
+  });
+
+  it("limits a rule to a kind of unit when one is chosen, and trims what was typed", () => {
+    const sent = ruleBody({ ...draftOfRule(RULE), unitKind: "hospital", message: "  {unit} full  ", recommendation: "  Divert  " });
+    expect(sent.body).toMatchObject({ unitKind: "hospital", messageTemplate: "{unit} full", recommendationTemplate: "Divert" });
+  });
+});

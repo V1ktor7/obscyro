@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, BellRing, ChevronRight, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -67,7 +68,6 @@ export interface UnitsBoardProps {
   onKind: (kind: string | null) => void;
   onSelect: (id: string) => void;
   onEditMeasures: () => void;
-  onEditThresholds: () => void;
   onLiveMetrics: () => void;
   /** Offered only on a project with no unit. */
   onSeed?: () => void;
@@ -78,6 +78,9 @@ export interface UnitsBoardProps {
 
 const FIELD =
   "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[12.5px] text-ink placeholder:text-ink-ghost";
+/** Where the alert rules are set: a page of the ontology. */
+export const RULES_HREF = "/studio/manager?view=rules";
+
 const QUIET_BUTTON =
   "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[12.5px] text-ink hover:bg-surface-hover";
 /** The mark of the line being read: the same blue edge as the page the rail is on. */
@@ -107,7 +110,6 @@ export default function UnitsBoard({
   onKind,
   onSelect,
   onEditMeasures,
-  onEditThresholds,
   onLiveMetrics,
   onSeed,
   seeding,
@@ -366,15 +368,11 @@ export default function UnitsBoard({
             <SlidersHorizontal className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
             Measures
           </button>
-          <button
-            type="button"
-            className={QUIET_BUTTON}
-            onClick={onEditThresholds}
-            title="Set the thresholds that raise an alert"
-          >
+          {/* The rules are declared with the rest of the ontology: this is the way there, not an editor. */}
+          <Link href={RULES_HREF} className={QUIET_BUTTON} title="The rules that raise an alert are set under Ontology, Rules">
             <BellRing className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
             Alert thresholds
-          </button>
+          </Link>
           <button type="button" className={QUIET_BUTTON} onClick={onLiveMetrics} title="Counts and scores, as they stream">
             <Activity className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
             Live metrics

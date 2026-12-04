@@ -69,9 +69,19 @@ describe("the rail of sections", () => {
 
     const list = screen.getByRole("complementary", { name: "Ontology navigation" });
     expect(within(list).getByText("Objects")).toBeTruthy();
-    expect(within(list).getByText("Actions and functions")).toBeTruthy();
+    expect(within(list).getByText("Actions, functions and rules")).toBeTruthy();
     expect(within(list).getByText("More")).toBeTruthy();
     expect(within(list).getByRole("link", { current: "page" }).textContent).toBe("Action types");
+  });
+
+  it("lists the alert rules with the actions and the functions, and marks the page when one is on it", () => {
+    where.path = "/studio/manager";
+    where.search = "view=rules";
+    render(<PlatformRail capabilities={OWNER} />);
+
+    const list = screen.getByRole("complementary", { name: "Ontology navigation" });
+    expect(within(list).getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("/studio/manager?view=rules");
+    expect(within(list).getByRole("link", { current: "page" }).textContent).toBe("Rules");
   });
 });
 

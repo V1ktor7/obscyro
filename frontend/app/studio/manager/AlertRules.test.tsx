@@ -1,0 +1,343 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/auth";
+import type { TwinAlertRule, TwinMetric } from "@/lib/platform-api";
+
+import type { SignalType } from "../signals-api";
+
+const api = vi.hoisted(() => ({
+  listTwinAlertRules: vi.fn(),
+  listTwinMetrics: vi.fn(),
+  createTwinAlertRule: vi.fn(),
+  updateTwinAlertRule: vi.fn(),
+  deleteTwinAlertRule: vi.fn(),
+}));
+vi.mock("@/lib/platform-api", async (orig) => ({ ...(await orig<typeof import("@/lib/platform-api")>()), ...api }));
+
+const signals = vi.hoisted(() => ({
+  getCommandBoard: vi.fn(),
+  setSignalTypeAlertMetric: vi.fn(),
+}));
+vi.mock("../signals-api", async (orig) => ({ ...(await orig<typeof import("../signals-api")>()), ...signals }));
+
+import { AlertRulesPage } from "./AlertRules";
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
+
+const metric = (key: string, label: string): TwinMetric =>
+  ({ id: `m-${key}`, organizationId: "o1", key, label, objectType: "Installation", unit: "percent", numerator: {} }) as unknown as TwinMetric;
+
+const OCCUPANCY = metric("occupancy", "Occupation des civières");
+const WAIT = metric("wait_hours", "Séjour moyen");
+
+const rule = (id: string, more: Partial<TwinAlertRule> = {}): TwinAlertRule => ({
+  id,
+  environmentId: "e1",
+  unitKind: null,
+  metric: "occupancy",
+  op: ">",
+  threshold: 100,
+  severity: "critical",
+  messageTemplate: "{unit} is at {value}%",
+  recommendationTemplate: "",
+  asMeasured: true,
+  aheadHours: null,
+  signals: { raised: 0, open: 0, closed: 0, falsePositives: 0, clearedOnOwn: 0 },
+  ...more,
+});
+
+const OVERFLOW: SignalType = {
+  id: "st1",
+  organizationId: "o1",
+  key: "ed_overflow",
+  name: "Emergency overflow",
+  domain: "Emergency",
+  workflowId: "w1",
+  defaultSeverity: "critical",
+  description: null,
+  active: true,
+  alertMetric: "occupancy",
+} as SignalType;
+
+const LONG_STAY: SignalType = { ...OVERFLOW, id: "st2", key: "long_stay", name: "Long stays", domain: "Flow", alertMetric: null };
+
+/** What the page reads on arrival. */
+function served(rules: TwinAlertRule[], more: { metrics?: TwinMetric[]; signalTypes?: SignalType[] } = {}) {
+  api.listTwinAlertRules.mockResolvedValue({ rules });
+  api.listTwinMetrics.mockResolvedValue({ metrics: more.metrics ?? [OCCUPANCY, WAIT] });
+  signals.getCommandBoard.mockResolvedValue({ signalTypes: more.signalTypes ?? [OVERFLOW, LONG_STAY] });
+}
+
+async function page(rules: TwinAlertRule[], more: { metrics?: TwinMetric[]; signalTypes?: SignalType[] } = {}) {
+  served(rules, more);
+  render(<AlertRulesPage env="demo" />);
+  await screen.findByRole("heading", { name: "When to raise an alert" });
+  return within(screen.getByRole("region", { name: "Rules" }));
+}
+
+const card = (title: string) => within(screen.getByRole("listitem", { name: title }));
+const form = () => within(screen.getByRole("form"));
+
+beforeEach(() => {
+  api.createTwinAlertRule.mockResolvedValue({});
+  api.updateTwinAlertRule.mockResolvedValue({});
+  api.deleteTwinAlertRule.mockResolvedValue({});
+  signals.setSignalTypeAlertMetric.mockResolvedValue({});
+});
+
+describe("the rules of a project, under Ontology", () => {
+  it("names each rule the way a person says it, with its severity and what it is read on", async () => {
+    const list = await page([rule("r1"), rule("r2", { metric: "wait_hours", op: ">=", threshold: 12.5, severity: "warn", unitKind: "hospital" })]);
+
+    const first = card("Occupation des civières over 100");
+    expect(first.getByText("critical")).toBeTruthy();
+    expect(first.getByText("On Installation · as measured only")).toBeTruthy();
+    // A rule that only looks at the measure carries no tag of a forecast.
+    expect(first.queryByText("Also ahead")).toBeNull();
+
+    const second = card("Séjour moyen at or over 12.5");
+    expect(second.getByText("warn")).toBeTruthy();
+    expect(second.getByText("On Installation, units of kind hospital only · as measured only")).toBeTruthy();
+
+    // The count beside the heading is the count of rules.
+    expect(list.getByText("2")).toBeTruthy();
+  });
+
+  it("tags a rule that looks ahead, in the colour of a forecast, and says where its alert is read", async () => {
+    await page([rule("r1", { aheadHours: 6 }), rule("r2", { metric: "wait_hours", asMeasured: false, aheadHours: 24 })]);
+
+    const both = card("Occupation des civières over 100");
+    const tag = both.getByText("Also ahead");
+    expect(tag.className).toContain("text-scenario");
+    expect(tag.className).not.toContain("danger");
+    expect(both.getByText("On Installation · as measured, and 6 hours ahead on a shown forecast")).toBeTruthy();
+    expect(both.getByText("Raised ahead, an alert is read on the Network page. It is never counted as measured and raises no signal.")).toBeTruthy();
+
+    const only = card("Séjour moyen over 100");
+    expect(only.getByText("Ahead only")).toBeTruthy();
+    expect(only.getByText("On Installation · 24 hours ahead on a shown forecast, not as measured")).toBeTruthy();
+  });
+
+  it("says where a measured alert leads, and warns when it reaches nobody", async () => {
+    await page([rule("r1"), rule("r2", { metric: "wait_hours" })]);
+
+    expect(card("Occupation des civières over 100").getByText("Measured, its alert reaches Response as “Emergency overflow”, in Emergency.")).toBeTruthy();
+    expect(card("Séjour moyen over 100").getByRole("alert").textContent).toContain("Its alerts reach nobody: no signal type claims this measure.");
+  });
+
+  it("does not warn about signals for a rule that only looks ahead: it raises none", async () => {
+    await page([rule("r1", { metric: "wait_hours", asMeasured: false, aheadHours: 6 })]);
+
+    const only = card("Séjour moyen over 100");
+    expect(only.queryByRole("alert")).toBeNull();
+    expect(only.queryByText(/reaches Response/)).toBeNull();
+    // Nor is it told that it "has raised no signal yet": it never will.
+    expect(only.queryByRole("group", { name: "What became of its signals" })).toBeNull();
+  });
+
+  it("keeps the signals of a rule that looked at the measure before it only looked ahead", async () => {
+    await page([rule("r1", { asMeasured: false, aheadHours: 6, signals: { raised: 12, open: 0, closed: 12, falsePositives: 1, clearedOnOwn: 0 } })]);
+
+    const outcomes = within(card("Occupation des civières over 100").getByRole("group", { name: "What became of its signals" }));
+    expect(outcomes.getByText("12 signals raised: 0 open, 12 closed.")).toBeTruthy();
+  });
+
+  it("says what became of the signals a rule raised", async () => {
+    await page([rule("r1", { signals: { raised: 2878, open: 46, closed: 2832, falsePositives: 3, clearedOnOwn: 2810 } })]);
+
+    const outcomes = within(card("Occupation des civières over 100").getByRole("group", { name: "What became of its signals" }));
+    expect(outcomes.getByText("2,878 signals raised: 46 open, 2,832 closed.")).toBeTruthy();
+    expect(outcomes.getByText("3 of the 2,832 closed were dismissed as false positives: 0.1%.")).toBeTruthy();
+  });
+
+  it("names a rule whose measure is gone by the key it kept, and says so", async () => {
+    await page([rule("r1", { metric: "old_key" })]);
+
+    expect(card("old_key over 100").getByText("On a measure this project no longer defines · as measured only")).toBeTruthy();
+  });
+
+  it("says what a rule that looks ahead sets off, down to a person deciding", async () => {
+    await page([rule("r1")]);
+
+    const steps = within(screen.getByRole("group", { name: "What a rule that looks ahead sets off" })).getAllByRole("listitem");
+    expect(steps).toHaveLength(5);
+    expect(steps[1]!.textContent).toBe("An alert opens on the Network page, marked as raised ahead.");
+    expect(steps[4]!.textContent).toBe("A person compares them and records a decision. Nothing is applied on its own.");
+  });
+
+  it("says when there is no rule, and when there is no measure a rule could watch", async () => {
+    const list = await page([], { metrics: [] });
+
+    expect(list.getByText("No rule yet: nothing the twin measures can raise an alert.")).toBeTruthy();
+    expect(list.getByText(/This project defines no measure yet/)).toBeTruthy();
+    expect((list.getByRole("button", { name: "Add a rule" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("says why the rules could not be read", async () => {
+    api.listTwinAlertRules.mockRejectedValue(new ApiError(503, "unavailable", "The twin is not answering."));
+    api.listTwinMetrics.mockResolvedValue({ metrics: [] });
+    signals.getCommandBoard.mockResolvedValue({ signalTypes: [] });
+    render(<AlertRulesPage env="demo" />);
+
+    expect((await screen.findByRole("alert")).textContent).toBe("The rules could not be read: The twin is not answering.");
+  });
+
+  it("still lists the rules when the signal types cannot be read", async () => {
+    api.listTwinAlertRules.mockResolvedValue({ rules: [rule("r1", { asMeasured: false, aheadHours: 6 })] });
+    api.listTwinMetrics.mockResolvedValue({ metrics: [OCCUPANCY] });
+    signals.getCommandBoard.mockRejectedValue(new Error("no board"));
+    render(<AlertRulesPage env="demo" />);
+
+    expect(await screen.findByRole("listitem", { name: "Occupation des civières over 100" })).toBeTruthy();
+  });
+});
+
+describe("changing a rule", () => {
+  it("opens the rule beside the list, as the server holds it", async () => {
+    await page([rule("r1", { aheadHours: 6 })]);
+    expect(screen.getByText("Choose a rule to change it, or add one.")).toBeTruthy();
+
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    expect(screen.getByRole("form", { name: "The rule: Occupation des civières over 100" })).toBeTruthy();
+    expect(card("Occupation des civières over 100").getByText("Being edited")).toBeTruthy();
+    expect((form().getByLabelText("Measure") as HTMLSelectElement).value).toBe("occupancy");
+    expect((form().getByLabelText("is") as HTMLSelectElement).value).toBe(">");
+    expect((form().getByLabelText("Threshold") as HTMLInputElement).value).toBe("100");
+    expect((form().getByLabelText("Hours of notice") as HTMLInputElement).value).toBe("6");
+    expect((form().getByLabelText(/^As measured/) as HTMLInputElement).checked).toBe(true);
+    expect((form().getByLabelText(/^Ahead, when a shown forecast/) as HTMLInputElement).checked).toBe(true);
+    // Read on the object type its measure reads.
+    expect(form().getByText(/Read on Installation\./)).toBeTruthy();
+  });
+
+  it("offers the comparison in words", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    const options = within(form().getByLabelText("is")).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["over", "at or over", "under", "at or under", "equal to"]);
+  });
+
+  it("saves a rule that now looks six hours ahead, and reads the list again", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    fireEvent.click(form().getByLabelText(/^Ahead, when a shown forecast/));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule).toHaveBeenCalledWith("demo", "r1", {
+      metric: "occupancy",
+      op: ">",
+      threshold: 100,
+      severity: "critical",
+      unitKind: null,
+      messageTemplate: "{unit} is at {value}%",
+      recommendationTemplate: undefined,
+      asMeasured: true,
+      aheadHours: 6,
+    });
+    await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+    expect(api.listTwinAlertRules).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a rule that looks at nothing, without calling the server", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    fireEvent.click(form().getByLabelText(/^As measured/));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    expect((await form().findByRole("alert")).textContent).toBe("A rule looks at the measure, at a shown forecast, or at both. Tick one at least.");
+    expect(api.updateTwinAlertRule).not.toHaveBeenCalled();
+  });
+
+  it("says why a rule was not saved, and keeps the form open", async () => {
+    api.updateTwinAlertRule.mockRejectedValue(new ApiError(400, "invalid", "The threshold is out of range."));
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    expect((await form().findByRole("alert")).textContent).toBe("The threshold is out of range.");
+    expect(screen.getByRole("form")).toBeTruthy();
+  });
+
+  it("adds a rule on the first measure of the project", async () => {
+    const list = await page([]);
+    fireEvent.click(list.getByRole("button", { name: "Add a rule" }));
+
+    expect(screen.getByRole("form", { name: "The rule: New rule" })).toBeTruthy();
+    fireEvent.change(form().getByLabelText("Threshold"), { target: { value: "95" } });
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.createTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.createTwinAlertRule.mock.calls[0]![1]).toMatchObject({ metric: "occupancy", op: ">=", threshold: 95, severity: "critical", asMeasured: true, aheadHours: null });
+  });
+
+  it("closes the form without saving on Cancel", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.click(form().getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(api.updateTwinAlertRule).not.toHaveBeenCalled();
+  });
+
+  it("shows the wiring of a measured rule, and none for a rule that only looks ahead", async () => {
+    await page([rule("r1"), rule("r2", { metric: "wait_hours" })]);
+
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    expect(form().getByText(/Reaches Response as/)).toBeTruthy();
+    fireEvent.click(form().getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(card("Séjour moyen over 100").getByRole("button", { name: "Edit" }));
+    expect(form().getByText("This alert will reach nobody.")).toBeTruthy();
+
+    // A rule that no longer looks at the measure raises no signal: there is no wiring to show.
+    fireEvent.click(form().getByLabelText(/^As measured/));
+    expect(form().queryByText("This alert will reach nobody.")).toBeNull();
+  });
+
+  it("wires a measure to a signal type from the form", async () => {
+    await page([rule("r2", { metric: "wait_hours" })]);
+    fireEvent.click(card("Séjour moyen over 100").getByRole("button", { name: "Edit" }));
+
+    fireEvent.change(form().getByLabelText("Raise it as"), { target: { value: "long_stay" } });
+    fireEvent.click(form().getByRole("button", { name: "Wire it" }));
+
+    await waitFor(() => expect(signals.setSignalTypeAlertMetric).toHaveBeenCalledWith("demo", "long_stay", "wait_hours", false));
+    // The signal types are read again, so the notice follows.
+    await waitFor(() => expect(signals.getCommandBoard).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("deleting a rule", () => {
+  it("asks first, saying what goes with it, and deletes on a yes", async () => {
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await page([rule("r1", { aheadHours: 6 })]);
+
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Delete" }));
+
+    expect(asked.mock.calls[0]![0]).toContain("Delete the rule “Occupation des civières over 100”?");
+    expect(asked.mock.calls[0]![0]).toContain("The alerts it raised ahead, on a forecast, go with it.");
+    await waitFor(() => expect(api.deleteTwinAlertRule).toHaveBeenCalledWith("demo", "r1"));
+    await waitFor(() => expect(api.listTwinAlertRules).toHaveBeenCalledTimes(2));
+  });
+
+  it("deletes nothing on a no", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await page([rule("r1")]);
+
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Delete" }));
+
+    expect(api.deleteTwinAlertRule).not.toHaveBeenCalled();
+  });
+});

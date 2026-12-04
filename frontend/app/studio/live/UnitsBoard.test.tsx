@@ -1,9 +1,19 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TwinAlertSeverity, TwinUnitNode } from "@/lib/platform-api";
+
+// A link is an anchor: the test reads where it leads, without a router.
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 import UnitsBoard, { type UnitsBoardProps } from "./UnitsBoard";
 import type { Measure, RuleLike } from "./units-list";
@@ -81,7 +91,6 @@ function board(over: Partial<UnitsBoardProps> = {}) {
     onKind: vi.fn(),
     onSelect: vi.fn(),
     onEditMeasures: vi.fn(),
-    onEditThresholds: vi.fn(),
     onLiveMetrics: vi.fn(),
     onSeed: vi.fn(),
     sheet: (unit) => <p>sheet: {unit ? `${unit.name}, ${unit.text}` : "nothing"}</p>,
@@ -169,11 +178,15 @@ describe("the Units page", () => {
     expect(props.onMeasure).toHaveBeenCalledWith("air");
 
     fireEvent.click(screen.getByRole("button", { name: "Measures" }));
-    fireEvent.click(screen.getByRole("button", { name: "Alert thresholds" }));
     fireEvent.click(screen.getByRole("button", { name: "Live metrics" }));
     expect(props.onEditMeasures).toHaveBeenCalledTimes(1);
-    expect(props.onEditThresholds).toHaveBeenCalledTimes(1);
     expect(props.onLiveMetrics).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends to the rules of the ontology for the alert thresholds, and edits none here", () => {
+    board();
+    expect(screen.getByRole("link", { name: "Alert thresholds" }).getAttribute("href")).toBe("/studio/manager?view=rules");
+    expect(screen.queryByRole("button", { name: "Alert thresholds" })).toBeNull();
   });
 
   it("offers the kinds the twin really has, and only when there is more than one", () => {

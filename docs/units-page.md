@@ -71,9 +71,21 @@ De haut en bas : le nom, où l'unité se situe par rapport à son seuil, sa vale
 
 ## Les autres commandes
 
-- **Measures** : définir ce que le jumeau mesure. Une mesure peut être une durée (« Duration », écrite « 5 h 59 »), et l'agrégat `only` prend la valeur du seul objet qui la porte, sans jamais moyenner des moyennes. **Alert thresholds** : régler les seuils qui lèvent une alerte ; la liste reprend ses couleurs à la fermeture. Une règle y dit aussi ce qu'elle regarde, sous « Looked at » : la mesure telle que relevée, la prévision d'un modèle montré avec un préavis en heures, ou les deux ; la liste des règles l'écrit sur chaque ligne (« as measured, and 6 h ahead »). Une alerte levée d'avance se lit sur la page Network, pas sur celle-ci ([algorithms.md](algorithms.md), A20). **Live metrics** : les comptes du projet en direct.
+- **Measures** : définir ce que le jumeau mesure. Une mesure peut être une durée (« Duration », écrite « 5 h 59 »), et l'agrégat `only` prend la valeur du seul objet qui la porte, sans jamais moyenner des moyennes. **Alert thresholds** : un lien vers la page Rules de l'ontologie, où se règlent les seuils qui lèvent une alerte (voir plus bas). La page Units relit les règles à son ouverture : ce sont elles qui colorent la liste. Une alerte levée d'avance se lit sur la page Network, pas sur celle-ci ([algorithms.md](algorithms.md), A20). **Live metrics** : les comptes du projet en direct.
 - La pastille dit comment la liste se tient à jour. « Connecting » : le flux est demandé, rien n'est encore arrivé par lui. « Live stream » : le flux a livré une lecture, et la liste suit le jumeau en continu. « Polling » : le flux a échoué six fois de suite, et la liste est relue toutes les cinq secondes. La page n'écrit « Live stream » qu'après une première donnée reçue par le flux, jamais à la simple demande.
 - « Seed demo » n'est proposé que sur un projet sans unité.
+
+## Les règles d'alerte, sous Ontology › Rules
+
+Les règles qui lèvent une alerte ne se règlent plus dans une fenêtre de la page Units. Elles ont leur page, **Rules**, sous Ontology (`/studio/manager?view=rules`) : une règle déclare quelque chose sur ce que le jumeau mesure, elle est donc rangée avec les types d'objet, les types d'action et les fonctions.
+
+- **À gauche, la liste**, « When to raise an alert », avec le nombre de règles. Chaque règle est une carte, nommée comme on la dit : « Occupation des civières over 100 ». Sa gravité est une étiquette, dans la couleur des alertes de cette gravité. Une règle qui regarde une prévision porte une étiquette violette : « Also ahead » si elle regarde aussi la mesure, « Ahead only » sinon. La ligne du dessous dit sur quel type d'objet sa mesure est lue, à quel genre d'unité elle se limite, et ce qu'elle regarde : « On Installation · as measured, and 6 hours ahead on a shown forecast ».
+- **Où mène son alerte.** Une règle qui regarde la mesure dit sous quel type de signal son alerte arrive dans Response, ou avertit qu'elle n'atteint personne quand aucun type de signal ne réclame sa mesure. Une règle qui ne regarde que d'avance ne lève aucun signal : la carte ne parle de signaux que si la règle en a levé, du temps où elle regardait la mesure.
+- **Ce que sont devenus ses signaux** : combien levés, ouverts, clos, et la part de faux positifs parmi les clos ([algorithms.md](algorithms.md), D5).
+- **Ce qu'une règle qui regarde d'avance déclenche**, en cinq étapes, sous la liste : la prévision d'un modèle montré passe le seuil avec le préavis demandé ; une alerte s'ouvre sur la page Network, marquée comme levée d'avance ; les types d'action qui s'appliquent au site sont lus ; chacun est compté sur la prévision ; une personne compare et enregistre une décision. Rien ne s'applique seul.
+- **À droite, le formulaire** de la règle choisie, ou d'une nouvelle règle, en trois parties. « When » : la mesure, la comparaison en mots (« over », « at or over », « under », « at or under », « equal to »), le seuil, et le genre d'unité. « Looked at » : la mesure telle que relevée, la prévision d'un modèle montré avec un préavis en heures, de 1 à 336, ou les deux ; une règle regarde au moins l'un des deux. « Then » : la gravité de l'alerte, son message et sa recommandation. Dessous, le branchement d'une alerte mesurée vers un type de signal se lit et se corrige sur place.
+
+Une règle se supprime depuis sa carte, après confirmation : les alertes mesurées qu'elle a ouvertes restent, celles qu'elle a levées d'avance partent avec elle.
 
 ## Limites
 
