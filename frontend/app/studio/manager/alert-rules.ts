@@ -107,14 +107,49 @@ export function ruleTitle(rule: { metric: string; op: string; threshold: number 
   return `${label ?? rule.metric} ${opWords(rule.op)} ${rule.threshold.toLocaleString("en-CA", { maximumFractionDigits: 2 })}`;
 }
 
+type Lists = { actionKeys?: readonly string[] | null };
+
+/** The most action types a rule may name. */
+export const RULE_ACTIONS_MOST = 24;
+
 /**
- * Where a rule applies and what it looks at, in one line: "On Installation ·
- * as measured, and 6 hours ahead on a shown forecast". `objectType` is the
- * type of object its measure reads; null when the measure is no longer defined.
+ * "lists every action that fits", "lists only 2 actions": what a rule gives
+ * to read when it raises an alert. A rule read from an older server lists
+ * every action, as every rule did.
  */
-export function ruleScope(rule: Looks & { unitKind: string | null }, objectType: string | null): string {
+export function listsSaid(rule: Lists): string {
+  const keys = rule.actionKeys ?? null;
+  if (keys === null) return "lists every action that fits";
+  return `lists only ${keys.length} ${keys.length === 1 ? "action" : "actions"}`;
+}
+
+/**
+ * The action types a rule names, in the words of the project: `names` are
+ * those it still declares, in the order the rule gives them, and `gone` the
+ * keys that name nothing any more. `types` is null when the project's action
+ * types could not be read: the keys are then all there is to say.
+ */
+export function listedNames(keys: readonly string[], types: readonly { key: string; name: string }[] | null): { names: string[]; gone: string[] } {
+  if (types === null) return { names: [...keys], gone: [] };
+  const names: string[] = [];
+  const gone: string[] = [];
+  for (const key of keys) {
+    const t = types.find((x) => x.key === key);
+    if (t) names.push(t.name);
+    else gone.push(key);
+  }
+  return { names, gone };
+}
+
+/**
+ * Where a rule applies, what it looks at and what it lists, in one line: "On
+ * Installation · as measured, and 6 hours ahead on a shown forecast · lists
+ * every action that fits". `objectType` is the type of object its measure
+ * reads; null when the measure is no longer defined.
+ */
+export function ruleScope(rule: Looks & Lists & { unitKind: string | null }, objectType: string | null): string {
   const on = objectType ? `On ${objectType}` : "On a measure this project no longer defines";
-  return `${on}${rule.unitKind ? `, units of kind ${rule.unitKind} only` : ""} · ${lookedAt(rule)}`;
+  return `${on}${rule.unitKind ? `, units of kind ${rule.unitKind} only` : ""} · ${lookedAt(rule)} · ${listsSaid(rule)}`;
 }
 
 /**
@@ -149,11 +184,15 @@ export interface RuleDraft {
   asMeasured: boolean;
   lookAhead: boolean;
   aheadHours: string;
+  /** False: every action type that applies is listed. True: only those of `actionKeys`. */
+  listOnly: boolean;
+  /** The action types ticked, by key. Kept while `listOnly` is off, so that turning it on again finds them. */
+  actionKeys: string[];
 }
 
 /** A new rule, on the first measure the project defines: critical, as measured, at or over 90. */
 export function blankRule(firstMetric: string): RuleDraft {
-  return { metric: firstMetric, op: ">=", threshold: "90", severity: "critical", unitKind: "", message: "{unit} — {value}", recommendation: "", asMeasured: true, lookAhead: false, aheadHours: "6" };
+  return { metric: firstMetric, op: ">=", threshold: "90", severity: "critical", unitKind: "", message: "{unit} — {value}", recommendation: "", asMeasured: true, lookAhead: false, aheadHours: "6", listOnly: false, actionKeys: [] };
 }
 
 /** A rule as the server holds it, in the form. */
@@ -169,6 +208,8 @@ export function draftOfRule(r: TwinAlertRule): RuleDraft {
     asMeasured: r.asMeasured !== false,
     lookAhead: (r.aheadHours ?? null) !== null,
     aheadHours: String(r.aheadHours ?? 6),
+    listOnly: (r.actionKeys ?? null) !== null,
+    actionKeys: [...(r.actionKeys ?? [])],
   };
 }
 
@@ -180,6 +221,8 @@ export function ruleBody(d: RuleDraft): { body: TwinAlertRuleInput; problem: nul
   }
   const looks = lookedAtDraft(d.asMeasured, d.lookAhead, d.aheadHours);
   if (looks.problem) return { body: null, problem: looks.problem };
+  if (d.listOnly && d.actionKeys.length === 0) return { body: null, problem: "Tick one action at least, or list every action that applies." };
+  if (d.listOnly && d.actionKeys.length > RULE_ACTIONS_MOST) return { body: null, problem: `A rule names at most ${RULE_ACTIONS_MOST} actions.` };
   return {
     body: {
       metric: d.metric,
@@ -191,6 +234,7 @@ export function ruleBody(d: RuleDraft): { body: TwinAlertRuleInput; problem: nul
       recommendationTemplate: d.recommendation.trim() || undefined,
       asMeasured: d.asMeasured,
       aheadHours: looks.aheadHours,
+      actionKeys: d.listOnly ? [...d.actionKeys] : null,
     },
     problem: null,
   };

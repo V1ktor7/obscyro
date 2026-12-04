@@ -9,7 +9,7 @@ import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
-import { optionsOf, unitsAround, type Receiver } from "../services/forecast-options.js";
+import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
@@ -467,6 +467,14 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "then the forecast itself), `follows` and `assumed` as above, and `steps` the forecast ahead step " +
           "by step (`at`, `before` as the model gave it, `after` with the actions `ready` by the start of " +
           "that step: an action changes nothing before it can be ready). Scenarios are not ranked and not kept. " +
+          "`only`, optional, names action types by key, separated by commas (at most " +
+          ONLY_MOST +
+          "): `options` then lists those and no other, in the order of the project's list, and `together` counts " +
+          "among them alone. It is how the action types an alert rule names (`actionKeys`) are the ones listed when " +
+          "that rule raised the alert. The figure of an action is the same with or without `only`: every type is " +
+          "still counted, so a transfer left out of the list still leaves less room to the next one. A key that " +
+          "names no action type applying at the unit lists nothing; an absent or empty `only` lists every action " +
+          "type that applies. " +
           "Reads only. Aggregate values about a unit, never about a person.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
@@ -480,6 +488,12 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
             .max(4000)
             .regex(/^[a-z0-9,|-]*$/)
             .refine((s) => readSets(s).length <= SCENARIO_SETS_MOST && readSets(s).every((set) => set.length <= SCENARIO_ACTIONS_MOST), "Too many scenarios, or too many actions in one.")
+            .optional(),
+          only: z
+            .string()
+            .max(2000)
+            .regex(/^[a-z0-9,-]*$/)
+            .refine((s) => readOnly(s).length <= ONLY_MOST, "Too many action types named.")
             .optional(),
         }),
         response: {
@@ -515,7 +529,8 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       if (req.query.site) for (const id of unitsAround(tree.nodes, req.query.site)) around.add(id);
       const [at, now] = [new Date(req.query.at), new Date()];
       const receivers = receiversOf({ db: req.db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric: req.query.metric, at, reads });
-      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, receivers, now });
+      // A rule may name the action types to list: the others are left out of the list and of the total.
+      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, receivers, only: readOnly(req.query.only), now });
       // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
       const scenarios = [];
       for (const asked of readSets(req.query.sets)) scenarios.push(await scenarioOf({ options: out, asked, functions, defs, unit, metric: req.query.metric, at, reads, now }));

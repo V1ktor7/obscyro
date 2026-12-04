@@ -106,7 +106,7 @@ import {
 import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
-import { aheadAsAlert, alertsTab, railLabel, type AroundOnMap } from "./alert-detail";
+import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
@@ -1789,11 +1789,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const readOptions = useMemo(
     () =>
       env && readUnitId
-        ? (metric: string, at: string) => {
-            const key = `${env}|${readUnitId}|${selectedSiteId ?? ""}|${metric}|${at}`;
+        ? (metric: string, at: string, only?: readonly string[]) => {
+            // What an alert's rule names is another list: it is asked, and kept, apart.
+            const key = `${env}|${readUnitId}|${selectedSiteId ?? ""}|${metric}|${at}|${only ? only.join(",") : ""}`;
             const held = optionsShared.current.get(key);
             if (held && Date.now() - held.at < OPTIONS_SHARED_MS) return held.read;
-            const read = fetchForecastOptions(env, readUnitId, metric, at, selectedSiteId ?? undefined);
+            const read = fetchForecastOptions(env, readUnitId, metric, at, selectedSiteId ?? undefined, undefined, only);
             optionsShared.current.set(key, { at: Date.now(), read });
             // A read that failed is not kept: the next one asks again.
             read.catch(() => optionsShared.current.get(key)?.read === read && optionsShared.current.delete(key));
@@ -2069,6 +2070,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     const a = alertOpen ? (alerts.find((x) => x.id === alertOpen) ?? null) : null;
     return a && siteOfUnit(a.unitInstanceId)?.id === selectedId ? a : null;
   }, [alertOpen, alerts, aheadShown, siteOfUnit, selectedId]);
+  // The action types the rule behind the alert names: its detail lists those, and no other. Null: every type that applies.
+  const alertListed = useMemo(() => listedBy(alertRules, aheadShown ? (aheadShown.ruleId ?? null) : (alertShown?.ruleId ?? null)), [alertRules, aheadShown, alertShown]);
 
   // The alert raised ahead that the address names opens once, when the feed
   // lists it and the map knows its site: its site selected, the panel open on it.
@@ -2509,6 +2512,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               readAround={readAround}
               levers={siteLevers}
               readOptions={readOptions}
+              only={alertListed}
               decisions={decisionsOf(unitDecisions, alertShown.metric)}
               picked={pickedHere && pickedHere.metric === alertShown.metric ? pickedHere.key : null}
               onPick={readUnitId ? (key) => setActionPick(key ? { unitId: readUnitId, metric: alertShown.metric, key } : null) : undefined}

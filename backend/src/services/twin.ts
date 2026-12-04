@@ -201,6 +201,12 @@ export interface TwinAlertRuleRow {
    * it does not look ahead. See `alert-ahead.ts`.
    */
   aheadHours: number | null;
+  /**
+   * The action types to list when this rule raises an alert, by key, in the
+   * order they were given. Null: every action type that applies at the site.
+   * The rule lists; it applies nothing.
+   */
+  actionKeys: string[] | null;
 }
 
 export interface TwinAlertRow {
@@ -1107,9 +1113,10 @@ export async function listAlertRules(
     recommendation_template: string;
     as_measured: boolean;
     ahead_hours: number | null;
+    action_keys: string[] | null;
   }>(
     `SELECT id, project_id, unit_kind, metric, op, threshold::text,
-            severity, message_template, recommendation_template, as_measured, ahead_hours
+            severity, message_template, recommendation_template, as_measured, ahead_hours, action_keys
        FROM app.twin_alert_rule
       WHERE project_id = $1
       ORDER BY created_at ASC`,
@@ -1128,6 +1135,8 @@ export async function listAlertRules(
     // A row read before the columns existed looks at the measure, as every rule did.
     asMeasured: r.as_measured !== false,
     aheadHours: r.ahead_hours === null || r.ahead_hours === undefined ? null : Number(r.ahead_hours),
+    // A row read before the column existed lists every action type, as every rule did.
+    actionKeys: Array.isArray(r.action_keys) && r.action_keys.length > 0 ? r.action_keys : null,
   }));
 }
 
@@ -1469,6 +1478,24 @@ export function checkLooksAt(asMeasured: boolean, aheadHours: number | null): vo
   }
 }
 
+/** The most action types a rule may name. */
+export const RULE_ACTIONS_MOST = 24;
+
+/**
+ * The action types a rule lists, as they are kept: each key once, in the
+ * order given. Null means every action type that applies at the site.
+ *
+ * A list with nothing in it is refused: "only these actions", naming none,
+ * would list nothing when an alert opens and say nothing of why.
+ */
+export function listedActions(keys: readonly string[] | null | undefined): string[] | null {
+  if (keys === null || keys === undefined) return null;
+  const once = [...new Set(keys.map((k) => k.trim()).filter(Boolean))];
+  if (once.length === 0) throw BadRequest("RULE_LISTS_NO_ACTION", "A rule that lists only some actions names one at least.");
+  if (once.length > RULE_ACTIONS_MOST) throw BadRequest("RULE_LISTS_TOO_MANY", `A rule names at most ${RULE_ACTIONS_MOST} actions.`);
+  return once;
+}
+
 export async function createAlertRule(
   db: DbClient,
   environmentId: string,
@@ -1484,16 +1511,20 @@ export async function createAlertRule(
     recommendationTemplate?: string;
     asMeasured?: boolean;
     aheadHours?: number | null;
+    /** The action types to list; null or left out, every one that applies. */
+    actionKeys?: string[] | null;
   },
 ): Promise<TwinAlertRuleRow> {
   const asMeasured = body.asMeasured ?? true;
   const aheadHours = body.aheadHours ?? null;
   checkLooksAt(asMeasured, aheadHours);
+  const actionKeys = listedActions(body.actionKeys);
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO app.twin_alert_rule
        (project_id, unit_kind, metric, op, threshold, severity,
-        message_template, recommendation_template, owner_user_id, organization_id, as_measured, ahead_hours)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        message_template, recommendation_template, owner_user_id, organization_id, as_measured, ahead_hours,
+        action_keys)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[])
      RETURNING id`,
     [
       environmentId,
@@ -1508,6 +1539,7 @@ export async function createAlertRule(
       organizationId,
       asMeasured,
       aheadHours,
+      actionKeys,
     ],
   );
   const rules = await listAlertRules(db, environmentId);
@@ -1529,6 +1561,8 @@ export async function updateAlertRule(
     asMeasured: boolean;
     /** Null stops the rule from looking ahead; left out, what it looks at ahead is kept. */
     aheadHours: number | null;
+    /** Null lists every action type again; left out, the list is kept. */
+    actionKeys: string[] | null;
   }>,
 ): Promise<TwinAlertRuleRow> {
   // What the rule looks at is checked on what it will be, not on the part sent.
@@ -1537,9 +1571,10 @@ export async function updateAlertRule(
     if (!before) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");
     checkLooksAt(patch.asMeasured ?? before.asMeasured, patch.aheadHours === undefined ? before.aheadHours : patch.aheadHours);
   }
+  const actionKeys = patch.actionKeys === undefined ? undefined : listedActions(patch.actionKeys);
   const { rows } = await db.query<{ id: string }>(
     `UPDATE app.twin_alert_rule
-        SET unit_kind = COALESCE($3, unit_kind),
+        SET unit_kind = CASE WHEN $15::boolean THEN $3 ELSE unit_kind END,
             metric = COALESCE($4, metric),
             op = COALESCE($5, op),
             threshold = COALESCE($6, threshold),
@@ -1547,7 +1582,8 @@ export async function updateAlertRule(
             message_template = COALESCE($8, message_template),
             recommendation_template = COALESCE($9, recommendation_template),
             as_measured = COALESCE($10, as_measured),
-            ahead_hours = CASE WHEN $11::boolean THEN $12::integer ELSE ahead_hours END
+            ahead_hours = CASE WHEN $11::boolean THEN $12::integer ELSE ahead_hours END,
+            action_keys = CASE WHEN $13::boolean THEN $14::text[] ELSE action_keys END
       WHERE id = $1 AND project_id = $2
       RETURNING id`,
     [
@@ -1563,6 +1599,10 @@ export async function updateAlertRule(
       patch.asMeasured,
       patch.aheadHours !== undefined,
       patch.aheadHours ?? null,
+      actionKeys !== undefined,
+      actionKeys ?? null,
+      // A kind sent as null means every unit; left out, the kind is kept.
+      patch.unitKind !== undefined,
     ],
   );
   if (!rows[0]) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");

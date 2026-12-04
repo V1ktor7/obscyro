@@ -25,6 +25,7 @@ const RULE: TwinAlertRuleRow = {
   recommendationTemplate: "",
   asMeasured: true,
   aheadHours: null,
+  actionKeys: null,
 };
 
 function metrics(values: Record<string, number | null>): UnitMetrics {

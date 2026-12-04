@@ -111,6 +111,13 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   assert.equal((await sets("Divert ambulances")).statusCode, 400);
   assert.equal((await sets("a|b|c|d|e|f|g")).statusCode, 400);
   assert.equal((await sets(Array.from({ length: 13 }, (_, i) => `action-${i}`).join(","))).statusCode, 400);
+  // The count may be restricted to the action types a rule names: keys and commas, a bounded number of them.
+  const only = (value: string) => options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&only=${encodeURIComponent(value)}`);
+  assert.equal((await only("divert-ambulances,open-overflow-stretchers")).statusCode, 401);
+  assert.equal((await only("")).statusCode, 401);
+  assert.equal((await only("Divert ambulances")).statusCode, 400);
+  assert.equal((await only("a|b")).statusCode, 400);
+  assert.equal((await only(Array.from({ length: 25 }, (_, i) => `action-${i}`).join(","))).statusCode, 400);
   await app.close();
 });
 

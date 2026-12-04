@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TwinAlertRule } from "@/lib/platform-api";
 
-import { aheadTag, blankRule, draftOfRule, lookedAt, lookedAtDraft, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
+import { RULE_ACTIONS_MOST, aheadTag, blankRule, draftOfRule, listedNames, listsSaid, lookedAt, lookedAtDraft, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
 
 describe("what became of the signals a rule raised", () => {
   it("gives the share of false positives among the signals that were closed", () => {
@@ -110,9 +110,30 @@ describe("a rule, the way a person says it", () => {
   });
 
   it("says what it is read on, on which units, and what it looks at", () => {
-    expect(ruleScope(RULE, "Installation")).toBe("On Installation · as measured, and 6 hours ahead on a shown forecast");
-    expect(ruleScope({ unitKind: "hospital", asMeasured: true, aheadHours: null }, "Installation")).toBe("On Installation, units of kind hospital only · as measured only");
-    expect(ruleScope({ unitKind: null }, null)).toBe("On a measure this project no longer defines · as measured only");
+    expect(ruleScope(RULE, "Installation")).toBe("On Installation · as measured, and 6 hours ahead on a shown forecast · lists every action that fits");
+    expect(ruleScope({ unitKind: "hospital", asMeasured: true, aheadHours: null }, "Installation")).toBe("On Installation, units of kind hospital only · as measured only · lists every action that fits");
+    expect(ruleScope({ unitKind: null }, null)).toBe("On a measure this project no longer defines · as measured only · lists every action that fits");
+    // What it lists is said last: every action, or only those it names.
+    expect(ruleScope({ unitKind: null, actionKeys: ["divert", "overflow"] }, "Installation")).toBe("On Installation · as measured only · lists only 2 actions");
+  });
+
+  it("says what it lists when it raises an alert", () => {
+    expect(listsSaid({})).toBe("lists every action that fits");
+    expect(listsSaid({ actionKeys: null })).toBe("lists every action that fits");
+    expect(listsSaid({ actionKeys: ["divert"] })).toBe("lists only 1 action");
+    expect(listsSaid({ actionKeys: ["divert", "overflow"] })).toBe("lists only 2 actions");
+  });
+
+  it("names the actions it lists in the words of the project, and sets apart the keys that name nothing any more", () => {
+    const types = [
+      { key: "overflow", name: "Open overflow stretchers" },
+      { key: "divert", name: "Send ambulances elsewhere" },
+    ];
+    // In the order the rule gives them.
+    expect(listedNames(["divert", "overflow"], types)).toEqual({ names: ["Send ambulances elsewhere", "Open overflow stretchers"], gone: [] });
+    expect(listedNames(["divert", "old-key"], types)).toEqual({ names: ["Send ambulances elsewhere"], gone: ["old-key"] });
+    // The action types could not be read: the keys are all there is to say, and none is called gone.
+    expect(listedNames(["divert", "old-key"], null)).toEqual({ names: ["divert", "old-key"], gone: [] });
   });
 });
 
@@ -129,6 +150,8 @@ describe("the form of a rule", () => {
       asMeasured: true,
       lookAhead: false,
       aheadHours: "6",
+      listOnly: false,
+      actionKeys: [],
     });
   });
 
@@ -145,6 +168,8 @@ describe("the form of a rule", () => {
       asMeasured: true,
       lookAhead: true,
       aheadHours: "6",
+      listOnly: false,
+      actionKeys: [],
     });
     expect(ruleBody(draft)).toEqual({
       body: {
@@ -157,6 +182,7 @@ describe("the form of a rule", () => {
         recommendationTemplate: undefined,
         asMeasured: true,
         aheadHours: 6,
+        actionKeys: null,
       },
       problem: null,
     });
@@ -192,5 +218,26 @@ describe("the form of a rule", () => {
   it("limits a rule to a kind of unit when one is chosen, and trims what was typed", () => {
     const sent = ruleBody({ ...draftOfRule(RULE), unitKind: "hospital", message: "  {unit} full  ", recommendation: "  Divert  " });
     expect(sent.body).toMatchObject({ unitKind: "hospital", messageTemplate: "{unit} full", recommendationTemplate: "Divert" });
+  });
+});
+
+describe("the actions a rule lists, in its form", () => {
+  it("opens a rule that names some with the choice on and those ticked", () => {
+    const draft = draftOfRule({ ...RULE, actionKeys: ["divert", "overflow"] });
+    expect([draft.listOnly, draft.actionKeys]).toEqual([true, ["divert", "overflow"]]);
+    expect(ruleBody(draft).body?.actionKeys).toEqual(["divert", "overflow"]);
+  });
+
+  it("sends null when every action is listed, whatever was ticked before", () => {
+    const sent = ruleBody({ ...draftOfRule(RULE), listOnly: false, actionKeys: ["divert"] });
+    expect(sent.body?.actionKeys).toBeNull();
+  });
+
+  it("refuses only these actions with none ticked, and more than a rule may name", () => {
+    const good = draftOfRule(RULE);
+    expect(ruleBody({ ...good, listOnly: true, actionKeys: [] })).toEqual({ body: null, problem: "Tick one action at least, or list every action that applies." });
+    const many = Array.from({ length: RULE_ACTIONS_MOST + 1 }, (_, i) => `action-${i}`);
+    expect(ruleBody({ ...good, listOnly: true, actionKeys: many }).problem).toBe("A rule names at most 24 actions.");
+    expect(ruleBody({ ...good, listOnly: true, actionKeys: many.slice(0, RULE_ACTIONS_MOST) }).problem).toBeNull();
   });
 });

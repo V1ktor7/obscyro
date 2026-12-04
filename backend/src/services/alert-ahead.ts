@@ -256,6 +256,8 @@ export async function evaluateAhead(
 /** An alert raised ahead, as the feed gives it to a screen. */
 export interface FeedAhead {
   id: string;
+  /** The rule that raised it: it says which action types to list. */
+  ruleId: string;
   unitId: string;
   /** The unit's name as the twin gives it. */
   unitName: string;
@@ -283,6 +285,7 @@ export interface FeedAhead {
 
 export interface FeedAheadRow {
   id: string;
+  rule_id: string;
   unit_instance_id: string;
   unit_name: string;
   severity: TwinAlertSeverity;
@@ -306,6 +309,7 @@ export interface FeedAheadRow {
 export function feedAheadOf(r: FeedAheadRow): FeedAhead {
   return {
     id: r.id,
+    ruleId: r.rule_id,
     unitId: r.unit_instance_id,
     unitName: r.unit_name,
     severity: r.severity,
@@ -330,7 +334,7 @@ export function feedAheadOf(r: FeedAheadRow): FeedAhead {
 export async function listOpenAhead(db: DbClient, projectId: string, limit = AHEAD_LIMIT): Promise<FeedAhead[]> {
   const { rows } = await db.query<FeedAheadRow>(
     // Named the way the twin's tree names a unit, as the measured alerts are.
-    `SELECT a.id, a.unit_instance_id, a.severity, a.metric, a.op, a.threshold::text AS threshold, a.crosses_at, a.step,
+    `SELECT a.id, a.rule_id, a.unit_instance_id, a.severity, a.metric, a.op, a.threshold::text AS threshold, a.crosses_at, a.step,
             a.low, a.likely, a.high, a.model_key, a.model_label, a.issued_at, a.message, a.recommendation,
             a.created_at, a.notice_hours,
             COALESCE(NULLIF(oi.properties ->> 'name', ''), NULLIF(oi.properties ->> 'code', ''),

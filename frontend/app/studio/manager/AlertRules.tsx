@@ -18,8 +18,9 @@ import {
   type TwinMetric,
 } from "@/lib/platform-api";
 
+import { fetchDeclaredActionTypes, type ActionType } from "../analyst-api";
 import { getCommandBoard, setSignalTypeAlertMetric, signalTypeForMetric, type SignalType } from "../signals-api";
-import { aheadTag, blankRule, draftOfRule, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
+import { aheadTag, blankRule, draftOfRule, listedNames, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
 
 // ---------------------------------------------------------------------------
 // Ontology › Rules: when the twin raises an alert.
@@ -30,11 +31,14 @@ import { aheadTag, blankRule, draftOfRule, opWords, ruleBody, ruleOutcomeLines, 
 // types and the functions, where the rest of what the establishment declares
 // is read.
 //
-// Two things a rule says here that a threshold alone does not:
+// Three things a rule says here that a threshold alone does not:
 //
 //   what it looks at   the measure as read, a shown model's forecast with hours
 //                      of notice, or both. A rule that looks ahead carries a
 //                      tag in the colour of a forecast;
+//   what it lists      the action types to read when it raises an alert: every
+//                      one that applies at the site, or only those it names.
+//                      The rule lists; a person decides, on the Network page;
 //   where it leads     the bridge that turns a measured alert into a signal is
 //                      an inner join on the signal type that claims its
 //                      measure. A rule nobody claims fires an alert that
@@ -68,7 +72,11 @@ const CHIP = "rounded-sm border px-1.5 py-px text-[10px] font-semibold uppercase
 const PART = "border-t border-line-soft pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError || e instanceof Error ? e.message : fallback);
 
-type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; rules: TwinAlertRule[]; metrics: TwinMetric[]; signalTypes: SignalType[] };
+type Read =
+  | { state: "loading" }
+  | { state: "failed"; why: string }
+  /** `actionTypes` is null when they could not be read: the rules are listed all the same. */
+  | { state: "read"; rules: TwinAlertRule[]; metrics: TwinMetric[]; signalTypes: SignalType[]; actionTypes: ActionType[] | null };
 
 export function AlertRulesPage({ env }: { env: string | null }) {
   const [read, setRead] = useState<Read>({ state: "loading" });
@@ -85,9 +93,11 @@ export function AlertRulesPage({ env }: { env: string | null }) {
       listTwinMetrics(env),
       // The board carries the signal types: what says whether an alert on a measure can reach anyone.
       getCommandBoard(env).catch(() => ({ signalTypes: [] as SignalType[] })),
+      // What the establishment declared it can do: what a rule may name. Losing it costs the names, not the rules.
+      fetchDeclaredActionTypes(env).catch(() => null),
     ]).then(
-      ([r, m, board]) => {
-        if (!stale) setRead({ state: "read", rules: r.rules ?? [], metrics: m.metrics ?? [], signalTypes: board.signalTypes ?? [] });
+      ([r, m, board, types]) => {
+        if (!stale) setRead({ state: "read", rules: r.rules ?? [], metrics: m.metrics ?? [], signalTypes: board.signalTypes ?? [], actionTypes: types });
       },
       (e: unknown) => {
         if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
@@ -108,7 +118,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
       </p>
     );
   }
-  const { rules, metrics, signalTypes } = read;
+  const { rules, metrics, signalTypes, actionTypes } = read;
   const measureOf = (key: string): TwinMetric | null => metrics.find((m) => m.key === key) ?? null;
   const edited = editing ? (rules.find((r) => r.id === editing) ?? null) : null;
 
@@ -197,6 +207,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
                     </span>
                   </div>
                   <p className="text-ink-muted">{ruleScope(r, measure?.objectType ?? null)}</p>
+                  {r.actionKeys ? <ListedLine keys={r.actionKeys} types={actionTypes} /> : null}
                   {measured && reaches ? (
                     <p className="text-[11px] text-ink-muted">
                       Measured, its alert reaches Response as “{reaches.name}”, in {reaches.domain}.
@@ -234,7 +245,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
             <ol className="mt-1.5 flex list-decimal flex-col gap-1 pl-4 leading-relaxed text-ink-muted">
               <li>A shown model forecasts that the measure of a unit passes the threshold, with the notice the rule asks for.</li>
               <li>An alert opens on the Network page, marked as raised ahead.</li>
-              <li>The action types that apply to the site are read. Those that declare a delay are listed, ready in time or too late for the peak.</li>
+              <li>The action types that apply to the site are read, or only those the rule names. Those that declare a delay are listed, ready in time or too late for the peak.</li>
               <li>Each is counted on the forecast, sized by its function or by its declared maximum, and shown with what its size rests on.</li>
               <li>A person compares them and records a decision. Nothing is applied on its own.</li>
             </ol>
@@ -253,6 +264,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
             initial={edited ? draftOfRule(edited) : blankRule(metrics[0]?.key ?? "")}
             metrics={metrics}
             signalTypes={signalTypes}
+            actionTypes={actionTypes}
             onCancel={() => setEditing(null)}
             onSave={(body) => (edited ? updateTwinAlertRule(env, edited.id, body) : createTwinAlertRule(env, body))}
             onSaved={() => {
@@ -267,13 +279,25 @@ export function AlertRulesPage({ env }: { env: string | null }) {
   );
 }
 
-/** The form of one rule: when it fires, what it looks at, and what it raises. */
+/** The action types a rule names, on its card: by name, and the keys that name nothing any more. */
+function ListedLine({ keys, types }: { keys: readonly string[]; types: ActionType[] | null }) {
+  const { names, gone } = listedNames(keys, types);
+  return (
+    <p className="text-[11px] text-ink-muted">
+      {names.length > 0 ? `Listed when it raises an alert: ${names.join(", ")}.` : "None of the actions it names is declared any more: its alerts list nothing to do."}
+      {gone.length > 0 && names.length > 0 ? ` No longer declared: ${gone.join(", ")}.` : ""}
+    </p>
+  );
+}
+
+/** The form of one rule: when it fires, what it looks at, what it raises, and what it lists. */
 function RuleForm({
   env,
   title,
   initial,
   metrics,
   signalTypes,
+  actionTypes,
   onCancel,
   onSave,
   onSaved,
@@ -284,6 +308,8 @@ function RuleForm({
   initial: RuleDraft;
   metrics: TwinMetric[];
   signalTypes: SignalType[];
+  /** The project's action types, or null when they could not be read. */
+  actionTypes: ActionType[] | null;
   onCancel: () => void;
   onSave: (body: TwinAlertRuleInput) => Promise<unknown>;
   onSaved: () => void;
@@ -335,6 +361,9 @@ function RuleForm({
   }
 
   const active = signalTypes.filter((st) => st.active);
+  // The keys the rule names that no action type of the project carries any more: shown, so they can be unticked.
+  const gone = actionTypes ? d.actionKeys.filter((k) => !actionTypes.some((t) => t.key === k)) : [];
+  const tick = (key: string, on: boolean) => set("actionKeys", on ? [...d.actionKeys.filter((k) => k !== key), key] : d.actionKeys.filter((k) => k !== key));
 
   return (
     <form
@@ -460,6 +489,53 @@ function RuleForm({
         <span className={LABEL}>Recommendation, optional</span>
         <input value={d.recommendation} onChange={(e) => set("recommendation", e.target.value)} placeholder="Consider diverting admissions" className={FIELD} />
       </label>
+
+      <div role="group" aria-label="The actions to list" className="flex flex-col gap-1.5">
+        <p className={PART}>The actions to list</p>
+        <label className="flex items-start gap-2 leading-snug text-ink">
+          <input type="radio" name="rule-lists" checked={!d.listOnly} onChange={() => set("listOnly", false)} className="mt-0.5" />
+          <span>Every action that applies at the site</span>
+        </label>
+        <label className="flex items-start gap-2 leading-snug text-ink">
+          <input type="radio" name="rule-lists" checked={d.listOnly} onChange={() => set("listOnly", true)} className="mt-0.5" />
+          <span>Only these actions</span>
+        </label>
+        {!d.listOnly ? null : actionTypes === null ? (
+          <p className="ml-5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
+            The action types of this project could not be read, so the list cannot be changed here.
+            {d.actionKeys.length > 0 ? ` The rule keeps the ${d.actionKeys.length} it names.` : ""}
+          </p>
+        ) : actionTypes.length === 0 && gone.length === 0 ? (
+          <p className="ml-5 text-[11px] text-ink-muted">This project declares no action type. They are set under Ontology, Action types.</p>
+        ) : (
+          <ul aria-label="Action types" className="ml-5 flex flex-col gap-1">
+            {actionTypes.map((t) => (
+              <li key={t.key}>
+                <label className="flex items-start gap-2 leading-snug text-ink">
+                  <input type="checkbox" checked={d.actionKeys.includes(t.key)} onChange={(e) => tick(t.key, e.target.checked)} className="mt-0.5" />
+                  <span>
+                    {t.name}
+                    {t.active ? null : <span className="text-ink-faint"> · switched off, so not listed</span>}
+                  </span>
+                </label>
+              </li>
+            ))}
+            {gone.map((key) => (
+              <li key={key}>
+                <label className="flex items-start gap-2 leading-snug text-ink-muted">
+                  <input type="checkbox" checked onChange={() => tick(key, false)} className="mt-0.5" />
+                  <span>
+                    <code className="rounded bg-canvas px-1">{key}</code> · no longer declared, so not listed
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[10.5px] leading-snug text-ink-faint">
+          The rule lists. It applies nothing: a person decides, on the Network page. The figure of an action is the same whether or not it is listed.
+        </p>
+      </div>
 
       {/* The wiring, which is otherwise invisible. It is the wiring of a measured alert: a rule that only looks ahead raises no signal. */}
       {!d.asMeasured ? null : claimedBy ? (

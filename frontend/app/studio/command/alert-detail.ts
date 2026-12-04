@@ -71,6 +71,17 @@ export function aheadAsAlert(a: FeedAhead): TwinAlert {
   };
 }
 
+/**
+ * The action types the rule behind an alert names, by key: what its detail
+ * lists, and no other. Null when the alert has no rule, when the rule is gone,
+ * or when it names none: every action type that applies is then listed.
+ */
+export function listedBy(rules: readonly { id: string; actionKeys?: readonly string[] | null }[], ruleId: string | null): readonly string[] | null {
+  if (!ruleId) return null;
+  const keys = rules.find((r) => r.id === ruleId)?.actionKeys ?? null;
+  return keys && keys.length > 0 ? keys : null;
+}
+
 const PASSES: Record<string, string> = { ">": "past", ">=": "at or past", "<": "under", "<=": "at or under", "==": "at" };
 
 /** "at 15:00, in 5 h 40 min", "Fri 09:00, in 1 d 3 h", and "in the hour running" once the step has begun. */

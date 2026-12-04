@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import type { DbClient } from "../lib/db.js";
 import { AHEAD_PREFIX, crossingOf, dismissAhead, evaluateAhead, feedAheadOf, listOpenAhead, lookAhead, type FeedAheadRow } from "./alert-ahead.js";
 import type { UnitForecast } from "./forecast-trial.js";
-import { checkLooksAt, type TwinAlertRuleRow, type UnitMetrics } from "./twin.js";
+import { RULE_ACTIONS_MOST, checkLooksAt, listedActions, type TwinAlertRuleRow, type UnitMetrics } from "./twin.js";
 
 // ---------------------------------------------------------------------------
 // An alert raised ahead is a forecast said early, and never a measure.
@@ -29,6 +29,7 @@ const RULE: TwinAlertRuleRow = {
   recommendationTemplate: "Open the overflow at {unit}",
   asMeasured: true,
   aheadHours: 6,
+  actionKeys: null,
 };
 
 /** A forecast that starts at 09:00 (the hour running at NOW), one value an hour. */
@@ -247,6 +248,7 @@ describe("a project looked at ahead", () => {
 describe("what a screen is given, and what a person may do", () => {
   const ROW: FeedAheadRow = {
     id: "a1",
+    rule_id: "r1",
     unit_instance_id: "u1",
     unit_name: "Hôpital A",
     severity: "critical",
@@ -270,6 +272,8 @@ describe("what a screen is given, and what a person may do", () => {
   it("gives each alert with its crossing, its range, its model and the notice it gave", () => {
     assert.deepEqual(feedAheadOf(ROW), {
       id: "a1",
+      // The rule that raised it: it says which action types to list.
+      ruleId: "r1",
       unitId: "u1",
       unitName: "Hôpital A",
       severity: "critical",
@@ -321,5 +325,27 @@ describe("what a rule looks at", () => {
     checkLooksAt(true, 1);
     checkLooksAt(true, 336);
     for (const bad of [0, 337, 2.5, -1]) assert.throws(() => checkLooksAt(true, bad), /whole number from 1 to 336/);
+  });
+});
+
+describe("the action types a rule lists", () => {
+  it("are every one that applies when it names none", () => {
+    assert.equal(listedActions(null), null);
+    assert.equal(listedActions(undefined), null);
+  });
+
+  it("are kept each once, in the order given", () => {
+    assert.deepEqual(listedActions(["divert-ambulances", " open-overflow-stretchers ", "divert-ambulances"]), ["divert-ambulances", "open-overflow-stretchers"]);
+  });
+
+  it("are one at least: only these, naming none, is refused", () => {
+    assert.throws(() => listedActions([]), /names one at least/);
+    assert.throws(() => listedActions(["", "  "]), /names one at least/);
+  });
+
+  it("are not more than a rule may name", () => {
+    const many = Array.from({ length: RULE_ACTIONS_MOST + 1 }, (_, i) => `action-${i}`);
+    assert.equal(listedActions(many.slice(0, RULE_ACTIONS_MOST))!.length, RULE_ACTIONS_MOST);
+    assert.throws(() => listedActions(many), /at most 24 actions/);
   });
 });

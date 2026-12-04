@@ -45,6 +45,7 @@ const rule = (over: Partial<TwinAlertRuleRow> = {}): TwinAlertRuleRow => ({
   recommendationTemplate: "",
   asMeasured: true,
   aheadHours: null,
+  actionKeys: null,
   ...over,
 });
 

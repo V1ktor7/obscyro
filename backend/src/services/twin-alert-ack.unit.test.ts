@@ -42,6 +42,7 @@ const RULE: TwinAlertRuleRow = {
   recommendationTemplate: "",
   asMeasured: true,
   aheadHours: null,
+  actionKeys: null,
 };
 
 const METRICS = {

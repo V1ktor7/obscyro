@@ -989,6 +989,12 @@ export interface TwinAlertRule {
    * Null or absent: it does not look ahead.
    */
   aheadHours?: number | null;
+  /**
+   * The action types to list when this rule raises an alert, by key. Null or
+   * absent: every action type that applies at the site. The rule lists; it
+   * applies nothing.
+   */
+  actionKeys?: string[] | null;
   /** What became of the signals this rule raised. Absent from an answer that does not count them. */
   signals?: { raised: number; open: number; closed: number; falsePositives: number; clearedOnOwn: number };
 }
@@ -1004,6 +1010,8 @@ export interface TwinAlertRuleInput {
   asMeasured?: boolean;
   /** Null stops the rule from looking ahead. */
   aheadHours?: number | null;
+  /** Null lists every action type that applies. */
+  actionKeys?: string[] | null;
 }
 
 export async function listTwinAlertRules(env: string): Promise<{ rules: TwinAlertRule[] }> {
@@ -1457,6 +1465,8 @@ export interface FeedAlert {
  */
 export interface FeedAhead {
   id: string;
+  /** The rule that raised it: it says which action types to list. Absent from an older server. */
+  ruleId?: string | null;
   unitId: string;
   unitName: string;
   severity: TwinAlertSeverity;

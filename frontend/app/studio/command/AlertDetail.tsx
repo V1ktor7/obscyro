@@ -87,6 +87,7 @@ export default function AlertDetail({
   readAround,
   levers,
   readOptions,
+  only = null,
   decisions = [],
   picked,
   onPick,
@@ -116,8 +117,10 @@ export default function AlertDetail({
   readAround?: (metric: string, at: string | null) => Promise<ForecastAround>;
   /** What the establishment can do at this site (A14). */
   levers?: SiteLevers;
-  /** What each action would change at the peak, counted on the server (A16). */
-  readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
+  /** What each action would change at the peak, counted on the server (A16). `only` restricts the list to the action types named. */
+  readOptions?: (metric: string, at: string, only?: readonly string[]) => Promise<ForecastOptions>;
+  /** The action types the rule of this alert names: those are listed, and no other. Null: every type that applies. */
+  only?: readonly string[] | null;
   /** The decisions already recorded on the forecasts of this measure at the unit. */
   decisions?: ForecastDecision[];
   /** The action picked for this measure, if any: the pick the site's panel and the timeline follow. */
@@ -161,22 +164,30 @@ export default function AlertDetail({
   const aroundRead = around?.state === "read" ? around.around : null;
 
   // What each action would change at the peak: asked only once an action declares a delay, as the site's panel does.
-  const board = peak && levers?.state === "read" ? leverBoard(levers.types, peak, now) : null;
+  // The rule of the alert may name the action types to list: the others are not shown here. The site's own panel lists them all.
+  const onlyKey = only ? only.join(",") : null;
+  const listedTypes = useMemo(() => {
+    if (levers?.state !== "read") return [];
+    const named = onlyKey === null ? null : new Set(onlyKey.split(","));
+    return named ? levers.types.filter((t) => named.has(t.key)) : levers.types;
+  }, [levers, onlyKey]);
+  const board = peak && levers?.state === "read" ? leverBoard(listedTypes, peak, now) : null;
   const wantOptions = !!readOptions && unitRead && peakAt !== null && !!board && board.rows.length > 0;
-  const keyOptions = peakAt !== null && issuedAt ? optionsKey(measure.key, peakAt, issuedAt) : "";
+  const keyOptions = peakAt !== null && issuedAt ? `${optionsKey(measure.key, peakAt, issuedAt)}${onlyKey === null ? "" : `|only:${onlyKey}`}` : "";
   const [optionsHeld, setOptionsHeld] = useState<OptionsHeld | null>(null);
   useEffect(() => {
     if (!readOptions || !wantOptions || peakAt === null) return;
     let cancelled = false;
     setOptionsHeld((held) => (held && held.key === keyOptions ? held : { key: keyOptions, state: "reading" }));
-    readOptions(measure.key, new Date(peakAt).toISOString()).then(
+    const at = new Date(peakAt).toISOString();
+    (onlyKey === null ? readOptions(measure.key, at) : readOptions(measure.key, at, onlyKey.split(","))).then(
       (options) => !cancelled && setOptionsHeld({ key: keyOptions, state: "read", options }),
       () => !cancelled && setOptionsHeld({ key: keyOptions, state: "failed" }),
     );
     return () => {
       cancelled = true;
     };
-  }, [readOptions, wantOptions, keyOptions, measure.key, peakAt]);
+  }, [readOptions, wantOptions, keyOptions, measure.key, peakAt, onlyKey]);
   const counted: OptionsHeld | null = wantOptions ? (optionsHeld && optionsHeld.key === keyOptions ? optionsHeld : { key: keyOptions, state: "reading" }) : null;
   const options = counted?.state === "read" ? counted.options : null;
 
@@ -207,6 +218,12 @@ export default function AlertDetail({
       Ontology, Action types
     </Link>
   );
+  const whereRules = (
+    <Link href="/studio/manager?view=rules" className="text-brand hover:underline">
+      Ontology, Rules
+    </Link>
+  );
+  const named = only ? `${only.length} ${only.length === 1 ? "action type" : "action types"}` : "";
 
   return (
     <section aria-label={`Alert: ${alert.message}`} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -336,10 +353,19 @@ export default function AlertDetail({
           <p className={NOTE}>What may be done could not be read. It is listed under {where}.</p>
         ) : levers.types.length === 0 ? (
           <p className={NOTE}>No action type of this project applies at this site. They are set under {where}.</p>
+        ) : only && listedTypes.length === 0 ? (
+          <p className={NOTE}>
+            The rule of this alert names {named} to list, and {only.length === 1 ? "it does not apply" : "none of them applies"} at this site. The list is set under {whereRules}.
+          </p>
         ) : cards.length === 0 ? (
           <p className={NOTE}>No action type of this project declares a delay, so none can be set against the peak {when}. Delays are set under {where}.</p>
         ) : (
           <>
+            {only ? (
+              <p className={NOTE}>
+                The rule of this alert names {named} to list: no other is shown here. The list is set under {whereRules}.
+              </p>
+            ) : null}
             {counted?.state === "reading" ? <p className={NOTE}>Counting them on the forecast…</p> : null}
             {counted?.state === "failed" ? <p className={NOTE}>What they would change could not be counted. Nothing stands in for it.</p> : null}
             {options && !options.before ? <p className={NOTE}>{options.problem ?? "Nothing could be counted on this forecast."}</p> : null}

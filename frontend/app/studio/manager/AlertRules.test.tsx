@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import type { TwinAlertRule, TwinMetric } from "@/lib/platform-api";
 
+import type { ActionType } from "../analyst-api";
 import type { SignalType } from "../signals-api";
 
 const api = vi.hoisted(() => ({
@@ -22,6 +23,9 @@ const signals = vi.hoisted(() => ({
   setSignalTypeAlertMetric: vi.fn(),
 }));
 vi.mock("../signals-api", async (orig) => ({ ...(await orig<typeof import("../signals-api")>()), ...signals }));
+
+const analyst = vi.hoisted(() => ({ fetchDeclaredActionTypes: vi.fn() }));
+vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...analyst }));
 
 import { AlertRulesPage } from "./AlertRules";
 
@@ -68,14 +72,23 @@ const OVERFLOW: SignalType = {
 
 const LONG_STAY: SignalType = { ...OVERFLOW, id: "st2", key: "long_stay", name: "Long stays", domain: "Flow", alertMetric: null };
 
+const action = (key: string, name: string, active = true): ActionType => ({ key, name, active }) as unknown as ActionType;
+const OPEN = action("open-overflow-stretchers", "Open overflow stretchers");
+const DIVERT = action("divert-ambulances", "Send ambulances elsewhere");
+const ORDER = action("order-supplies", "Order supplies", false);
+
 /** What the page reads on arrival. */
-function served(rules: TwinAlertRule[], more: { metrics?: TwinMetric[]; signalTypes?: SignalType[] } = {}) {
+type Served = { metrics?: TwinMetric[]; signalTypes?: SignalType[]; actionTypes?: ActionType[] | null };
+
+function served(rules: TwinAlertRule[], more: Served = {}) {
   api.listTwinAlertRules.mockResolvedValue({ rules });
   api.listTwinMetrics.mockResolvedValue({ metrics: more.metrics ?? [OCCUPANCY, WAIT] });
   signals.getCommandBoard.mockResolvedValue({ signalTypes: more.signalTypes ?? [OVERFLOW, LONG_STAY] });
+  if (more.actionTypes === null) analyst.fetchDeclaredActionTypes.mockRejectedValue(new Error("no action types"));
+  else analyst.fetchDeclaredActionTypes.mockResolvedValue(more.actionTypes ?? [OPEN, DIVERT, ORDER]);
 }
 
-async function page(rules: TwinAlertRule[], more: { metrics?: TwinMetric[]; signalTypes?: SignalType[] } = {}) {
+async function page(rules: TwinAlertRule[], more: Served = {}) {
   served(rules, more);
   render(<AlertRulesPage env="demo" />);
   await screen.findByRole("heading", { name: "When to raise an alert" });
@@ -98,13 +111,13 @@ describe("the rules of a project, under Ontology", () => {
 
     const first = card("Occupation des civières over 100");
     expect(first.getByText("critical")).toBeTruthy();
-    expect(first.getByText("On Installation · as measured only")).toBeTruthy();
+    expect(first.getByText("On Installation · as measured only · lists every action that fits")).toBeTruthy();
     // A rule that only looks at the measure carries no tag of a forecast.
     expect(first.queryByText("Also ahead")).toBeNull();
 
     const second = card("Séjour moyen at or over 12.5");
     expect(second.getByText("warn")).toBeTruthy();
-    expect(second.getByText("On Installation, units of kind hospital only · as measured only")).toBeTruthy();
+    expect(second.getByText("On Installation, units of kind hospital only · as measured only · lists every action that fits")).toBeTruthy();
 
     // The count beside the heading is the count of rules.
     expect(list.getByText("2")).toBeTruthy();
@@ -117,12 +130,12 @@ describe("the rules of a project, under Ontology", () => {
     const tag = both.getByText("Also ahead");
     expect(tag.className).toContain("text-scenario");
     expect(tag.className).not.toContain("danger");
-    expect(both.getByText("On Installation · as measured, and 6 hours ahead on a shown forecast")).toBeTruthy();
+    expect(both.getByText("On Installation · as measured, and 6 hours ahead on a shown forecast · lists every action that fits")).toBeTruthy();
     expect(both.getByText("Raised ahead, an alert is read on the Network page. It is never counted as measured and raises no signal.")).toBeTruthy();
 
     const only = card("Séjour moyen over 100");
     expect(only.getByText("Ahead only")).toBeTruthy();
-    expect(only.getByText("On Installation · 24 hours ahead on a shown forecast, not as measured")).toBeTruthy();
+    expect(only.getByText("On Installation · 24 hours ahead on a shown forecast, not as measured · lists every action that fits")).toBeTruthy();
   });
 
   it("says where a measured alert leads, and warns when it reaches nobody", async () => {
@@ -160,7 +173,7 @@ describe("the rules of a project, under Ontology", () => {
   it("names a rule whose measure is gone by the key it kept, and says so", async () => {
     await page([rule("r1", { metric: "old_key" })]);
 
-    expect(card("old_key over 100").getByText("On a measure this project no longer defines · as measured only")).toBeTruthy();
+    expect(card("old_key over 100").getByText("On a measure this project no longer defines · as measured only · lists every action that fits")).toBeTruthy();
   });
 
   it("says what a rule that looks ahead sets off, down to a person deciding", async () => {
@@ -184,6 +197,7 @@ describe("the rules of a project, under Ontology", () => {
     api.listTwinAlertRules.mockRejectedValue(new ApiError(503, "unavailable", "The twin is not answering."));
     api.listTwinMetrics.mockResolvedValue({ metrics: [] });
     signals.getCommandBoard.mockResolvedValue({ signalTypes: [] });
+    analyst.fetchDeclaredActionTypes.mockResolvedValue([]);
     render(<AlertRulesPage env="demo" />);
 
     expect((await screen.findByRole("alert")).textContent).toBe("The rules could not be read: The twin is not answering.");
@@ -193,6 +207,7 @@ describe("the rules of a project, under Ontology", () => {
     api.listTwinAlertRules.mockResolvedValue({ rules: [rule("r1", { asMeasured: false, aheadHours: 6 })] });
     api.listTwinMetrics.mockResolvedValue({ metrics: [OCCUPANCY] });
     signals.getCommandBoard.mockRejectedValue(new Error("no board"));
+    analyst.fetchDeclaredActionTypes.mockRejectedValue(new Error("no action types"));
     render(<AlertRulesPage env="demo" />);
 
     expect(await screen.findByRole("listitem", { name: "Occupation des civières over 100" })).toBeTruthy();
@@ -244,6 +259,7 @@ describe("changing a rule", () => {
       recommendationTemplate: undefined,
       asMeasured: true,
       aheadHours: 6,
+      actionKeys: null,
     });
     await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
     expect(api.listTwinAlertRules).toHaveBeenCalledTimes(2);
@@ -316,6 +332,100 @@ describe("changing a rule", () => {
     await waitFor(() => expect(signals.setSignalTypeAlertMetric).toHaveBeenCalledWith("demo", "long_stay", "wait_hours", false));
     // The signal types are read again, so the notice follows.
     await waitFor(() => expect(signals.getCommandBoard).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("the actions a rule lists", () => {
+  const lists = () => within(form().getByRole("group", { name: "The actions to list" }));
+
+  it("says on the card which actions a rule names, by their name, and which keys name nothing any more", async () => {
+    await page([rule("r1", { actionKeys: ["divert-ambulances", "open-overflow-stretchers", "old-key"] }), rule("r2", { metric: "wait_hours", actionKeys: ["old-key"] })]);
+
+    const first = card("Occupation des civières over 100");
+    expect(first.getByText("On Installation · as measured only · lists only 3 actions")).toBeTruthy();
+    expect(first.getByText("Listed when it raises an alert: Send ambulances elsewhere, Open overflow stretchers. No longer declared: old-key.")).toBeTruthy();
+    expect(card("Séjour moyen over 100").getByText("None of the actions it names is declared any more: its alerts list nothing to do.")).toBeTruthy();
+  });
+
+  it("lists every action unless told otherwise, and shows no action type to tick until then", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    expect((lists().getByLabelText("Every action that applies at the site") as HTMLInputElement).checked).toBe(true);
+    expect((lists().getByLabelText("Only these actions") as HTMLInputElement).checked).toBe(false);
+    expect(lists().queryByRole("list", { name: "Action types" })).toBeNull();
+    expect(lists().getByText(/The rule lists\. It applies nothing: a person decides, on the Network page\./)).toBeTruthy();
+  });
+
+  it("saves the actions ticked, in the order they were ticked", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    fireEvent.click(lists().getByLabelText("Only these actions"));
+    // A type that is switched off can be named: it is said that it will not be listed while it is off.
+    expect(lists().getByLabelText(/^Order supplies · switched off, so not listed/)).toBeTruthy();
+    fireEvent.click(lists().getByLabelText("Send ambulances elsewhere"));
+    fireEvent.click(lists().getByLabelText("Open overflow stretchers"));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ actionKeys: ["divert-ambulances", "open-overflow-stretchers"] });
+  });
+
+  it("refuses only these actions with none ticked", async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.click(lists().getByLabelText("Only these actions"));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    expect((await form().findByRole("alert")).textContent).toBe("Tick one action at least, or list every action that applies.");
+    expect(api.updateTwinAlertRule).not.toHaveBeenCalled();
+  });
+
+  it("opens a rule that names some with them ticked, a key that names nothing included, and unticks it", async () => {
+    await page([rule("r1", { actionKeys: ["divert-ambulances", "old-key"] })]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+
+    expect((lists().getByLabelText("Only these actions") as HTMLInputElement).checked).toBe(true);
+    expect((lists().getByLabelText("Send ambulances elsewhere") as HTMLInputElement).checked).toBe(true);
+    expect((lists().getByLabelText("Open overflow stretchers") as HTMLInputElement).checked).toBe(false);
+    const goneBox = lists().getByLabelText(/^old-key · no longer declared, so not listed/) as HTMLInputElement;
+    expect(goneBox.checked).toBe(true);
+
+    fireEvent.click(goneBox);
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ actionKeys: ["divert-ambulances"] });
+  });
+
+  it("lists every action again when told so, and sends null", async () => {
+    await page([rule("r1", { actionKeys: ["divert-ambulances"] })]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.click(lists().getByLabelText("Every action that applies at the site"));
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ actionKeys: null });
+  });
+
+  it("says when the action types cannot be read, and keeps what the rule names", async () => {
+    await page([rule("r1", { actionKeys: ["divert-ambulances", "open-overflow-stretchers"] })], { actionTypes: null });
+
+    // The card names them by key: it is all there is to say.
+    expect(card("Occupation des civières over 100").getByText("Listed when it raises an alert: divert-ambulances, open-overflow-stretchers.")).toBeTruthy();
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    expect(lists().getByText(/could not be read, so the list cannot be changed here\. The rule keeps the 2 it names\./)).toBeTruthy();
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ actionKeys: ["divert-ambulances", "open-overflow-stretchers"] });
+  });
+
+  it("says when the project declares no action type", async () => {
+    await page([rule("r1")], { actionTypes: [] });
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.click(lists().getByLabelText("Only these actions"));
+
+    expect(lists().getByText("This project declares no action type. They are set under Ontology, Action types.")).toBeTruthy();
   });
 });
 

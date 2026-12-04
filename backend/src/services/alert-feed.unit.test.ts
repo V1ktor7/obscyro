@@ -128,6 +128,7 @@ const RULE: TwinAlertRuleRow = {
   recommendationTemplate: "",
   asMeasured: true,
   aheadHours: null,
+  actionKeys: null,
 };
 
 const metrics = (over: Partial<UnitMetrics> = {}): UnitMetrics =>
@@ -254,6 +255,7 @@ test("an alert last evaluated before the basis was kept has none, rather than a 
 
 const AHEAD: FeedAhead = {
   id: "h1",
+  ruleId: "r1",
   unitId: "u2",
   unitName: "Urgence — Hôpital B",
   severity: "critical",

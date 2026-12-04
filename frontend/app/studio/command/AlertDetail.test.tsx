@@ -127,7 +127,7 @@ const OPTIONS: ForecastOptions = {
 };
 
 const readAround = vi.fn<(metric: string, at: string | null) => Promise<ForecastAround>>(() => Promise.resolve(AROUND));
-const readOptions = vi.fn<(metric: string, at: string) => Promise<ForecastOptions>>(() => Promise.resolve(OPTIONS));
+const readOptions = vi.fn<(metric: string, at: string, only?: readonly string[]) => Promise<ForecastOptions>>(() => Promise.resolve(OPTIONS));
 const back = vi.fn();
 const pick = vi.fn();
 
@@ -297,6 +297,38 @@ describe("an alert opened beside the network map", () => {
     // The page's own reading still stands.
     expect(screen.getByText("190%")).toBeTruthy();
     expect(screen.getByText(/counts several units, and a forecast is kept unit by unit/)).toBeTruthy();
+  });
+
+  it("lists only the action types the rule of the alert names, and asks the server for those alone", async () => {
+    // The server answers for what it was asked: one action, so no total.
+    readOptions.mockResolvedValueOnce({ ...OPTIONS, options: OPTIONS.options.filter((o) => o.key === "divert"), together: null });
+    await detail({ only: ["divert"] });
+
+    expect(readOptions).toHaveBeenCalledWith("occupancy", PEAK_ISO, ["divert"]);
+    expect(screen.getByRole("button", { name: /Send ambulances elsewhere/ })).toBeTruthy();
+    // The others are not listed here, with or without a delay.
+    expect(screen.queryByRole("button", { name: /Open overflow stretchers/ })).toBeNull();
+    expect(screen.queryByText("No delay declared: Cancel elective surgery.")).toBeNull();
+    expect(screen.queryByText(/^Both together/)).toBeNull();
+    // And the screen says the list is a rule's, and where it is set.
+    expect(screen.getByText(/The rule of this alert names 1 action type to list: no other is shown here\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ontology, Rules" }).getAttribute("href")).toBe("/studio/manager?view=rules");
+  });
+
+  it("says so when none of the action types the rule names applies at the site", async () => {
+    await detail({ only: ["gone", "elsewhere"] });
+
+    expect(screen.getByText(/The rule of this alert names 2 action types to list, and none of them applies at this site\./)).toBeTruthy();
+    expect(readOptions).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Send ambulances elsewhere/ })).toBeNull();
+  });
+
+  it("lists every action type that applies when the rule names none, and says nothing of a list", async () => {
+    await detail({ only: null });
+
+    expect(readOptions).toHaveBeenCalledWith("occupancy", PEAK_ISO);
+    expect(screen.getByRole("button", { name: /Open overflow stretchers/ })).toBeTruthy();
+    expect(screen.queryByText(/The rule of this alert names/)).toBeNull();
   });
 
   it("a read that fails is said, and nothing stands in for it", async () => {

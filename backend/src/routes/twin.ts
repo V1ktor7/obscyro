@@ -59,6 +59,7 @@ import {
   listAlertRules,
   listOpenAlerts,
   rollupUnit,
+  RULE_ACTIONS_MOST,
   describeTypes,
   seedTwinDemo,
   unitExchanges,
@@ -85,6 +86,13 @@ const alertRuleBody = z.object({
   // What the rule looks at: the measure, a shown forecast, or both.
   asMeasured: z.boolean().optional(),
   aheadHours: z.number().int().min(1).max(336).nullable().optional(),
+  // The action types to list when the rule raises an alert; null, every one that applies.
+  actionKeys: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/))
+    .min(1)
+    .max(RULE_ACTIONS_MOST)
+    .nullable()
+    .optional(),
 });
 
 const LOOKS_AT =
@@ -92,7 +100,12 @@ const LOOKS_AT =
   "the threshold. `aheadHours` (null unless said otherwise): it also looks at what a shown forecast model says of the " +
   "measure, and raises an alert ahead when the forecast's likely value passes the threshold at least that many hours " +
   "from now (1 to 336). An alert raised ahead is kept apart from the measured ones: see the alert feed. A rule looks " +
-  "at one of the two at least; one that would look at neither is refused (400).";
+  "at one of the two at least; one that would look at neither is refused (400). A rule may also name the action " +
+  "types to list when it raises an alert (`actionKeys`: keys of action types, in the order to list them, at most " +
+  RULE_ACTIONS_MOST +
+  "). Null, or left out when the rule is created: every action type that applies at the site is listed. A list " +
+  "naming none is refused (400). The rule lists and applies nothing: `GET /forecasts/options` counts only the " +
+  "types named when it is asked for them (`only`), and a person decides.";
 
 const twinRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -1455,7 +1468,8 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "(`falsePositives`) and how many were closed in a batch after their alert cleared on its own (`clearedOnOwn`). " +
           "The counts are of signals, not of alerts: an alert on a measure no signal type claims raises none. A rule " +
           "that raised no signal has zeros. Each rule also says what it looks at (`asMeasured`, `aheadHours`); an " +
-          "alert raised ahead raises no signal and is in none of these counts.",
+          "alert raised ahead raises no signal and is in none of these counts. `actionKeys` are the action types the " +
+          "rule lists when it raises an alert, null when it lists every one that applies.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         response: { 200: z.object({ rules: z.array(z.record(z.unknown())) }) },
@@ -1492,7 +1506,9 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
         description:
           LOOKS_AT +
           " Only what is sent changes. `aheadHours: null` stops the rule from looking ahead, and the alerts it raised " +
-          "ahead end at the next evaluation. What the rule looks at is checked on what it becomes, not on the part sent.",
+          "ahead end at the next evaluation. What the rule looks at is checked on what it becomes, not on the part sent. " +
+          "`unitKind: null` makes the rule apply to every kind of unit again, and `actionKeys: null` makes it list " +
+          "every action type again.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
         body: alertRuleBody.partial(),
@@ -1632,6 +1648,7 @@ function serializeAlertRule(rule: TwinAlertRuleRow): Record<string, unknown> {
     recommendationTemplate: rule.recommendationTemplate,
     asMeasured: rule.asMeasured,
     aheadHours: rule.aheadHours,
+    actionKeys: rule.actionKeys,
   };
 }
 

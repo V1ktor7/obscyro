@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ActionType } from "./action-types.js";
-import { appliesAt, changedReads, optionsOf, partOf, unitsAround, type Receiver } from "./forecast-options.js";
+import { ONLY_MOST, appliesAt, changedReads, optionsOf, partOf, readOnly, unitsAround, type Receiver } from "./forecast-options.js";
 import { readSets, scenarioOf } from "./forecast-scenario.js";
 import { functionTypeDraft, readFunctionDraft, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
 
@@ -418,6 +418,45 @@ test("only what is ready in time is counted together, and one option alone is no
   // A type that is off, or bounded to another site, is not listed at all.
   const none = await ask([{ ...OVERFLOW, active: false } as ActionType, { ...WARD, bounds: { ...WARD.bounds, sites: ["u-other"] } } as ActionType]);
   assert.deepEqual(none.options, []);
+});
+
+test("a list may be restricted to the action types a rule names, and its total counts no other", async () => {
+  // The keys are read as they were sent: separated by commas, each once. Nothing sent restricts nothing.
+  assert.deepEqual(readOnly(undefined), []);
+  assert.deepEqual(readOnly(""), []);
+  assert.deepEqual(readOnly("divert-ambulances, open-overflow-stretchers,divert-ambulances,"), ["divert-ambulances", "open-overflow-stretchers"]);
+  assert.equal(ONLY_MOST, 24);
+
+  const all = [OVERFLOW, WARD, DIVERT];
+  const full = await ask(all);
+  // No key names every type, as before.
+  assert.deepEqual((await ask(all, { only: [] })).options.map((o) => o.key), full.options.map((o) => o.key));
+
+  // The two named are listed, in the order of the project's list and not of the keys, and counted together.
+  const out = await ask(all, { only: ["divert-ambulances", "open-overflow-stretchers"] });
+  assert.deepEqual(out.options.map((o) => o.key), ["open-overflow-stretchers", "divert-ambulances"]);
+  assert.deepEqual(out.together!.of, ["open-overflow-stretchers", "divert-ambulances"]);
+  // 5 patients fewer, counted over 63 stretchers: the 20 of the ward moves are not in it.
+  near(out.together!.after.value, (125.38 / 63) * 100);
+  // The forecast it is counted on is the same.
+  assert.deepEqual(out.before, full.before);
+
+  // One action alone is not a total; a key that names no type lists nothing.
+  const one = await ask(all, { only: ["divert-ambulances"] });
+  assert.deepEqual([one.options.map((o) => o.key), one.together], [["divert-ambulances"], null]);
+  const gone = await ask(all, { only: ["gone"] });
+  assert.deepEqual([gone.options, gone.together, gone.problem], [[], null, null]);
+});
+
+test("the figure of an action is the same whether or not the list is restricted", async () => {
+  const taxi = { ...DIVERT, key: "send-by-taxi", name: "Send by taxi" } as ActionType;
+  const receivers = async () => [CHUM, VERDUN];
+  const full = await ask([DIVERT, taxi], { receivers });
+  // Listed alone, the second transfer is still counted on the room the first leaves: here, none.
+  const alone = await ask([DIVERT, taxi], { receivers, only: ["send-by-taxi"] });
+  assert.deepEqual(alone.options.map((o) => o.key), ["send-by-taxi"]);
+  assert.deepEqual(alone.options[0], full.options[1]);
+  assert.match(alone.options[0]!.problem!, /has room left at that instant/);
 });
 
 test("with no forecast a screen may show at that instant, nothing is counted", async () => {

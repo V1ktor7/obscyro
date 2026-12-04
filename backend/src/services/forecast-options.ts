@@ -194,6 +194,16 @@ export function appliesAt(t: ActionType, around: ReadonlySet<string>): boolean {
   return true;
 }
 
+/** The most action types a list may be restricted to: as many as a rule may name. */
+export const ONLY_MOST = 24;
+
+/** The keys a list is restricted to, as they were sent: separated by commas, each once. Nothing sent, or nothing in it: no restriction. */
+export function readOnly(text: string | undefined): string[] {
+  if (text === undefined) return [];
+  return [...new Set(text.split(",").map((k) => k.trim()).filter(Boolean))];
+}
+
+
 /**
  * A unit near the one asked about, where a transfer could send patients: what
  * `aroundOf` (A19) read of it, and what the bounds of a type are matched
@@ -368,6 +378,12 @@ const counted = (f: { key: string; label: string; value: number | null; low: num
  * defined: they say what a change counted in one measure does to another.
  * `receivers` reads the units near this one, nearest first, with the room each
  * has at the instant: it is asked once, and only when a transfer is counted.
+ *
+ * `only` names the action types to list: an alert rule may name them, and the
+ * alert it raises then lists those and no other. Every type is still counted,
+ * so that the figure of an action is the same wherever it is read (a transfer
+ * leaves less room to the next one, listed or not); what is not named is left
+ * out of the list and of the total. Empty or absent: every type is listed.
  */
 export async function optionsOf(a: {
   actions: readonly ActionType[];
@@ -379,6 +395,7 @@ export async function optionsOf(a: {
   at: Date;
   reads: FunctionReads;
   receivers?: () => Promise<readonly Receiver[]>;
+  only?: readonly string[];
   now?: Date;
 }): Promise<ForecastOptions> {
   const { actions, functions, defs, unit, around, metric, at, reads } = a;
@@ -508,8 +525,11 @@ export async function optionsOf(a: {
     options.push({ ...said, ...sizeSaid, after: after.figure, follows: after.follows, problem: null });
   }
 
+  // What a rule names is what is listed: the others were counted, and are left out here and of the total.
+  const named = a.only && a.only.length > 0 ? new Set(a.only) : null;
+  const listed = named ? options.filter((o) => named.has(o.key)) : options;
   // What is ready in time, counted at once. An action with no declared delay cannot be said to be.
-  const ready = options.filter((o) => o.problem === null && o.inTime === true);
+  const ready = listed.filter((o) => o.problem === null && o.inTime === true);
   let together: ForecastOptions["together"] = null;
   if (ready.length >= 2) {
     const all = await figuresWith(
@@ -524,5 +544,5 @@ export async function optionsOf(a: {
       together = { of: ready.map((o) => o.key), after: all.figure, follows: all.follows, assumed: [...new Set(ready.flatMap((o) => o.assumed))] };
     }
   }
-  return { before: { ...base.figure, follows: base.follows }, options, together, problem: null };
+  return { before: { ...base.figure, follows: base.follows }, options: listed, together, problem: null };
 }

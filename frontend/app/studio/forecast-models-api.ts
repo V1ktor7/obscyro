@@ -344,11 +344,21 @@ export interface ForecastOptions {
  * are scenarios: each a set of action keys, counted at once and answered in
  * the same order.
  */
-export async function fetchForecastOptions(env: string, unitId: string, metric: string, at: string, siteId?: string, sets?: readonly (readonly string[])[]): Promise<ForecastOptions> {
+export async function fetchForecastOptions(
+  env: string,
+  unitId: string,
+  metric: string,
+  at: string,
+  siteId?: string,
+  sets?: readonly (readonly string[])[],
+  /** The action types to list and no other: those the rule of an alert names. Left out or empty: every type that applies. */
+  only?: readonly string[] | null,
+): Promise<ForecastOptions> {
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out, not sent to fail.
   const site = siteId && siteId !== unitId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteId) ? `&site=${enc(siteId)}` : "";
   const asked = sets ? `&sets=${enc(sets.map((s) => s.join(",")).join("|"))}` : "";
-  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}`);
+  const listed = only && only.length > 0 ? `&only=${enc(only.join(","))}` : "";
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}${listed}`);
 }
 
 /**

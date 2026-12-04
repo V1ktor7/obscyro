@@ -6,6 +6,7 @@ import type { FeedAhead } from "@/lib/platform-api";
 
 import {
   aheadAsAlert,
+  listedBy,
   aheadHead,
   aheadLine,
   aheadSummary,
@@ -334,5 +335,27 @@ describe("an alert raised ahead, in the words of the network page", () => {
       status: "open",
       createdAt: "2026-12-04T13:55:00.000Z",
     });
+  });
+});
+
+describe("the action types an alert lists", () => {
+  const RULES = [
+    { id: "r1", actionKeys: ["divert", "overflow"] },
+    { id: "r2", actionKeys: null },
+    { id: "r3" },
+    { id: "r4", actionKeys: [] },
+  ];
+
+  it("are those its rule names, in the order the rule gives them", () => {
+    expect(listedBy(RULES, "r1")).toEqual(["divert", "overflow"]);
+  });
+
+  it("are every one that applies when the rule names none, is gone, or the alert has no rule", () => {
+    expect(listedBy(RULES, "r2")).toBeNull();
+    // A rule read from an older server says nothing of a list.
+    expect(listedBy(RULES, "r3")).toBeNull();
+    expect(listedBy(RULES, "r4")).toBeNull();
+    expect(listedBy(RULES, "deleted")).toBeNull();
+    expect(listedBy(RULES, null)).toBeNull();
   });
 });

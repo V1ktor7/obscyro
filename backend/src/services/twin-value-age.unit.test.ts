@@ -262,6 +262,7 @@ const RULE: TwinAlertRuleRow = {
   recommendationTemplate: "",
   asMeasured: true,
   aheadHours: null,
+  actionKeys: null,
 };
 
 /** Opens whatever fires: nothing is on file, and every insert is new. */
