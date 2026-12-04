@@ -182,6 +182,26 @@ export async function setForecastTrial(
 ): Promise<{ model: ForecastModel; run: TrialRun | null; standing: Standing; nextRunAt: string | null }> {
   return apiFetch(`${base(env)}/${enc(key)}/trial`, { method: "POST", body: { on, ...(everyHours ? { everyHours } : {}) } });
 }
+/** One unit's forecast as a map reads it: the values and which model made them. */
+export interface UnitForecast {
+  unit: string;
+  model: { key: string; label: string };
+  step: ForecastStep;
+  origin: string;
+  issuedAt: string;
+  low: Cell[];
+  likely: Cell[];
+  high: Cell[];
+}
+
+/**
+ * What a screen may show for a measure, every unit at once: what paints a map
+ * at an hour ahead. A unit that is absent has no forecast to show.
+ */
+export async function fetchForecastsByUnit(env: string, metric: string): Promise<{ metric: string; forecasts: UnitForecast[] }> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/by-unit?metric=${enc(metric)}`);
+}
+
 /** What a screen may show for a unit. An empty list means no model has earned its place. */
 export async function fetchShownForecasts(env: string, unitId: string): Promise<{ forecasts: ShownForecast[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts?unit=${enc(unitId)}`);

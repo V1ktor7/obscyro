@@ -17,6 +17,7 @@ import {
   scoreFrozen,
   setTrial,
   shownForecasts,
+  shownForecastsOfMetric,
   type FrozenRow,
 } from "./forecast-trial.js";
 
@@ -292,4 +293,44 @@ test("a screen is given the latest frozen forecast of a model the rule lets thro
     // What it was made from: the history it was shown and its companions, by the name the model knows them under.
     shown: { historySteps: 336, companions: [{ name: "hour", kind: "known" }] },
   });
+});
+
+test("a map is given, for one measure, the latest forecast of each unit, from shown models only", async () => {
+  const model = (id: string, key: string, source: string, standing: unknown, createdAt: Date) => ({
+    id, project_id: "p1", key, label: `Model ${key}`, source, service_model: "chronos-2", endpoint_url: null, endpoint_key_env: null, metric: "occupancy", units: null, step: "hour",
+    history_steps: 336, horizon_steps: 3, hold_hours: null, min_history_days: 14, companions: [], time_zone: "America/Toronto", state: "on_trial", verified_at: null, tried_at: null, backtest: null, last_error: null,
+    trial_every_hours: 6, trial_started_at: null, last_run_at: null, standing, created_at: createdAt, updated_at: createdAt,
+  });
+  const good = { shown: true, why: "Its error is 6.2, under both rules.", overall: score(), windowDays: 14, unit: "percent" };
+  const frozen = (model_id: string, unit: string, likely: number[]) => ({ model_id, unit, origin: new Date("2026-11-27T12:00:00.000Z"), issued_at: new Date("2026-11-27T12:26:00.000Z"), low: likely.map((v) => v - 10), likely, high: likely.map((v) => v + 10) });
+  const sql: { q: string; p: unknown[] }[] = [];
+  const db = {
+    query: async (q: string, p: unknown[] = []) => {
+      sql.push({ q: q.replace(/\s+/g, " ").trim(), p });
+      if (/FROM app\.forecast_model/.test(q)) {
+        return { rows: [model("m-first", "first", "service", good, new Date("2026-11-01T00:00:00Z")), model("m-second", "second", "endpoint", good, new Date("2026-11-02T00:00:00Z")), model("m-losing", "losing", "service", { ...good, shown: false }, NOW), model("m-bar", "bar", "reference", good, NOW)] };
+      }
+      // The second model answers first: the order of the rows does not decide which one a unit keeps.
+      return { rows: [frozen("m-second", U1, [200, 201, 202]), frozen("m-first", U1, [100, 101, 102]), frozen("m-second", U2, [50, 51, 52])] };
+    },
+  } as unknown as DbClient;
+  const out = await shownForecastsOfMetric(db, PROJECT, "occupancy", NOW);
+  // Only the models on trial for this measure are read, and only those the rule lets through are asked for forecasts.
+  assert.match(sql[0]!.q, /WHERE project_id = \$1 AND state = 'on_trial' AND metric = \$2/);
+  assert.deepEqual(sql[0]!.p, ["p1", "occupancy"]);
+  assert.match(sql[1]!.q, /SELECT DISTINCT ON \(model_id, unit_instance_id\)/);
+  assert.match(sql[1]!.q, /ORDER BY model_id, unit_instance_id, origin DESC/);
+  assert.deepEqual(sql[1]!.p, [["m-first", "m-second"], "2026-11-20T12:40:00.000Z"]);
+  // One forecast per unit: the model imported first where two forecast it, the other where it is alone.
+  assert.deepEqual(out, [
+    { unit: U1, model: { key: "first", label: "Model first" }, step: "hour", origin: "2026-11-27T12:00:00.000Z", issuedAt: "2026-11-27T12:26:00.000Z", low: [90, 91, 92], likely: [100, 101, 102], high: [110, 111, 112] },
+    { unit: U2, model: { key: "second", label: "Model second" }, step: "hour", origin: "2026-11-27T12:00:00.000Z", issuedAt: "2026-11-27T12:26:00.000Z", low: [40, 41, 42], likely: [50, 51, 52], high: [60, 61, 62] },
+  ]);
+});
+
+test("a measure no shown model forecasts gives a map nothing, and no forecast is read", async () => {
+  let reads = 0;
+  const db = { query: async () => (reads++, { rows: [] }) } as unknown as DbClient;
+  assert.deepEqual(await shownForecastsOfMetric(db, PROJECT, "occupancy", NOW), []);
+  assert.equal(reads, 1);
 });

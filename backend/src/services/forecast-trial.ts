@@ -338,6 +338,72 @@ export async function shownForecasts(db: DbClient, project: Project, unitId: str
   return out;
 }
 
+/** One unit's forecast as a map reads it: the values and which model made them. No record, no companions. */
+export interface UnitForecast {
+  unit: string;
+  model: { key: string; label: string };
+  step: ForecastStep;
+  origin: string;
+  issuedAt: string;
+  low: Cell[];
+  likely: Cell[];
+  high: Cell[];
+}
+
+/** How far back a frozen forecast is looked for. An older one has no step left ahead of now. */
+export const MAP_FORECAST_DAYS = 7;
+
+/**
+ * The forecasts a screen may show for one measure, every unit at once: for
+ * each unit, the latest forecast frozen by a model the display rule lets
+ * through. It is what paints a map at an hour ahead.
+ *
+ * The rule is the one of `shownForecasts`, read from the same standing: a
+ * model that is not shown gives nothing for any unit. When two shown models
+ * forecast one unit, the one imported first is kept: a dot has one colour.
+ */
+export async function shownForecastsOfMetric(db: DbClient, project: Project, metric: string, now: Date = new Date()): Promise<UnitForecast[]> {
+  const { rows: modelRows } = await db.query<ModelRow>(
+    `SELECT ${COLUMNS} FROM app.forecast_model WHERE project_id = $1 AND state = 'on_trial' AND metric = $2 ORDER BY created_at ASC`,
+    [project.id, metric],
+  );
+  const shown = modelRows.map(modelOf).filter((m) => {
+    const standing = m.standing as Partial<Standing> | null;
+    return !!standing && standing.shown === true && m.source !== "reference";
+  });
+  if (shown.length === 0) return [];
+  const since = new Date(now.getTime() - MAP_FORECAST_DAYS * DAY_MS);
+  const { rows } = await db.query<{ model_id: string; unit: string; origin: Date; issued_at: Date; low: unknown; likely: unknown; high: unknown }>(
+    `SELECT DISTINCT ON (model_id, unit_instance_id) model_id, unit_instance_id AS unit, origin, issued_at, low, likely, high
+       FROM app.forecast_issued
+      WHERE model_id = ANY($1::uuid[]) AND origin >= $2
+      ORDER BY model_id, unit_instance_id, origin DESC`,
+    [shown.map((m) => m.id), since.toISOString()],
+  );
+  const byModel = new Map(shown.map((m, rank) => [m.id, { m, rank }]));
+  const kept = new Map<string, { rank: number; forecast: UnitForecast }>();
+  for (const r of rows) {
+    const held = byModel.get(r.model_id);
+    if (!held) continue;
+    const before = kept.get(r.unit);
+    if (before && before.rank <= held.rank) continue;
+    kept.set(r.unit, {
+      rank: held.rank,
+      forecast: {
+        unit: r.unit,
+        model: { key: held.m.key, label: held.m.label },
+        step: held.m.step,
+        origin: r.origin.toISOString(),
+        issuedAt: r.issued_at.toISOString(),
+        low: numbers(r.low),
+        likely: numbers(r.likely),
+        high: numbers(r.high),
+      },
+    });
+  }
+  return [...kept.values()].map((k) => k.forecast).sort((a, b) => a.unit.localeCompare(b.unit));
+}
+
 // --- the clock --------------------------------------------------------------------------------------
 
 export interface TrialPass {

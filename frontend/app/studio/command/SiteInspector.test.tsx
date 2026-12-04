@@ -254,6 +254,47 @@ describe("the forecast of a model, in the inspector", () => {
     expect(within(b).getByText("The likely value is past the alert threshold (alert when over 100%).")).toBeTruthy();
   });
 
+  it("draws the forecast after the readings kept of the same measure, with the threshold and the highest step", () => {
+    const kept = (hoursAgo: number, value: number) => {
+      const at = new Date(Date.parse(AT) - hoursAgo * HOUR).toISOString();
+      return { observedAt: at, recordedAt: at, value };
+    };
+    const history = { at: AT, unitId: "u1", metric: "occupancy", hours: 24, since: AT, readings: [kept(20, 150), kept(2, 209)], cut: false, everySeconds: 300 };
+    inspector({ forecasts: [forecast()], reading: { ...READ, history: { state: "read", history: history as never } } });
+    const b = block();
+    // 24 hours of readings, then the 67 hours the forecast still covers. The highest value drawn is a reading; the threshold is on the drawing.
+    const drawing = within(b).getByRole("img", { name: /^Occupation des civières\. Measured over the last 24 h, then forecast for the next 67 h, between 65% and 209% on this drawing\. The dashed line is the alert threshold, 100%\.$/ });
+    expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(1);
+    expect(drawing.querySelectorAll("g.text-scenario polyline, g.text-scenario polygon")).toHaveLength(2);
+    expect(within(b).getByText("threshold, 100%")).toBeTruthy();
+    // The forecast only rises: its highest step is its last, and the block says that rather than "peak".
+    expect(drawing.querySelector("g.text-scenario circle")).toBeTruthy();
+    expect(within(b).getByText(/^Likely at its last step, /)).toBeTruthy();
+    expect(within(b).getByText("151% · 131% to 171%")).toBeTruthy();
+    // The threshold is a neutral line: red and yellow stay what a measure crossed.
+    expect(b.querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
+  });
+
+  it("draws the forecast alone when no reading of the measure was kept, and no highest step without a threshold", () => {
+    inspector({ forecasts: [forecast()], rules: [] });
+    const b = block();
+    const drawing = within(b).getByRole("img", { name: /^Occupation des civières\. Forecast for the next 67 h, between 65% and 171% on this drawing\.$/ });
+    expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(0);
+    expect(within(b).queryByText(/^threshold,/)).toBeNull();
+    expect(within(b).queryByText(/^Likely at its/)).toBeNull();
+  });
+
+  it("opens on the hour the map is painted at, and still lets a person aim elsewhere", () => {
+    const { rerender, props } = inspector({ forecasts: [forecast()], moment: 6 });
+    // Six hours ahead: the step that starts 11 hours after the origin.
+    expect(within(block()).getByText("Likely value in 6 h. Range: 71% to 111%.")).toBeTruthy();
+    fireEvent.click(within(block()).getByRole("button", { name: "in 48 h" }));
+    expect(within(block()).getByText("Likely value in 48 h. Range: 113% to 153%.")).toBeTruthy();
+    // A new moment on the map is a new question: the block follows it again.
+    rerender(<SiteInspector {...props} moment={24} />);
+    expect(within(block()).getByText("Likely value in 24 h. Range: 89% to 129%.")).toBeTruthy();
+  });
+
   it("says which model made it and when, how it has done against the two rules, and what it does not see", () => {
     inspector({ forecasts: [forecast()] });
     const b = within(block());

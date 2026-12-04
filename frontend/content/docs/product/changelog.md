@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "34ef8137e5e7e63e"
+translatedFrom: "67e10202b65f5d44"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 3 December 2026
 
+- **New feature · Network.** The map painted at a moment ahead, and the forecast drawn in the sheet of a site. When a shown model forecasts the measure the map paints, the bar of the Network page offers “Now”, “+6 h”, “+24 h” and “+48 h”. At a moment ahead, each site is filled by what its forecast gives at that hour, judged against the same alert threshold, and outlined in purple: it is a forecast, not a measurement, and the bar says so, with the hour and the number of sites painted that way. A site with no forecast keeps its last reading, dimmed. On “Now”, a site's label also says the forecast peak when its forecast passes the threshold. In the sheet of a site, the forecast block now holds a drawing: the readings of the last 24 hours, then the likely value and its range, the alert threshold and the highest step. The block opens on the moment the map is painted at.
 - **New feature · Network.** What may still be done before a forecast peak. On the Network page, when the forecast of a site passes its alert threshold, the forecast block says when it is at its highest and in how long, then lists the action types of the project that apply at that site, from the shortest delay to the longest. Each says at what time it would be ready if it were decided now, whether that is before the peak or too late, and who can approve it; a bar shows the delay against the peak. A type with no delay declared is named apart. In a project where no delay is declared, the block says so and sends to Ontology › Action types. The list does not say what an action would change: nothing in it is tested, and the order is that of the delays, not advice.
 - **New feature · Ontology.** An action type says in how many hours it is ready, and where its size comes from. Under Ontology › Action types, the delay is now counted in hours or in days: “Ready at once”, “Takes 3 hours”, “Takes 2 days”. A type with no delay declared says so too. A run still counts in whole days: a type that takes three hours can start on day 1 of a run, and the screen writes it. Capacity, a transfer or a release can name a function of the project that gives its size (“Sized by”): the analyst has to call it before testing, and the program refuses a size it did not return. Without a function, the screen says the size is the one declared. Delays already entered are kept as they were: two days are 48 hours.
 - **New feature · Ontology.** Two new kinds of action type, listed without being simulated. “Release”: patients leave their place sooner, through a discharge brought forward or a move up to a ward. “No figure”: something the twin does not hold, such as staff or stocks, with a text that says what it lacks. Each has its delay and who can approve it. No run can apply them: the screen writes “Listed, not tested” on each, the analyst can put them in no option and names them in the limits, with no figure of their effect.

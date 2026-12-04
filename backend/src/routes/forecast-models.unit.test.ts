@@ -34,6 +34,7 @@ test("the forecast model routes register and compile", async () => {
     ["POST", "/v1/ontology/:env/forecast-models/:key/backtest"],
     ["POST", "/v1/ontology/:env/forecast-models/:key/trial"],
     ["GET", "/v1/ontology/:env/forecasts"],
+    ["GET", "/v1/ontology/:env/forecasts/by-unit"],
   ] as const) {
     assert.ok(app.hasRoute({ method, url }), `${method} ${url}`);
   }
@@ -80,5 +81,8 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts" })).statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts?unit=the-chum" })).statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts?unit=5f0c1a3e-8b1d-4c56-9a44-0b6d2f1e7a90" })).statusCode, 401);
+  // What paints a map is asked for one measure, by its key: every unit at once.
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/by-unit" })).statusCode, 400);
+  assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/by-unit?metric=occupancy" })).statusCode, 401);
   await app.close();
 });

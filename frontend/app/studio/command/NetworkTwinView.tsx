@@ -109,7 +109,8 @@ import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { laneForecast } from "./site-forecast";
 import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { fetchDeclaredActionTypes } from "../analyst-api";
-import { fetchShownForecasts, type ShownForecast } from "../forecast-models-api";
+import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
+import { fetchForecastsByUnit, fetchShownForecasts, type ShownForecast, type UnitForecast } from "../forecast-models-api";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -1092,6 +1093,49 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     [twinMetrics, badgeMetric],
   );
 
+  // The moment the map is painted at (D10). The map paints each site from its
+  // last reading; a model that earned its place says what the same measure is
+  // likely to be some hours ahead, unit by unit. One read gives every unit's
+  // latest forecast of the painted measure, from shown models only: the server
+  // decides which are shown, and an empty answer offers no moment to pick.
+  const [moment, setMoment] = useState<Moment>(0);
+  const [mapForecastsHeld, setMapForecastsHeld] = useState<{ key: string; forecasts: UnitForecast[] } | null>(null);
+  // The instant "ahead" is counted from. It moves with each read, so a map left
+  // open at +6 h keeps meaning six hours from now, not from when it was opened.
+  const [mapClock, setMapClock] = useState(() => Date.now());
+  const mapForecastsKey = env ? `${env}|${badgeMetric}` : null;
+  useEffect(() => {
+    if (!env) return;
+    const key = `${env}|${badgeMetric}`;
+    let cancelled = false;
+    const read = () => {
+      setMapClock(Date.now());
+      fetchForecastsByUnit(env, badgeMetric)
+        .then((r) => !cancelled && setMapForecastsHeld({ key, forecasts: r.forecasts }))
+        // A read that fails keeps what was last read for this measure, and paints nothing for another.
+        .catch(() => !cancelled && setMapForecastsHeld((held) => (held && held.key === key ? held : { key, forecasts: [] })));
+    };
+    read();
+    const again = setInterval(read, FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(again);
+    };
+  }, [env, badgeMetric]);
+  // Kept with the measure they were read for: one measure's forecast never paints another.
+  const forecastOfSite = useMemo(
+    () => forecastBySite(network?.sites ?? [], mapForecastsHeld && mapForecastsHeld.key === mapForecastsKey ? mapForecastsHeld.forecasts : []),
+    [network, mapForecastsHeld, mapForecastsKey],
+  );
+  // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
+  const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
+  const paintedSites = useMemo(() => paintedAhead(forecastOfSite, momentShown, mapClock), [forecastOfSite, momentShown, mapClock]);
+  const momentSentence = useMemo(() => {
+    if (momentShown === 0 || !network) return "";
+    const drawn = network.sites.filter((s) => !isSiteHidden(s, hiddenIds));
+    return momentText(momentShown, mapClock, drawn.filter((s) => paintedSites.has(s.id)).length, drawn.length);
+  }, [momentShown, network, hiddenIds, paintedSites, mapClock]);
+
   const positions = useMemo(() => {
     const m = new Map<string, [number, number]>();
     network?.sites.forEach((s, i) => m.set(s.id, sitePosition(s, i)));
@@ -1246,13 +1290,25 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         // from the rule makes the colour and the alert say the same thing, and
         // leaves that number defined once, where a person can edit it.
         const shown = siteValue(site, badgeMetric);
-        const fill = bandColour(bandFor(shown, badgeRule));
+        // Painted ahead (D10), a site is filled by the band its forecast would
+        // fall in at the moment picked, under the same threshold as a reading.
+        // What says "forecast" is the outline, in the colour of what comes out
+        // of a model: the alert ring is about now and is not drawn then. A site
+        // no shown model forecasts keeps its last reading and is dimmed: it is
+        // not forecast to stay as it is.
+        const paint = dotPaint(shown, paintedSites.get(site.id) ?? null, momentShown);
+        const fill = bandColour(bandFor(paint.value, badgeRule));
         const alerted = site.openAlertCount > 0;
+        const outline = paint.from === "forecast" ? "2px solid #be95ff" : alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)";
+        const opacity = paint.dimmed ? ".3" : ".85";
+        // After the reading, what the forecast says: its value at the moment
+        // picked, or its peak while the map shows readings and a shortage is forecast.
+        const aheadText = aheadLabel(forecastOfSite.get(site.id), badgeRule, momentShown, mapClock, badgeUnit ?? "number");
         el.style.cursor = "pointer";
         el.innerHTML = `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
-            <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:.85;border:${alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)"};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
-            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}</div>
+            <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:${opacity};border:${outline};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
+            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}</div>
           </div>`;
         const nameEl = el.querySelector<HTMLElement>(".site-name");
         const showName = (on: boolean) => {
@@ -1291,7 +1347,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     return () => {
       mounted = false;
     };
-  }, [network, mapReady, positions, hiddenIds, replayFrame, badgeMetric, badgeRule, badgeUnit]);
+  }, [network, mapReady, positions, hiddenIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock]);
 
   // Flow arcs: update sources when flows or toggles change.
   useEffect(() => {
@@ -1743,9 +1799,40 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         </span>
         <span className="text-[13px] font-semibold text-ink">Live twin · network</span>
         <WorldSwitch world="live" env={env} />
+        {/* The moment the map is painted at: the last reading, or so many hours ahead
+            from the forecast of a shown model. Offered only for a measure a shown model
+            forecasts, and not while a replay owns the fill. */}
+        {forecastOfSite.size > 0 && !replayFrame ? (
+          <span role="group" aria-label="Moment the map is painted at" className="flex shrink-0 overflow-hidden rounded border border-line">
+            {MOMENTS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={momentShown === m}
+                onClick={() => setMoment(m)}
+                title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
+                className={cn(
+                  "px-2 py-0.5 text-[11px]",
+                  momentShown !== m
+                    ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                    : m === 0
+                      ? "bg-brand-soft font-semibold text-brand-deep"
+                      : "bg-scenario-soft font-semibold text-scenario",
+                )}
+              >
+                {momentLabel(m)}
+              </button>
+            ))}
+          </span>
+        ) : null}
         <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-body">
           {env ?? "no environment"}
         </span>
+        {momentSentence ? (
+          <span role="status" className="rounded border border-scenario-line bg-scenario-soft px-2 py-0.5 text-[11px] text-scenario">
+            {momentSentence}
+          </span>
+        ) : null}
         {network ? (
           <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok-ink">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
@@ -2118,6 +2205,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 nobody set.
               </p>
             )}
+            {momentShown > 0 ? (
+              <p className="mt-1.5 text-[10px] leading-snug text-scenario">
+                The map is painted {momentShown} h from now. A site with a purple outline
+                is filled by what its forecast gives at that hour, judged against the same
+                threshold: a forecast, not a measurement. A dimmed site has no forecast that
+                reaches that far and keeps its last reading; it is not forecast to stay as it is.
+              </p>
+            ) : null}
             <p className="mt-2 text-[10px] leading-snug text-ink-faint">
               Grey means no reading — not a calm one. Square markers are sensors: the reading is
               the measurement at that spot, not the state of a service. Their size carries nothing,
@@ -2435,6 +2530,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             area={selectedShape ? { kind: selectedShape.kind, text: formatArea(selectedShape.areaM2) } : null}
             reading={unitReading}
             forecasts={unitForecasts}
+            moment={momentShown}
             levers={siteLevers}
             onClose={() => {
               setPicked(null);

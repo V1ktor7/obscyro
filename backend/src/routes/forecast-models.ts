@@ -6,7 +6,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel, listModels, modelDraft, modelOffer, removeModel, verifyModel } from "../services/forecast-models.js";
-import { DISPLAY_MIN_STEPS, DISPLAY_WINDOW_DAYS, TRIAL_AFTER_MINUTES, TRIAL_LATE_MINUTES, TRIAL_RHYTHMS, computeStanding, nextRunAt, runTrial, setTrial, shownForecasts } from "../services/forecast-trial.js";
+import { DISPLAY_MIN_STEPS, DISPLAY_WINDOW_DAYS, MAP_FORECAST_DAYS, TRIAL_AFTER_MINUTES, TRIAL_LATE_MINUTES, TRIAL_RHYTHMS, computeStanding, nextRunAt, runTrial, setTrial, shownForecasts, shownForecastsOfMetric } from "../services/forecast-trial.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
 
@@ -283,6 +283,37 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { forecasts: (await shownForecasts(req.db, env, req.query.unit)).map(asRecord) };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/by-unit",
+    {
+      schema: {
+        summary: "The forecasts a screen may show for a measure, every unit at once",
+        description:
+          "For the measure `metric`, the latest frozen forecast of each unit, from the models the display rule lets " +
+          "through and from no other. It is what lets a map be painted at an hour ahead instead of at the last " +
+          "reading. Each entry names its `unit`, the `model` that made it (`key`, `label`), the `step`, the start " +
+          "of the first step forecast (`origin`), when it was made (`issuedAt`), and one value per step in `low`, " +
+          "`likely` and `high`. The rule is the one of `/forecasts`: a model that is not on trial, has too few of " +
+          "its forecasts measured, or does not do strictly better than the better of the two rules gives nothing " +
+          "for any unit, and neither does the reference. When two shown models forecast one unit, the one " +
+          "imported first is kept. A forecast older than " +
+          `${MAP_FORECAST_DAYS} days is not returned: it has no step left ahead. A unit that is absent has no ` +
+          "forecast a screen may show: it is not forecast to stay as it is. The record of a model and what it was " +
+          "shown are not repeated here: `/forecasts` gives them for one unit. Reads only. Aggregate values about " +
+          "a unit, never about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ metric: z.string().trim().min(1).max(200) }),
+        response: { 200: z.object({ metric: z.string(), forecasts: z.array(record) }), 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      return { metric: req.query.metric, forecasts: (await shownForecastsOfMetric(req.db, env, req.query.metric)).map(asRecord) };
     },
   );
 };

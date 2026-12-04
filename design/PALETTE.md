@@ -77,6 +77,23 @@ par le modèle. Une action prête à temps a sa barre en `brand` ; une action qu
 arrive trop tard est en encre estompée, et se dit en mots. Seul le repère du
 pic y est en `scenario`. Ni `danger`, ni `warn`, ni `ok` : rien n'y est mesuré.
 
+Le dessin de ce bloc suit la même règle. Les relevés y sont en encre
+(`ink-body`), la prévision et sa fourchette en `scenario`, le repère de
+maintenant en `ink-faint`. Le seuil d'alerte est un trait pointillé en
+`ink-muted`, pas en `danger` : dans ce bloc, le rouge resterait ce qu'une mesure
+a franchi.
+
+**La carte peinte à un moment à venir est l'exception, et elle se déclare.**
+Quand on choisit « +6 h », « +24 h » ou « +48 h » sur la page Network, le point
+d'un site est rempli de la couleur que sa valeur prévue prendrait face au seuil
+d'alerte : vert, ambre ou rouge, comme pour un relevé. C'est la question que la
+carte pose alors (où ce sera serré), et un seul violet n'y répondrait pas. Ce
+qui dit « prévision » est autour : le point est cerné de `scenario`, le bouton
+du moment et la phrase de la barre sont en `scenario`, et l'anneau d'une alerte
+ouverte, qui parle de maintenant, n'est pas dessiné. Un site sans prévision
+garde la couleur de son dernier relevé et est estompé (opacité 0,3) : il n'est
+pas peint comme les autres, parce qu'il ne dit pas la même chose.
+
 ### Le bleu a trois valeurs
 
 Sur un fond sombre, un seul bleu ne peut pas tout faire. La classe reste `brand`
@@ -212,6 +229,7 @@ valeur du thème change, ces endroits sont à reprendre à la main :
 | Couches ajoutées à la carte | `simulation/hex/layers.ts` |
 | Couches Mapbox (grille, contours, halos des libellés) | `simulation/hex/HexGlobe.tsx`, `command/NetworkTwinView.tsx`, `dashboards/MapCard.tsx` |
 | Couleur d'un site selon sa mesure | `command/site-metric.ts`, `command/twin-hierarchy.ts`, `events/replay-frames.ts` |
+| Cerne d'un site peint d'après une prévision (`#be95ff`, la valeur de `scenario`) | `command/NetworkTwinView.tsx` |
 | Graphiques en SVG | les vues `lab/`, `dashboards/CardChart.tsx`, `flux/` |
 | Image exportée d'un rejeu | `events/download.ts` (fond `#161616` par défaut) |
 

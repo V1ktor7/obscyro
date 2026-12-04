@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
+import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
@@ -13,6 +13,8 @@ import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
+import { CHART, chartText, forecastChart } from "./forecast-chart";
+import { atText, type Moment } from "./map-moment";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
@@ -84,6 +86,7 @@ export default function SiteInspector({
   reading,
   forecasts = [],
   levers,
+  moment = 0,
   onClose,
   onEditLocation,
   onDrillIn,
@@ -113,6 +116,11 @@ export default function SiteInspector({
    * forecast that passes its threshold; left out, nothing is listed.
    */
   levers?: SiteLevers;
+  /**
+   * The moment the map is painted at: the forecast block aims at the same
+   * hour, so that the dot and the panel beside it say the same thing.
+   */
+  moment?: Moment;
   onClose: () => void;
   onEditLocation: () => void;
   onDrillIn: () => void;
@@ -252,6 +260,9 @@ export default function SiteInspector({
                 measure={metricDefs.find((d) => d.key === f.metric) ?? null}
                 rule={ruleForMetric(rules, f.metric)}
                 levers={levers}
+                // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
+                history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
+                moment={moment}
                 now={Date.parse(nowIso)}
               />
             ))}
@@ -392,26 +403,83 @@ function Forecast({
   measure,
   rule,
   levers,
+  history,
+  moment,
   now,
 }: {
   forecast: ShownForecast;
   measure: TwinMetric | null;
   rule: BandRule | null;
   levers?: SiteLevers;
+  /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
+  history: TwinUnitHistory | null;
+  /** The moment the map is painted at: the block opens on the same hour. */
+  moment: Moment;
   now: number;
 }) {
   const aims = aimsOf(f, now);
-  // Nothing to be ready for unless the likely value passes the threshold somewhere ahead.
-  const peak = levers ? peakAhead(f, rule, now) : null;
+  // The step where the likely value is furthest past the threshold: what there is to be ready for.
+  const peak = peakAhead(f, rule, now);
   const [picked, setPicked] = useState<string | null>(null);
-  const aim = aims.find((a) => a.label === picked) ?? defaultAim(aims);
+  // A new moment on the map is a new question: what was picked here no longer holds.
+  useEffect(() => setPicked(null), [moment]);
+  const wanted = picked ?? (moment > 0 ? `${moment} h` : null);
+  const aim = aims.find((a) => a.label === wanted) ?? defaultAim(aims);
   const unit = measure?.unit ?? "number";
   const label = measure?.label ?? f.metric;
   const record = recordOf(f);
   const said = saidText(f);
+  const format = (v: number) => formatMetricValue(v, unit);
+  // The drawing singles out the peak when there is one, the instant aimed at otherwise.
+  const marked = peak?.point ?? aim?.point ?? null;
+  const chart = forecastChart({ forecast: f, history, rule, mark: marked, now });
   return (
     <section aria-label={`Forecast of ${label}`} className="mb-2.5 rounded border border-scenario-line bg-scenario-soft px-2 py-2">
       <p className="m-0 text-[10px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
+      {chart ? (
+        <>
+          <svg
+            viewBox={`0 0 ${CHART.width} ${CHART.height}`}
+            role="img"
+            aria-label={`${label}. ${chartText(chart, format, rule)}`}
+            className="mt-1 block h-auto w-full border border-line bg-surface"
+          >
+            {chart.thresholdY !== null && rule ? (
+              <g className="text-ink-muted">
+                <line x1={CHART.left} x2={CHART.width - CHART.right} y1={chart.thresholdY} y2={chart.thresholdY} stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
+                <text x={CHART.width - CHART.right} y={chart.thresholdY > CHART.top + 14 ? chart.thresholdY - 4 : chart.thresholdY + 11} textAnchor="end" fontSize="10" fill="currentColor">
+                  threshold, {format(rule.threshold)}
+                </text>
+              </g>
+            ) : null}
+            <g className="text-ink-body">
+              {chart.measured.map((points, i) => (
+                <polyline key={i} points={points} fill="none" stroke="currentColor" strokeWidth="1.6" />
+              ))}
+            </g>
+            <g className="text-ink-faint">
+              <line x1={chart.nowX} x2={chart.nowX} y1={4} y2={CHART.height - 4} stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" />
+              <text x={chart.nowX > 40 ? chart.nowX - 4 : chart.nowX + 4} y={12} textAnchor={chart.nowX > 40 ? "end" : "start"} fontSize="10" fill="currentColor">
+                now
+              </text>
+            </g>
+            <g className="text-scenario">
+              {chart.range ? <polygon points={chart.range} fill="currentColor" fillOpacity="0.24" /> : null}
+              {chart.likely ? <polyline points={chart.likely} fill="none" stroke="currentColor" strokeWidth="1.8" /> : null}
+              {chart.mark ? <circle cx={chart.mark.x} cy={chart.mark.y} r="3.5" fill="currentColor" /> : null}
+            </g>
+          </svg>
+          <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{chartText(chart, format, rule)}</p>
+        </>
+      ) : null}
+      {peak ? (
+        <div className="mt-1 flex items-baseline justify-between gap-2 text-[10.5px]">
+          <span className="min-w-0 text-ink-muted">Likely {peak.atTheEnd ? "at its last step" : "at its peak"}, {atText(peak.point.at, f.step, now)}</span>
+          <span className="shrink-0 font-medium tabular-nums text-ink">
+            {format(peak.point.likely)} · {rangeText(peak.point, unit)}
+          </span>
+        </div>
+      ) : null}
       {aim ? (
         <>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-[10.5px] text-ink-muted">
