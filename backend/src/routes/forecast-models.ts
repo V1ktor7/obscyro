@@ -8,6 +8,7 @@ import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { followsOf } from "../services/forecast-follows.js";
+import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { optionsOf, unitsAround } from "../services/forecast-options.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
@@ -16,7 +17,8 @@ import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel,
 import { DISPLAY_MIN_STEPS, DISPLAY_WINDOW_DAYS, MAP_FORECAST_DAYS, TRIAL_AFTER_MINUTES, TRIAL_LATE_MINUTES, TRIAL_RHYTHMS, computeStanding, nextRunAt, runTrial, setTrial, shownForecasts, shownForecastsOfMetric } from "../services/forecast-trial.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
-import { getUnitTree } from "../services/twin.js";
+import type { PlacedUnit } from "../services/investigation.js";
+import { getTwinNetwork, getUnitTree, metricValue } from "../services/twin.js";
 import { listTwinMetrics } from "../services/twin-metrics.js";
 
 // ---------------------------------------------------------------------------
@@ -474,6 +476,68 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         scenarios: scenarios.map(asRecord),
         problem: out.problem,
       };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/around",
+    {
+      schema: {
+        summary: "Around a unit at the hour of a forecast: the nearest units that report the measure, and the room each has",
+        description:
+          "A forecast says a unit will be past what it holds at an instant. This reads where there is room at " +
+          "that instant (`at`; left out, it is asked about now, and then no forecast is read: room is counted " +
+          "on the readings). For the unit `unit` (`here`) and for the " +
+          AROUND_MOST +
+          " units nearest to it that report the measure `metric` (`units`, nearest first), it gives: `km`, the " +
+          "distance in a straight line between their places on the network map (null for the unit itself); " +
+          "`now`, the measure as the twin reads it (`value`, `ageSeconds`); `ahead`, what a shown model " +
+          "forecasts for the instant `at` (`value`, `low`, `high`, `model`, `issuedAt`; null when no shown " +
+          "model forecasts it there, or not for that instant); `over`, what the measure is counted over as the " +
+          "twin reads it now (`value`, and `label`, the measure that reads it when the twin defines one); and " +
+          "`room`, the whole units left before what the measure is counted over is full, counted on the " +
+          "forecast for the instant when there is one and on the last reading otherwise (`roomOn`: " +
+          "`forecast` or `measured`). Room is never under zero. It has no figure, and `why` says so, when " +
+          "the measure is one count and not a share of anything, when the twin does not define it, or when " +
+          "nothing reads what it is counted over. A unit is placed as the network map places it: a site that " +
+          "counts one unit is that unit's place. `placed` is false when the unit has no place: its neighbours " +
+          "cannot be named, and `units` is empty. `withRoom` counts the neighbours with room for at least " +
+          "one. It is a count on readings and on frozen forecasts: no language model takes part, nothing is " +
+          "simulated, a distance is not a travel time, what a measure is counted over is not forecast, and " +
+          "the order is a reading order, not a recommendation. Reads only. Aggregate values about a unit, " +
+          "never about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ unit: z.string().uuid(), metric: z.string().trim().min(1).max(200), at: z.string().datetime().optional() }),
+        response: {
+          200: z.object({
+            unit: z.object({ id: z.string(), name: z.string() }),
+            metric: z.string(),
+            at: z.string().nullable(),
+            here: record,
+            placed: z.boolean(),
+            units: z.array(record),
+            withRoom: z.number(),
+          }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const reads = functionReads(req.db, env);
+      const [tree, network, defs] = await Promise.all([getUnitTree(req.db, env.id), getTwinNetwork(req.db, env.id), listTwinMetrics(req.db, env.organizationId)]);
+      const node = tree.nodes.find((n) => n.id === req.query.unit);
+      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const unit = { id: node.id, name: node.name };
+      // The units as the network map places them: a site that counts one unit is that unit's place.
+      const placed = network.sites.flatMap((s): PlacedUnit[] => {
+        const only = s.contributingUnits.length === 1 ? s.contributingUnits[0]! : null;
+        return only ? [{ id: only.id, name: only.name, latitude: s.latitude, longitude: s.longitude, measures: metricValue(s.metrics, req.query.metric) !== null }] : [];
+      });
+      const out = await aroundOf({ unit, metric: req.query.metric, at: req.query.at ? new Date(req.query.at) : null, defs, placed, reads });
+      return { unit, metric: req.query.metric, at: req.query.at ?? null, here: asRecord(out.here), placed: out.placed, units: out.units.map(asRecord), withRoom: out.withRoom };
     },
   );
 

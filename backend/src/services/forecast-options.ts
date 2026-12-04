@@ -27,7 +27,7 @@ import { isCountMeasure, type MetricDef, type MetricSelector } from "./twin-metr
 //   no decision     a figure here is what a count gives, for a person to read.
 // ---------------------------------------------------------------------------
 
-type Def = Pick<MetricDef, "key" | "label" | "unit" | "numerator" | "denominator">;
+export type Def = Pick<MetricDef, "key" | "label" | "unit" | "numerator" | "denominator">;
 
 /** A size counted in a measure of a site: added to it when positive, taken from it when negative. */
 export interface MeasureChange {
@@ -68,6 +68,33 @@ export function partOf(defs: readonly Def[], changed: string, of: string): Part 
 }
 
 /**
+ * The two counts a ratio is made of, when the twin defines measures that read
+ * them: what it is counted from, and what it is counted over. Each is null
+ * when no measure reads the same selection, aggregated the same way.
+ */
+export function partsOf(defs: readonly Def[], def: Def): { from: Def | null; over: Def | null } {
+  if (!def.denominator) return { from: null, over: null };
+  const reading = (s: MetricSelector): Def | null => defs.find((d) => !d.denominator && selectorKey(d.numerator) === selectorKey(s)) ?? null;
+  return { from: reading(def.numerator), over: reading(def.denominator) };
+}
+
+/**
+ * What a ratio is counted over at a unit, as the twin reads it now: the
+ * measure that reads it or, when none does, what it is counted from divided
+ * by the ratio. Throws when neither can be read: nothing is put in its place.
+ */
+export async function countedOver(reads: Pick<FunctionReads, "measureNow">, defs: readonly Def[], unit: { id: string; name: string }, def: Def): Promise<number> {
+  const scale = def.unit === "percent" ? 100 : 1;
+  const { from, over } = partsOf(defs, def);
+  const read = over ? await reads.measureNow(unit.id, over.key) : null;
+  if (read) return read.value;
+  // No measure reads what it is counted over: it is what it is counted from, divided by the ratio.
+  const [n, r] = from ? await Promise.all([reads.measureNow(unit.id, from.key), reads.measureNow(unit.id, def.key)]) : [null, null];
+  if (n && r && r.value > 0) return (n.value * scale) / r.value;
+  throw new ToolError(`${unit.name} has no reading of what “${def.label}” is counted over, so a change cannot be counted on it.`);
+}
+
+/**
  * The same reads, with changes counted on the measures of one unit.
  *
  * A measure the changes are counted in moves by their sum. A ratio they reach
@@ -86,17 +113,7 @@ export function changedReads(reads: FunctionReads, defs: readonly Def[], unit: {
   const basisOf = (def: Def): Promise<number> => {
     let p = bases.get(def.key);
     if (!p) {
-      p = (async () => {
-        const scale = def.unit === "percent" ? 100 : 1;
-        const over = defs.find((d) => !d.denominator && selectorKey(d.numerator) === selectorKey(def.denominator!));
-        const read = over ? await reads.measureNow(unit.id, over.key) : null;
-        if (read) return read.value;
-        // No measure reads what it is counted over: it is what it is counted from, divided by the ratio.
-        const from = defs.find((d) => !d.denominator && selectorKey(d.numerator) === selectorKey(def.numerator));
-        const [n, r] = from ? await Promise.all([reads.measureNow(unit.id, from.key), reads.measureNow(unit.id, def.key)]) : [null, null];
-        if (n && r && r.value > 0) return (n.value * scale) / r.value;
-        throw new ToolError(`${unit.name} has no reading of what “${def.label}” is counted over, so a change cannot be counted on it.`);
-      })();
+      p = countedOver(reads, defs, unit, def);
       bases.set(def.key, p);
     }
     return p;

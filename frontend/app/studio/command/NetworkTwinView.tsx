@@ -102,6 +102,7 @@ import {
 } from "./site-metric";
 import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
+import AlertDetail from "./AlertDetail";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
@@ -116,6 +117,7 @@ import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText,
 import { SITE_ID, nameSelected } from "./site-label";
 import {
   fetchForecastDecisions,
+  fetchForecastAround,
   fetchForecastFollows,
   fetchForecastOptions,
   fetchForecastsByUnit,
@@ -340,6 +342,8 @@ const INSPECTOR_HISTORY_HOURS = 24;
 const INSPECTOR_EVERY_MS = 60_000;
 /** How often the forecasts of the chosen unit are asked again: a model forecasts every few hours, not every minute. */
 const FORECASTS_EVERY_MS = 5 * 60_000;
+// How long a count of the options is shared between the two panels that ask for it.
+const OPTIONS_SHARED_MS = 30_000;
 /** Where a what-if starts at a unit nobody built a scenario for yet: one empty scenario. */
 const NO_WHAT_IF = startWhatIf();
 
@@ -375,9 +379,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     // was clicked on the map or picked from a list.
     nameSelected(markersRef.current.map((m) => m.getElement()), selectedId);
   }, [selectedId]);
+  // On the alerts: an alert is where the work often starts.
   const [panelTab, setPanelTab] = useState<
     "explorer" | "alerts" | "layers" | "views" | "replay" | "spread"
-  >("explorer");
+  >("alerts");
+  // The alert opened in the explorer (D10): its detail takes the place of the list.
+  const [alertOpen, setAlertOpen] = useState<string | null>(null);
   /**
    * The wave being painted on the boundaries, shape id → 0..1.
    *
@@ -1720,9 +1727,31 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // server for the instant of its peak, at the unit, with the site on screen
   // named too since a type can be bounded to either.
   const selectedSiteId = selected?.id ?? null;
+  // Two places ask for the same count at the same moment, the site's panel and
+  // the alert opened beside it: they share one request. An answer is shared for
+  // a short while only, so a forecast made again is counted again.
+  const optionsShared = useRef(new Map<string, { at: number; read: Promise<ForecastOptions> }>());
   const readOptions = useMemo(
-    () => (env && readUnitId ? (metric: string, at: string) => fetchForecastOptions(env, readUnitId, metric, at, selectedSiteId ?? undefined) : undefined),
+    () =>
+      env && readUnitId
+        ? (metric: string, at: string) => {
+            const key = `${env}|${readUnitId}|${selectedSiteId ?? ""}|${metric}|${at}`;
+            const held = optionsShared.current.get(key);
+            if (held && Date.now() - held.at < OPTIONS_SHARED_MS) return held.read;
+            const read = fetchForecastOptions(env, readUnitId, metric, at, selectedSiteId ?? undefined);
+            optionsShared.current.set(key, { at: Date.now(), read });
+            // A read that failed is not kept: the next one asks again.
+            read.catch(() => optionsShared.current.get(key)?.read === read && optionsShared.current.delete(key));
+            return read;
+          }
+        : undefined,
     [env, readUnitId, selectedSiteId],
+  );
+
+  // Where there is room around that unit at an instant (A19): counted on the server.
+  const readAround = useMemo(
+    () => (env && readUnitId ? (metric: string, at: string | null) => fetchForecastAround(env, readUnitId, metric, at) : undefined),
+    [env, readUnitId],
   );
 
   // What the establishment can do, set against the peak of a forecast (A14, D10).
@@ -1972,6 +2001,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     }
     return (unitId: string) => byUnit.get(unitId) ?? null;
   }, [network]);
+
+  // The alert opened in the explorer, while its site is the one selected: an
+  // alert is read with its site, and picking another site goes back to the list.
+  const alertShown = useMemo(() => {
+    const a = alertOpen ? (alerts.find((x) => x.id === alertOpen) ?? null) : null;
+    return a && siteOfUnit(a.unitInstanceId)?.id === selectedId ? a : null;
+  }, [alertOpen, alerts, siteOfUnit, selectedId]);
+  const alertMeasure = useMemo(() => {
+    if (!alertShown) return null;
+    const def = twinMetrics.find((m) => m.key === alertShown.metric);
+    return { key: alertShown.metric, label: def?.label ?? alertShown.metric, unit: def?.unit ?? ("number" as const) };
+  }, [alertShown, twinMetrics]);
 
   const missingCoords = network?.sites.filter((s) => s.latitude === null).length ?? 0;
 
@@ -2290,7 +2331,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           className={cn(
             OVERLAY_BAR,
             "max-h-full min-h-0 shrink-0 flex-col overflow-hidden",
-            railOpen && !inScenario ? "flex w-72" : "hidden",
+            // An alert opened is read like a page: it gets a little more room than a list.
+            railOpen && !inScenario ? cn("flex", panelTab === "alerts" && alertShown ? "w-80" : "w-72") : "hidden",
           )}
         >
           {/* Tabs rather than three stacked sections: each one gets the whole
@@ -2304,9 +2346,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
             {(
               [
-                ["explorer", "Explorer"],
-                // The open alerts, counted on the tab: an alert is where the work often starts.
+                // The open alerts first, counted on the tab: an alert is where the work often starts.
                 ["alerts", alerts.length ? `Alerts · ${alerts.length}` : "Alerts"],
+                ["explorer", "Explorer"],
                 ["layers", "Layers"],
                 ["views", "Views"],
                 ["replay", "Replay"],
@@ -2339,8 +2381,27 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             </button>
           </div>
 
-          {panelTab === "alerts" ? (
-            <AlertsList alerts={alerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} />
+          {panelTab === "alerts" && alertShown && alertMeasure ? (
+            <AlertDetail
+              key={alertShown.id}
+              alert={alertShown}
+              env={env}
+              measure={alertMeasure}
+              valueNow={selected ? siteValue(selected, alertShown.metric) : null}
+              rule={ruleForMetric(alertRules, alertShown.metric)}
+              unitRead={readUnitId === alertShown.unitInstanceId}
+              forecastsRead={!!forecastsHeld && forecastsHeld.unitId === readUnitId}
+              forecast={unitForecasts.find((f) => f.metric === alertShown.metric) ?? null}
+              readAround={readAround}
+              levers={siteLevers}
+              readOptions={readOptions}
+              decisions={decisionsOf(unitDecisions, alertShown.metric)}
+              picked={pickedHere && pickedHere.metric === alertShown.metric ? pickedHere.key : null}
+              onPick={readUnitId ? (key) => setActionPick(key ? { unitId: readUnitId, metric: alertShown.metric, key } : null) : undefined}
+              onBack={() => setAlertOpen(null)}
+            />
+          ) : panelTab === "alerts" ? (
+            <AlertsList alerts={alerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
           ) : null}
 
           {/* Named for the two tabs it holds rather than hidden from the one it

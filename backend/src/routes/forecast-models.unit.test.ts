@@ -37,6 +37,7 @@ test("the forecast model routes register and compile", async () => {
     ["GET", "/v1/ontology/:env/forecasts/by-unit"],
     ["GET", "/v1/ontology/:env/forecasts/follows"],
     ["GET", "/v1/ontology/:env/forecasts/options"],
+    ["GET", "/v1/ontology/:env/forecasts/around"],
     ["POST", "/v1/ontology/:env/forecasts/decisions"],
     ["GET", "/v1/ontology/:env/forecasts/decisions"],
   ] as const) {
@@ -136,5 +137,21 @@ test("a decision on a forecast names a unit, a measure, an instant, an action an
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/decisions" })).statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/forecasts/decisions?unit=the-chum" })).statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: `/v1/ontology/mtl/forecasts/decisions?unit=${DECISION.unit}` })).statusCode, 401);
+  await app.close();
+});
+
+test("what is around a unit is asked for a unit and a measure, at an instant or now", async () => {
+  const app = await server();
+  const get = (query: string) => app.inject({ method: "GET", url: `/v1/ontology/mtl/forecasts/around${query}` });
+  const UNIT = "5f0c1a3e-8b1d-4c56-9a44-0b6d2f1e7a90";
+
+  assert.equal((await get("")).statusCode, 400);
+  assert.equal((await get(`?unit=the-chum&metric=occupancy&at=2026-12-04T20:00:00.000Z`)).statusCode, 400);
+  assert.equal((await get(`?unit=${UNIT}&at=2026-12-04T20:00:00.000Z`)).statusCode, 400);
+  assert.equal((await get(`?unit=${UNIT}&metric=occupancy&at=15:00`)).statusCode, 400);
+  // Without an instant it is asked about now.
+  assert.equal((await get(`?unit=${UNIT}&metric=occupancy`)).statusCode, 401);
+  // Well formed: it stops at the door, for want of a key.
+  assert.equal((await get(`?unit=${UNIT}&metric=occupancy&at=2026-12-04T20:00:00.000Z`)).statusCode, 401);
   await app.close();
 });

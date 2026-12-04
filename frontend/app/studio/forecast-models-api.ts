@@ -345,6 +345,44 @@ export async function fetchForecastOptions(env: string, unitId: string, metric: 
 }
 
 /**
+ * A unit around a forecast (A19): the measure as the twin reads it now, what a
+ * shown model forecasts for the instant, and the room that leaves, in whole
+ * units before what the measure is counted over is full.
+ */
+export interface AroundUnit {
+  id: string;
+  name: string;
+  /** Kilometres in a straight line from the unit asked about. Null for that unit itself. */
+  km: number | null;
+  now: { value: number; ageSeconds: number | null } | null;
+  ahead: { value: number; low: number; high: number; model: string; issuedAt: string } | null;
+  over: { label: string | null; value: number } | null;
+  room: number | null;
+  /** What `room` was counted on: the forecast for the instant, or the last reading when nothing forecasts it. */
+  roomOn: "forecast" | "measured" | null;
+  /** Why there is no figure for room, when there is none. */
+  why: string | null;
+}
+
+export interface ForecastAround {
+  unit: { id: string; name: string };
+  metric: string;
+  /** The instant asked about. Null: now, and then room is counted on the readings. */
+  at: string | null;
+  here: AroundUnit;
+  /** False when the unit has no place on the map: its neighbours cannot be named. */
+  placed: boolean;
+  /** The nearest units that report the measure, nearest first: a reading order, not a ranking. */
+  units: AroundUnit[];
+  withRoom: number;
+}
+
+/** Where there is room around a unit at an instant: counted on the server, from readings and frozen forecasts. */
+export async function fetchForecastAround(env: string, unitId: string, metric: string, at: string | null): Promise<ForecastAround> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/around?unit=${enc(unitId)}&metric=${enc(metric)}${at ? `&at=${enc(at)}` : ""}`);
+}
+
+/**
  * A decision taken on a forecast: the action a person retained for a unit
  * before a forecast instant, with what the server counted when it was
  * recorded, and later what the twin held when that instant came.

@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "5bdfdf334a9e335c"
+translatedFrom: "957aeea33194d674"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 4 December 2026
 
+- **New feature · Network.** An alert opens beside the map. In the left panel, the “Alerts” tab now comes first; a click on an alert selects its site and opens the alert itself, in four folds: what is measured now, what a model forecasts (“250% at 15:00”), what is around it, and what can be done before the peak. “Around it” is new: for the five nearest emergency rooms, what each one reads or what is forecast there at the hour of the peak, and the room it has left (“room for 5”), counted by the server. The declared actions are listed there with their delay and what they would change, and are picked with a click. The units come from the nearest to the furthest: a reading order, not a recommendation. A distance is a straight line, not a travel time.
 - **New feature · Network.** A Scenario mode on the same map. The “Live · Scenario” switch no longer leaves the page: in Scenario mode, the map is framed in teal, and one builds, for a site whose forecast passes its threshold, a scenario made of actions of the project's list. The server counts those actions together, hour by hour, each from the moment it would be ready. On the left, the actions of the scenario and the comparison of several scenarios (A, B, C) at the hour of the peak; on the right, the scenario against the forecast, what its figures rest on and what is not counted; on the timeline, its actions. “Apply” records each action as a decision. It is a count on a forecast, not a run: nothing is simulated or ranked, and a scenario is not kept when the page is left. The Scenarios page, where an event goes through the engine, stays in the Twin menu.
 - **New feature · Network.** Pick an action before a forecast peak, and record the decision. In the inspector of a site, under each action that can be ready in time and has a figure, a button “Pick this action” retains it: it is drawn on the timeline, from the time it would be ready to the peak, beside the other actions still possible. “Record the decision” records it, with who decided and when. The server then makes the count again itself: no figure comes from the page, and if the model has forecast again in the meantime, the decision is refused and the figures are read again. The decisions taken are listed under the forecast, with what was expected; once the hour has come, what the twin read then is set beside it, and never subtracted: a change measured after a decision is not its effect. Nothing is triggered in the establishment's systems.
 - **Change · Scenarios.** A folded panel keeps its title bar. When the Analyst panel grew tall, after an answer or on the “What it can use” tab, the folded panels above it (Start here, Layers) were squeezed into thin empty strips, with no title. They now stay whole, and it is the open panel that scrolls.

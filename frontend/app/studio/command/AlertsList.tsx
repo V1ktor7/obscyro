@@ -6,8 +6,9 @@
  * An alert is where a person's work often starts, and it used to start on
  * another page: the alert was read on Response or in the bell, and the map had
  * to be found again by hand. This list puts the open alerts beside the map. A
- * click on one selects the site that counts its unit, moves the map there and
- * opens its inspector; from there the analyst is one fold away.
+ * click on one selects the site that counts its unit, moves the map there,
+ * opens its inspector and opens the alert itself in the explorer
+ * (AlertDetail); from there the analyst is one fold away.
  *
  * It lists and points, nothing else: acknowledging, moving a signal through
  * its workflow and the thresholds themselves stay on the Response page. The
@@ -37,6 +38,7 @@ export default function AlertsList({
   env,
   selectedSiteId,
   onPick,
+  onOpen,
   now = Date.now(),
 }: {
   alerts: readonly TwinAlert[];
@@ -46,6 +48,8 @@ export default function AlertsList({
   selectedSiteId: string | null;
   /** Select a site: the page moves the map to it and opens its inspector. */
   onPick: (siteId: string) => void;
+  /** Open the alert: the explorer shows its detail in place of this list. */
+  onOpen?: (alertId: string) => void;
   now?: number;
 }) {
   if (alerts.length === 0) {
@@ -55,7 +59,7 @@ export default function AlertsList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="px-3 pb-1.5 pt-2 text-[10.5px] text-ink-faint">
-        {alerts.length} open{critical ? ` · ${critical} critical` : ""}. A click selects the site on the map.
+        {alerts.length} open{critical ? ` · ${critical} critical` : ""}. {onOpen ? "A click opens the alert and selects its site on the map." : "A click selects the site on the map."}
       </p>
       <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2">
         {inOrder(alerts).map((a) => {
@@ -69,7 +73,11 @@ export default function AlertsList({
                 type="button"
                 disabled={!site}
                 aria-pressed={site ? on : undefined}
-                onClick={() => site && onPick(site.id)}
+                onClick={() => {
+                  if (!site) return;
+                  onPick(site.id);
+                  onOpen?.(a.id);
+                }}
                 className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2 px-2 py-1.5 text-left disabled:cursor-default"
               >
                 <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", DOT[a.severity] ?? "bg-ink-ghost")} aria-hidden="true" />

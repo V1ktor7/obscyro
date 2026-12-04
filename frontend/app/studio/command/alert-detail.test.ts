@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+
+import type { ActionType } from "../analyst-api";
+import type { AroundUnit, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import { aheadSummary, aheadText, aroundKey, aroundRows, aroundSummary, instantText, nowSaid, openedText, optionCards, togetherSaid } from "./alert-detail";
+import { leverBoard, peakAhead } from "./site-levers";
+
+const TZ = "America/Toronto";
+// 09:15 in Montréal.
+const NOW = Date.parse("2026-12-04T14:15:00.000Z");
+const ORIGIN = Date.parse("2026-12-04T14:00:00.000Z");
+// Past its threshold all along, furthest at 15:00 (20:00 UTC): 250%.
+const LIKELY = [192, 200, 215, 228, 240, 246, 250, 232, 210];
+const FORECAST: ShownForecast = {
+  model: { key: "chronos_2", label: "Chronos-2", source: "service", said: null },
+  metric: "occupancy",
+  unit: "percent",
+  step: "hour",
+  origin: new Date(ORIGIN).toISOString(),
+  issuedAt: "2026-12-04T12:29:00.000Z",
+  low: LIKELY.map((v) => v - 40),
+  likely: LIKELY,
+  high: LIKELY.map((v) => v + 44),
+  record: { overall: { n: 1284, model: 20.9, reference: 28.7, held: 24.3, inside: 0.8 }, why: "Its error is 20.9, under both rules.", windowDays: 14 },
+  shown: { historySteps: 336, companions: [] },
+};
+const RULE = { op: ">=" as const, threshold: 100 };
+const PEAK = peakAhead(FORECAST, RULE, NOW)!;
+const WHEN = instantText(PEAK.point.at, "hour", NOW, TZ);
+
+const unitAround = (over: Partial<AroundUnit> & Pick<AroundUnit, "id" | "name">): AroundUnit => ({
+  km: 6,
+  now: { value: 88, ageSeconds: 3600 },
+  ahead: { value: 79, low: 70, high: 90, model: "Chronos-2", issuedAt: FORECAST.issuedAt },
+  over: { label: "Functional stretchers", value: 24 },
+  room: 5,
+  roomOn: "forecast",
+  why: null,
+  ...over,
+});
+const HERE = unitAround({ id: "hgj", name: "Hôpital général juif", km: null, now: { value: 192, ageSeconds: 3600 }, ahead: { value: 250, low: 203, high: 294, model: "Chronos-2", issuedAt: FORECAST.issuedAt }, over: { label: "Functional stretchers", value: 53 }, room: 0 });
+const AROUND: ForecastAround = {
+  unit: { id: "hgj", name: "Hôpital général juif" },
+  metric: "occupancy",
+  at: new Date(PEAK.point.at).toISOString(),
+  here: HERE,
+  placed: true,
+  units: [
+    unitAround({ id: "chum", name: "CHUM", km: 5.8, ahead: { value: 150, low: 130, high: 170, model: "Chronos-2", issuedAt: FORECAST.issuedAt }, room: 0 }),
+    unitAround({ id: "verdun", name: "Hôpital de Verdun" }),
+    unitAround({ id: "cardio", name: "Institut de cardiologie", km: 9.4, now: { value: 74, ageSeconds: 7200 }, ahead: null, room: 4, roomOn: "measured" }),
+    unitAround({ id: "clsc", name: "CLSC", km: 12, ahead: null, over: null, room: null, roomOn: null, why: "CLSC has no reading of what “Stretcher occupancy” is counted over, so no room can be counted." }),
+  ],
+  withRoom: 2,
+};
+
+const type = (over: Partial<ActionType> & Pick<ActionType, "key" | "name">): ActionType =>
+  ({
+    description: "",
+    effect: "capacity",
+    bounds: { activity: null, minUnits: null, maxUnits: null, sites: null, mode: null, measure: null },
+    leadHours: null,
+    firstRunDay: null,
+    sizedBy: null,
+    runs: true,
+    approver: "",
+    active: true,
+    builtIn: false,
+    declared: true,
+    missing: null,
+    ...over,
+  }) as ActionType;
+const TYPES = [
+  type({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", leadHours: 0 }),
+  type({ key: "overflow", name: "Open overflow stretchers", leadHours: 3 }),
+  type({ key: "ward", name: "Open a closed ward", leadHours: 12 }),
+  type({ key: "electives", name: "Cancel elective surgery" }),
+];
+const BOARD = leverBoard(TYPES, PEAK, NOW, TZ);
+
+const follow = (value: number | null) => ({ key: "patients_beyond", label: "Patients beyond its stretchers", value, low: value, high: value, problem: value === null ? "No reading." : null });
+const option = (more: Partial<ForecastOption> & Pick<ForecastOption, "key" | "name">): ForecastOption => ({
+  effect: "capacity",
+  leadHours: 0,
+  inTime: true,
+  approver: "",
+  size: 5,
+  sizeUnit: "patients",
+  sizedBy: null,
+  changes: null,
+  after: null,
+  follows: [],
+  assumed: [],
+  problem: null,
+  ...more,
+});
+const OPTIONS: ForecastOptions = {
+  before: { value: 250, low: 203, high: 294, follows: [follow(80)] },
+  options: [
+    option({ key: "divert", name: "Send ambulances elsewhere", effect: "transfer", after: { value: 241, low: 194, high: 285 }, follows: [follow(75)] }),
+    option({ key: "overflow", name: "Open overflow stretchers", leadHours: 3, problem: "It does not say which measure of a site its size is counted in." }),
+    option({ key: "ward", name: "Open a closed ward", leadHours: 12, inTime: false, after: { value: 200, low: 160, high: 240 } }),
+  ],
+  together: null,
+  problem: null,
+};
+
+describe("an alert opened beside the map, in words", () => {
+  it("says since when it is open, and what opened it", () => {
+    const opened = { createdAt: "2026-09-12T14:00:00.000Z", ruleId: "r1" };
+    expect(openedText(opened, "Stretcher occupancy", NOW)).toBe("Opened 83 d ago by the rule on “Stretcher occupancy”");
+    // A rule removed since: the alert says what it reads, not a rule that is gone.
+    expect(openedText({ ...opened, ruleId: null }, "Stretcher occupancy", NOW)).toBe("Opened 83 d ago, on “Stretcher occupancy”");
+    expect(openedText({ ruleId: "r1" }, "Stretcher occupancy", NOW)).toBe("Open by the rule on “Stretcher occupancy”");
+  });
+
+  it("gives the reading now with what it is counted over and its age, and nothing it was not given", () => {
+    expect(nowSaid({ value: 190, unit: "percent", here: HERE })).toEqual({ value: "192%", over: "Counted over 53, “Functional stretchers”", read: "Read 1 h ago" });
+    // Before the server answered, the page's own reading stands alone.
+    expect(nowSaid({ value: 190, unit: "percent", here: null })).toEqual({ value: "190%", over: null, read: null });
+    expect(nowSaid({ value: null, unit: "percent", here: null }).value).toBeNull();
+    // Counted over something no measure names.
+    expect(nowSaid({ value: 190, unit: "percent", here: { ...HERE, over: { label: null, value: 50 } } }).over).toBe("Counted over 50");
+  });
+
+  it("names the instant as a clock does, and now when nothing is forecast", () => {
+    expect(WHEN).toBe("at 15:00");
+    expect(instantText(null, "hour", NOW, TZ)).toBe("now");
+    expect(instantText(Date.parse("2026-12-06T14:00:00.000Z"), "hour", NOW, TZ)).toBe("Sun 09:00");
+    expect(aheadText(PEAK)).toBe("in 5 h 45 min");
+  });
+
+  it("sums up the forecast on its heading: the peak, no shortage, or no forecast", () => {
+    expect(aheadSummary({ forecast: FORECAST, peak: PEAK, unit: "percent", now: NOW, timeZone: TZ })).toEqual({ text: "250% at 15:00", past: true });
+    expect(aheadSummary({ forecast: FORECAST, peak: null, unit: "percent", now: NOW })).toEqual({ text: "stays under its threshold", past: false });
+    expect(aheadSummary({ forecast: null, peak: null, unit: "percent", now: NOW })).toEqual({ text: "no forecast shown", past: false });
+  });
+
+  it("sums up what is around on its heading", () => {
+    expect(aroundSummary(AROUND, WHEN)).toEqual({ text: "2 with room at 15:00", room: true });
+    expect(aroundSummary({ ...AROUND, withRoom: 0 }, WHEN)).toEqual({ text: "none with room at 15:00", room: false });
+    expect(aroundSummary({ placed: false, units: [], withRoom: 0 }, WHEN)).toEqual({ text: "no place on the map", room: false });
+    expect(aroundSummary({ placed: true, units: [], withRoom: 0 }, WHEN)).toEqual({ text: "no other unit reports it", room: false });
+    // Units nearby, and no room that could be counted: it is not said that there is none.
+    expect(aroundSummary({ placed: true, units: [AROUND.units[3]!], withRoom: 0 }, WHEN)).toEqual({ text: "1 nearby, room not counted", room: false });
+  });
+
+  it("lists the units around in the order given, forecast and measured apart", () => {
+    const rows = aroundRows(AROUND, "percent", WHEN);
+    expect(rows.map((r) => r.name)).toEqual(["CHUM", "Hôpital de Verdun", "Institut de cardiologie", "CLSC"]);
+    expect(rows[0]).toMatchObject({ km: "5.8 km", value: "150% at 15:00", on: "forecast", room: "no room", hasRoom: false, why: null });
+    expect(rows[1]).toMatchObject({ km: "6 km", value: "79% at 15:00", on: "forecast", room: "room for 5", hasRoom: true });
+    // Nothing forecasts it: its reading, said as one.
+    expect(rows[2]).toMatchObject({ value: "74% now", on: "measured", room: "room for 4", hasRoom: true });
+    // No room counted: the reason, and no figure in its place.
+    expect(rows[3]).toMatchObject({ room: null, hasRoom: false, why: "CLSC has no reading of what “Stretcher occupancy” is counted over, so no room can be counted." });
+  });
+
+  it("an answer is kept with the unit, the measure, the instant and the forecast it was read for", () => {
+    expect(aroundKey("hgj", "occupancy", PEAK.point.at, FORECAST.issuedAt)).not.toBe(aroundKey("hgj", "occupancy", PEAK.point.at, "2026-12-04T13:29:00.000Z"));
+    expect(aroundKey("hgj", "occupancy", null, null)).toBe("hgj|occupancy|now|");
+  });
+});
+
+describe("the response options of an alert", () => {
+  const cards = (more: Partial<Parameters<typeof optionCards>[0]> = {}) =>
+    optionCards({ board: BOARD, options: OPTIONS, decisions: [], forecast: FORECAST, peakAt: PEAK.point.at, unit: "percent", when: WHEN, canPick: true, ...more });
+
+  it("sets each dated action against the peak, soonest first, with what the server counted", () => {
+    const list = cards();
+    // An action with no delay is not set against the peak.
+    expect(list.map((c) => c.name)).toEqual(["Send ambulances elsewhere", "Open overflow stretchers", "Open a closed ward"]);
+    expect(list[0]).toMatchObject({ chip: "READY NOW", tone: "ready", counted: "Counted on the forecast · 241% at 15:00 · Patients beyond its stretchers 75", says: null, canPick: true });
+    // In time, and no figure: the server's reason, and nothing to pick.
+    expect(list[1]).toMatchObject({ chip: "READY AT 12:15", tone: "later", counted: null, says: "It does not say which measure of a site its size is counted in.", canPick: false });
+    // Too late: no figure is shown for it, even if one came back.
+    expect(list[2]).toMatchObject({ chip: "TOO LATE", tone: "late", counted: null, canPick: false });
+    expect(list[2]!.says).toMatch(/after the peak\.$/);
+  });
+
+  it("says no figure while nothing was counted, and offers nothing to pick", () => {
+    const list = cards({ options: null });
+    expect(list.map((c) => c.counted)).toEqual([null, null, null]);
+    expect(list.every((c) => !c.canPick)).toBe(true);
+    expect(list[0]).toMatchObject({ chip: "READY NOW", says: null });
+  });
+
+  it("does not offer again what was recorded on this very forecast", () => {
+    const decided = { action: { key: "divert", name: "Send ambulances elsewhere" }, aimedAt: new Date(PEAK.point.at).toISOString(), stepSeconds: 3600, issuedAt: FORECAST.issuedAt } as ForecastDecision;
+    expect(cards({ decisions: [decided] })[0]).toMatchObject({ canPick: false, decided: true });
+    // Recorded on a forecast made before this one: its figures have changed, it can be picked again.
+    expect(cards({ decisions: [{ ...decided, issuedAt: "2026-12-04T11:29:00.000Z" }] })[0]).toMatchObject({ canPick: true, decided: true });
+    // A screen that cannot pick offers none.
+    expect(cards({ canPick: false })[0]!.canPick).toBe(false);
+  });
+
+  it("gives the count of several at once in one line, when there is one", () => {
+    expect(togetherSaid(OPTIONS, "percent", WHEN)).toBeNull();
+    const both = { ...OPTIONS, together: { of: ["divert", "overflow"], after: { value: 203, low: 160, high: 240 }, follows: [follow(62)], assumed: [] } };
+    expect(togetherSaid(both, "percent", WHEN)).toBe("Both together: 203% at 15:00 · Patients beyond its stretchers 62.");
+    const three = { ...both, together: { ...both.together, of: ["divert", "overflow", "ward"], follows: [follow(null)] } };
+    // A formula that returned no number is left out of the line, not written as zero.
+    expect(togetherSaid(three, "percent", WHEN)).toBe("All 3 together: 203% at 15:00.");
+    expect(togetherSaid(null, "percent", WHEN)).toBeNull();
+  });
+});

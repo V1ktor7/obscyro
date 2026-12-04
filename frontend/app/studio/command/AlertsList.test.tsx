@@ -75,6 +75,18 @@ describe("the open alerts beside the network map", () => {
     expect(pick).toHaveBeenCalledWith("site-chum");
   });
 
+  it("opens the alert whose site it selects, and says so", () => {
+    const open = vi.fn();
+    list({ onOpen: open });
+    expect(screen.getByText("4 open · 2 critical. A click opens the alert and selects its site on the map.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /chum over capacity/ }));
+    expect(pick).toHaveBeenCalledWith("site-chum");
+    expect(open).toHaveBeenCalledWith("chum");
+    // An alert whose unit has no site on the map selects nothing, and is not opened.
+    fireEvent.click(screen.getByRole("button", { name: /lab over capacity/ }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("says when an alert's unit has no site on the map, and still leads to its situation card", () => {
     list();
     const row = screen.getByRole("button", { name: /lab over capacity/ }) as HTMLButtonElement;
