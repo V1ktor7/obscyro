@@ -371,3 +371,73 @@ export async function dismissAhead(db: DbClient, projectId: string, id: string):
   if (rows.length === 0) throw NotFound("ALERT_NOT_FOUND", "Alert raised ahead not found.");
   return { dismissed: false };
 }
+
+/**
+ * What became of the alerts a rule raised ahead.
+ *
+ * Counted apart from the rule's signals, which are raised by measured alerts
+ * only: these are forecasts said early. An alert is in one state at a time:
+ * open, dismissed by a person while the forecast still passes the threshold,
+ * or ended, with the reason it ended.
+ */
+export interface AheadOutcome {
+  ruleId: string;
+  raised: number;
+  open: number;
+  dismissed: number;
+  ended: number;
+  /** Why the ended ones ended. They add up to `ended`. */
+  endedAs: { measured: number; cleared: number; notShown: number; rule: number };
+}
+
+export const NO_AHEAD_OUTCOME: Omit<AheadOutcome, "ruleId"> = {
+  raised: 0,
+  open: 0,
+  dismissed: 0,
+  ended: 0,
+  endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 0 },
+};
+
+/**
+ * The count, per rule, of the alerts raised ahead in a project.
+ *
+ * A rule that raised none has no row here. An alert that ended because the
+ * forecast no longer passed the threshold (`cleared`) is counted as that and
+ * as nothing else: the table does not know whether the forecast was wrong or
+ * whether something was done in time, so neither is claimed.
+ */
+export async function aheadOutcomes(db: DbClient, projectId: string): Promise<AheadOutcome[]> {
+  const { rows } = await db.query<{
+    rule_id: string;
+    raised: number;
+    open: number;
+    dismissed: number;
+    ended: number;
+    measured: number;
+    cleared: number;
+    not_shown: number;
+    by_rule: number;
+  }>(
+    `SELECT rule_id,
+            count(*)::int AS raised,
+            (count(*) FILTER (WHERE status = 'open'))::int AS open,
+            (count(*) FILTER (WHERE status = 'dismissed'))::int AS dismissed,
+            (count(*) FILTER (WHERE status = 'ended'))::int AS ended,
+            (count(*) FILTER (WHERE status = 'ended' AND ended_as = 'measured'))::int AS measured,
+            (count(*) FILTER (WHERE status = 'ended' AND ended_as = 'cleared'))::int AS cleared,
+            (count(*) FILTER (WHERE status = 'ended' AND ended_as = 'not_shown'))::int AS not_shown,
+            (count(*) FILTER (WHERE status = 'ended' AND ended_as = 'rule'))::int AS by_rule
+       FROM app.twin_alert_ahead
+      WHERE project_id = $1
+      GROUP BY rule_id`,
+    [projectId],
+  );
+  return rows.map((r) => ({
+    ruleId: r.rule_id,
+    raised: r.raised,
+    open: r.open,
+    dismissed: r.dismissed,
+    ended: r.ended,
+    endedAs: { measured: r.measured, cleared: r.cleared, notShown: r.not_shown, rule: r.by_rule },
+  }));
+}

@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "09040e36b2ff23ae"
+translatedFrom: "447247fb5e3d3b92"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 4 December 2026
 
+- **Change · Ontology.** A rule's card says what became of its alerts raised ahead. Under Ontology › Rules, under a rule's signals and apart from them: how many alerts it raised ahead, how many are open, dismissed or ended, and why the ended ones ended (the measure passed the threshold, the forecast no longer passed it, no shown model forecast the measure any more, the rule changed). They are forecasts: they are not in the count of signals, and an alert that ended because the forecast changed is not called a false alarm.
 - **New feature · Ontology.** An alert rule can name the actions to list. Under Ontology › Rules, the form of a rule has a fourth part, “The actions to list”: every action type that applies at the site, as before, or only those ticked. When a rule names some, the detail of its alert, on the Network page, lists only those under “Response options”, writes so, and points to the Rules page; the count of all of them together counts only those. The rule's card says it too: “lists only 2 actions”, then their names. The rule lists, it applies nothing: a person decides. The figure of an action is the same whether or not it is listed, and the site's panel still lists every type. A rule that already existed does not change: it lists everything.
 - **Change · Ontology.** A rule limited to one kind of unit can apply to every kind again. Removing the kind of unit from an existing rule was not saved: the rule kept it. That is fixed.
 - **Change · Ontology.** The alert rules have their own page, under Ontology › Rules. They were set in a dialog of the Units page; they now sit with what the establishment declares, beside the action types and the functions. On the left, each rule is a card named the way one says it, “Occupation des civières over 100”, with its severity, what it looks at, where its alert leads and what became of its signals; a rule that looks at a forecast carries a violet tag, “Also ahead” or “Ahead only”. On the right, the form in three parts: “When”, “Looked at”, “Then”. Under the list, the page says what a rule that looks ahead sets off, down to a person's decision. On the Units page, “Alert thresholds” is a link to this page.

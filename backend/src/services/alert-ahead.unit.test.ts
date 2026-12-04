@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { DbClient } from "../lib/db.js";
-import { AHEAD_PREFIX, crossingOf, dismissAhead, evaluateAhead, feedAheadOf, listOpenAhead, lookAhead, type FeedAheadRow } from "./alert-ahead.js";
+import { AHEAD_PREFIX, NO_AHEAD_OUTCOME, aheadOutcomes, crossingOf, dismissAhead, evaluateAhead, feedAheadOf, listOpenAhead, lookAhead, type FeedAheadRow } from "./alert-ahead.js";
 import type { UnitForecast } from "./forecast-trial.js";
 import { RULE_ACTIONS_MOST, checkLooksAt, listedActions, type TwinAlertRuleRow, type UnitMetrics } from "./twin.js";
 
@@ -347,5 +347,40 @@ describe("the action types a rule lists", () => {
     const many = Array.from({ length: RULE_ACTIONS_MOST + 1 }, (_, i) => `action-${i}`);
     assert.equal(listedActions(many.slice(0, RULE_ACTIONS_MOST))!.length, RULE_ACTIONS_MOST);
     assert.throws(() => listedActions(many), /at most 24 actions/);
+  });
+});
+
+describe("what became of the alerts a rule raised ahead", () => {
+  it("is counted per rule, in the table of alerts raised ahead and in no other", async () => {
+    const { db, calls } = fakeDb(() => [
+      { rule_id: "r1", raised: 12, open: 2, dismissed: 1, ended: 9, measured: 5, cleared: 3, not_shown: 1, by_rule: 0 },
+      { rule_id: "r2", raised: 1, open: 1, dismissed: 0, ended: 0, measured: 0, cleared: 0, not_shown: 0, by_rule: 0 },
+    ]);
+
+    assert.deepEqual(await aheadOutcomes(db, "p1"), [
+      { ruleId: "r1", raised: 12, open: 2, dismissed: 1, ended: 9, endedAs: { measured: 5, cleared: 3, notShown: 1, rule: 0 } },
+      { ruleId: "r2", raised: 1, open: 1, dismissed: 0, ended: 0, endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 0 } },
+    ]);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0]!.sql, /FROM app\.twin_alert_ahead WHERE project_id = \$1 GROUP BY rule_id/);
+    // Neither the measured alerts nor the signals are read: the two counts cannot mix.
+    assert.doesNotMatch(calls[0]!.sql, /app\.twin_alert[^_]|app\.signal/);
+    assert.deepEqual(calls[0]!.params, ["p1"]);
+  });
+
+  it("counts each alert in one state, and an ended one under the reason it ended", async () => {
+    const { db, calls } = fakeDb();
+    assert.deepEqual(await aheadOutcomes(db, "p1"), []);
+    const sql = calls[0]!.sql;
+    assert.match(sql, /FILTER \(WHERE status = 'open'\)/);
+    assert.match(sql, /FILTER \(WHERE status = 'dismissed'\)/);
+    assert.match(sql, /FILTER \(WHERE status = 'ended'\)/);
+    for (const why of ["measured", "cleared", "not_shown", "rule"]) {
+      assert.match(sql, new RegExp(`FILTER \\(WHERE status = 'ended' AND ended_as = '${why}'\\)`));
+    }
+  });
+
+  it("has zeros for a rule that raised none", () => {
+    assert.deepEqual(NO_AHEAD_OUTCOME, { raised: 0, open: 0, dismissed: 0, ended: 0, endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 0 } });
   });
 });

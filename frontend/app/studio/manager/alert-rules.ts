@@ -1,4 +1,4 @@
-import type { TwinAlertOp, TwinAlertRule, TwinAlertRuleInput, TwinAlertSeverity } from "@/lib/platform-api";
+import type { RuleAhead, TwinAlertOp, TwinAlertRule, TwinAlertRuleInput, TwinAlertSeverity } from "@/lib/platform-api";
 
 // ---------------------------------------------------------------------------
 // What became of the signals an alert rule raised, in words.
@@ -53,6 +53,37 @@ export function ruleOutcomeLines(signals: RuleSignals | undefined | null): strin
   if (signals.clearedOnOwn > 0) {
     lines.push(`${n(signals.clearedOnOwn)} ${signals.clearedOnOwn === 1 ? "was" : "were"} closed after the alert cleared on its own, with nobody having had to act.`);
   }
+  return lines;
+}
+
+/**
+ * The sentences shown under a rule about the alerts it raised ahead. They are
+ * forecasts said early, so they are written apart from the signals and never
+ * given a share of false positives: an alert that ended because the forecast
+ * no longer passed the threshold is said as that, and as nothing else.
+ *
+ * Empty when the API said nothing of them, and for a rule that neither looks
+ * ahead nor ever raised one.
+ */
+export function ruleAheadLines(ahead: RuleAhead | undefined | null, looksAhead: boolean): string[] {
+  if (!ahead) return [];
+  if (ahead.raised === 0) {
+    return looksAhead ? ["This rule has raised no alert ahead yet. One is raised when a shown forecast passes the threshold with the notice asked for."] : [];
+  }
+  const lines = [`${plural(ahead.raised, "alert", "alerts")} raised ahead: ${n(ahead.open)} open, ${n(ahead.dismissed)} dismissed, ${n(ahead.ended)} ended.`];
+  if (ahead.ended === 0) {
+    lines.push("None has ended yet.");
+    return lines;
+  }
+  const { measured, cleared, notShown, rule } = ahead.endedAs;
+  if (measured > 0) lines.push(`${n(measured)} ended when the measure passed the threshold itself.`);
+  if (cleared > 0) {
+    lines.push(
+      `${n(cleared)} ended when the forecast no longer passed the threshold. That is not a false alarm: nothing says whether the forecast was wrong or whether something was done in time.`,
+    );
+  }
+  if (notShown > 0) lines.push(`${n(notShown)} ended when no shown model forecast the measure any more.`);
+  if (rule > 0) lines.push(`${n(rule)} ended when the rule stopped looking ahead, or stopped covering the unit.`);
   return lines;
 }
 

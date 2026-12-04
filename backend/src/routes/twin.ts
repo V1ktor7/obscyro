@@ -6,7 +6,7 @@ import { config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { startSseStream } from "../lib/sse.js";
-import { dismissAhead } from "../services/alert-ahead.js";
+import { NO_AHEAD_OUTCOME, aheadOutcomes, dismissAhead, type AheadOutcome } from "../services/alert-ahead.js";
 import { readAlertFeed } from "../services/alert-feed.js";
 import { ruleOutcomes } from "../services/signals.js";
 import { readUnitHistory, readUnitTrends } from "../services/twin-history.js";
@@ -1469,7 +1469,13 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "The counts are of signals, not of alerts: an alert on a measure no signal type claims raises none. A rule " +
           "that raised no signal has zeros. Each rule also says what it looks at (`asMeasured`, `aheadHours`); an " +
           "alert raised ahead raises no signal and is in none of these counts. `actionKeys` are the action types the " +
-          "rule lists when it raises an alert, null when it lists every one that applies.",
+          "rule lists when it raises an alert, null when it lists every one that applies. What became of the alerts a " +
+          "rule raised ahead is counted apart (`ahead`): how many it raised, how many are open, how many a person " +
+          "dismissed while the forecast still passed the threshold, how many ended, and why those ended (`endedAs`): " +
+          "the measure passed the threshold itself (`measured`), the forecast no longer passed it (`cleared`), no shown " +
+          "model forecast the measure any more (`notShown`), or the rule stopped looking ahead or covering the unit " +
+          "(`rule`). `cleared` is not a false alarm: nothing says whether the forecast was wrong or whether something " +
+          "was done in time. A rule that raised none ahead has zeros.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         response: { 200: z.object({ rules: z.array(z.record(z.unknown())) }) },
@@ -1478,8 +1484,9 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const [rules, outcomes] = await Promise.all([listAlertRules(req.db, env.id), ruleOutcomes(req.db, env.id)]);
+      const [rules, outcomes, raisedAhead] = await Promise.all([listAlertRules(req.db, env.id), ruleOutcomes(req.db, env.id), aheadOutcomes(req.db, env.id)]);
       const byRule = new Map(outcomes.map((o) => [o.ruleId, o]));
+      const aheadByRule = new Map(raisedAhead.map((o) => [o.ruleId, o]));
       return {
         rules: rules.map((r) => {
           const o = byRule.get(r.id);
@@ -1492,6 +1499,7 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
               falsePositives: o?.falsePositives ?? 0,
               clearedOnOwn: o?.clearedOnOwn ?? 0,
             },
+            ahead: aheadSaid(aheadByRule.get(r.id)),
           };
         }),
       };
@@ -1633,6 +1641,12 @@ async function requireUserId(req: {
   const userId = await resolveUserIdForApiKey(req.db, apiKey.id);
   if (!userId) throw NotFound("USER_NOT_FOUND", "User not found for API key.");
   return userId;
+}
+
+/** What became of the alerts a rule raised ahead, as the API gives it: zeros for a rule that raised none. */
+function aheadSaid(o: AheadOutcome | undefined): Omit<AheadOutcome, "ruleId"> {
+  if (!o) return { ...NO_AHEAD_OUTCOME, endedAs: { ...NO_AHEAD_OUTCOME.endedAs } };
+  return { raised: o.raised, open: o.open, dismissed: o.dismissed, ended: o.ended, endedAs: { ...o.endedAs } };
 }
 
 function serializeAlertRule(rule: TwinAlertRuleRow): Record<string, unknown> {

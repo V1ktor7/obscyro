@@ -20,7 +20,7 @@ import {
 
 import { fetchDeclaredActionTypes, type ActionType } from "../analyst-api";
 import { getCommandBoard, setSignalTypeAlertMetric, signalTypeForMetric, type SignalType } from "../signals-api";
-import { aheadTag, blankRule, draftOfRule, listedNames, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
+import { aheadTag, blankRule, draftOfRule, listedNames, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
 
 // ---------------------------------------------------------------------------
 // Ontology › Rules: when the twin raises an alert.
@@ -183,6 +183,8 @@ export function AlertRulesPage({ env }: { env: string | null }) {
               const reaches = signalTypeForMetric(signalTypes, r.metric);
               // A rule that only looks ahead raises no signal: its signals are said only if it raised some, when it looked at the measure.
               const outcomes = measured || (r.signals?.raised ?? 0) > 0 ? ruleOutcomeLines(r.signals) : [];
+              // Counted apart: what it raised ahead is a forecast, never a signal.
+              const raisedAhead = ruleAheadLines(r.ahead, tag !== null);
               return (
                 <li key={r.id} aria-label={title} className={cn("flex flex-col gap-1 rounded-md border bg-surface p-3", editing === r.id ? "border-brand" : "border-line")}>
                   <div className="flex flex-wrap items-center gap-2">
@@ -224,6 +226,18 @@ export function AlertRulesPage({ env }: { env: string | null }) {
                     <div role="group" aria-label="What became of its signals" className="mt-1 border-t border-line-soft pt-1.5">
                       <p className={LABEL}>What became of its signals</p>
                       {outcomes.map((line) => (
+                        <p key={line} className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                  {raisedAhead.length > 0 ? (
+                    <div role="group" aria-label="What became of its alerts raised ahead" className="mt-1 border-t border-line-soft pt-1.5">
+                      <p className={LABEL}>
+                        What became of its alerts raised ahead <span className="normal-case tracking-normal text-scenario">· forecasts, counted apart</span>
+                      </p>
+                      {raisedAhead.map((line) => (
                         <p key={line} className="mt-0.5 text-[11px] leading-snug text-ink-muted">
                           {line}
                         </p>

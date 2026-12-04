@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TwinAlertRule } from "@/lib/platform-api";
 
-import { RULE_ACTIONS_MOST, aheadTag, blankRule, draftOfRule, listedNames, listsSaid, lookedAt, lookedAtDraft, opWords, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
+import { RULE_ACTIONS_MOST, aheadTag, blankRule, draftOfRule, listedNames, listsSaid, lookedAt, lookedAtDraft, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
 
 describe("what became of the signals a rule raised", () => {
   it("gives the share of false positives among the signals that were closed", () => {
@@ -36,6 +36,47 @@ describe("what became of the signals a rule raised", () => {
   it("claims nothing when the API said nothing of the rule's signals", () => {
     expect(ruleOutcomeLines(undefined)).toEqual([]);
     expect(ruleOutcomeLines(null)).toEqual([]);
+  });
+});
+
+describe("what became of the alerts a rule raised ahead", () => {
+  const NONE = { raised: 0, open: 0, dismissed: 0, ended: 0, endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 0 } };
+
+  it("counts them in their three states, then says why the ended ones ended", () => {
+    expect(ruleAheadLines({ raised: 1207, open: 2, dismissed: 1, ended: 1204, endedAs: { measured: 1100, cleared: 90, notShown: 13, rule: 1 } }, true)).toEqual([
+      "1,207 alerts raised ahead: 2 open, 1 dismissed, 1,204 ended.",
+      "1,100 ended when the measure passed the threshold itself.",
+      "90 ended when the forecast no longer passed the threshold. That is not a false alarm: nothing says whether the forecast was wrong or whether something was done in time.",
+      "13 ended when no shown model forecast the measure any more.",
+      "1 ended when the rule stopped looking ahead, or stopped covering the unit.",
+    ]);
+  });
+
+  it("leaves out a reason no alert ended for, and gives no share of anything", () => {
+    const lines = ruleAheadLines({ raised: 3, open: 0, dismissed: 0, ended: 3, endedAs: { measured: 3, cleared: 0, notShown: 0, rule: 0 } }, true);
+    expect(lines).toEqual(["3 alerts raised ahead: 0 open, 0 dismissed, 3 ended.", "3 ended when the measure passed the threshold itself."]);
+    expect(lines.join(" ")).not.toMatch(/%|false positive/);
+  });
+
+  it("says when none has ended yet, and writes one alert as one alert", () => {
+    expect(ruleAheadLines({ ...NONE, raised: 1, open: 1 }, true)).toEqual(["1 alert raised ahead: 1 open, 0 dismissed, 0 ended.", "None has ended yet."]);
+  });
+
+  it("says a rule that looks ahead has raised none yet, and nothing for a rule that does not look ahead", () => {
+    expect(ruleAheadLines(NONE, true)).toEqual(["This rule has raised no alert ahead yet. One is raised when a shown forecast passes the threshold with the notice asked for."]);
+    expect(ruleAheadLines(NONE, false)).toEqual([]);
+  });
+
+  it("keeps the count of a rule that no longer looks ahead", () => {
+    expect(ruleAheadLines({ ...NONE, raised: 2, ended: 2, endedAs: { ...NONE.endedAs, rule: 2 } }, false)).toEqual([
+      "2 alerts raised ahead: 0 open, 0 dismissed, 2 ended.",
+      "2 ended when the rule stopped looking ahead, or stopped covering the unit.",
+    ]);
+  });
+
+  it("claims nothing when the API said nothing of them", () => {
+    expect(ruleAheadLines(undefined, true)).toEqual([]);
+    expect(ruleAheadLines(null, true)).toEqual([]);
   });
 });
 

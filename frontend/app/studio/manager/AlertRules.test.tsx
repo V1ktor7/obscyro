@@ -170,6 +170,49 @@ describe("the rules of a project, under Ontology", () => {
     expect(outcomes.getByText("3 of the 2,832 closed were dismissed as false positives: 0.1%.")).toBeTruthy();
   });
 
+  it("says what became of the alerts a rule raised ahead, apart from its signals", async () => {
+    await page([
+      rule("r1", {
+        aheadHours: 6,
+        signals: { raised: 4, open: 1, closed: 3, falsePositives: 0, clearedOnOwn: 0 },
+        ahead: { raised: 7, open: 1, dismissed: 1, ended: 5, endedAs: { measured: 2, cleared: 1, notShown: 1, rule: 1 } },
+      }),
+    ]);
+
+    const shown = card("Occupation des civières over 100");
+    const ahead = within(shown.getByRole("group", { name: "What became of its alerts raised ahead" }));
+    expect(ahead.getByText("7 alerts raised ahead: 1 open, 1 dismissed, 5 ended.")).toBeTruthy();
+    expect(ahead.getByText("2 ended when the measure passed the threshold itself.")).toBeTruthy();
+    // A forecast that stopped passing the threshold is said as that, and never called a false alarm.
+    expect(ahead.getByText(/^1 ended when the forecast no longer passed the threshold\. That is not a false alarm/)).toBeTruthy();
+    expect(ahead.getByText("· forecasts, counted apart")).toBeTruthy();
+    // The signals keep their own count: nothing raised ahead is in it.
+    const ofSignals = within(shown.getByRole("group", { name: "What became of its signals" }));
+    expect(ofSignals.getByText("4 signals raised: 1 open, 3 closed.")).toBeTruthy();
+    expect(ofSignals.queryByText(/raised ahead/)).toBeNull();
+  });
+
+  it("says a rule that looks ahead has raised none yet, and nothing of it for a rule that does not look ahead", async () => {
+    const none = { raised: 0, open: 0, dismissed: 0, ended: 0, endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 0 } };
+    await page([rule("r1", { aheadHours: 6, ahead: none }), rule("r2", { metric: "wait_hours", ahead: none })]);
+
+    const looking = within(card("Occupation des civières over 100").getByRole("group", { name: "What became of its alerts raised ahead" }));
+    expect(looking.getByText(/^This rule has raised no alert ahead yet\./)).toBeTruthy();
+    expect(card("Séjour moyen over 100").queryByRole("group", { name: "What became of its alerts raised ahead" })).toBeNull();
+  });
+
+  it("keeps the count of a rule that no longer looks ahead, and claims nothing when the server does not count them", async () => {
+    await page([
+      rule("r1", { ahead: { raised: 3, open: 0, dismissed: 0, ended: 3, endedAs: { measured: 0, cleared: 0, notShown: 0, rule: 3 } } }),
+      rule("r2", { metric: "wait_hours", aheadHours: 6 }),
+    ]);
+
+    const kept = within(card("Occupation des civières over 100").getByRole("group", { name: "What became of its alerts raised ahead" }));
+    expect(kept.getByText("3 ended when the rule stopped looking ahead, or stopped covering the unit.")).toBeTruthy();
+    // An older server says nothing of them: no count, so no sentence.
+    expect(card("Séjour moyen over 100").queryByRole("group", { name: "What became of its alerts raised ahead" })).toBeNull();
+  });
+
   it("names a rule whose measure is gone by the key it kept, and says so", async () => {
     await page([rule("r1", { metric: "old_key" })]);
 

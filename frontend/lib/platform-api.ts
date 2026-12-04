@@ -997,6 +997,27 @@ export interface TwinAlertRule {
   actionKeys?: string[] | null;
   /** What became of the signals this rule raised. Absent from an answer that does not count them. */
   signals?: { raised: number; open: number; closed: number; falsePositives: number; clearedOnOwn: number };
+  /**
+   * What became of the alerts this rule raised ahead, counted apart from its
+   * signals: forecasts, never measures. Absent from an answer that does not
+   * count them.
+   */
+  ahead?: RuleAhead | null;
+}
+
+/**
+ * The alerts a rule raised ahead, each in one state: open, dismissed by a
+ * person while the forecast still passes the threshold, or ended. `endedAs`
+ * says why the ended ones ended; `cleared` (the forecast no longer passed the
+ * threshold) is not a false alarm, since nothing says whether the forecast was
+ * wrong or whether something was done in time.
+ */
+export interface RuleAhead {
+  raised: number;
+  open: number;
+  dismissed: number;
+  ended: number;
+  endedAs: { measured: number; cleared: number; notShown: number; rule: number };
 }
 
 export interface TwinAlertRuleInput {
