@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { AnchorHTMLAttributes, ComponentProps } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import { ScenarioResult, WhatIfPanel } from "./ScenarioPanels";
+import { scenarioChart } from "./forecast-scenario";
+
+afterEach(cleanup);
+
+const TZ = "America/Toronto";
+// 09:15 in Montréal.
+const NOW = Date.parse("2026-12-03T14:15:00.000Z");
+const AT = "2026-12-03T19:00:00.000Z";
+
+const option = (more: Partial<ForecastOption> & Pick<ForecastOption, "key" | "name">): ForecastOption => ({
+  effect: "capacity",
+  leadHours: 0,
+  inTime: true,
+  approver: "",
+  size: 5,
+  sizeUnit: "patients",
+  sizedBy: null,
+  changes: { measure: "occupied_stretchers", label: "Stretchers occupied", by: -5 },
+  after: { value: 236.6, low: 190.6, high: 280.6 },
+  follows: [],
+  assumed: ["5 patients, the most this type declares"],
+  problem: null,
+  ...more,
+});
+const OPTIONS = [
+  option({ key: "divert-ambulances", name: "Divert ambulances", effect: "transfer" }),
+  option({ key: "open-overflow-stretchers", name: "Open overflow stretchers", leadHours: 3, size: 10, sizeUnit: "units", changes: { measure: "functional_stretchers", label: "Functional stretchers", by: 10 }, assumed: ["10 units, the most this type declares"] }),
+  option({ key: "move-up-to-a-ward", name: "Move admitted patients up to a ward", effect: "release", leadHours: 2, size: 20, changes: { measure: "occupied_stretchers", label: "Stretchers occupied", by: -20 }, assumed: ["20 patients, the most this type declares"] }),
+  option({ key: "call-in-staff", name: "Call in staff for the next shift", leadHours: 12, inTime: false }),
+];
+const step = (at: string, before: number, after: number, ready: string[]) => ({ at, before: { value: before, low: before - 40, high: before + 40 }, after: { value: after, low: after - 40, high: after + 40 }, ready });
+const A: CountedScenario = {
+  of: ["divert-ambulances", "open-overflow-stretchers"],
+  left: [],
+  after: { value: 199, low: 160.3, high: 236 },
+  follows: [{ key: "patients_beyond", label: "Patients beyond its stretchers", value: 62, low: 38, high: 86, problem: null }],
+  assumed: [],
+  steps: [step("2026-12-03T14:00:00.000Z", 192, 182.6, ["divert-ambulances"]), step("2026-12-03T18:00:00.000Z", 240, 194, ["divert-ambulances", "open-overflow-stretchers"]), step(AT, 246, 199, ["divert-ambulances", "open-overflow-stretchers"])],
+  problem: null,
+};
+const EMPTY: CountedScenario = { of: [], left: [], after: null, follows: [], assumed: [], steps: [], problem: null };
+const BEFORE = { value: 246, low: 200, high: 290, follows: [{ key: "patients_beyond", label: "Patients beyond its stretchers", value: 77, low: 53, high: 101, problem: null }] };
+const counted = (scenarios: CountedScenario[], more: Partial<ForecastOptions> = {}): ForecastOptions => ({ before: BEFORE, options: OPTIONS, together: null, scenarios, problem: null, ...more });
+
+const WHAT_IF = { drafts: [{ id: "s1", actions: ["divert-ambulances", "open-overflow-stretchers"] }, { id: "s2", actions: [] }], shown: "s1" };
+
+function panel(over: Partial<ComponentProps<typeof WhatIfPanel>> = {}) {
+  const calls = { toggled: [] as string[], sites: [] as string[] };
+  render(
+    <WhatIfPanel
+      open
+      onToggle={() => {}}
+      siteName="Hôpital général juif"
+      blocked={null}
+      candidates={[]}
+      onPickSite={(id) => calls.sites.push(id)}
+      head="Starts from the live network as read at 09:15 and the forecast made at 07:29. Only what you change differs."
+      whatIf={WHAT_IF}
+      counted={counted([A, EMPTY])}
+      failed={false}
+      unit="percent"
+      peakSaid="at 14:00"
+      now={NOW}
+      onToggleAction={(key) => calls.toggled.push(key)}
+      eventsHref="/studio/simulation?env=mtl"
+      timeZone={TZ}
+      {...over}
+    />,
+  );
+  return calls;
+}
+
+describe("the what-if panel of the Network page in Scenario mode", () => {
+  it("lists the actions of the scenario on screen, each with when it is ready, its size and where the size comes from", () => {
+    const calls = panel();
+    expect(screen.getByText(/Starts from the live network as read at 09:15 and the forecast made at 07:29\./)).toBeTruthy();
+    const actions = screen.getByRole("button", { name: /Actions in scenario A/ });
+    expect(actions.getAttribute("aria-expanded")).toBe("true");
+    expect(actions.textContent).toMatch(/2$/);
+    expect(screen.getByText("READY NOW")).toBeTruthy();
+    expect(screen.getByText("READY AT 12:15")).toBeTruthy();
+    expect(screen.getByText("10 units added to “Functional stretchers”")).toBeTruthy();
+    // A declared size is assumed, and says so on the action itself.
+    expect(screen.getByText("Assumed · 10 units, the most this type declares")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take Divert ambulances out of scenario A" }));
+    expect(calls.toggled).toEqual(["divert-ambulances"]);
+  });
+
+  it("offers what would be ready before the peak, and says why the rest is not offered", () => {
+    const calls = panel();
+    expect(screen.queryByRole("button", { name: /Move admitted patients up to a ward/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add an action from the list" }));
+    fireEvent.click(screen.getByRole("button", { name: /Move admitted patients up to a ward/ }));
+    expect(calls.toggled).toEqual(["move-up-to-a-ward"]);
+    expect(screen.getByText("Not offered: Call in staff for the next shift. Ready at 21:15, too late for this peak.")).toBeTruthy();
+  });
+
+  it("compares the forecast with each scenario at the peak, marks the one on screen and ranks none", () => {
+    panel();
+    const compare = screen.getByRole("button", { name: "Compare, at 14:00" });
+    const rows = within(compare.parentElement!);
+    expect(rows.getByText("As forecast, nothing done").parentElement!.textContent).toBe("As forecast, nothing done246%");
+    const shown = rows.getByText("A · Divert ambulances and Open overflow stretchers");
+    expect(shown.parentElement!.textContent).toMatch(/199%$/);
+    expect(shown.closest("[data-shown]")).not.toBeNull();
+    expect(rows.getByText("B · no action yet").closest("[data-shown]")).toBeNull();
+    expect(rows.getByText("No action yet: it is the forecast.")).toBeTruthy();
+    // What follows the forecast is set beside each: 77 patients beyond as forecast, 62 in A.
+    expect(rows.getAllByText("Patients beyond its stretchers").map((e) => e.parentElement!.textContent)).toEqual(["Patients beyond its stretchers77", "Patients beyond its stretchers62", "Patients beyond its stretchers77"]);
+    expect(rows.getByText("Counted on the forecast, not measured. No scenario is ranked.")).toBeTruthy();
+  });
+
+  it("says an event is run by the engine, not counted here, and leads to the Scenarios page", () => {
+    panel();
+    const events = screen.getByRole("button", { name: /Events/ });
+    expect(events.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(events);
+    expect(screen.getByRole("link", { name: "Build it on the Scenarios page" }).getAttribute("href")).toBe("/studio/simulation?env=mtl");
+  });
+
+  it("says what stands in the way of a scenario, and lists the sites one can start from", () => {
+    const calls = panel({
+      siteName: null,
+      blocked: "Select a site on the map, or one below. A scenario is a few declared actions counted on the forecast of one site.",
+      candidates: [
+        { siteId: "s-hgj", name: "Hôpital général juif", says: "246% at 14:00" },
+        { siteId: "s-chum", name: "CHUM", says: "188% at 16:00" },
+      ],
+      counted: null,
+    });
+    expect(screen.getByText(/Select a site on the map, or one below\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Actions in scenario/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /CHUM/ }));
+    expect(calls.sites).toEqual(["s-chum"]);
+    // A list of forecasts, said as such, and not an order of what to do.
+    expect(screen.getByText(/A forecast, not a measurement\. Highest first; no site is ranked for what to do about it\./)).toBeTruthy();
+  });
+
+  it("shows no figure while the count is not there, nor when it failed, and says the server's refusal as it is", () => {
+    panel({ counted: null });
+    expect(screen.getByText("Counting…")).toBeTruthy();
+    cleanup();
+    panel({ counted: null, failed: true });
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be counted: the server did not answer/);
+    cleanup();
+    panel({ counted: counted([], { before: null, options: [], problem: "No model is shown for “Stretcher occupancy” at Hôpital général juif." }) });
+    expect(screen.getByText("No model is shown for “Stretcher occupancy” at Hôpital général juif.")).toBeTruthy();
+    cleanup();
+    // A project that declared nothing usable is told where that is set.
+    panel({ whatIf: { drafts: [{ id: "s1", actions: [] }], shown: "s1" }, counted: counted([EMPTY], { options: [] }) });
+    expect(screen.getByText(/A delay, the measure a size is counted in and a size are set under Ontology, Action types\./)).toBeTruthy();
+  });
+});
+
+function result(over: Partial<ComponentProps<typeof ScenarioResult>> = {}) {
+  const calls = { applied: 0, discarded: 0 };
+  render(
+    <ScenarioResult
+      open
+      onToggle={() => {}}
+      letter="A"
+      where="Hôpital général juif · at 14:00, in 4 h 45 min"
+      atSaid="At 14:00"
+      unit="percent"
+      before={BEFORE}
+      counted={A}
+      options={OPTIONS}
+      chart={scenarioChart({ steps: A.steps, at: AT, threshold: 100, now: NOW, timeZone: TZ })}
+      thresholdSaid="threshold, 100%"
+      applying={{ state: "idle" }}
+      onApply={() => (calls.applied += 1)}
+      onDiscard={() => (calls.discarded += 1)}
+      {...over}
+    />,
+  );
+  return calls;
+}
+
+describe("a scenario against the forecast", () => {
+  it("sets the scenario beside the forecast, says it is expected and not measured, and draws both lines", () => {
+    result();
+    expect(screen.getByRole("button", { name: "Scenario A, against the forecast" })).toBeTruthy();
+    expect(screen.getByText("Expected · not a measurement")).toBeTruthy();
+    expect(screen.getByText("246% as forecast")).toBeTruthy();
+    expect(screen.getByText("199% in A")).toBeTruthy();
+    expect(screen.getByText(/In A, between 160% and 236%: the count made at both ends of the model's range\./)).toBeTruthy();
+    const chart = screen.getByRole("img");
+    expect(chart.getAttribute("aria-label")).toMatch(/At 14:00: 246% as forecast, 199% in scenario A\. The line of the threshold, 100% is drawn\.$/);
+    // The forecast in the colour of what a model says, dashed; the scenario in teal, the colour of the copy.
+    const [forecast, scenario] = Array.from(chart.querySelectorAll("polyline"));
+    expect([forecast!.getAttribute("class"), forecast!.getAttribute("stroke-dasharray")]).toEqual(["stroke-scenario", "5 3"]);
+    expect([scenario!.getAttribute("class"), scenario!.getAttribute("stroke-dasharray")]).toEqual(["stroke-teal", null]);
+    // What follows, before and with: 77 patients beyond as forecast, 62 with the scenario.
+    expect(screen.getByText("Patients beyond its stretchers").parentElement!.textContent).toBe("Patients beyond its stretchers77 → 62");
+  });
+
+  it("says what the figures rest on and what is not counted", () => {
+    result({ counted: { ...A, left: [{ key: "call-in-staff", name: "Call in staff for the next shift", why: "It needs 12 h once it is decided: too late for that instant." }] } });
+    expect(screen.getByText("Open overflow stretchers: 10 units added to “Functional stretchers”")).toBeTruthy();
+    expect(screen.getByText("Assumed · 5 patients, the most this type declares")).toBeTruthy();
+    expect(screen.getByText("Not counted, Call in staff for the next shift: It needs 12 h once it is decided: too late for that instant.")).toBeTruthy();
+    expect(screen.getByText(/Staff, stocks and ward beds: the twin holds none of them\..*not a run of the engine\./)).toBeTruthy();
+    expect(screen.getByText(/Expected figures stay apart: they are never written as measures, and nothing is triggered/)).toBeTruthy();
+    expect(screen.getByText(/A scenario is held by this page: it is gone when the page is left\./)).toBeTruthy();
+  });
+
+  it("applies only a scenario that counts something, and says what was recorded", () => {
+    const calls = result();
+    fireEvent.click(screen.getByRole("button", { name: "Apply · record the decision" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard scenario A" }));
+    expect(calls).toEqual({ applied: 1, discarded: 1 });
+    cleanup();
+    result({ applying: { state: "applying" } });
+    expect((screen.getByRole("button", { name: "Recording…" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    result({ applying: { state: "done", says: "Recorded as 2 decisions: Divert ambulances, Open overflow stretchers." } });
+    expect(screen.getByRole("status").textContent).toBe("Recorded as 2 decisions: Divert ambulances, Open overflow stretchers.");
+    cleanup();
+    // With nothing counted the scenario is the forecast: there is nothing to record, and no chart of a difference.
+    result({ counted: EMPTY, chart: null });
+    expect(screen.getByText(/No action yet: scenario A is the forecast, 246% at 14:00\./)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Apply · record the decision" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("gives no figure while the scenario is being counted, and the server's words when it refuses", () => {
+    result({ counted: null, chart: null });
+    expect(screen.getByText("Being counted.")).toBeTruthy();
+    expect(screen.queryByText(/as forecast$/)).toBeNull();
+    cleanup();
+    result({ counted: { ...EMPTY, problem: "It would leave nothing for “Stretcher occupancy” to be counted over at Hôpital général juif." }, chart: null });
+    expect(screen.getByText(/It would leave nothing for “Stretcher occupancy” to be counted over/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Apply · record the decision" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

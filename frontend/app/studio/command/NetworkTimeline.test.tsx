@@ -298,6 +298,28 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     ).toBeTruthy();
   });
 
+  it("in Scenario mode names the lane after the scenario and draws its actions in teal, never as a pick", () => {
+    const svg = drawn(
+      plan({
+        scenario: "A",
+        others: [
+          { key: "divert", name: "Divert ambulances", readyAt: at(1) },
+          { key: "open-stretchers", name: "Open overflow stretchers", readyAt: at(3) },
+        ],
+      }),
+    );
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED", "IN A"]);
+    expect(bars(svg, "picked")).toHaveLength(0);
+    expect(bars(svg, "other")).toHaveLength(0);
+    const inA = bars(svg, "scenario");
+    expect(inA).toHaveLength(2);
+    // Teal is the colour of the copy: not the purple of what a model says, nor the dashes of what is merely possible.
+    expect(inA[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-teal stroke-teal");
+    expect(inA[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
+    expect(inA[1]!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: in scenario A, not decided. It would be ready .+ if it were decided now.$/);
+    expect(screen.getByText(/the actions of scenario A run from when each would be ready; none of them is decided./)).toBeTruthy();
+  });
+
   it("draws a recorded decision to its instant, then its review, and no row of others when there is none", () => {
     const svg = drawn(plan({ decisions: [decision()] }));
     const [decided] = bars(svg, "decided");

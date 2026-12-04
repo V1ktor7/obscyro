@@ -56,7 +56,7 @@ opacité reste possible : `bg-surface/95`, `border-danger/40`.
 | `warn` / `warn-soft` / `warn-line` / `warn-ink` | `#f1c21b` · `#33290a` · `#684e00` · `#fddc69` | à regarder ; une hypothèse |
 | `danger` / `danger-soft` / `danger-line` / `danger-ink` | `#fa4d56` · `#3b1518` · `#75252b` · `#ffb3b8` | une file, un site au-dessus de sa capacité, une erreur |
 | `scenario` / `scenario-soft` / `scenario-line` | `#be95ff` · `#2a1f45` · `#5a3fa0` | ce qui sort d'un modèle et non du réseau |
-| `teal` / `teal-soft` | `#3ddbd9` · `#0b3233` | la capacité qu'une option ajoute ; « personne n'attend » |
+| `teal` / `teal-soft` | `#3ddbd9` · `#0b3233` | la capacité qu'une option ajoute ; « personne n'attend » ; sur Network, le mode Scenario : la copie du réseau |
 
 Les variantes `-ink` existent parce que le ton moyen ne passe pas le contraste
 sur son propre fond `-soft`. Sur un fond `-soft`, le texte est en `-ink`.
@@ -235,8 +235,21 @@ son groupe et son nom, « Data · Lineage · Graph » : qui tape le mot qu'il
 connaissait, « lineage » ou « admin », trouve toujours la page.
 
 Les deux cartes du jumeau portent la même bascule en tête de leur barre,
-« Live · Scenario » (`frontend/app/studio/WorldSwitch.tsx`) : le monde où l'on
-est y est marqué, l'autre est un lien vers sa page, sur le même projet.
+« Live · Scenario » (`frontend/app/studio/WorldSwitch.tsx`). Sur Network, elle
+change le mode de la carte sans quitter la page : « Live » est marqué en
+`brand-soft`, « Scenario » en `teal-soft`. Sur la page Scenarios, le monde où
+l'on est y est marqué et « Live » est un lien vers Network, sur le même projet.
+
+**Le mode Scenario de Network est en `teal`.** La carte y est cernée d'un trait
+`teal` de trois pixels, la barre et les deux panneaux (« What if », « Scenario
+A, against the forecast ») ont un bord `teal`, et tout ce qui dit « scénario »
+est écrit en `teal` : son onglet, sa ligne dans la comparaison, sa courbe, ses
+barres sur la frise (couloir « IN A »). La prévision y reste en `scenario`,
+pointillée : la couleur dit toujours lequel des deux on lit. Sous une action,
+une étiquette dit d'où vient sa taille : sur `scenario-soft` quand une fonction
+du projet l'a calculée, sur `warn-soft` quand elle est supposée. L'heure où une
+action serait prête est sur `ok-soft` quand c'est maintenant, sur `warn-soft`
+sinon.
 
 Une page ne répète pas ces onglets. Quand ils désignent des vues d'une même
 page, comme les huit de Models, la page lit la vue dans l'adresse (`?tab=…`) et

@@ -101,13 +101,16 @@ import {
   siteValue,
 } from "./site-metric";
 import type { InvestigationOnPage } from "./InvestigateTab";
-import WorldSwitch from "../WorldSwitch";
+import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { laneForecast } from "./site-forecast";
-import { siteLeversOf, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
+import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
+import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
+import { SCENARIOS_MOST, addScenario, appliedText, applyScenario, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
+import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
 import { SITE_ID, nameSelected } from "./site-label";
@@ -119,6 +122,7 @@ import {
   fetchShownForecasts,
   recordForecastDecision,
   type ForecastDecision,
+  type ForecastOptions,
   type ShownForecast,
   type UnitForecast,
 } from "../forecast-models-api";
@@ -336,6 +340,8 @@ const INSPECTOR_HISTORY_HOURS = 24;
 const INSPECTOR_EVERY_MS = 60_000;
 /** How often the forecasts of the chosen unit are asked again: a model forecasts every few hours, not every minute. */
 const FORECASTS_EVERY_MS = 5 * 60_000;
+/** Where a what-if starts at a unit nobody built a scenario for yet: one empty scenario. */
+const NO_WHAT_IF = startWhatIf();
 
 export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }) {
   const { hasKey, selectedEnv } = useStudio();
@@ -1792,6 +1798,126 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         : undefined,
     [env, readUnitId, selectedSiteId],
   );
+  // Scenario mode (A18, D10): the same map and the same forecast, with a few
+  // declared actions set on it. The scenarios are held here, by unit and
+  // measure, and are gone when the page is left. The server counts them: the
+  // page names the actions and computes no figure.
+  const [world, setWorld] = useState<World>("live");
+  const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
+  const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
+  const [applied, setApplied] = useState<{ key: string; applying: Applying } | null>(null);
+  const [whatIfOpen, setWhatIfOpen] = useState(true);
+  const [resultOpen, setResultOpen] = useState(true);
+  const inScenario = world === "scenario";
+  const scenarioNow = Date.now();
+  const scenarioForecast = inScenario ? (unitForecasts.find((f) => f.metric === badgeMetric) ?? null) : null;
+  // A scenario answers a peak: the step where the forecast is furthest past its threshold.
+  const scenarioPeak = scenarioForecast ? peakAhead(scenarioForecast, badgeRule, scenarioNow) : null;
+  const scenarioAt = scenarioPeak ? new Date(scenarioPeak.point.at).toISOString() : null;
+  const whatIfKey = readUnitId ? `${readUnitId}|${badgeMetric}` : null;
+  const whatIf = (whatIfKey && whatIfs[whatIfKey]) || NO_WHAT_IF;
+  const changeWhatIf = (change: (w: WhatIf) => WhatIf) => {
+    if (!whatIfKey) return;
+    setWhatIfs((all) => ({ ...all, [whatIfKey]: change(all[whatIfKey] ?? NO_WHAT_IF) }));
+    // What was applied was said of the scenario as it stood: it is not said of another.
+    setApplied(null);
+  };
+  const setsKey = JSON.stringify(setsOf(whatIf));
+  const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|` : null;
+  useEffect(() => {
+    if (!inScenario || !env || !readUnitId || !scenarioAt) return;
+    const key = `${readUnitId}|${badgeMetric}|${scenarioAt}|${setsKey}`;
+    let cancelled = false;
+    const read = () =>
+      fetchForecastOptions(env, readUnitId, badgeMetric, scenarioAt, selectedSiteId ?? undefined, JSON.parse(setsKey) as string[][])
+        .then((counted) => !cancelled && setScenarioHeld({ key, counted, at: Date.now() }))
+        // A count that fails keeps what was last counted for these same scenarios, and shows no figure for others.
+        .catch(() => !cancelled && setScenarioHeld((held) => (held && held.key === key && held.counted ? held : { key, counted: null, at: Date.now() })));
+    void read();
+    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(again);
+    };
+  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, setsKey, selectedSiteId]);
+  // Kept with the unit, the measure and the instant it was counted for.
+  const scenarioHere = scenarioKey && scenarioHeld && scenarioHeld.key.startsWith(scenarioKey) ? scenarioHeld : null;
+  const scenarioExact = !!scenarioHere && scenarioHere.key === `${scenarioKey}${setsKey}`;
+  // While scenarios that changed are being counted, the list of actions stays on screen; their figures do not.
+  const scenarioCounted: ForecastOptions | null = scenarioHere?.counted ? (scenarioExact ? scenarioHere.counted : { ...scenarioHere.counted, scenarios: [] }) : null;
+  const scenarioFailed = scenarioExact && scenarioHere?.counted === null;
+  const draftShown = shownDraft(whatIf);
+  const draftIndex = Math.max(0, whatIf.drafts.indexOf(draftShown));
+  const scenarioShown = scenarioCounted?.scenarios?.[draftIndex] ?? null;
+  // What stands between the person and a scenario, said rather than left as an empty panel.
+  const scenarioBlocked = !inScenario
+    ? null
+    : !selected
+      ? "Select a site on the map, or one below. A scenario is a few declared actions counted on the forecast of one site."
+      : !readUnitId
+        ? `${selected.name} counts ${selected.contributingUnits.length === 0 ? "no unit" : "several units"}: a forecast is made unit by unit, so there is none to build a scenario on.`
+        : !forecastsHeld || forecastsHeld.unitId !== readUnitId
+          ? "Reading the forecast…"
+          : !scenarioForecast
+            ? `No model is shown for “${badgeLabel}” at ${selected.name}: a scenario is counted on a forecast.`
+            : !badgeRule
+              ? `“${badgeLabel}” has no alert threshold: nothing says what a shortage is, so there is no peak to answer.`
+              : !scenarioPeak
+                ? `The forecast of “${badgeLabel}” at ${selected.name} does not pass its threshold: there is nothing to answer.`
+                : null;
+  // Where a scenario can start: the sites whose forecast passes the threshold, furthest past it first.
+  const scenarioCandidates: ScenarioCandidate[] = useMemo(() => {
+    if (!inScenario || !badgeRule || !network) return [];
+    const lowIsBad = badgeRule.op === "<" || badgeRule.op === "<=";
+    return network.sites
+      .flatMap((s) => {
+        const f = forecastOfSite.get(s.id);
+        const peak = f ? peakAhead(f, badgeRule, mapClock) : null;
+        return peak ? [{ siteId: s.id, name: s.name, likely: peak.point.likely, says: `${formatMetricValue(peak.point.likely, badgeUnit ?? "number")} ${clockText(peak.point.at, mapClock)}` }] : [];
+      })
+      .sort((a, b) => (lowIsBad ? a.likely - b.likely : b.likely - a.likely))
+      .slice(0, 8)
+      .map(({ siteId, name, says }) => ({ siteId, name, says }));
+  }, [inScenario, badgeRule, network, forecastOfSite, mapClock, badgeUnit]);
+  const peakSaid = scenarioPeak ? clockText(scenarioPeak.point.at, scenarioNow) : "";
+  const scenarioHead =
+    scenarioForecast && scenarioHere
+      ? `Starts from the live network as read ${clockText(scenarioHere.at, scenarioNow)} and the forecast made ${clockText(Date.parse(scenarioForecast.issuedAt), scenarioNow)}. Only what you change differs.`
+      : null;
+  const appliedKey = `${whatIfKey}|${draftShown.id}`;
+  const appliedHere: Applying = applied && applied.key === appliedKey ? applied.applying : { state: "idle" };
+  // Applying records each counted action as a decision (A17): the server counts each again, alone, and keeps its own figures.
+  const applyShown =
+    env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && scenarioShown.of.length > 0
+      ? () => {
+          const [unit, at, issuedAt, listed] = [readUnitId, scenarioAt, scenarioForecast.issuedAt, scenarioCounted?.options ?? []];
+          setApplied({ key: appliedKey, applying: { state: "applying" } });
+          void applyScenario(
+            scenarioShown.of,
+            async (action) => {
+              const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined });
+              setDecisionsHeld((held) => ({ unitId: unit, list: [kept, ...(held && held.unitId === unit ? held.list.filter((x) => x.id !== kept.id) : [])] }));
+            },
+            refusalOf,
+          ).then((out) => {
+            // The model has forecast since: read it now. And read the decisions again: someone else may have recorded one.
+            if (out.again) setForecastsAsked((n) => n + 1);
+            setDecisionsAsked((n) => n + 1);
+            setApplied({ key: appliedKey, applying: { state: "done", says: appliedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k) } });
+          });
+        }
+      : undefined;
+  const pickWorld = (next: World) => {
+    setWorld(next);
+    if (next !== "scenario") return;
+    // A scenario edits nothing of the twin: what was being placed or drawn is dropped.
+    setPlacing(null);
+    setDrawing(null);
+    setDrawArea(null);
+    // Its actions are drawn hour by hour under the forecast.
+    setTimelineOpen(true);
+  };
+
   // What the timeline draws under the forecast of the measure it draws. Computed at each render: "ready" is counted from now.
   const planHere = readUnitId
     ? timelinePlan({
@@ -1800,6 +1926,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         levers: siteLevers,
         picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
         decisions: decisionsOf(unitDecisions, badgeMetric),
+        // In Scenario mode the lane under the forecast holds the actions of the scenario on screen.
+        scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions } : null,
         now: Date.now(),
       })
     : null;
@@ -1889,12 +2017,47 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       </div>
 
       <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 p-3">
-        <div className={cn(OVERLAY_BAR, "flex shrink-0 flex-wrap items-center gap-2 px-3 py-2")}>
-        <span className="flex h-6 w-6 items-center justify-center rounded bg-brand-soft text-brand">
+        {/* The frame says the map is a copy before any figure is read: teal, all the way round. */}
+        {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="absolute inset-0 border-[3px] border-teal" /> : null}
+        <div className={cn(OVERLAY_BAR, "flex shrink-0 flex-wrap items-center gap-2 px-3 py-2", inScenario && "border-teal/60")}>
+        <span className={cn("flex h-6 w-6 items-center justify-center rounded", inScenario ? "bg-teal-soft text-teal" : "bg-brand-soft text-brand")}>
           <Globe2 className="h-3.5 w-3.5" />
         </span>
-        <span className="text-[13px] font-semibold text-ink">Live twin · network</span>
-        <WorldSwitch world="live" env={env} />
+        <span className="text-[13px] font-semibold text-ink">{inScenario ? "Scenario · a copy of the network" : "Live twin · network"}</span>
+        <WorldSwitch world={world} env={env} onPick={pickWorld} />
+        {inScenario ? (
+          <span role="status" className="rounded border border-teal/60 bg-teal-soft px-2 py-0.5 text-[11px] text-teal">
+            declared actions counted on the forecast · nothing here is done
+          </span>
+        ) : null}
+        {inScenario && !scenarioBlocked ? (
+          <span role="group" aria-label="Scenario shown" className="flex shrink-0 flex-wrap overflow-hidden rounded border border-line">
+            {whatIf.drafts.map((d, i) => {
+              const title = scenarioTitle(i, d, scenarioCounted?.options ?? []);
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-pressed={d.id === draftShown.id}
+                  onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
+                  title={title}
+                  className={cn("max-w-[15rem] truncate px-2 py-0.5 text-[11px]", d.id === draftShown.id ? "bg-teal-soft font-semibold text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
+                >
+                  {title}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              disabled={whatIf.drafts.length >= SCENARIOS_MOST}
+              onClick={() => changeWhatIf(addScenario)}
+              title="A new scenario that starts from the one on screen"
+              className="border-l border-dashed border-line px-2 py-0.5 text-[11px] text-brand hover:bg-surface-hover disabled:text-ink-ghost"
+            >
+              + New
+            </button>
+          </span>
+        ) : null}
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. Offered only for a measure a shown model
             forecasts, and not while a replay owns the fill. */}
@@ -1929,7 +2092,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             {momentSentence}
           </span>
         ) : null}
-        {network ? (
+        {network && !inScenario ? (
           <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok-ink">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             live · {hiddenIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds)).length} of ` : ""}
@@ -1978,6 +2141,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         <span className="flex-1" />
+        {/* What edits the twin is not offered on its copy. */}
+        {!inScenario ? (
+        <>
         <button
           type="button"
           onClick={() => void load()}
@@ -2072,6 +2238,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             </span>
           ) : null}
         </button>
+        </>
+        ) : null}
         </div>
 
         {error ? (
@@ -2084,7 +2252,27 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       ) : null}
 
         <div className="relative flex min-h-0 flex-1 items-start gap-2">
-          {!railOpen ? (
+          {inScenario ? (
+            <WhatIfPanel
+              className="w-80 shrink-0"
+              open={whatIfOpen}
+              onToggle={() => setWhatIfOpen((o) => !o)}
+              siteName={selected?.name ?? null}
+              blocked={scenarioBlocked}
+              candidates={scenarioCandidates}
+              onPickSite={pickSite}
+              head={scenarioHead}
+              whatIf={whatIf}
+              counted={scenarioCounted}
+              failed={scenarioFailed}
+              unit={badgeUnit ?? "number"}
+              peakSaid={peakSaid}
+              now={scenarioNow}
+              onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
+              eventsHref={worldHref("scenario", env)}
+            />
+          ) : null}
+          {!railOpen && !inScenario ? (
           <button
             type="button"
             onClick={() => setRailOpen(true)}
@@ -2102,7 +2290,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           className={cn(
             OVERLAY_BAR,
             "max-h-full min-h-0 shrink-0 flex-col overflow-hidden",
-            railOpen ? "flex w-72" : "hidden",
+            railOpen && !inScenario ? "flex w-72" : "hidden",
           )}
         >
           {/* Tabs rather than three stacked sections: each one gets the whole
@@ -2612,7 +2800,26 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               A folded panel is its title bar and never shrinks: with a height cap of its own,
               the open one kept the whole column and the other's title was squeezed out of sight. */}
           <div className="flex max-h-full min-h-0 w-[328px] shrink-0 flex-col gap-2">
-        {selected ? (
+        {inScenario && !scenarioBlocked && selected && scenarioPeak ? (
+          <ScenarioResult
+            className={resultOpen ? "max-h-none min-h-[6rem] shrink" : "max-h-none shrink-0"}
+            open={resultOpen}
+            onToggle={() => setResultOpen((o) => !o)}
+            letter={letterOf(draftIndex)}
+            where={`${selected.contributingUnits[0]?.name || selected.name} · ${peakSaid}${scenarioPeak.aheadMs > 0 ? `, in ${spanText(scenarioPeak.aheadMs)}` : ""}`}
+            atSaid={peakSaid.startsWith("at ") ? `At ${peakSaid.slice(3)}` : peakSaid}
+            unit={badgeUnit ?? "number"}
+            before={scenarioCounted?.before ?? null}
+            counted={scenarioShown}
+            options={scenarioCounted?.options ?? []}
+            chart={scenarioShown && scenarioAt ? scenarioChart({ steps: scenarioShown.steps, at: scenarioAt, threshold: badgeRule?.threshold ?? null, now: scenarioNow }) : null}
+            thresholdSaid={badgeRule ? `threshold, ${formatMetricValue(badgeRule.threshold, badgeUnit ?? "number")}` : null}
+            applying={appliedHere}
+            onApply={applyShown}
+            onDiscard={() => changeWhatIf((w) => discardScenario(w, draftShown.id))}
+          />
+        ) : null}
+        {selected && !inScenario ? (
           <SiteInspector
             className={inspectorFolded ? "max-h-none shrink-0" : "max-h-none min-h-[6rem] shrink"}
             folded={inspectorFolded}

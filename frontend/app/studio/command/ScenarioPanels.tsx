@@ -1,0 +1,439 @@
+"use client";
+
+/**
+ * The two panels of the Network page in Scenario mode.
+ *
+ * On the left, what a person builds: the actions of the scenario on screen,
+ * taken from the project's list, and the scenarios set side by side at the
+ * instant the forecast peaks. On the right, the scenario on screen against the
+ * forecast: the two lines, what the figures rest on, what is not counted, and
+ * the button that records its actions as decisions.
+ *
+ * Neither computes a figure. Every number comes from the server's count (A18),
+ * and every label that says where a size comes from is the server's too.
+ * Teal is the colour of the copy: a scenario is never drawn in the colour of a
+ * reading, nor in the purple of what a model says.
+ */
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+
+import { cn } from "@/lib/cn";
+import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import { OverlayPanel } from "../map-overlay";
+import { formatMetricValue } from "../twin-ui";
+import {
+  NOT_COUNTED,
+  compareRows,
+  letterOf,
+  notOffered,
+  offered,
+  restsOn,
+  scenarioActions,
+  shownDraft,
+  type Basis,
+  type ScenarioChart,
+  type WhatIf,
+} from "./forecast-scenario";
+
+type Unit = Parameters<typeof formatMetricValue>[1];
+
+/** A site whose forecast passes its threshold: somewhere a scenario can start. */
+export interface ScenarioCandidate {
+  siteId: string;
+  name: string;
+  /** "250% at 15:00". */
+  says: string;
+}
+
+function Section({ title, meta, open, onToggle, children }: { title: string; meta?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div className="border-t border-line-soft">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 bg-canvas-raised px-3 py-2 text-left text-[12px] font-semibold text-ink hover:bg-surface-hover">
+        {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 truncate">{title}</span>
+        {meta ? <span className="ml-auto shrink-0 text-[11px] font-normal text-ink-muted">{meta}</span> : null}
+      </button>
+      {open ? <div className="flex flex-col gap-2 px-3 py-2.5">{children}</div> : null}
+    </div>
+  );
+}
+
+function BasisChip({ basis }: { basis: Basis }) {
+  return (
+    <span
+      className={cn(
+        "self-start rounded border px-1.5 py-px text-[10.5px] leading-snug",
+        // Computed by a function of the project, or assumed: the two are never the same chip.
+        basis.kind === "computed" ? "border-scenario-line bg-scenario-soft text-scenario" : "border-warn-line bg-warn-soft text-warn-ink",
+      )}
+    >
+      {basis.text}
+    </span>
+  );
+}
+
+/**
+ * The left panel: the what-if of one site.
+ *
+ * `blocked` says what stands between the person and a scenario (no site, no
+ * forecast, no peak): the panel then lists the sites a scenario can start
+ * from, and nothing else.
+ */
+export function WhatIfPanel({
+  className,
+  open,
+  onToggle,
+  siteName,
+  blocked,
+  candidates,
+  onPickSite,
+  head,
+  whatIf,
+  counted,
+  failed,
+  unit,
+  peakSaid,
+  now,
+  onToggleAction,
+  eventsHref,
+  timeZone,
+}: {
+  className?: string;
+  open: boolean;
+  onToggle: () => void;
+  siteName: string | null;
+  blocked: string | null;
+  candidates: ScenarioCandidate[];
+  onPickSite: (siteId: string) => void;
+  /** "Starts from the live network as read at 09:15 and the forecast made at 07:29." */
+  head: string | null;
+  whatIf: WhatIf;
+  /** What the server counted. Null while it is being counted, or when the count failed. */
+  counted: ForecastOptions | null;
+  failed: boolean;
+  unit: Unit;
+  /** "at 15:00": the instant the scenarios are compared at. */
+  peakSaid: string;
+  now: number;
+  onToggleAction: (key: string) => void;
+  /** The Scenarios page, where an event is run through the engine. */
+  eventsHref: string;
+  timeZone?: string;
+}) {
+  const [show, setShow] = useState({ actions: true, events: false, compare: true });
+  const [adding, setAdding] = useState(false);
+  const draft = shownDraft(whatIf);
+  const letter = letterOf(Math.max(0, whatIf.drafts.indexOf(draft)));
+  const options = counted?.options ?? [];
+  const shownCount = counted?.scenarios?.[whatIf.drafts.indexOf(draft)] ?? null;
+  const rows = counted ? scenarioActions(draft, options, shownCount, now, timeZone) : [];
+  const canAdd = counted ? offered(draft, options) : [];
+  const cannot = counted ? notOffered(draft, options, now, timeZone) : [];
+  const compared = counted ? compareRows(whatIf, counted, unit) : [];
+
+  return (
+    <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
+      {blocked ? (
+        <div className="flex flex-col gap-2 px-3 py-2.5">
+          <p className="text-[12px] leading-snug text-ink-body">{blocked}</p>
+          {candidates.length > 0 ? (
+            <>
+              <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">Forecast past its threshold</p>
+              <ul className="flex flex-col gap-1">
+                {candidates.map((c) => (
+                  <li key={c.siteId}>
+                    <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[12px] text-ink hover:border-teal">
+                      <span className="min-w-0 truncate">{c.name}</span>
+                      <span className="shrink-0 tabular-nums text-scenario">{c.says}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[10.5px] leading-snug text-ink-faint">A forecast, not a measurement. Highest first; no site is ranked for what to do about it.</p>
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          {head ? <p className="px-3 py-2 text-[11px] leading-snug text-ink-muted">{head}</p> : null}
+          {failed ? (
+            <p role="alert" className="px-3 pb-2 text-[12px] leading-snug text-ink">
+              The scenario could not be counted: the server did not answer. Nothing is shown rather than a figure that is not its count.
+            </p>
+          ) : !counted ? (
+            <p className="px-3 pb-2 text-[12px] text-ink-muted">Counting…</p>
+          ) : counted.problem ? (
+            <p className="px-3 pb-2 text-[12px] leading-snug text-ink-body">{counted.problem}</p>
+          ) : (
+            <>
+              <Section title={`Actions in scenario ${letter}`} meta={String(draft.actions.length)} open={show.actions} onToggle={() => setShow((s) => ({ ...s, actions: !s.actions }))}>
+                {rows.length === 0 ? <p className="text-[11px] leading-snug text-ink-muted">No action yet: this scenario is the forecast. Add one from the project&apos;s list.</p> : null}
+                {rows.map((r) => (
+                  <div key={r.key} className={cn("flex flex-col gap-1 rounded border bg-canvas p-2", r.left ? "border-line" : "border-teal/70")}>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 text-[12px] font-semibold text-ink">{r.name}</span>
+                      <button type="button" onClick={() => onToggleAction(r.key)} aria-label={`Take ${r.name} out of scenario ${letter}`} title="Take it out of this scenario" className="shrink-0 rounded p-0.5 text-ink-faint hover:bg-surface-hover hover:text-ink">
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </span>
+                    {r.left ? (
+                      <span className="text-[11px] leading-snug text-ink-body">Not counted. {r.left}</span>
+                    ) : (
+                      <>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className={cn("rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-warn-line bg-warn-soft text-warn-ink")}>{r.ready}</span>
+                          <span className="text-[11px] tabular-nums text-ink-body">{r.says}</span>
+                        </span>
+                        {r.basis.map((b) => (
+                          <BasisChip key={b.text} basis={b} />
+                        ))}
+                      </>
+                    )}
+                  </div>
+                ))}
+                {canAdd.length > 0 ? (
+                  <>
+                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex items-center gap-1 rounded border border-dashed border-line px-2 py-1.5 text-left text-[12px] text-brand hover:border-brand">
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      Add an action from the list
+                    </button>
+                    {adding ? (
+                      <ul className="flex flex-col gap-1">
+                        {canAdd.map((o) => (
+                          <li key={o.key}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onToggleAction(o.key);
+                                setAdding(false);
+                              }}
+                              className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[12px] text-ink hover:border-teal"
+                            >
+                              <span className="min-w-0">{o.name}</span>
+                              <span className="shrink-0 text-[11px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h`}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
+                ) : rows.length === 0 ? (
+                  <p className="text-[11px] leading-snug text-ink-muted">
+                    No action of this project has a figure here and would be ready before the peak. A delay, the measure a size is counted in and a size are set under Ontology, Action types.
+                  </p>
+                ) : null}
+                {cannot.map((c) => (
+                  <p key={c.key} className="text-[11px] leading-snug text-ink-faint">
+                    Not offered: {c.name}. {c.why}
+                  </p>
+                ))}
+              </Section>
+              <Section title="Events" meta="not counted here" open={show.events} onToggle={() => setShow((s) => ({ ...s, events: !s.events }))}>
+                <p className="text-[11px] leading-snug text-ink-body">
+                  An event (an outbreak, a closure) is not counted on a forecast: it is run through the engine, with its own territories and policies.{" "}
+                  <Link href={eventsHref} className="text-brand hover:underline">
+                    Build it on the Scenarios page
+                  </Link>
+                  .
+                </p>
+              </Section>
+              <Section title={`Compare, ${peakSaid}`} open={show.compare} onToggle={() => setShow((s) => ({ ...s, compare: !s.compare }))}>
+                {compared.map((row) => (
+                  <div key={row.id ?? "forecast"} data-shown={row.id === draft.id || undefined} className={cn("flex flex-col gap-0.5 rounded border bg-canvas px-2 py-1.5", row.id === draft.id ? "border-2 border-teal" : "border-line")}>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={cn("min-w-0 truncate text-[12px]", row.id === null ? "text-scenario" : row.id === draft.id ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
+                        {row.label}
+                      </span>
+                      <span className="shrink-0 text-[12px] font-semibold tabular-nums text-ink">{row.value}</span>
+                    </span>
+                    {row.follows.map((f) => (
+                      <span key={f.label} className="flex items-baseline justify-between gap-2 text-[11px] text-ink-muted">
+                        <span className="min-w-0 truncate">{f.label}</span>
+                        <span className="shrink-0 tabular-nums text-ink-body">{f.value}</span>
+                      </span>
+                    ))}
+                    {row.note ? <span className="text-[11px] leading-snug text-ink-muted">{row.note}</span> : null}
+                  </div>
+                ))}
+                <p className="text-[11px] leading-snug text-ink-muted">Counted on the forecast, not measured. No scenario is ranked.</p>
+              </Section>
+            </>
+          )}
+        </>
+      )}
+    </OverlayPanel>
+  );
+}
+
+/** Where applying a scenario stands. */
+export type Applying = { state: "idle" } | { state: "applying" } | { state: "done"; says: string };
+
+/**
+ * The right panel: the scenario on screen, against the forecast.
+ */
+export function ScenarioResult({
+  className,
+  open,
+  onToggle,
+  letter,
+  where,
+  atSaid,
+  unit,
+  before,
+  counted,
+  options,
+  chart,
+  thresholdSaid,
+  applying,
+  onApply,
+  onDiscard,
+}: {
+  className?: string;
+  open: boolean;
+  onToggle: () => void;
+  letter: string;
+  /** "Hôpital général juif · at 15:00, in 5 h 45 min". */
+  where: string;
+  /** "At 15:00". */
+  atSaid: string;
+  unit: Unit;
+  /** The forecast at the instant as the model gave it. */
+  before: ForecastOptions["before"];
+  /** What the server counted for this scenario. Null while it is being counted. */
+  counted: CountedScenario | null;
+  options: readonly ForecastOption[];
+  chart: ScenarioChart | null;
+  /** "threshold, 100%". Null when the measure has none. */
+  thresholdSaid: string | null;
+  applying: Applying;
+  onApply?: () => void;
+  onDiscard: () => void;
+}) {
+  const fmt = (v: number) => formatMetricValue(v, unit);
+  const rests = counted ? restsOn(counted, options) : [];
+  const canApply = !!onApply && !!counted && counted.of.length > 0 && counted.problem === null && applying.state !== "applying";
+  return (
+    <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
+      <div className="flex flex-col gap-2.5 px-3 py-2.5">
+        <p className="text-[11px] text-ink-muted">{where}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-teal">Expected · not a measurement</p>
+        {!before ? (
+          <p className="text-[12px] text-ink-muted">Counting…</p>
+        ) : !counted ? (
+          <p className="text-[12px] text-ink-muted">Being counted.</p>
+        ) : counted.problem ? (
+          <p className="text-[12px] leading-snug text-ink-body">{counted.problem}</p>
+        ) : !counted.after ? (
+          <p className="text-[12px] leading-snug text-ink-body">
+            {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is the forecast, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}. Add an action in the panel on the left.
+          </p>
+        ) : (
+          <>
+            {chart ? (
+              <svg
+                role="img"
+                aria-label={`From now to the end of the forecast, two lines: the forecast as the model gave it, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
+                viewBox={`0 0 ${chart.width} ${chart.height}`}
+                className="block h-auto w-full rounded border border-line bg-canvas"
+              >
+                {chart.thresholdY !== null && thresholdSaid ? (
+                  <>
+                    <line x1={8} y1={chart.thresholdY} x2={chart.width - 8} y2={chart.thresholdY} className="stroke-danger" strokeWidth="1" strokeDasharray="3 3" />
+                    <text x={chart.width - 10} y={chart.thresholdY - 3} textAnchor="end" fontSize="9" className="fill-danger-ink">
+                      {thresholdSaid}
+                    </text>
+                  </>
+                ) : null}
+                {chart.starts.map((s) => (
+                  <g key={s.label}>
+                    <line x1={s.x} y1={12} x2={s.x} y2={chart.height - 16} className="stroke-teal" strokeWidth="1" strokeDasharray="2 3" strokeOpacity="0.6" />
+                    <text x={s.x} y={chart.height - 5} textAnchor="middle" fontSize="9" className="fill-teal">
+                      {s.label}
+                    </text>
+                  </g>
+                ))}
+                <polyline fill="none" points={chart.before} className="stroke-scenario" strokeWidth="1.6" strokeDasharray="5 3" />
+                <polyline fill="none" points={chart.after} className="stroke-teal" strokeWidth="2" />
+                {chart.aim ? (
+                  <>
+                    <circle cx={chart.aim.x} cy={chart.aim.beforeY} r="3" className="fill-scenario" />
+                    <circle cx={chart.aim.x} cy={chart.aim.afterY} r="3.5" className="fill-teal" />
+                  </>
+                ) : null}
+                <text x={10} y={10} fontSize="9" className="fill-ink-muted">
+                  now
+                </text>
+              </svg>
+            ) : null}
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
+              <span className="text-ink-muted">{atSaid}</span>
+              <span className="font-semibold tabular-nums text-ink">
+                <span className="text-scenario">{fmt(before.value)} as forecast</span> · <span className="text-teal">{fmt(counted.after.value)} in {letter}</span>
+              </span>
+            </p>
+            <p className="text-[11px] tabular-nums text-ink-muted">
+              In {letter}, between {fmt(counted.after.low)} and {fmt(counted.after.high)}: the count made at both ends of the model&apos;s range.
+            </p>
+            {counted.follows.some((f) => f.value !== null) ? (
+              <div className="flex flex-col gap-1 rounded border border-line bg-canvas p-2">
+                <span className="text-[11px] font-semibold text-ink-muted">What follows, with scenario {letter}</span>
+                {counted.follows
+                  .filter((f) => f.value !== null)
+                  .map((f) => {
+                    const was = before.follows.find((b) => b.key === f.key)?.value ?? null;
+                    return (
+                      <span key={f.key} className="flex items-baseline justify-between gap-2 text-[12px]">
+                        <span className="min-w-0 text-ink-body">{f.label}</span>
+                        <span className="shrink-0 tabular-nums text-ink">
+                          {was !== null ? <span className="text-ink-muted">{was} → </span> : null}
+                          <span className="font-semibold">{f.value}</span>
+                        </span>
+                      </span>
+                    );
+                  })}
+              </div>
+            ) : null}
+            <div className="flex flex-col gap-1.5 rounded border border-line bg-canvas p-2">
+              <span className="text-[11px] font-semibold text-ink-muted">What it rests on</span>
+              {rests.map((r) => (
+                <span key={r.key} className="flex flex-col gap-1">
+                  <span className="text-[12px] leading-snug text-ink-body">{r.text}</span>
+                  {r.basis.map((b) => (
+                    <BasisChip key={b.text} basis={b} />
+                  ))}
+                </span>
+              ))}
+              {counted.left.map((l) => (
+                <span key={l.key} className="text-[11px] leading-snug text-ink-muted">
+                  Not counted, {l.name ?? l.key}: {l.why}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="flex flex-col gap-1 rounded border border-line bg-canvas p-2">
+          <span className="text-[11px] font-semibold text-ink-muted">Not counted</span>
+          <span className="text-[11px] leading-snug text-ink-body">{NOT_COUNTED}</span>
+        </div>
+        {applying.state === "done" ? (
+          <p role="status" className="text-[12px] leading-snug text-ink">
+            {applying.says}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] flex-[1_1_100%] rounded bg-brand px-3 text-[12px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
+            {applying.state === "applying" ? "Recording…" : "Apply · record the decision"}
+          </button>
+          <button type="button" onClick={onDiscard} className="min-h-[32px] flex-1 rounded border border-line px-3 text-[12px] text-ink hover:border-brand">
+            Discard scenario {letter}
+          </button>
+        </div>
+        <p className="text-[11px] leading-snug text-ink-muted">
+          Applying records each counted action as a decision, with what the server counts for it alone at that moment. Expected figures stay apart: they are never written as measures, and nothing is triggered in the establishment&apos;s systems. A scenario is held by this page: it is gone when the page is left.
+        </p>
+      </div>
+    </OverlayPanel>
+  );
+}

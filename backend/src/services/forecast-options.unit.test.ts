@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import type { ActionType } from "./action-types.js";
 import { appliesAt, changedReads, optionsOf, partOf, unitsAround } from "./forecast-options.js";
+import { readSets, scenarioOf } from "./forecast-scenario.js";
 import { functionTypeDraft, readFunctionDraft, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
 
 /**
@@ -344,4 +345,106 @@ test("with no forecast a screen may show at that instant, nothing is counted", a
     },
   });
   await assert.rejects(ask([OVERFLOW], { reads: broken }), /connection lost/);
+});
+
+// ---------------------------------------------------------------------------
+// A scenario: several of those actions, chosen by a person and counted at once.
+// ---------------------------------------------------------------------------
+
+const scenario = async (actions: ActionType[], asked: string[], over: { now?: Date; reads?: FunctionReads } = {}) => {
+  const now = over.now ?? NOW;
+  const through = over.reads ?? reads();
+  const options = await ask(actions, { now, reads: through });
+  return scenarioOf({ options, asked, functions: FOLLOW, defs: DEFS, unit: UNIT, metric: "occupancy", at: AT, reads: through, now });
+};
+
+test("the sets a request names are read as scenarios, an empty one included", () => {
+  assert.deepEqual(readSets(undefined), []);
+  assert.deepEqual(readSets("a,b|c"), [["a", "b"], ["c"]]);
+  // A scenario with no action yet is still a scenario, and a key named twice is one action.
+  assert.deepEqual(readSets(""), [[]]);
+  assert.deepEqual(readSets("a,a,|"), [["a"], []]);
+});
+
+test("a scenario counts its actions at once, each from the step it would be ready at", async () => {
+  const out = await scenario([OVERFLOW, WARD, DIVERT, STAFF], ["divert-ambulances", "open-overflow-stretchers"]);
+  assert.equal(out.problem, null);
+  assert.deepEqual(out.of, ["divert-ambulances", "open-overflow-stretchers"]);
+  assert.deepEqual(out.left, []);
+  // At the instant: five patients fewer, counted over 63 stretchers.
+  near(out.after!.value, (125.38 / 63) * 100);
+  near(out.after!.low, (101 / 63) * 100);
+  near(out.after!.high, (148.7 / 63) * 100);
+  assert.deepEqual(figures(out.follows), { patients_beyond: [62, 38, 86], nurses_needed: [26, 21, 30] });
+  assert.deepEqual(out.assumed, ["5 patients, the most this type declares", "10 units, the most this type declares"]);
+
+  // Step by step, from the one in progress: the ambulances at once, the stretchers three hours after the decision.
+  assert.deepEqual(
+    out.steps.map((s) => [s.at.slice(11, 16), s.ready.length]),
+    [
+      ["14:00", 1],
+      ["15:00", 1],
+      ["16:00", 1],
+      ["17:00", 1],
+      ["18:00", 2],
+      ["19:00", 2],
+      ["20:00", 2],
+    ],
+  );
+  assert.deepEqual(out.steps[0]!.ready, ["divert-ambulances"]);
+  assert.deepEqual(out.steps[0]!.before, { value: 192, low: 160, high: 230 });
+  near(out.steps[0]!.after.value, ((1.92 * 53 - 5) / 53) * 100);
+  near(out.steps[3]!.after.value, ((2.28 * 53 - 5) / 53) * 100);
+  // From 18:00 both are counted: the same patients less five, over ten stretchers more.
+  near(out.steps[4]!.after.value, ((2.4 * 53 - 5) / 63) * 100);
+  near(out.steps[5]!.after.value, out.after!.value);
+  assert.deepEqual(out.steps[5]!.before, { value: 246, low: 200, high: 290 });
+});
+
+test("an action that cannot be counted, or would come too late, is left out and said", async () => {
+  const out = await scenario([OVERFLOW, WARD, DIVERT, STAFF], ["move-up-to-a-ward", "call-in-staff", "close-a-ward", "move-up-to-a-ward"]);
+  assert.deepEqual(out.of, ["move-up-to-a-ward"]);
+  assert.deepEqual(
+    out.left.map((l) => [l.key, l.name]),
+    [
+      ["call-in-staff", "Call in staff for the next shift"],
+      ["close-a-ward", null],
+    ],
+  );
+  assert.match(out.left[0]!.why, /The twin does not hold what it acts on/);
+  assert.match(out.left[1]!.why, /not in this project's list/);
+  near(out.after!.value, (110.38 / 53) * 100);
+
+  // Decided an hour before the instant, three hours of stretchers come too late: the scenario is the ambulances alone.
+  const late = await scenario([OVERFLOW, DIVERT], ["open-overflow-stretchers", "divert-ambulances"], { now: new Date("2026-12-03T18:00:00.000Z") });
+  assert.deepEqual(late.of, ["divert-ambulances"]);
+  assert.deepEqual(late.left, [{ key: "open-overflow-stretchers", name: "Open overflow stretchers", why: "It needs 3 h once it is decided: too late for that instant." }]);
+  // A type that declares no delay cannot be said to be ready.
+  const undated = await scenario([{ ...WARD, leadHours: null } as ActionType], ["move-up-to-a-ward"]);
+  assert.deepEqual(undated.of, []);
+  assert.match(undated.left[0]!.why, /declares no delay/);
+});
+
+test("a scenario with nothing counted has no figure of its own, and none without a forecast", async () => {
+  const empty = await scenario([OVERFLOW, DIVERT], []);
+  assert.deepEqual(empty, { of: [], left: [], after: null, follows: [], assumed: [], steps: [], problem: null });
+  const none = await scenario([OVERFLOW], ["open-overflow-stretchers"], { reads: reads({ forecast: async () => null }) });
+  assert.equal(none.after, null);
+  assert.match(none.problem!, /No model is shown/);
+  // A change that would leave nothing to count over is refused in words, not thrown.
+  const closing: ActionType = { ...OVERFLOW, key: "close-stretchers", name: "Close stretchers", bounds: { ...OVERFLOW.bounds, minUnits: null, maxUnits: 10 } } as ActionType;
+  const options = await ask([closing]);
+  const shut = await scenarioOf({
+    options: { ...options, options: options.options.map((o) => ({ ...o, changes: { ...o.changes!, by: -53 } })) },
+    asked: ["close-stretchers"],
+    functions: FOLLOW,
+    defs: DEFS,
+    unit: UNIT,
+    metric: "occupancy",
+    at: AT,
+    reads: reads(),
+    now: NOW,
+  });
+  assert.equal(shut.after, null);
+  assert.match(shut.problem!, /would leave nothing for “Stretcher occupancy” to be counted over/);
 });

@@ -1,0 +1,302 @@
+import type { CountedFollow, CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import { formatMetricValue } from "../twin-ui";
+import { clockText } from "./site-levers";
+
+// ---------------------------------------------------------------------------
+// The Scenario mode of the Network page: what a person builds, and how the
+// page says what the server counted.
+//
+// The live page shows the network as it stands and what a model forecasts.
+// Scenario mode is the same map and the same forecast, with a few declared
+// actions set on it: "and if we did these?". A scenario is a list of action
+// keys a person chose. The server counts it (A18); nothing here computes a
+// figure of the network.
+//
+// A scenario is held by the page: it is gone when the page is left. What a
+// person retains is a decision, recorded action by action (A17).
+// ---------------------------------------------------------------------------
+
+type Unit = Parameters<typeof formatMetricValue>[1];
+
+/** A scenario a person is building: the actions they chose, in the order they added them. */
+export interface ScenarioDraft {
+  id: string;
+  actions: string[];
+}
+
+/** The scenarios built at one unit on one measure, and the one on screen. */
+export interface WhatIf {
+  drafts: ScenarioDraft[];
+  shown: string;
+}
+
+/** As many as the server counts in one request. */
+export const SCENARIOS_MOST = 6;
+
+/** A scenario is named by its place: A, B, C. */
+export const letterOf = (index: number): string => String.fromCharCode(65 + index);
+
+const nextId = (w: WhatIf): string => `s${Math.max(0, ...w.drafts.map((d) => Number(d.id.slice(1)) || 0)) + 1}`;
+
+/** One empty scenario: where a what-if starts. */
+export const startWhatIf = (): WhatIf => ({ drafts: [{ id: "s1", actions: [] }], shown: "s1" });
+
+export const shownDraft = (w: WhatIf): ScenarioDraft => w.drafts.find((d) => d.id === w.shown) ?? w.drafts[0]!;
+
+/** Adds an action to the scenario on screen, or takes it out. */
+export function toggleAction(w: WhatIf, key: string): WhatIf {
+  const shown = shownDraft(w);
+  const actions = shown.actions.includes(key) ? shown.actions.filter((k) => k !== key) : [...shown.actions, key];
+  return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, actions } : d)) };
+}
+
+/** A new scenario that starts from the one on screen: "the same, and one more thing" is how two are compared. */
+export function addScenario(w: WhatIf): WhatIf {
+  if (w.drafts.length >= SCENARIOS_MOST) return w;
+  const id = nextId(w);
+  return { drafts: [...w.drafts, { id, actions: [...shownDraft(w).actions] }], shown: id };
+}
+
+/** Drops a scenario. The last one left is emptied instead: the mode always has one to build. */
+export function discardScenario(w: WhatIf, id: string): WhatIf {
+  if (w.drafts.length <= 1) return startWhatIf();
+  const at = w.drafts.findIndex((d) => d.id === id);
+  if (at < 0) return w;
+  const drafts = w.drafts.filter((d) => d.id !== id);
+  return { drafts, shown: w.shown === id ? drafts[Math.max(0, at - 1)]!.id : w.shown };
+}
+
+export const showScenario = (w: WhatIf, id: string): WhatIf => (w.drafts.some((d) => d.id === id) ? { ...w, shown: id } : w);
+
+/** What the server is asked to count: one set of keys per scenario, in their order. */
+export const setsOf = (w: WhatIf): string[][] => w.drafts.map((d) => d.actions);
+
+/** "A · Divert ambulances and Open overflow stretchers", "B · Divert ambulances and 2 more", "C · no action yet". */
+export function scenarioTitle(index: number, draft: ScenarioDraft, options: readonly Pick<ForecastOption, "key" | "name">[]): string {
+  const names = draft.actions.map((k) => options.find((o) => o.key === k)?.name ?? k);
+  const said = names.length === 0 ? "no action yet" : names.length <= 2 ? names.join(" and ") : `${names[0]} and ${names.length - 1} more`;
+  return `${letterOf(index)} · ${said}`;
+}
+
+const plural = (n: number, unit: string): string => `${n} ${Math.abs(n) === 1 ? unit.replace(/s$/, "") : unit}`;
+
+/** Where the size of an action comes from, as a chip says it. Computed by a function of the project, or assumed. */
+export interface Basis {
+  kind: "computed" | "assumed";
+  text: string;
+}
+
+export function basisOf(o: Pick<ForecastOption, "sizedBy" | "assumed">): Basis[] {
+  const assumed = o.assumed.map((text): Basis => ({ kind: "assumed", text: `Assumed · ${text}` }));
+  return o.sizedBy ? [{ kind: "computed", text: `Computed · function “${o.sizedBy.label}”` }, ...assumed] : assumed;
+}
+
+/** An action in the scenario on screen. */
+export interface ScenarioAction {
+  key: string;
+  name: string;
+  /** "READY NOW", "READY AT 12:15". Null when it is left out. */
+  ready: string | null;
+  /** True when it is ready at once. */
+  atOnce: boolean;
+  /** "5 patients taken from “Stretchers occupied”". Null when it is left out. */
+  says: string | null;
+  basis: Basis[];
+  /** Why it is not counted, when the server left it out. */
+  left: string | null;
+}
+
+/**
+ * The actions of a scenario as the panel lists them, each with what the server
+ * found for it. An action the server left out stays listed, with why: taking it
+ * out is the person's to do.
+ */
+export function scenarioActions(draft: ScenarioDraft, options: readonly ForecastOption[], counted: CountedScenario | null, now: number, timeZone?: string): ScenarioAction[] {
+  return draft.actions.map((key) => {
+    const o = options.find((x) => x.key === key);
+    const left = counted?.left.find((l) => l.key === key)?.why ?? (o ? null : "It is no longer in this project's list, or it does not apply at this site.");
+    const name = o?.name ?? counted?.left.find((l) => l.key === key)?.name ?? key;
+    if (!o || left !== null || !o.changes || o.leadHours === null) return { key, name, ready: null, atOnce: false, says: null, basis: [], left: left ?? o?.problem ?? "It has no figure here." };
+    const size = plural(Math.abs(o.changes.by), o.sizeUnit ?? "units");
+    return {
+      key,
+      name,
+      ready: o.leadHours === 0 ? "READY NOW" : `READY ${clockText(now + o.leadHours * 3_600_000, now, timeZone).toUpperCase()}`,
+      atOnce: o.leadHours === 0,
+      says: `${size} ${o.changes.by > 0 ? "added to" : "taken from"} “${o.changes.label}”`,
+      basis: basisOf(o),
+      left: null,
+    };
+  });
+}
+
+/** The actions that can still be added to a scenario: each has a figure and would be ready by the peak. */
+export const offered = (draft: ScenarioDraft, options: readonly ForecastOption[]): ForecastOption[] =>
+  options.filter((o) => o.problem === null && o.inTime === true && !draft.actions.includes(o.key));
+
+/** The actions of the list that cannot be added, each with why: too late for the peak, no delay declared, or no figure. */
+export function notOffered(draft: ScenarioDraft, options: readonly ForecastOption[], now: number, timeZone?: string): { key: string; name: string; why: string }[] {
+  return options
+    .filter((o) => !draft.actions.includes(o.key) && !(o.problem === null && o.inTime === true))
+    .map((o) => ({
+      key: o.key,
+      name: o.name,
+      why:
+        o.problem !== null
+          ? o.problem
+          : o.leadHours === null
+            ? "It declares no delay, so it cannot be set against the peak."
+            : `Ready ${clockText(now + o.leadHours * 3_600_000, now, timeZone)}, too late for this peak.`,
+    }));
+}
+
+/** One line of the comparison: the forecast as it is, or a scenario. */
+export interface CompareRow {
+  /** The scenario's id. Null for the forecast with nothing done. */
+  id: string | null;
+  label: string;
+  /** The forecast measure at the instant. */
+  value: string;
+  /** Each formula that follows the forecast, with its figure. */
+  follows: { label: string; value: string }[];
+  /** Said when the scenario has no figure of its own. */
+  note: string | null;
+}
+
+const followsSaid = (follows: readonly CountedFollow[]): { label: string; value: string }[] =>
+  follows.filter((f) => f.value !== null).map((f) => ({ label: f.label, value: String(f.value) }));
+
+/**
+ * The forecast with nothing done, then each scenario, in the order they were
+ * built. Nothing is ranked: which is better is the person's to say.
+ */
+export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit): CompareRow[] {
+  if (!counted.before) return [];
+  const before: CompareRow = { id: null, label: "As forecast, nothing done", value: formatMetricValue(counted.before.value, unit), follows: followsSaid(counted.before.follows), note: null };
+  return [
+    before,
+    ...w.drafts.map((d, i): CompareRow => {
+      const s = counted.scenarios?.[i] ?? null;
+      const label = scenarioTitle(i, d, counted.options);
+      if (!s) return { id: d.id, label, value: "", follows: [], note: "Being counted." };
+      if (s.problem) return { id: d.id, label, value: "", follows: [], note: s.problem };
+      // With nothing counted, the scenario is the forecast itself.
+      if (!s.after) return { id: d.id, label, value: before.value, follows: before.follows, note: d.actions.length === 0 ? "No action yet: it is the forecast." : "None of its actions is counted: it is the forecast." };
+      return { id: d.id, label, value: formatMetricValue(s.after.value, unit), follows: followsSaid(s.follows), note: s.left.length > 0 ? `${s.left.length} of its actions ${s.left.length === 1 ? "is" : "are"} not counted.` : null };
+    }),
+  ];
+}
+
+/** The chart of a scenario against the forecast: both lines over the steps ahead, on one scale. */
+export interface ScenarioChart {
+  width: number;
+  height: number;
+  /** "x,y x,y": the forecast as the model gave it, and with the scenario. */
+  before: string;
+  after: string;
+  /** Where the threshold stands, when it is within the scale. */
+  thresholdY: number | null;
+  /** The instant aimed at: where the two values are read. */
+  aim: { x: number; beforeY: number; afterY: number } | null;
+  /** Where each action starts to count: "12:15". */
+  starts: { x: number; label: string }[];
+}
+
+/**
+ * Where the lines of the chart go. The scale holds the forecast's range, the
+ * scenario and the threshold, so that "under its threshold" can be seen.
+ */
+export function scenarioChart(a: { steps: CountedScenario["steps"]; at: string; threshold: number | null; now: number; width?: number; height?: number; timeZone?: string }): ScenarioChart | null {
+  const { steps } = a;
+  if (steps.length < 2) return null;
+  const [width, height] = [a.width ?? 316, a.height ?? 130];
+  const pad = { left: 8, right: 8, top: 14, bottom: 18 };
+  const times = steps.map((s) => Date.parse(s.at));
+  const values = steps.flatMap((s) => [s.before.value, s.after.value]);
+  if (a.threshold !== null) values.push(a.threshold);
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  const room = max - min || 1;
+  const x = (t: number) => pad.left + ((width - pad.left - pad.right) * (t - times[0]!)) / (times[times.length - 1]! - times[0]! || 1);
+  const y = (v: number) => pad.top + (height - pad.top - pad.bottom) * (1 - (v - min) / room);
+  const line = (pick: (s: CountedScenario["steps"][number]) => number) => steps.map((s, i) => `${x(times[i]!).toFixed(1)},${y(pick(s)).toFixed(1)}`).join(" ");
+  const aimed = steps.find((s) => s.at === a.at) ?? null;
+  // An action starts to count at the first step it is ready at, when that is after the first step drawn.
+  const starts: ScenarioChart["starts"] = [];
+  const seen = new Set<string>(steps[0]!.ready);
+  steps.forEach((s, i) => {
+    const fresh = s.ready.filter((k) => !seen.has(k));
+    if (fresh.length === 0) return;
+    fresh.forEach((k) => seen.add(k));
+    starts.push({ x: x(times[i]!), label: clockText(times[i]!, a.now, a.timeZone).replace(/^at /, "") });
+  });
+  return {
+    width,
+    height,
+    before: line((s) => s.before.value),
+    after: line((s) => s.after.value),
+    thresholdY: a.threshold === null ? null : y(a.threshold),
+    aim: aimed ? { x: x(Date.parse(aimed.at)), beforeY: y(aimed.before.value), afterY: y(aimed.after.value) } : null,
+    starts,
+  };
+}
+
+/** One action a scenario counts, with where its size comes from. */
+export interface RestsOn {
+  key: string;
+  text: string;
+  basis: Basis[];
+}
+
+/** What the figures of a scenario rest on: each action counted, its size, and where that size comes from. */
+export function restsOn(counted: CountedScenario, options: readonly ForecastOption[]): RestsOn[] {
+  return counted.of.flatMap((key) => {
+    const o = options.find((x) => x.key === key);
+    if (!o || !o.changes) return [];
+    const size = plural(Math.abs(o.changes.by), o.sizeUnit ?? "units");
+    return [{ key, text: `${o.name}: ${size} ${o.changes.by > 0 ? "added to" : "taken from"} “${o.changes.label}”`, basis: basisOf(o) }];
+  });
+}
+
+/** What no scenario counts, said every time: the limits of a count on a forecast. */
+export const NOT_COUNTED = "Staff, stocks and ward beds: the twin holds none of them. Nothing is routed and no stay ends sooner: it is a count hour by hour, not a run of the engine.";
+
+/** What applying a scenario did: the actions recorded as decisions, and those refused with the server's words. */
+export interface Applied {
+  recorded: string[];
+  refused: { key: string; says: string }[];
+  /** True when the model has forecast since: the figures on screen are no longer those the server keeps. */
+  again: boolean;
+}
+
+/**
+ * Records each counted action of a scenario as a decision, one after the
+ * other. It stops when the model has forecast since: what follows would be
+ * recorded on figures the person has not seen.
+ */
+export async function applyScenario(keys: readonly string[], record: (key: string) => Promise<unknown>, refusal: (err: unknown) => { says: string; again: boolean }): Promise<Applied> {
+  const out: Applied = { recorded: [], refused: [], again: false };
+  for (const key of keys) {
+    try {
+      await record(key);
+      out.recorded.push(key);
+    } catch (err) {
+      const said = refusal(err);
+      out.refused.push({ key, says: said.says });
+      if (said.again) {
+        out.again = true;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** What the panel says once a scenario was applied. */
+export function appliedText(a: Applied, nameOf: (key: string) => string): string {
+  const names = (keys: readonly string[]) => keys.map(nameOf).join(", ");
+  const parts: string[] = [];
+  if (a.recorded.length > 0) parts.push(`Recorded as ${a.recorded.length === 1 ? "a decision" : `${a.recorded.length} decisions`}: ${names(a.recorded)}.`);
+  for (const r of a.refused) parts.push(`Not recorded, ${nameOf(r.key)}: ${r.says}`);
+  if (a.again) parts.push("The model has forecast since: the page is reading it again, and the rest was not recorded.");
+  return parts.join(" ");
+}

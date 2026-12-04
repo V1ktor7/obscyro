@@ -123,6 +123,8 @@ export interface TimelinePlan {
   others: readonly { key: string; name: string; readyAt: number }[];
   /** The decisions recorded on the measure drawn. */
   decisions: readonly ForecastDecision[];
+  /** In Scenario mode, the letter of the scenario on screen: `others` are then its actions, and nothing is picked. */
+  scenario?: string | null;
 }
 
 /**
@@ -144,6 +146,8 @@ export function timelinePlan(a: {
   picked: string | null;
   /** The decisions recorded on that measure. */
   decisions: readonly ForecastDecision[];
+  /** In Scenario mode: the scenario on screen, by its letter and the keys of its actions. */
+  scenario?: { letter: string; actions: readonly string[] } | null;
   now: number;
 }): TimelinePlan {
   const peak = a.forecast ? peakAhead(a.forecast, a.rule, a.now) : null;
@@ -151,6 +155,17 @@ export function timelinePlan(a: {
   const bar = (r: { key: string; name: string; readyAt: number }) => ({ key: r.key, name: r.name, readyAt: r.readyAt });
   const picked = rows.find((r) => r.key === a.picked) ?? null;
   const decided = (key: string) => !!peak && decidedFor(a.decisions, key, peak.point.at) !== null;
+  // A scenario draws its own actions, in the order they were added, and no pick: nothing in it is retained yet.
+  if (a.scenario) {
+    const chosen = a.scenario.actions.flatMap((key) => rows.filter((r) => r.key === key));
+    return {
+      peak: peak && a.forecast ? { at: peak.point.at, stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000 } : null,
+      picked: null,
+      others: chosen.map(bar),
+      decisions: a.decisions,
+      scenario: a.scenario.letter,
+    };
+  }
   return {
     peak: peak && a.forecast ? { at: peak.point.at, stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000 } : null,
     picked: picked ? bar(picked) : null,
@@ -161,7 +176,7 @@ export function timelinePlan(a: {
 
 export interface LaneBar {
   key: string;
-  kind: "picked" | "decided" | "review" | "other";
+  kind: "picked" | "decided" | "review" | "other" | "scenario";
   x: number;
   width: number;
   /** What is written on the bar, cut to what the lane has room for. */
@@ -179,6 +194,8 @@ export interface DecisionLanes {
   more: number;
   /** Where the peak stands on the axis. Null when there is none, or it is off the axis. */
   peakX: number | null;
+  /** The letter of the scenario whose actions the second lane holds, in Scenario mode. */
+  scenario: string | null;
 }
 
 /** Rows the lane of the other actions may take. */
@@ -267,13 +284,18 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
   }
 
   const listed = a.peak ? a.others.filter((o) => o.readyAt < end) : [];
+  const scenario = a.scenario ?? null;
   const others = listed
     .slice(0, OTHER_ROWS)
-    .map((o) => bar(`other:${o.key}`, "other", o.readyAt, end, `${o.name}, ready ${clock(o.readyAt)}`, `${o.name}: not picked. It would be ready ${clock(o.readyAt)} if it were decided now.`, 3));
+    .map((o) =>
+      scenario
+        ? bar(`scenario:${o.key}`, "scenario", o.readyAt, end, `${o.name}, ready ${clock(o.readyAt)}`, `${o.name}: in scenario ${scenario}, not decided. It would be ready ${clock(o.readyAt)} if it were decided now.`, 3)
+        : bar(`other:${o.key}`, "other", o.readyAt, end, `${o.name}, ready ${clock(o.readyAt)}`, `${o.name}: not picked. It would be ready ${clock(o.readyAt)} if it were decided now.`, 3),
+    );
 
   if (picked.length === 0 && others.length === 0) return null;
   const peakX = a.peak && a.peak.at > start && a.peak.at < end ? x(a.peak.at) : null;
-  return { picked: onOneLane(picked), others, more: Math.max(0, listed.length - OTHER_ROWS), peakX };
+  return { picked: onOneLane(picked), others, more: Math.max(0, listed.length - OTHER_ROWS), peakX, scenario: scenario && others.length > 0 ? scenario : null };
 }
 
 /** The sentence under the timeline that says what the two lanes hold. */
@@ -283,7 +305,9 @@ export function lanesText(lanes: DecisionLanes): string {
   const parts: string[] = [];
   if (pick) parts.push("the action picked runs from when it would be ready to the peak");
   if (decided) parts.push("a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected");
-  if (lanes.others.length > 0) {
+  if (lanes.scenario) {
+    parts.push(`the actions of scenario ${lanes.scenario} run from when each would be ready${lanes.more > 0 ? ` (${lanes.more} more not drawn)` : ""}; none of them is decided`);
+  } else if (lanes.others.length > 0) {
     // "Other" than what was retained: with nothing picked or decided, they are simply the actions.
     const which = pick || decided ? "the other actions" : "the actions";
     parts.push(`${which} that can be ready in time are dashed, from when each would be ready${lanes.more > 0 ? ` (${lanes.more} more not drawn)` : ""}`);

@@ -115,6 +115,20 @@ describe("what the page gives the timeline for the measure it draws", () => {
     expect(timelinePlan({ forecast: { ...FORECAST, step: "day" }, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).peak!.stepMs).toBe(24 * HOUR);
   });
 
+  it("in Scenario mode gives the actions of the scenario on screen, in the order they were added, and no pick", () => {
+    const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: "divert", decisions: [decision()], scenario: { letter: "B", actions: ["overflow", "divert", "staff", "ward", "gone"] }, now: NOW });
+    expect(plan.scenario).toBe("B");
+    expect(plan.picked).toBeNull();
+    // Too late, without a delay, or no longer in the list: not drawn. The panel says why.
+    expect(plan.others).toEqual([
+      { key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR },
+      { key: "divert", name: "Divert ambulances", readyAt: NOW },
+    ]);
+    // What was decided stays drawn: a scenario does not hide it.
+    expect(plan.decisions.map((d) => d.id)).toEqual(["d-1"]);
+    expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], scenario: { letter: "A", actions: [] }, now: NOW }).others).toEqual([]);
+  });
+
   it("no longer lists among the others an action already decided for the step of the peak", () => {
     const decided = decision({ action: { key: "overflow", name: "Open overflow stretchers", approver: "", leadHours: 3 } });
     const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [decided], now: NOW });
@@ -250,6 +264,25 @@ describe("what was picked and decided, on the timeline's axis", () => {
     expect(lanesText(beside)).toBe(
       " Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready. A person decides: nothing is triggered in the establishment's systems.",
     );
+  });
+
+  it("draws the actions of a scenario as its own, and says none of them is decided", () => {
+    const others = [
+      { key: "divert", name: "Divert ambulances", readyAt: NOW },
+      { key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR },
+    ];
+    const lanes = decisionLanes({ ...AXIS, ...none, others, scenario: "A" })!;
+    expect(lanes.scenario).toBe("A");
+    expect(lanes.others.map((b) => [b.key, b.kind, b.x, b.width])).toEqual([
+      ["scenario:divert", "scenario", 400, 600],
+      ["scenario:overflow", "scenario", 550, 450],
+    ]);
+    expect(lanes.others[1]!.title).toBe("Open overflow stretchers: in scenario A, not decided. It would be ready at 12:10 if it were decided now.");
+    expect(lanesText(lanes)).toBe(
+      " Under the forecast: the actions of scenario A run from when each would be ready; none of them is decided. A person decides: nothing is triggered in the establishment's systems.",
+    );
+    // A scenario with no action to draw is not named on the lane.
+    expect(decisionLanes({ ...AXIS, ...none, decisions: [decision()], scenario: "A" })!.scenario).toBeNull();
   });
 
   it("cuts a label to the room the axis leaves it, and writes none where there is no room", () => {

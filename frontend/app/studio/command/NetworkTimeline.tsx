@@ -75,6 +75,8 @@ const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number
   decided: { rect: "fill-scenario stroke-scenario", text: "fill-ink", opacity: 0.45 },
   review: { rect: "fill-brand stroke-brand", text: "fill-ink", opacity: 0.3 },
   other: { rect: "fill-canvas stroke-ink-ghost", text: "fill-ink-muted", opacity: 0, dash: "4 4" },
+  // A scenario is not a decision: teal, the colour of the copy, and never the purple of what is retained.
+  scenario: { rect: "fill-teal stroke-teal", text: "fill-ink", opacity: 0.2 },
 };
 const MARK: Record<Pairing, string> = { before: "stroke-brand fill-brand", inside: "stroke-warn fill-warn", none: "stroke-ink-ghost fill-ink-ghost", unplaced: "stroke-ink-ghost fill-ink-ghost" };
 
@@ -281,8 +283,8 @@ export default function NetworkTimeline({
                       PICKED
                     </text>
                     {lanes.others.length > 0 ? (
-                      <text x={4} y={OTHER_Y + 9} fontSize="9" className="fill-ink-faint">
-                        OTHERS
+                      <text x={4} y={OTHER_Y + 9} fontSize="9" className={lanes.scenario ? "fill-teal" : "fill-ink-faint"}>
+                        {lanes.scenario ? `IN ${lanes.scenario}` : "OTHERS"}
                       </text>
                     ) : null}
                     {lanes.peakX !== null ? (

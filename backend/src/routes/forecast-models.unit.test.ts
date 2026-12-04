@@ -103,6 +103,13 @@ test("a model is named by its key, and a replay goes back a bounded number of da
   // The site a map shows for that unit can be named too, by its identifier.
   assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=the-hospital`)).statusCode, 400);
   assert.equal((await options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&site=9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`)).statusCode, 401);
+  // Scenarios are sets of action keys: keys, commas and bars, a bounded number of each. An empty set is a scenario.
+  const sets = (value: string) => options(`${UNIT}&metric=occupancy&at=2026-12-03T20:00:00.000Z&sets=${encodeURIComponent(value)}`);
+  assert.equal((await sets("divert-ambulances,open-overflow-stretchers|divert-ambulances")).statusCode, 401);
+  assert.equal((await sets("")).statusCode, 401);
+  assert.equal((await sets("Divert ambulances")).statusCode, 400);
+  assert.equal((await sets("a|b|c|d|e|f|g")).statusCode, 400);
+  assert.equal((await sets(Array.from({ length: 13 }, (_, i) => `action-${i}`).join(","))).statusCode, 400);
   await app.close();
 });
 

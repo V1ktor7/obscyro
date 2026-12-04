@@ -9,6 +9,7 @@ import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { optionsOf, unitsAround } from "../services/forecast-options.js";
+import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
 import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel, listModels, modelDraft, modelOffer, removeModel, verifyModel } from "../services/forecast-models.js";
@@ -399,10 +400,34 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "would be ready in time (`of`, their keys), and is null when fewer than two are. Options are not " +
           "ranked. When no model is shown for the measure at the unit, or its forecast gives no value for the " +
           "instant, `before` is null, `options` is empty and `problem` says so. Every figure here is a count on " +
-          "a forecast, not a measurement. Reads only. Aggregate values about a unit, never about a person.",
+          "a forecast, not a measurement. `sets`, optional, names scenarios: sets of action keys a person chose, " +
+          "keys separated by commas and sets by `|` (`a,b|a,b,c`; at most " +
+          SCENARIO_SETS_MOST +
+          " sets of " +
+          SCENARIO_ACTIONS_MOST +
+          " actions; an empty set is a scenario with no action yet). `scenarios` answers them in the same order, " +
+          "and is empty when `sets` is absent. Each counts its actions at once, as `together` does: `of` are " +
+          "the actions counted (each has a figure and would be ready by `at` if it were decided now), `left` " +
+          "those asked for and left out, each with `why` (no figure, no declared delay, too late, not in the " +
+          "list), `after` the forecast measure at `at` with them (null when none is counted: the scenario is " +
+          "then the forecast itself), `follows` and `assumed` as above, and `steps` the forecast ahead step " +
+          "by step (`at`, `before` as the model gave it, `after` with the actions `ready` by the start of " +
+          "that step: an action changes nothing before it can be ready). Scenarios are not ranked and not kept. " +
+          "Reads only. Aggregate values about a unit, never about a person.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
-        querystring: z.object({ unit: z.string().uuid(), metric: z.string().trim().min(1).max(200), at: z.string().datetime(), site: z.string().uuid().optional() }),
+        querystring: z.object({
+          unit: z.string().uuid(),
+          metric: z.string().trim().min(1).max(200),
+          at: z.string().datetime(),
+          site: z.string().uuid().optional(),
+          sets: z
+            .string()
+            .max(4000)
+            .regex(/^[a-z0-9,|-]*$/)
+            .refine((s) => readSets(s).length <= SCENARIO_SETS_MOST && readSets(s).every((set) => set.length <= SCENARIO_ACTIONS_MOST), "Too many scenarios, or too many actions in one.")
+            .optional(),
+        }),
         response: {
           200: z.object({
             unit: z.object({ id: z.string(), name: z.string() }),
@@ -411,6 +436,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
             before: record.nullable(),
             options: z.array(record),
             together: record.nullable(),
+            scenarios: z.array(record),
             problem: z.string().nullable(),
           }),
           404: errorEnvelope,
@@ -433,7 +459,11 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       // A map shows a site, which counts the unit and may be another object: a type bounded to either applies.
       const around = unitsAround(tree.nodes, unit.id);
       if (req.query.site) for (const id of unitsAround(tree.nodes, req.query.site)) around.add(id);
-      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at: new Date(req.query.at), reads });
+      const [at, now] = [new Date(req.query.at), new Date()];
+      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, now });
+      // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
+      const scenarios = [];
+      for (const asked of readSets(req.query.sets)) scenarios.push(await scenarioOf({ options: out, asked, functions, defs, unit, metric: req.query.metric, at, reads, now }));
       return {
         unit,
         metric: req.query.metric,
@@ -441,6 +471,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         before: out.before ? asRecord(out.before) : null,
         options: out.options.map(asRecord),
         together: out.together ? asRecord(out.together) : null,
+        scenarios: scenarios.map(asRecord),
         problem: out.problem,
       };
     },

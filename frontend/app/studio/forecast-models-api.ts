@@ -289,12 +289,43 @@ export interface ForecastOption {
   problem: string | null;
 }
 
+/** One step of the forecast ahead: as the model gave it, and with the actions of a scenario that are ready by then. */
+export interface ScenarioStep {
+  /** When the step starts. */
+  at: string;
+  before: CountedFigure;
+  after: CountedFigure;
+  /** The actions counted at that step, by their keys. */
+  ready: string[];
+}
+
+/**
+ * A scenario: actions a person chose, counted at once on a forecast. The same
+ * count as an option alone, with each action counted from the step it would be
+ * ready at. Not a run, not ranked, and not kept by the server.
+ */
+export interface CountedScenario {
+  /** The actions counted: each has a figure and would be ready by the instant. */
+  of: string[];
+  /** The actions asked for and left out, each with why. */
+  left: { key: string; name: string | null; why: string }[];
+  /** The forecast measure at the instant with them. Null when none is counted: the scenario is then the forecast itself. */
+  after: CountedFigure | null;
+  follows: CountedFollow[];
+  assumed: string[];
+  steps: ScenarioStep[];
+  /** Why nothing is counted, when the forecast or a read refuses. */
+  problem: string | null;
+}
+
 export interface ForecastOptions {
   /** The forecast at the instant as the model gave it, with what follows from it. Null: no forecast a screen may show there. */
   before: (CountedFigure & { follows: CountedFollow[] }) | null;
   options: ForecastOption[];
   /** Every option that has a figure and would be ready in time, counted at once. Null when fewer than two are. */
   together: { of: string[]; after: CountedFigure; follows: CountedFollow[]; assumed: string[] } | null;
+  /** The scenarios asked for, in the order they were named. Empty when none was. */
+  scenarios?: CountedScenario[];
   /** Why nothing is counted, when nothing is. */
   problem: string | null;
 }
@@ -302,12 +333,15 @@ export interface ForecastOptions {
 /**
  * What each action type of the project would change on the forecast of a
  * measure at a unit, for an instant. `siteId` is the site a map shows for that
- * unit, when it is another object: a type bounded to it applies too.
+ * unit, when it is another object: a type bounded to it applies too. `sets`
+ * are scenarios: each a set of action keys, counted at once and answered in
+ * the same order.
  */
-export async function fetchForecastOptions(env: string, unitId: string, metric: string, at: string, siteId?: string): Promise<ForecastOptions> {
+export async function fetchForecastOptions(env: string, unitId: string, metric: string, at: string, siteId?: string, sets?: readonly (readonly string[])[]): Promise<ForecastOptions> {
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out, not sent to fail.
   const site = siteId && siteId !== unitId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteId) ? `&site=${enc(siteId)}` : "";
-  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}`);
+  const asked = sets ? `&sets=${enc(sets.map((s) => s.join(",")).join("|"))}` : "";
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}`);
 }
 
 /**
