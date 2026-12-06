@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * Function types: the reading tools of the analyst that this project declares.
+ * Function types: how a figure of this project is computed.
  *
- * The analyst's own tools are code. An institution that wants it to read
- * something of its own declares a tool here, from one of five blocks the
- * program already knows how to run. Nothing typed here is run as code: a
+ * A function is one of five blocks the program already knows how to run, set
+ * by a person. It is declared once and read in more than one place: an action
+ * type names it for its size, the Network page runs a formula again when the
+ * forecast it reads moves, and the analyst is offered every one that is on.
+ * The list is grouped by that use, so that a person who changes a formula
+ * knows what changes with it. Nothing typed here is run as code: a
  * formula is evaluated by the calculator, which knows arithmetic and nothing
  * else.
  *
@@ -27,6 +30,7 @@ import { cn } from "@/lib/cn";
 
 import {
   createFunctionType,
+  fetchDeclaredActionTypes,
   fetchFunctionTypes,
   removeFunctionType,
   saveFunctionType,
@@ -41,18 +45,29 @@ import {
   BLOCKS,
   PLAIN_NUMBERS,
   STANDINGS,
+  assumedOf,
   blankFunctionForm,
   blankValue,
   blockLabel,
+  clockOf,
   draftOfFunction,
+  figure,
   formOfFunction,
+  formulaOf,
+  groupedByUse,
   inputText,
   saysOf,
   trialInput,
+  trialSaid,
+  usedByLines,
+  usesOf,
   withSiteInputs,
   type FilterForm,
   type FunctionForm,
   type InputForm,
+  type RestIs,
+  type Sizer,
+  type TrialSaid,
   type ValueForm,
 } from "./function-types";
 
@@ -62,7 +77,16 @@ const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface
 const SMALL = "text-[11px] text-brand hover:underline disabled:text-ink-ghost disabled:no-underline";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
-type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: FunctionTypeList };
+type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: FunctionTypeList; actions: Sizer[] | null };
+
+const TAG = "rounded border px-1.5 py-px text-[10px] font-medium";
+/** What a value rests on, in the colour of what it is: read, forecast by a model, assumed by a person, or counted over objects. */
+const REST_TAG: Record<RestIs, { label: string; tone: string }> = {
+  measured: { label: "Measured", tone: "border-ok-line bg-ok-soft text-ok-ink" },
+  forecast: { label: "Forecast", tone: "border-scenario-line bg-scenario-soft text-scenario" },
+  assumed: { label: "Assumed", tone: "border-warn-line bg-warn-soft text-warn-ink" },
+  read: { label: "Counted", tone: "border-line bg-canvas text-ink-muted" },
+};
 
 export function FunctionTypesPage({ env, onChanged }: { env: string | null; onChanged?: () => void }) {
   const [read, setRead] = useState<Read>({ state: "loading" });
@@ -75,8 +99,9 @@ export function FunctionTypesPage({ env, onChanged }: { env: string | null; onCh
   const load = useCallback(() => {
     if (!env) return;
     let stale = false;
-    fetchFunctionTypes(env).then(
-      (list) => !stale && setRead({ state: "read", list }),
+    // The action types say which function sizes them. Unread, the list still shows, and says less.
+    Promise.all([fetchFunctionTypes(env), fetchDeclaredActionTypes(env).catch(() => null)]).then(
+      ([list, actions]) => !stale && setRead({ state: "read", list, actions }),
       (e: unknown) => !stale && setRead({ state: "failed", why: why(e, "Check the connection and read again.") }),
     );
     return () => {
@@ -94,7 +119,7 @@ export function FunctionTypesPage({ env, onChanged }: { env: string | null; onCh
       </p>
     );
   }
-  const { list } = read;
+  const { list, actions } = read;
   const changed = () => {
     load();
     onChanged?.();
@@ -115,25 +140,30 @@ export function FunctionTypesPage({ env, onChanged }: { env: string | null; onCh
   const toggle = (t: FunctionType) =>
     act(`toggle:${t.key}`, () => saveFunctionType(env, t.key, { ...draftOfFunction(formOfFunction(t)).draft, active: !t.active }), "The tool could not be changed. Check the connection and try again.");
   const remove = (t: FunctionType) => {
-    if (!window.confirm(`Remove the tool “${t.label}”? The analyst will no longer be offered it. Answers already given keep the steps where it was used.`)) return;
+    // What is sized by it is said before it goes: those actions are left without a figure.
+    const sized = usesOf(t, actions).sizes ?? [];
+    const left = sized.length === 0 ? "" : ` ${sized.length === 1 ? "The action" : "The actions"} ${sized.map((n) => `« ${n} »`).join(", ")} ${sized.length === 1 ? "is" : "are"} sized by it and will have no figure.`;
+    if (!window.confirm(`Remove the tool “${t.label}”? The analyst will no longer be offered it. Answers already given keep the steps where it was used.${left}`)) return;
     void act(`remove:${t.key}`, () => removeFunctionType(env, t.key), "The tool could not be removed. Check the connection and try again.");
   };
 
+  const groups = groupedByUse(list.types, actions);
+  const measureLabel = (key: string): string => list.offer.metrics.find((m) => m.key === key)?.label ?? key;
+  const edited = editing ? (list.types.find((t) => t.key === editing) ?? null) : null;
+  const tried = trying ? (list.types.find((t) => t.key === trying) ?? null) : null;
+
   return (
-    <div className="flex max-w-5xl flex-col gap-3 text-xs text-ink-body">
+    <div className="flex flex-col gap-3 text-xs text-ink-body">
       <div className="flex items-start gap-3">
-        <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
-          A function type is a reading tool you declare for the analyst: what it reads, from which of five blocks, and what it is given. It only
-          reads, and nothing written here is run as code. The analyst is offered it from its next exchange, and every figure it returns is checked
-          like any other. {list.types.length === 0 ? "This project declared none: the analyst has the tools of the code, listed above." : ""}
+        <p className="min-w-0 max-w-4xl flex-1 leading-relaxed text-ink-muted">
+          A function says how a figure is computed: one of five blocks the program already knows how to run, set by a person. It only
+          reads, and nothing written here is run as code. An action type can name one for its size, the Network page runs a formula again when the
+          forecast it reads moves, and the analyst is offered every one that is on, from its next exchange, with every figure it returns checked like any
+          other. {list.types.length === 0 ? "This project declared none: the analyst has the tools of the code, listed below." : ""}
         </p>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
           Read again
-        </button>
-        <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "shrink-0")}>
-          <Plus className="h-3 w-3" aria-hidden="true" />
-          Declare a tool
         </button>
       </div>
 
@@ -147,98 +177,144 @@ export function FunctionTypesPage({ env, onChanged }: { env: string | null; onCh
         </p>
       ) : null}
 
-      {editing === "" ? (
-        <FunctionTypeForm
-          key="new"
-          initial={blankFunctionForm()}
-          fixedBlock={false}
-          offer={list.offer}
-          title="New tool"
-          onCancel={() => setEditing(null)}
-          onSave={(form) => createFunctionType(env, draftOfFunction(form).draft)}
-          onSaved={() => {
-            setEditing(null);
-            changed();
-          }}
-        />
-      ) : null}
+      <div className="flex flex-wrap items-start gap-4">
+        <section aria-label="Functions" className="flex min-w-0 flex-[1_1_440px] flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[13px] font-semibold text-ink">How a figure is computed</h3>
+            <span className="rounded bg-line-faint px-1.5 text-[10px] text-ink-muted">{list.types.length}</span>
+            <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
+              <Plus className="h-3 w-3" aria-hidden="true" />
+              Add a function
+            </button>
+          </div>
 
-      <ul className="flex flex-col gap-2">
-        {list.types.map((t) =>
-          editing === t.key ? (
-            <li key={t.key}>
-              <FunctionTypeForm
-                initial={formOfFunction(t)}
-                fixedBlock
-                offer={list.offer}
-                title={t.label}
-                onCancel={() => setEditing(null)}
-                onSave={(form) => saveFunctionType(env, t.key, draftOfFunction(form).draft)}
-                onSaved={() => {
-                  setEditing(null);
-                  changed();
-                }}
-              />
-            </li>
-          ) : (
-            <li key={t.key} aria-label={t.label} className={cn("rounded-md border bg-surface p-3", t.active ? "border-line" : "border-line-soft opacity-70")}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-semibold text-ink">{t.label}</span>
-                <span className="rounded bg-brand-soft px-1.5 py-px text-[10px] font-medium text-brand-deep">{blockLabel(t.block)}</span>
-                <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted" title="The tool's name, as the analyst calls it">{t.key}</code>
-                <span className="ml-auto flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={t.active}
-                    aria-label={`${t.label}: ${t.active ? "on" : "off"}`}
-                    disabled={busy !== null}
-                    onClick={() => void toggle(t)}
-                    className={cn("flex h-5 w-9 items-center rounded-full border px-0.5 disabled:opacity-50", t.active ? "justify-end border-brand bg-brand-soft" : "justify-start border-line bg-canvas")}
-                  >
-                    <span className={cn("h-3.5 w-3.5 rounded-full", t.active ? "bg-brand" : "bg-ink-ghost")} />
-                  </button>
-                  <span className="w-6 text-[10.5px] text-ink-muted">{busy === `toggle:${t.key}` ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.active ? "On" : "Off"}</span>
-                  <button type="button" onClick={() => setTrying(trying === t.key ? null : t.key)} aria-expanded={trying === t.key} className={BUTTON}>
-                    <Play className="h-3 w-3" aria-hidden="true" />
-                    Try
-                  </button>
-                  <button type="button" disabled={editing !== null || busy !== null} onClick={() => setEditing(t.key)} className={BUTTON}>
-                    <Pencil className="h-3 w-3" aria-hidden="true" />
-                    Edit
-                  </button>
-                  <button type="button" disabled={busy !== null} onClick={() => remove(t)} className={BUTTON}>
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                    Remove
-                  </button>
-                </span>
+          {groups.map((g) => (
+            <div key={g.use} role="group" aria-label={g.title} className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <h4 className={LABEL}>{g.title}</h4>
+                <span className="text-[10.5px] leading-snug text-ink-faint">{g.says}</span>
               </div>
-              <p className="mt-1 leading-relaxed text-ink-muted">{t.description}</p>
-              <p className="mt-1 text-[11.5px] text-ink-body">{saysOf(t)}</p>
-              {t.inputs.length ? (
-                <p className="mt-1 text-[11px] text-ink-muted">
-                  Given: {t.inputs.map((i) => `${i.name} (${inputText(i)})`).join(" · ")}
-                </p>
-              ) : (
-                <p className="mt-1 text-[11px] text-ink-faint">It is given nothing.</p>
-              )}
-              {!t.active ? <p className="mt-1 text-[11px] text-ink-muted">Switched off: the analyst is not offered it. It can still be tried.</p> : null}
-              {t.missing ? (
-                <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
-                  Cannot run on this project. {t.missing}
-                </p>
-              ) : null}
-              {trying === t.key ? <TryPanel env={env} type={t} /> : null}
-            </li>
-          ),
-        )}
-      </ul>
+              <ul className="flex flex-col gap-2">
+                {g.types.map((t) => {
+                  const formula = formulaOf(t);
+                  const usedBy = usedByLines(t, usesOf(t, actions), measureLabel);
+                  return (
+                    <li
+                      key={t.key}
+                      aria-label={t.label}
+                      className={cn("flex flex-col gap-1 rounded-md border bg-surface p-3", editing === t.key ? "border-brand" : t.active ? "border-line" : "border-line-soft opacity-70")}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-ink">{t.label}</span>
+                        <span className="rounded bg-brand-soft px-1.5 py-px text-[10px] font-medium text-brand-deep">{blockLabel(t.block)}</span>
+                        <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted" title="The function's name, as the analyst calls it">{t.key}</code>
+                        {assumedOf(t).map((a) => (
+                          <span key={a} className={cn(TAG, REST_TAG.assumed.tone)}>
+                            Assumed · {a}
+                          </span>
+                        ))}
+                        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+                          {editing === t.key ? <span className="text-[10.5px] text-brand">Being edited</span> : null}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={t.active}
+                            aria-label={`${t.label}: ${t.active ? "on" : "off"}`}
+                            disabled={busy !== null}
+                            onClick={() => void toggle(t)}
+                            className={cn("flex h-5 w-9 items-center rounded-full border px-0.5 disabled:opacity-50", t.active ? "justify-end border-brand bg-brand-soft" : "justify-start border-line bg-canvas")}
+                          >
+                            <span className={cn("h-3.5 w-3.5 rounded-full", t.active ? "bg-brand" : "bg-ink-ghost")} />
+                          </button>
+                          <span className="w-6 text-[10.5px] text-ink-muted">{busy === `toggle:${t.key}` ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.active ? "On" : "Off"}</span>
+                          <button type="button" onClick={() => setTrying(trying === t.key ? null : t.key)} aria-expanded={trying === t.key} className={BUTTON}>
+                            <Play className="h-3 w-3" aria-hidden="true" />
+                            Try
+                          </button>
+                          <button type="button" disabled={editing !== null || busy !== null} onClick={() => setEditing(t.key)} className={BUTTON}>
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                            Edit
+                          </button>
+                          <button type="button" disabled={busy !== null} onClick={() => remove(t)} className={BUTTON}>
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            Remove
+                          </button>
+                        </span>
+                      </div>
+                      {formula ? <code className="break-words font-mono text-[12px] text-ink">{formula}</code> : null}
+                      <p className="leading-relaxed text-ink-muted">{t.description}</p>
+                      <p className="text-[11.5px] text-ink-body">{saysOf(t)}</p>
+                      {t.inputs.length ? (
+                        <p className="text-[11px] text-ink-muted">
+                          Given: {t.inputs.map((i) => `${i.name} (${inputText(i)})`).join(" · ")}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-ink-faint">It is given nothing.</p>
+                      )}
+                      {usedBy.length > 0 ? (
+                        <ul aria-label="What it is used by" className="flex flex-col gap-0.5 border-t border-line-soft pt-1.5 text-[11px] text-ink-muted">
+                          {usedBy.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {!t.active ? <p className="text-[11px] text-ink-muted">Switched off: the analyst is not offered it. It can still be tried.</p> : null}
+                      {t.missing ? (
+                        <p role="alert" className="mt-0.5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
+                          Cannot run on this project. {t.missing}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+
+        <div className="flex min-w-0 flex-[1_1_460px] flex-col gap-3">
+          {editing === null && tried === null ? (
+            <p className="rounded-md border border-dashed border-line p-6 text-center leading-relaxed text-ink-faint">Choose a function to change it or to try it, or add one.</p>
+          ) : null}
+          {editing === "" ? (
+            <FunctionTypeForm
+              key="edit:new"
+              initial={blankFunctionForm()}
+              fixedBlock={false}
+              offer={list.offer}
+              title="New function"
+              onCancel={() => setEditing(null)}
+              onSave={(form) => createFunctionType(env, draftOfFunction(form).draft)}
+              onSaved={() => {
+                setEditing(null);
+                changed();
+              }}
+            />
+          ) : null}
+          {edited ? (
+            <FunctionTypeForm
+              key={`edit:${edited.key}`}
+              initial={formOfFunction(edited)}
+              fixedBlock
+              offer={list.offer}
+              title={edited.label}
+              onCancel={() => setEditing(null)}
+              onSave={(form) => saveFunctionType(env, edited.key, draftOfFunction(form).draft)}
+              onSaved={() => {
+                setEditing(null);
+                changed();
+              }}
+            />
+          ) : null}
+          {tried ? <TryPanel key={`try:${tried.key}`} env={env} type={tried} onClose={() => setTrying(null)} /> : null}
+        </div>
+      </div>
     </div>
   );
 }
 
-/** Run a declared tool once with what a person gives it, and show what the analyst would read. No model is called. */
-function TryPanel({ env, type }: { env: string; type: FunctionType }) {
+/** Run a declared function once with what a person gives it, and show what comes back. No model is called. */
+function TryPanel({ env, type, onClose }: { env: string; type: FunctionType; onClose: () => void }) {
   const [filled, setFilled] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
   const [trial, setTrial] = useState<FunctionTrial | null>(null);
@@ -256,16 +332,24 @@ function TryPanel({ env, type }: { env: string; type: FunctionType }) {
       setRunning(false);
     }
   }
+  const said = trial?.ok ? trialSaid(type, trial.result) : null;
 
   return (
     <form
       aria-label={`Try ${type.label}`}
-      className="mt-2 flex flex-col gap-2 rounded border border-line-soft bg-canvas p-2"
+      className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3"
       onSubmit={(e) => {
         e.preventDefault();
         void run();
       }}
     >
+      <div className="flex flex-wrap items-baseline gap-2">
+        <p className="text-[13px] font-semibold text-ink">Try</p>
+        <span className="min-w-0 flex-1 text-ink-muted">{type.label}, run once with what you give it.</span>
+        <button type="button" onClick={onClose} aria-label="Close the trial" className="text-ink-faint hover:text-ink">
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
       <div className="flex flex-wrap items-end gap-2">
         {type.inputs.map((i) => (
           <label key={i.name} className="flex flex-col gap-0.5">
@@ -306,8 +390,9 @@ function TryPanel({ env, type }: { env: string; type: FunctionType }) {
       {trial ? (
         trial.ok ? (
           <>
+            {said && type.block === "formula" ? <TrialRead said={said} as={type.config.as} /> : null}
             <span className={LABEL}>What the analyst would read · {trial.ms} ms</span>
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-2 font-mono text-[10.5px] text-ink">{JSON.stringify(trial.result, null, 2)}</pre>
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-2 font-mono text-[10.5px] text-ink">{JSON.stringify(trial.result, null, 2)}</pre>
           </>
         ) : (
           <p role="status" className="rounded bg-warn-soft px-2 py-1 text-warn-ink">
@@ -316,6 +401,44 @@ function TryPanel({ env, type }: { env: string; type: FunctionType }) {
         )
       ) : null}
     </form>
+  );
+}
+
+/** The basis of a result, as its tag says it. */
+const BASIS: Record<NonNullable<TrialSaid["basis"]>, { label: string; is: RestIs }> = {
+  forecast: { label: "Forecast", is: "forecast" },
+  assumed: { label: "Rests on an assumption", is: "assumed" },
+  measured: { label: "Measured", is: "measured" },
+};
+
+/** What a formula returned, as a person reads it: the result, then each name with its value and what it rests on. */
+function TrialRead({ said, as }: { said: TrialSaid; as: string }) {
+  const basis = said.basis ? BASIS[said.basis] : null;
+  const about = [said.site, said.forAt ? `for ${clockOf(said.forAt)}` : null, said.low !== null && said.high !== null ? `from ${figure(said.low)} to ${figure(said.high)}` : null].filter(Boolean).join(" · ");
+  return (
+    <div role="group" aria-label="The result" className="flex flex-col gap-2 rounded border border-line bg-canvas p-2.5">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-2xl font-semibold leading-none text-ink">{said.value === null ? "—" : figure(said.value)}</span>
+        <code className="font-mono text-[11px] text-ink-muted">{as}</code>
+        {about ? <span className="text-ink-muted">{about}</span> : null}
+        {basis ? <span className={cn(TAG, REST_TAG[basis.is].tone)}>{basis.label}</span> : null}
+      </div>
+      <ul aria-label="What it rests on" className="flex flex-col gap-1">
+        {said.names.map((n) => (
+          <li key={n.name} className="grid grid-cols-[minmax(0,10rem)_4.5rem_minmax(0,1fr)] items-baseline gap-2 text-[11.5px]">
+            <code className="truncate font-mono text-ink">{n.name}</code>
+            <span className="text-ink">{figure(n.value)}</span>
+            <span className="min-w-0">
+              <span className={cn(TAG, REST_TAG[n.is].tone)}>{REST_TAG[n.is].label}</span> <span className="text-ink-muted">{n.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {said.basis === "forecast" ? <p className="leading-snug text-ink-muted">A result that rests on a forecast is a forecast. It is never shown as measured.</p> : null}
+      {said.names.some((n) => n.is === "assumed") ? (
+        <p className="leading-snug text-ink-muted">A number nobody measured is part of it: the result holds as far as that assumption does.</p>
+      ) : null}
+    </div>
   );
 }
 

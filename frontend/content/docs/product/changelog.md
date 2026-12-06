@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "447247fb5e3d3b92"
+translatedFrom: "2dc45975989e6722"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 6 December 2026
+
+- **Change · Ontology.** The Functions page files the functions by what uses them. Under Ontology › Functions, the list comes first and is filed in three groups: “Size an action” (an action type names it for its size), “Follow a forecast” (a formula that reads a forecast, run again on the Network page) and “Read by the analyst”. Each card shows the formula as it is written, a tag per assumed number, and says in one sentence what uses it: removing or switching off a function says what is left without it. The form and the trial open to the right of the list. The trial of a formula is first read plainly: the figure, its range and the hour when it rests on a forecast, then each value with what it is, measured, forecast or assumed. What rests on a forecast is said as a forecast, never as a measure.
 
 ## 4 December 2026
 

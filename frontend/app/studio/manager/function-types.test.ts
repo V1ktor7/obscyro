@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
 
 import type { AggregateConfig, FormulaConfig, FunctionInput, FunctionType, HistoryConfig } from "../analyst-api";
-import { blankFunctionForm, blankValue, blockLabel, draftOfFunction, formOfFunction, inputText, saysOf, trialInput, withSiteInputs, type FunctionForm } from "./function-types";
+import {
+  agoText,
+  assumedOf,
+  blankFunctionForm,
+  blankValue,
+  blockLabel,
+  clockOf,
+  draftOfFunction,
+  figure,
+  formOfFunction,
+  formulaOf,
+  groupedByUse,
+  inputText,
+  saysOf,
+  trialInput,
+  trialSaid,
+  useOf,
+  usedByLines,
+  usesOf,
+  withSiteInputs,
+  type FunctionForm,
+} from "./function-types";
 
 const common = { key: "k", label: "L", description: "A sentence that says what it reads.", inputs: [] as FunctionInput[], active: true, missing: null };
 const input = (over: Partial<FunctionInput> = {}): FunctionInput => ({ name: "site", kind: "text", required: true, says: "The site's name.", min: null, max: null, choices: [], ...over });
@@ -266,5 +287,195 @@ describe("the inputs of a trial", () => {
     expect(trialInput(inputs, {})).toEqual({});
     // What a person typed in a box of another tool is not sent.
     expect(trialInput([input()], { site: "CHUM", other: "x" })).toEqual({ site: "CHUM" });
+  });
+});
+
+// A formula that reads a reading and a forecast of the site, and one that also assumes a number.
+const ROOM_FREE: FunctionType = {
+  ...common,
+  key: "room",
+  label: "Room at the receiving site",
+  block: "formula",
+  config: {
+    values: [
+      { name: "functional", measure: "functional", at: "latest" },
+      { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+    ],
+    expression: "functional * (100 - occupancy_ahead) / 100",
+    as: "stretchers_free",
+    unit: { input: "site" },
+    hoursAhead: { input: "hours_ahead" },
+  },
+};
+const STAFF: FunctionType = {
+  ...common,
+  key: "nurses",
+  label: "Nurses needed",
+  block: "formula",
+  config: {
+    values: [
+      { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+      { name: "wait_ahead", measure: "wait", at: "ahead" },
+      { name: "again", measure: "occupancy", at: "ahead" },
+      { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" },
+    ],
+    expression: "ceil(occupancy_ahead / patients_per_nurse)",
+    as: "nurses",
+    unit: { input: "site" },
+    hoursAhead: 6,
+  },
+};
+const SIZERS = [
+  { name: "Divert ambulances", sizedBy: "room" },
+  { name: "Open overflow stretchers", sizedBy: null },
+  { name: "Transfer waiting patients", sizedBy: "room" },
+];
+const label = (key: string): string => ({ occupancy: "Occupation des civières", wait: "Séjour moyen" })[key] ?? key;
+
+describe("what a function is used by", () => {
+  it("is what another declaration holds, or what the formula itself reads: never a name", () => {
+    expect(usesOf(ROOM_FREE, SIZERS)).toEqual({ sizes: ["Divert ambulances", "Transfer waiting patients"], follows: ["occupancy"] });
+    // Each forecast measure once, in the order the formula names them.
+    expect(usesOf(STAFF, SIZERS)).toEqual({ sizes: [], follows: ["occupancy", "wait"] });
+    // A reading as last taken is not a forecast; nor is a formula over objects, or another block.
+    expect(usesOf(CLOSED, SIZERS)).toEqual({ sizes: [], follows: [] });
+    expect(usesOf(BY_SITE, SIZERS)).toEqual({ sizes: [], follows: [] });
+  });
+
+  it("says nothing of the actions when they could not be read", () => {
+    expect(usesOf(ROOM_FREE, null)).toEqual({ sizes: null, follows: ["occupancy"] });
+  });
+
+  it("lists a function under the first of its uses: an action, then a forecast, then the analyst", () => {
+    expect(useOf(usesOf(ROOM_FREE, SIZERS))).toBe("size");
+    expect(useOf(usesOf(STAFF, SIZERS))).toBe("follow");
+    expect(useOf(usesOf(BY_SITE, SIZERS))).toBe("analyst");
+    // The actions unread: what the formula reads still places it.
+    expect(useOf(usesOf(ROOM_FREE, null))).toBe("follow");
+  });
+
+  it("groups the list by use, each function once, in the order of the project, and leaves out an empty group", () => {
+    const groups = groupedByUse([BY_SITE, STAFF, CLOSED, ROOM_FREE], SIZERS);
+    expect(groups.map((g) => [g.title, g.types.map((t) => t.key)])).toEqual([
+      ["Size an action", ["room"]],
+      ["Follow a forecast", ["nurses"]],
+      ["Read by the analyst", ["ventilators_available_by_site", "k"]],
+    ]);
+    expect(groupedByUse([BY_SITE], SIZERS).map((g) => g.use)).toEqual(["analyst"]);
+    expect(groupedByUse([], SIZERS)).toEqual([]);
+  });
+
+  it("is said in one sentence per use", () => {
+    expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, SIZERS), label)).toEqual([
+      "Used by the actions « Divert ambulances », « Transfer waiting patients ».",
+      "Follows the forecast of Occupation des civières: read on the Network page, under “What follows”.",
+      "Also a reading tool of the analyst.",
+    ]);
+    expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, [SIZERS[0]!]), label)[0]).toBe("Used by the action « Divert ambulances ».");
+    expect(usedByLines(STAFF, usesOf(STAFF, SIZERS), label)).toEqual([
+      "Follows the forecast of Occupation des civières, Séjour moyen: read on the Network page, under “What follows”.",
+      "Also a reading tool of the analyst.",
+    ]);
+    expect(usedByLines(BY_SITE, usesOf(BY_SITE, SIZERS), label)).toEqual(["A reading tool of the analyst."]);
+  });
+
+  it("says what is left without a function that is switched off", () => {
+    const off = { ...ROOM_FREE, active: false };
+    expect(usedByLines(off, usesOf(off, SIZERS), label)).toEqual([
+      "Named by the actions « Divert ambulances », « Transfer waiting patients », which have no figure while it is switched off.",
+      "Reads the forecast of Occupation des civières, and is not shown on the Network page while it is switched off.",
+    ]);
+    expect(usedByLines({ active: false }, usesOf(off, [SIZERS[0]!]), label)[0]).toBe("Named by the action « Divert ambulances », which has no figure while it is switched off.");
+    // Off, and used by nothing: there is nothing to say here.
+    expect(usedByLines({ ...BY_SITE, active: false }, usesOf(BY_SITE, SIZERS), label)).toEqual([]);
+  });
+
+  it("says what it cannot say when the action types were not read", () => {
+    expect(usedByLines(BY_SITE, usesOf(BY_SITE, null), label)).toEqual([
+      "The action types could not be read, so it is not said here whether an action is sized by it.",
+      "A reading tool of the analyst.",
+    ]);
+    expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, null), label)).toEqual([
+      "The action types could not be read, so it is not said here whether an action is sized by it.",
+      "Follows the forecast of Occupation des civières: read on the Network page, under “What follows”.",
+      "Also a reading tool of the analyst.",
+    ]);
+  });
+
+  it("gives the formula as written, and the numbers it assumes", () => {
+    expect(formulaOf(ROOM_FREE)).toBe("functional * (100 - occupancy_ahead) / 100");
+    expect(formulaOf(BY_SITE)).toBeNull();
+    expect(assumedOf(STAFF)).toEqual(["patients_per_nurse = 5"]);
+    expect(assumedOf(ROOM_FREE)).toEqual([]);
+    expect(assumedOf(BY_SITE)).toEqual([]);
+  });
+});
+
+describe("a trial, as a person reads it", () => {
+  const FORECAST = {
+    stretchers_free: 5.46,
+    stretchers_free_low: -1.3,
+    stretchers_free_high: 11.96,
+    is: "a forecast, not a measurement: it rests on what a model forecasts",
+    for: "2026-12-04T20:00:00.000Z",
+    site: "Hôpital de Verdun",
+    rests_on: [
+      { name: "functional", is: "measured", measure: "functional", value: 26, read_seconds_ago: 3700 },
+      { name: "occupancy_ahead", is: "forecast", measure: "occupancy", value: 79, low: 54, high: 105, for: "2026-12-04T20:00:00.000Z", model: "Chronos-2", made_at: "2026-12-04T12:29:00.000Z" },
+    ],
+  };
+
+  it("gives the result with its range, and each name with its value and where it comes from", () => {
+    expect(trialSaid(ROOM_FREE, FORECAST, "America/Toronto")).toEqual({
+      value: 5.46,
+      low: -1.3,
+      high: 11.96,
+      basis: "forecast",
+      forAt: "2026-12-04T20:00:00.000Z",
+      site: "Hôpital de Verdun",
+      names: [
+        { name: "functional", value: 26, is: "measured", detail: "read 1 h ago" },
+        { name: "occupancy_ahead", value: 79, is: "forecast", detail: "54 to 105 · Chronos-2, made Fri 07:29" },
+      ],
+    });
+  });
+
+  it("calls a result by the weakest thing it rests on: a forecast, else an assumed number, else readings", () => {
+    const measured = { name: "functional", is: "measured", value: 26 };
+    const assumed = { name: "patients_per_nurse", is: "assumed", value: 5, says: "1 nurse for 5 patients" };
+    const counted = { name: "closed", is: "read", value: 3, read_from: "the twin's objects of type Bed" };
+    const of = (rests: unknown[]) => trialSaid(STAFF, { nurses: 6, rests_on: rests });
+
+    expect(of([measured])?.basis).toBe("measured");
+    expect(of([measured, assumed])?.basis).toBe("assumed");
+    expect(of([measured, assumed, FORECAST.rests_on[1]])?.basis).toBe("forecast");
+    // Counted over objects alone: neither measured at a site, nor forecast, nor assumed.
+    expect(of([counted])).toMatchObject({ basis: null, low: null, high: null, forAt: null, site: null });
+    expect(of([measured, assumed, counted])?.names).toEqual([
+      { name: "functional", value: 26, is: "measured", detail: "the latest reading" },
+      { name: "patients_per_nurse", value: 5, is: "assumed", detail: "1 nurse for 5 patients" },
+      { name: "closed", value: 3, is: "read", detail: "the twin's objects of type Bed" },
+    ]);
+  });
+
+  it("claims nothing of a result that does not say what it rests on, or that it cannot read", () => {
+    // Another block, a formula over objects alone, a refusal: the raw result is all there is.
+    expect(trialSaid(BY_SITE, FORECAST)).toBeNull();
+    expect(trialSaid(CLOSED, { beds_closed_pct: 12.5, computed_from: ["closed", "staffed"] })).toBeNull();
+    expect(trialSaid(ROOM_FREE, null)).toBeNull();
+    expect(trialSaid(ROOM_FREE, "text")).toBeNull();
+    // A name with no value, or a kind this screen does not know: nothing is guessed.
+    expect(trialSaid(ROOM_FREE, { rests_on: [{ name: "functional", is: "measured" }] })).toBeNull();
+    expect(trialSaid(ROOM_FREE, { rests_on: [{ name: "functional", is: "guessed", value: 3 }] })).toBeNull();
+    // A result with no figure under the name the formula gives it is said as that.
+    expect(trialSaid(ROOM_FREE, { rests_on: [] })).toMatchObject({ value: null, names: [] });
+  });
+
+  it("writes an age, an instant and a figure the way a person reads them", () => {
+    expect([30, 60, 3599, 3600, 3700, 47 * 3600, 48 * 3600, 5 * 86_400].map(agoText)).toEqual(["just now", "1 min ago", "59 min ago", "1 h ago", "1 h ago", "47 h ago", "2 days ago", "5 days ago"]);
+    expect(clockOf("2026-12-04T12:29:00.000Z", "America/Toronto")).toBe("Fri 07:29");
+    // What is not a date is left as written.
+    expect(clockOf("soon")).toBe("soon");
+    expect([5, 5.456, 1234.5, -1.3].map(figure)).toEqual(["5", "5.46", "1,234.5", "-1.3"]);
   });
 });

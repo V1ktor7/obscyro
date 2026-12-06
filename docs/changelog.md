@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 6 décembre 2026
+
+- **Modification · Ontology.** La page Functions range les fonctions par ce qui les utilise. Sous Ontology › Functions, la liste vient en premier et se range en trois groupes : « Size an action » (un type d'action la nomme pour sa taille), « Follow a forecast » (une formule qui lit une prévision, relancée sur la page Network) et « Read by the analyst ». Chaque carte montre la formule telle qu'elle est écrite, une étiquette par nombre supposé, et dit en une phrase ce qui l'utilise : retirer ou éteindre une fonction dit ce qui reste sans elle. Le formulaire et l'essai s'ouvrent à droite de la liste. L'essai d'une formule se lit d'abord en clair : le chiffre, sa fourchette et l'heure quand il repose sur une prévision, puis chaque valeur avec ce qu'elle est, mesurée, prévue ou supposée. Ce qui repose sur une prévision est dit comme une prévision, jamais comme une mesure.
+
 ## 4 décembre 2026
 
 - **Modification · Ontology.** La carte d'une règle dit ce que sont devenues ses alertes levées d'avance. Sous Ontology › Rules, sous les signaux d'une règle et à part d'eux : combien d'alertes elle a levées d'avance, combien sont ouvertes, écartées ou terminées, et pourquoi les terminées l'ont été (la mesure a passé le seuil, la prévision ne le passait plus, plus aucun modèle montré ne prévoyait la mesure, la règle a changé). Ce sont des prévisions : elles n'entrent pas dans le compte des signaux, et une alerte terminée parce que la prévision a changé n'est pas appelée une fausse alerte.

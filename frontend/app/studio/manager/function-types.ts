@@ -388,3 +388,180 @@ export function trialInput(inputs: readonly FunctionInput[], filled: Readonly<Re
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// What a function is used by.
+//
+// A function is declared once and read in more than one place: an action type
+// names it for its size, the Network page runs a formula again when the
+// forecast it reads moves, and the analyst is offered every one that is on.
+// The list says which, so that a person who changes a formula knows what
+// changes with it. Nothing here is guessed from a name: a use is a reference
+// another declaration holds, or a value the formula itself reads.
+// ---------------------------------------------------------------------------
+
+export type FunctionUse = "size" | "follow" | "analyst";
+
+/** The groups of the list, in the order they are shown. */
+export const USES: { use: FunctionUse; title: string; says: string }[] = [
+  { use: "size", title: "Size an action", says: "An action type names it: what it returns is how many units or patients the action is counted for." },
+  { use: "follow", title: "Follow a forecast", says: "A formula that reads what a shown model forecasts: the Network page runs it again at the hour aimed at." },
+  { use: "analyst", title: "Read by the analyst", says: "A reading tool the analyst is offered. Nothing else of the project names it." },
+];
+
+export interface FunctionUses {
+  /** The action types sized by it, by name. Null: the action types could not be read, so nothing is said of them. */
+  sizes: string[] | null;
+  /** The measures whose forecast it reads, by key, each once. */
+  follows: string[];
+}
+
+/** What an action type says of its size: the function it names, by key. */
+export type Sizer = { name: string; sizedBy: string | null };
+
+export function usesOf(t: FunctionType, actions: readonly Sizer[] | null): FunctionUses {
+  const follows = t.block === "formula" ? Array.from(new Set(t.config.values.flatMap((v) => (readsMeasure(v) && v.at === "ahead" ? [v.measure] : [])))) : [];
+  return { sizes: actions ? actions.filter((a) => a.sizedBy === t.key).map((a) => a.name) : null, follows };
+}
+
+/** The group a function is listed under: the first of its uses, in the order of the groups. */
+export function useOf(u: FunctionUses): FunctionUse {
+  if (u.sizes && u.sizes.length > 0) return "size";
+  return u.follows.length > 0 ? "follow" : "analyst";
+}
+
+export interface UseGroup {
+  use: FunctionUse;
+  title: string;
+  says: string;
+  types: FunctionType[];
+}
+
+/** The functions of a project by what they are used by: each listed once, in the order of the project's list. A group with nothing in it is left out. */
+export function groupedByUse(types: readonly FunctionType[], actions: readonly Sizer[] | null): UseGroup[] {
+  return USES.map((g) => ({ ...g, types: types.filter((t) => useOf(usesOf(t, actions)) === g.use) })).filter((g) => g.types.length > 0);
+}
+
+const quoted = (names: readonly string[]): string => names.map((n) => `« ${n} »`).join(", ");
+
+/**
+ * What a function is used by, one sentence per use. A function that is
+ * switched off is used by nothing: the sentence says what is left without it.
+ */
+export function usedByLines(t: Pick<FunctionType, "active">, u: FunctionUses, measureLabel: (key: string) => string): string[] {
+  const lines: string[] = [];
+  if (u.sizes === null) lines.push("The action types could not be read, so it is not said here whether an action is sized by it.");
+  else if (u.sizes.length > 0) {
+    const named = `${u.sizes.length === 1 ? "the action" : "the actions"} ${quoted(u.sizes)}`;
+    lines.push(t.active ? `Used by ${named}.` : `Named by ${named}, which ${u.sizes.length === 1 ? "has" : "have"} no figure while it is switched off.`);
+  }
+  if (u.follows.length > 0) {
+    const of = u.follows.map(measureLabel).join(", ");
+    lines.push(t.active ? `Follows the forecast of ${of}: read on the Network page, under “What follows”.` : `Reads the forecast of ${of}, and is not shown on the Network page while it is switched off.`);
+  }
+  if (t.active) lines.push(lines.length === 0 || (u.sizes === null && u.follows.length === 0) ? "A reading tool of the analyst." : "Also a reading tool of the analyst.");
+  return lines;
+}
+
+/** The numbers a formula assumes, as its card says them: "patients_per_nurse = 5". Empty for any other block. */
+export function assumedOf(t: FunctionType): string[] {
+  return t.block === "formula" ? t.config.values.filter(isAssumed).map((v) => `${v.name} = ${v.assumed}`) : [];
+}
+
+/** The formula as it is written, for a card. Null for a block that is not a formula. */
+export const formulaOf = (t: FunctionType): string | null => (t.block === "formula" ? t.config.expression : null);
+
+// ---------------------------------------------------------------------------
+// A trial, read by a person.
+//
+// A formula that reads the twin says what each of its names rests on. A trial
+// shows that as a person reads it: the result, then each name with its value
+// and whether it was measured, forecast or assumed. What rests on a forecast
+// is a forecast, and is never shown as measured.
+// ---------------------------------------------------------------------------
+
+export type RestIs = "measured" | "forecast" | "assumed" | "read";
+
+export interface TrialName {
+  name: string;
+  value: number;
+  is: RestIs;
+  /** Where the value comes from: how old the reading is, the forecast's range and model, what an assumed number stands for. */
+  detail: string;
+}
+
+export interface TrialSaid {
+  value: number | null;
+  /** The two ends of the result's range, when it rests on a forecast. */
+  low: number | null;
+  high: number | null;
+  /** The weakest thing the result rests on: a forecast, else an assumed number, else readings. Null: objects only. */
+  basis: "forecast" | "assumed" | "measured" | null;
+  /** The instant the forecast is read for. */
+  forAt: string | null;
+  site: string | null;
+  names: TrialName[];
+}
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const aText = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+/** A number as a person reads it: no more than two decimals. */
+export const figure = (v: number): string => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** How long ago a reading was taken: "just now", "12 min ago", "3 h ago", "2 days ago". */
+export function agoText(seconds: number): string {
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 48 * 3600) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86_400)} days ago`;
+}
+
+const CLOCK: Intl.DateTimeFormatOptions = { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false };
+/** An instant on the clock of the person looking: "Fri 07:29". `timeZone` is for tests. */
+export const clockOf = (iso: string, timeZone?: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-CA", { ...CLOCK, timeZone }).replace(",", "");
+};
+
+/**
+ * What a trial of a formula returned, as a person reads it. Null when the
+ * result does not say what it rests on: another block, a formula over objects
+ * alone, or a shape this screen does not know. The raw result is then all
+ * there is to show.
+ */
+export function trialSaid(t: FunctionType, result: unknown, timeZone?: string): TrialSaid | null {
+  if (t.block !== "formula" || typeof result !== "object" || result === null) return null;
+  const r = result as Record<string, unknown>;
+  if (!Array.isArray(r.rests_on)) return null;
+  const names: TrialName[] = [];
+  for (const raw of r.rests_on as unknown[]) {
+    if (typeof raw !== "object" || raw === null) return null;
+    const x = raw as Record<string, unknown>;
+    const name = aText(x.name);
+    const value = num(x.value);
+    if (name === null || value === null) return null;
+    if (x.is === "measured") {
+      const age = num(x.read_seconds_ago);
+      names.push({ name, value, is: "measured", detail: age === null ? "the latest reading" : `read ${agoText(age)}` });
+    } else if (x.is === "forecast") {
+      const [low, high] = [num(x.low), num(x.high)];
+      const made = aText(x.made_at);
+      const from = [aText(x.model), made ? `made ${clockOf(made, timeZone)}` : null].filter(Boolean).join(", ");
+      names.push({ name, value, is: "forecast", detail: [low !== null && high !== null ? `${figure(low)} to ${figure(high)}` : null, from || null].filter(Boolean).join(" · ") });
+    } else if (x.is === "assumed") {
+      names.push({ name, value, is: "assumed", detail: aText(x.says) ?? "no source given" });
+    } else if (x.is === "read") {
+      names.push({ name, value, is: "read", detail: aText(x.read_from) ?? "" });
+    } else return null;
+  }
+  const has = (is: RestIs) => names.some((n) => n.is === is);
+  return {
+    value: num(r[t.config.as]),
+    low: num(r[`${t.config.as}_low`]),
+    high: num(r[`${t.config.as}_high`]),
+    basis: has("forecast") ? "forecast" : has("assumed") ? "assumed" : has("measured") ? "measured" : null,
+    forAt: aText(r.for),
+    site: aText(r.site),
+    names,
+  };
+}

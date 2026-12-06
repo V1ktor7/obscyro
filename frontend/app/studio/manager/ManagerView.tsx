@@ -1916,22 +1916,21 @@ function ResourcePages({
   return <FunctionsView env={env} />;
 }
 
-/** What the analyst can read with, the reading tools this project declares, then the cost formulas of the ontology. */
+/** How this project computes a figure, grouped by what uses it; then what the analyst can read with, and the cost formulas of the ontology. */
 function FunctionsView({ env }: { env: string | null }) {
-  // A tool declared, changed or removed below is read again by the list above.
+  // A function declared, changed or removed above is read again by the list below.
   const [declaredVersion, setDeclaredVersion] = useState(0);
   return (
     <PageShell title="Functions">
+      <section aria-label="Functions this project declares" className="mb-6">
+        <FunctionTypesPage env={env} onChanged={() => setDeclaredVersion((v) => v + 1)} />
+      </section>
       {env ? (
         <section aria-label="What the analyst can use" className="mb-6">
           <h3 className="mb-2 text-[13px] font-semibold text-ink">What the analyst can use</h3>
           <ToolsTab env={env} wide refresh={declaredVersion} />
         </section>
       ) : null}
-      <section aria-label="Tools this project declares" className="mb-6">
-        <h3 className="mb-2 text-[13px] font-semibold text-ink">Tools this project declares</h3>
-        <FunctionTypesPage env={env} onChanged={() => setDeclaredVersion((v) => v + 1)} />
-      </section>
       <h3 className="mb-2 text-[13px] font-semibold text-ink">Cost formulas</h3>
       <PriceListPage env={env} />
     </PageShell>

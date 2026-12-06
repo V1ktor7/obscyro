@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   saveFunctionType: vi.fn(),
   removeFunctionType: vi.fn(),
   tryFunctionType: vi.fn(),
+  fetchDeclaredActionTypes: vi.fn(),
 }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
 
@@ -57,16 +58,42 @@ const KEPT: FunctionType = {
   config: { metric: "occupancy", unit: { input: "unit" }, hours: { input: "hours" } },
 };
 
+/** A formula that follows a forecast, with a number nobody measured. */
+const NURSES: FunctionType = {
+  key: "nurses_needed",
+  label: "Nurses needed, evening shift",
+  description: "The nurses the forecast occupancy calls for.",
+  inputs: [
+    { name: "site", kind: "text", required: true, says: "The site, by its name.", min: null, max: null, choices: [] },
+    { name: "hours_ahead", kind: "number", required: true, says: "How many hours ahead of now.", min: 0, max: 336, choices: [] },
+  ],
+  active: true,
+  missing: null,
+  block: "formula",
+  config: {
+    values: [
+      { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+      { name: "patients_per_nurse", assumed: 5, says: "1 nurse for 5 patients" },
+    ],
+    expression: "ceil(occupancy_ahead / patients_per_nurse)",
+    as: "nurses",
+    unit: { input: "site" },
+    hoursAhead: { input: "hours_ahead" },
+  },
+};
+
 const list = (types: FunctionType[] = [], over: Partial<FunctionTypeList> = {}): FunctionTypeList => ({ types, unreadable: [], offer: OFFER, ...over });
 async function page(l: FunctionTypeList = list(), onChanged?: () => void) {
   api.fetchFunctionTypes.mockResolvedValue(l);
   render(<FunctionTypesPage env="mtl" onChanged={onChanged} />);
-  await screen.findByRole("button", { name: "Declare a tool" });
+  await screen.findByRole("button", { name: "Add a function" });
 }
 const card = (name: string) => screen.getByRole("listitem", { name });
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 beforeEach(() => {
+  // No action type names a function, unless a test says otherwise.
+  api.fetchDeclaredActionTypes.mockResolvedValue([]);
   api.saveFunctionType.mockResolvedValue({});
   api.createFunctionType.mockResolvedValue({});
   api.removeFunctionType.mockResolvedValue(undefined);
@@ -75,7 +102,7 @@ beforeEach(() => {
 describe("the function types of a project", () => {
   it("says a project declared none, and that the analyst keeps the tools of the code", async () => {
     await page();
-    expect(screen.getByText(/This project declared none: the analyst has the tools of the code, listed above\./)).toBeTruthy();
+    expect(screen.getByText(/This project declared none: the analyst has the tools of the code, listed below\./)).toBeTruthy();
     expect(screen.getByText(/It only\s+reads, and nothing written here is run as code\./)).toBeTruthy();
     expect(screen.queryAllByRole("listitem").length).toBe(0);
   });
@@ -147,8 +174,8 @@ describe("the function types of a project", () => {
 describe("declaring a tool", () => {
   it("says what to correct, and sends nothing until it is", async () => {
     await page();
-    fireEvent.click(screen.getByRole("button", { name: "Declare a tool" }));
-    const form = screen.getByRole("form", { name: "New tool" });
+    fireEvent.click(screen.getByRole("button", { name: "Add a function" }));
+    const form = screen.getByRole("form", { name: "New function" });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     const problems = within(form).getByRole("alert");
     expect(within(problems).getByText("Give the tool a name, in your own words.")).toBeTruthy();
@@ -159,8 +186,8 @@ describe("declaring a tool", () => {
   it("builds a count by group from what the project holds, with a filter taken from an input", async () => {
     const onChanged = vi.fn();
     await page(list(), onChanged);
-    fireEvent.click(screen.getByRole("button", { name: "Declare a tool" }));
-    const form = screen.getByRole("form", { name: "New tool" });
+    fireEvent.click(screen.getByRole("button", { name: "Add a function" }));
+    const form = screen.getByRole("form", { name: "New function" });
     const f = within(form);
 
     type(f.getByPlaceholderText("Ventilators available by site"), "Ventilators available by site");
@@ -218,7 +245,7 @@ describe("declaring a tool", () => {
       },
       active: true,
     });
-    await waitFor(() => expect(screen.queryByRole("form", { name: "New tool" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("form", { name: "New function" })).toBeNull());
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
@@ -237,8 +264,8 @@ describe("declaring a tool", () => {
 
   it("offers the measures the twin keeps and the project's datasets, each for its block", async () => {
     await page();
-    fireEvent.click(screen.getByRole("button", { name: "Declare a tool" }));
-    const f = within(screen.getByRole("form", { name: "New tool" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a function" }));
+    const f = within(screen.getByRole("form", { name: "New function" }));
 
     type(f.getByRole("combobox", { name: "Block" }), "history");
     expect(Array.from((f.getByRole("combobox", { name: "Measure" }) as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(["pick a measure…", "Occupancy"]);
@@ -255,8 +282,8 @@ describe("declaring a tool", () => {
 
   it("declares a formula that follows a forecast: a reading, a forecast, and a number said to be assumed", async () => {
     await page();
-    fireEvent.click(screen.getByRole("button", { name: "Declare a tool" }));
-    const form = screen.getByRole("form", { name: "New tool" });
+    fireEvent.click(screen.getByRole("button", { name: "Add a function" }));
+    const form = screen.getByRole("form", { name: "New function" });
     const f = within(form);
     type(f.getByPlaceholderText("Ventilators available by site"), "Nurses needed, evening shift");
     type(f.getByRole("combobox", { name: "Block" }), "formula");
@@ -382,5 +409,161 @@ describe("trying a declared tool", () => {
     fireEvent.click(within(trial).getByRole("button", { name: "Run it once" }));
     expect((await within(trial).findByRole("status")).textContent).toBe("Refused, as the analyst would be told: hours has to be at most 72.");
     expect(api.tryFunctionType).toHaveBeenCalledWith("mtl", "occupancy_kept", {});
+  });
+
+  it("shows what a formula returned as a person reads it: the result, then each name with what it rests on", async () => {
+    await page(list([NURSES]));
+    api.tryFunctionType.mockResolvedValue({
+      ok: true,
+      ms: 12,
+      result: {
+        nurses: 6,
+        nurses_low: 4,
+        nurses_high: 8,
+        is: "a forecast, not a measurement: it rests on what a model forecasts",
+        for: "2026-12-04T20:00:00.000Z",
+        site: "Hôpital de Verdun",
+        rests_on: [
+          { name: "functional", is: "measured", measure: "functional", value: 26, read_seconds_ago: 3700 },
+          { name: "occupancy_ahead", is: "forecast", measure: "occupancy", value: 79, low: 54, high: 105, model: "Chronos-2", made_at: "2026-12-04T12:29:00.000Z" },
+          { name: "patients_per_nurse", is: "assumed", value: 5, says: "1 nurse for 5 patients" },
+        ],
+      },
+    });
+    fireEvent.click(within(card("Nurses needed, evening shift")).getByRole("button", { name: "Try" }));
+    const trial = within(screen.getByRole("form", { name: "Try Nurses needed, evening shift" }));
+    fireEvent.click(trial.getByRole("button", { name: "Run it once" }));
+
+    const result = within(await trial.findByRole("group", { name: "The result" }));
+    expect(result.getByText("6")).toBeTruthy();
+    expect(result.getByText(/^Hôpital de Verdun · for .+ · from 4 to 8$/)).toBeTruthy();
+    // The result says what it is before anything else does.
+    expect(result.getAllByText("Forecast").length).toBe(2);
+    const names = within(result.getByRole("list", { name: "What it rests on" })).getAllByRole("listitem");
+    expect(names.map((li) => li.textContent)).toEqual([
+      "functional26Measured read 1 h ago",
+      expect.stringMatching(/^occupancy_ahead79Forecast 54 to 105 · Chronos-2, made .+$/),
+      "patients_per_nurse5Assumed 1 nurse for 5 patients",
+    ]);
+    expect(result.getByText("A result that rests on a forecast is a forecast. It is never shown as measured.")).toBeTruthy();
+    expect(result.getByText("A number nobody measured is part of it: the result holds as far as that assumption does.")).toBeTruthy();
+    // What the analyst would read is still there, whole.
+    expect(trial.getByText("What the analyst would read · 12 ms")).toBeTruthy();
+  });
+
+  it("shows only what the analyst would read when the result does not say what it rests on", async () => {
+    await page(list([KEPT]));
+    api.tryFunctionType.mockResolvedValue({ ok: true, result: { unit: "CHUM", readings: 3 }, ms: 4 });
+    fireEvent.click(within(card("Occupancy kept at a unit")).getByRole("button", { name: "Try" }));
+    const trial = within(screen.getByRole("form", { name: "Try Occupancy kept at a unit" }));
+    fireEvent.click(trial.getByRole("button", { name: "Run it once" }));
+    await trial.findByText("What the analyst would read · 4 ms");
+    expect(trial.queryByRole("group", { name: "The result" })).toBeNull();
+  });
+
+  it("closes the trial, and opens beside the list rather than inside a card", async () => {
+    await page(list([KEPT]));
+    expect(screen.getByText("Choose a function to change it or to try it, or add one.")).toBeTruthy();
+    fireEvent.click(within(card("Occupancy kept at a unit")).getByRole("button", { name: "Try" }));
+    const trial = screen.getByRole("form", { name: "Try Occupancy kept at a unit" });
+    expect(card("Occupancy kept at a unit").contains(trial)).toBe(false);
+    expect(screen.queryByText("Choose a function to change it or to try it, or add one.")).toBeNull();
+
+    fireEvent.click(within(trial).getByRole("button", { name: "Close the trial" }));
+    expect(screen.queryByRole("form", { name: "Try Occupancy kept at a unit" })).toBeNull();
+  });
+});
+
+describe("the functions of a project, by what uses them", () => {
+  const ROOM: FunctionType = {
+    ...NURSES,
+    key: "room_at_the_receiving_site",
+    label: "Room at the receiving site",
+    description: "Stretchers a site is forecast to have free at the hour aimed at.",
+    config: {
+      values: [
+        { name: "functional", measure: "functional", at: "latest" },
+        { name: "occupancy_ahead", measure: "occupancy", at: "ahead" },
+      ],
+      expression: "functional * (100 - occupancy_ahead) / 100",
+      as: "stretchers_free",
+      unit: { input: "site" },
+      hoursAhead: { input: "hours_ahead" },
+    },
+  };
+  const sizedBy = (name: string, key: string | null) => ({ name, sizedBy: key });
+
+  it("lists each function once, under what it is used by, in the order: an action, a forecast, the analyst", async () => {
+    api.fetchDeclaredActionTypes.mockResolvedValue([sizedBy("Divert ambulances to a site with room", "room_at_the_receiving_site"), sizedBy("Open overflow stretchers", null)]);
+    await page(list([BY_SITE, NURSES, ROOM]));
+
+    const groups = within(screen.getByRole("region", { name: "Functions" })).getAllByRole("group");
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Size an action", "Follow a forecast", "Read by the analyst"]);
+    const inGroup = (name: string) => within(screen.getByRole("group", { name })).getAllByRole("listitem").filter((li) => li.getAttribute("aria-label")).map((li) => li.getAttribute("aria-label"));
+    // A function an action names is listed there, even though it also reads a forecast.
+    expect(inGroup("Size an action")).toEqual(["Room at the receiving site"]);
+    expect(inGroup("Follow a forecast")).toEqual(["Nurses needed, evening shift"]);
+    expect(inGroup("Read by the analyst")).toEqual(["Ventilators available by site"]);
+    expect(screen.getByText("3")).toBeTruthy();
+  });
+
+  it("says on a card what the function is used by, its formula, and what it assumes", async () => {
+    api.fetchDeclaredActionTypes.mockResolvedValue([sizedBy("Divert ambulances to a site with room", "room_at_the_receiving_site")]);
+    await page(list([BY_SITE, NURSES, ROOM]));
+
+    const usedBy = (name: string) => within(within(card(name)).getByRole("list", { name: "What it is used by" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(usedBy("Room at the receiving site")).toEqual([
+      "Used by the action « Divert ambulances to a site with room ».",
+      "Follows the forecast of Occupancy: read on the Network page, under “What follows”.",
+      "Also a reading tool of the analyst.",
+    ]);
+    expect(usedBy("Nurses needed, evening shift")).toEqual(["Follows the forecast of Occupancy: read on the Network page, under “What follows”.", "Also a reading tool of the analyst."]);
+    expect(usedBy("Ventilators available by site")).toEqual(["A reading tool of the analyst."]);
+
+    // The formula is written as it is, and an assumed number is a tag on the card.
+    expect(within(card("Room at the receiving site")).getByText("functional * (100 - occupancy_ahead) / 100")).toBeTruthy();
+    expect(within(card("Nurses needed, evening shift")).getByText("Assumed · patients_per_nurse = 5")).toBeTruthy();
+    expect(within(card("Room at the receiving site")).queryByText(/^Assumed ·/)).toBeNull();
+  });
+
+  it("still lists the functions when the action types cannot be read, and says what it cannot say", async () => {
+    api.fetchDeclaredActionTypes.mockRejectedValue(new Error("no action types"));
+    await page(list([BY_SITE]));
+
+    expect(within(card("Ventilators available by site")).getByText("The action types could not be read, so it is not said here whether an action is sized by it.")).toBeTruthy();
+    expect(within(card("Ventilators available by site")).getByText("A reading tool of the analyst.")).toBeTruthy();
+  });
+
+  it("says, before removing a function, which action is left without a figure", async () => {
+    api.fetchDeclaredActionTypes.mockResolvedValue([sizedBy("Divert ambulances to a site with room", "room_at_the_receiving_site")]);
+    await page(list([ROOM]));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(within(card("Room at the receiving site")).getByRole("button", { name: "Remove" }));
+
+    expect(confirm.mock.calls[0]![0]).toMatch(/The action « Divert ambulances to a site with room » is sized by it and will have no figure\.$/);
+    expect(api.removeFunctionType).not.toHaveBeenCalled();
+  });
+
+  it("keeps the card in the list while it is edited, marked, with the form beside it", async () => {
+    await page(list([BY_SITE]));
+    fireEvent.click(within(card("Ventilators available by site")).getByRole("button", { name: "Edit" }));
+
+    expect(within(card("Ventilators available by site")).getByText("Being edited")).toBeTruthy();
+    const form = screen.getByRole("form", { name: "Ventilators available by site" });
+    expect(card("Ventilators available by site").contains(form)).toBe(false);
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(within(card("Ventilators available by site")).queryByText("Being edited")).toBeNull();
+  });
+
+  it("shows the form and the trial of the same function together, each kept apart", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await page(list([BY_SITE]));
+    fireEvent.click(within(card("Ventilators available by site")).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card("Ventilators available by site")).getByRole("button", { name: "Try" }));
+
+    expect(screen.getByRole("form", { name: "Ventilators available by site" })).toBeTruthy();
+    expect(screen.getByRole("form", { name: "Try Ventilators available by site" })).toBeTruthy();
+    // Two siblings with one key would let React mix them up.
+    expect(errors.mock.calls.some((c) => String(c[0]).includes("same key"))).toBe(false);
   });
 });
