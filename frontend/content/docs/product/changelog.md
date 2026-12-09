@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "2dc45975989e6722"
+translatedFrom: "e40313aab22e3e3d"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 9 December 2026
+
+- **New feature · Network.** A model's range, held against what was measured. In the inspector of a site, under “Its record”, the forecast block holds a second drawing: the last seven days. The purple band is the range the model had forecast for each hour, with its likely value inside it; the light line, over it, is what was measured since. Where the line stays inside the band, the range held. Below, one bar per hour gives the gap as a percentage of what was measured: up, the model had forecast too high; down, too low. Buttons pick how many hours before the hour the forecast was made: 6, 24 or 48 hours for a model that forecasts 72 hours. The figures follow: how many readings fell inside the range, how many above and below, the mean gap in the measure's unit and as a percentage, the widest gap with its hour, and whether the model leaned too high or too low. For each hour, the latest forecast made at least that long before it is the one kept; an hour with no forecast or no reading is left out, never filled in. Everything is counted by the program, from the frozen forecasts and the twin's readings. This drawing looks back, for one emergency room and one lead at a time: it does not say the next forecast will be right, and a gap is not an alert. Nothing is shown of a model that does not beat both simple rules.
 
 ## 6 December 2026
 

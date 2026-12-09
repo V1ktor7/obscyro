@@ -7,7 +7,7 @@ import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { ForecastDecision, ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { ForecastDecision, ForecastFollow, ForecastOptions, ForecastPast, ShownForecast } from "../forecast-models-api";
 import { BOX, historyView, windowLabel, type HistoryState } from "../live/unit-history";
 import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
@@ -17,6 +17,7 @@ import { CHART, chartText, forecastChart } from "./forecast-chart";
 import { DECISIONS_SHOWN, decidedFor, decisionSaid, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
 import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
+import { PAST, defaultLead, gapScale, gapsText, leadsOf, pastChart, pastHow, pastKey, pastLines, pastText, type PastHeld } from "./forecast-past";
 import { atText, type Moment } from "./map-moment";
 import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
@@ -74,6 +75,13 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // forecast by a model, each with its range, what it was computed from, and
 // what was assumed in the institution's own words.
 //
+// Under the model's record, the block also draws what the model said in the
+// past against what was measured since: for each hour of the last days, the
+// latest forecast frozen at least a chosen lead before it, as a band, the
+// reading of that hour as a line, and under them the gap of each hour as a
+// share of what was measured. Counted on the server. An hour with no forecast
+// or no reading is a hole, left out of the figures and never filled in.
+//
 // An overlay on the map, never a side panel: it folds to its title.
 // ---------------------------------------------------------------------------
 
@@ -107,6 +115,7 @@ export default function SiteInspector({
   levers,
   readFollows,
   readOptions,
+  readPast,
   picked = null,
   onPick,
   onRecord,
@@ -153,6 +162,13 @@ export default function SiteInspector({
    * Left out, the actions are listed with their delay and no figure.
    */
   readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
+  /**
+   * Reads what a model forecast for this site's unit over the last days, each
+   * step with the forecast frozen at least `leadHours` before it, held against
+   * what was measured: counted on the server. Null when the display rule does
+   * not let the model through. Left out, the block draws nothing of the past.
+   */
+  readPast?: (model: string, leadHours: number) => Promise<ForecastPast | null>;
   /** The action picked on the forecast of a measure here and not recorded yet. The page holds it: the timeline draws it too. */
   picked?: { metric: string; key: string } | null;
   /** Left out, no action can be picked. */
@@ -189,6 +205,9 @@ export default function SiteInspector({
   };
   const [open, setOpen] = useState<Record<string, boolean>>({ reports: true, daily: true, day: true, other: false, from: false });
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  // The lead picked for looking back at a model, by the model's key. Held here and not in the forecast's block:
+  // that block is made anew each time the model forecasts again, and a pick would be lost with it.
+  const [leadsPicked, setLeadsPicked] = useState<Record<string, number>>({});
 
   const m = site.metrics;
   const nowIso = reading.detail?.at ?? new Date().toISOString();
@@ -315,6 +334,9 @@ export default function SiteInspector({
                 levers={levers}
                 readFollows={readFollows}
                 readOptions={readOptions}
+                readPast={readPast}
+                pickedLead={leadsPicked[f.model.key] ?? null}
+                onPickLead={(hours) => setLeadsPicked((held) => ({ ...held, [f.model.key]: hours }))}
                 pickedAction={picked && picked.metric === f.metric ? picked.key : null}
                 onPick={onPick ? (key) => onPick(key ? { metric: f.metric, key } : null) : undefined}
                 onRecord={onRecord}
@@ -474,6 +496,9 @@ function Forecast({
   levers,
   readFollows,
   readOptions,
+  readPast,
+  pickedLead,
+  onPickLead,
   pickedAction,
   onPick,
   onRecord,
@@ -490,6 +515,10 @@ function Forecast({
   levers?: SiteLevers;
   readFollows?: (metric: string, at: string) => Promise<ForecastFollow[]>;
   readOptions?: (metric: string, at: string) => Promise<ForecastOptions>;
+  readPast?: (model: string, leadHours: number) => Promise<ForecastPast | null>;
+  /** The lead picked for looking back at this model, in hours; null for the one the block opens on. */
+  pickedLead: number | null;
+  onPickLead: (hours: number) => void;
   /** The action picked on this forecast, by its key. */
   pickedAction: string | null;
   onPick?: (key: string | null) => void;
@@ -660,6 +689,7 @@ function Forecast({
       {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
 
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">Its record</p>
+      {readPast ? <HeldAgainst forecast={f} readPast={readPast} rule={rule} format={format} pickedLead={pickedLead} onPickLead={onPickLead} /> : null}
       {record.lines.map((l) => (
         <div key={l.who} className="flex items-baseline justify-between gap-2 text-[10.5px]">
           <span className="min-w-0 text-ink-muted">{l.who}</span>
@@ -674,6 +704,182 @@ function Forecast({
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
       <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{blindText(f, label)}</p>
     </section>
+  );
+}
+
+/**
+ * What the model said in the past, held against what was measured since.
+ *
+ * For each step of the last days, the server keeps the latest forecast the
+ * model froze at least the lead picked before that step, and hands it over
+ * beside the reading of that step. The drawing keeps the two apart: what was
+ * measured is a line in ink, what was forecast is a band in the colour of a
+ * model, with the likely value inside it. Under them, the gap of each step as
+ * a share of what was measured, in muted ink: a gap is not an alert, and takes
+ * no colour of one.
+ *
+ * Every figure is the server's: nothing is counted here. A step with no
+ * forecast or no reading is a hole in the drawing and is left out of the
+ * figures. A model the display rule no longer lets through answers nothing,
+ * and nothing is shown of it.
+ */
+function HeldAgainst({
+  forecast: f,
+  readPast,
+  rule,
+  format,
+  pickedLead,
+  onPickLead,
+}: {
+  forecast: ShownForecast;
+  readPast: (model: string, leadHours: number) => Promise<ForecastPast | null>;
+  rule: BandRule | null;
+  /** A value of the measure, as the block writes it. */
+  format: (v: number) => string;
+  /** The lead picked, in hours, kept by the panel: it outlives this block when the model forecasts again. */
+  pickedLead: number | null;
+  onPickLead: (hours: number) => void;
+}) {
+  const leads = leadsOf(f);
+  const lead = leads.find((l) => l.hours === pickedLead) ?? defaultLead(leads);
+  const leadHours = lead ? lead.hours : null;
+  const [held, setHeld] = useState<PastHeld | null>(null);
+  useEffect(() => {
+    if (leadHours === null) return;
+    const key = pastKey(f.model.key, leadHours, f.issuedAt);
+    let cancelled = false;
+    setHeld((h) => (h && h.key === key ? h : { key, state: "reading" }));
+    readPast(f.model.key, leadHours).then(
+      (past) => !cancelled && setHeld({ key, state: "read", past }),
+      () => !cancelled && setHeld({ key, state: "failed" }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [readPast, f.model.key, f.issuedAt, leadHours]);
+  // A horizon too short for any lead: there is no past forecast to hold against anything.
+  if (!lead || leadHours === null) return null;
+  // An answer for another lead, or for a forecast made before this one, is not shown here.
+  const shown: PastHeld = held && held.key === pastKey(f.model.key, leadHours, f.issuedAt) ? held : { key: "", state: "reading" };
+  const past = shown.state === "read" ? shown.past : null;
+  // The display rule no longer lets the model through: it gives nothing to a screen.
+  if (shown.state === "read" && !past) return null;
+  const chart = past ? pastChart(past, rule) : null;
+  const says = past && chart ? pastText(past, format, rule) : null;
+  const figures = past ? pastLines(past) : null;
+  const scale = chart?.gaps ? gapScale(chart.gaps.most) : null;
+  const plotRight = PAST.width - PAST.right;
+  // Two weeks of days do not each fit a label under a drawing this narrow.
+  const labelEvery = chart && chart.days.length > 8 ? 2 : 1;
+  return (
+    <div role="group" aria-label="Held against what was measured" className="mb-1.5 mt-0.5">
+      <p className="m-0 text-[10.5px] text-ink-muted">Held against what was measured</p>
+      <div role="group" aria-label="How far ahead the forecast was made" className="mt-1 flex flex-wrap gap-1">
+        {leads.map((l) => (
+          <button
+            key={l.hours}
+            type="button"
+            aria-pressed={l === lead}
+            onClick={() => onPickLead(l.hours)}
+            className={cn(
+              "rounded border px-1.5 py-0.5 text-[10px] tabular-nums",
+              l === lead ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line-soft text-ink-muted hover:text-ink",
+            )}
+          >
+            {l.label} ahead
+          </button>
+        ))}
+      </div>
+      {shown.state === "reading" ? <p className="m-0 mt-1 text-[10px] text-ink-faint">Reading what it said…</p> : null}
+      {shown.state === "failed" ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">What it said in the past could not be read.</p> : null}
+      {past && chart && says ? (
+        <>
+          <svg
+            viewBox={`0 0 ${PAST.width} ${chart.gaps ? PAST.stripBottom : PAST.height}`}
+            role="img"
+            aria-label={says}
+            className="mt-1 block h-auto w-full border border-line bg-surface"
+          >
+            <g className="text-ink-faint">
+              {chart.days.map((d, i) => (
+                <g key={d.x}>
+                  <line x1={d.x} x2={d.x} y1={PAST.top} y2={chart.gaps ? PAST.stripBottom : PAST.bottom + 4} stroke="currentColor" strokeWidth="0.6" strokeOpacity="0.5" />
+                  {i % labelEvery === 0 ? (
+                    <text x={d.x + 2} y={PAST.height - 4} fontSize="9" fill="currentColor">
+                      {d.label}
+                    </text>
+                  ) : null}
+                </g>
+              ))}
+              {/* The scale of the values, in the gutter: the highest and the lowest drawn. */}
+              <text x={PAST.width - 3} y={PAST.top + 7} textAnchor="end" fontSize="9" fill="currentColor">
+                {format(chart.high)}
+              </text>
+              {chart.high > chart.low ? (
+                <text x={PAST.width - 3} y={PAST.bottom} textAnchor="end" fontSize="9" fill="currentColor">
+                  {format(chart.low)}
+                </text>
+              ) : null}
+            </g>
+            {chart.thresholdY !== null && rule ? (
+              <g className="text-ink-muted">
+                <line x1={PAST.left} x2={plotRight} y1={chart.thresholdY} y2={chart.thresholdY} stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
+                <text x={plotRight} y={chart.thresholdY > PAST.top + 12 ? chart.thresholdY - 3 : chart.thresholdY + 9} textAnchor="end" fontSize="9" fill="currentColor">
+                  threshold, {format(rule.threshold)}
+                </text>
+              </g>
+            ) : null}
+            {/* What was forecast first, what was measured over it: the reading is never hidden by the band. */}
+            <g className="text-scenario">
+              {chart.ranges.map((points, i) => (
+                <polygon key={i} points={points} fill="currentColor" fillOpacity="0.24" />
+              ))}
+              {chart.likely.map((points, i) => (
+                <polyline key={i} points={points} fill="none" stroke="currentColor" strokeWidth="1.2" />
+              ))}
+            </g>
+            <g className="text-ink-body">
+              {chart.measured.map((points, i) => (
+                <polyline key={i} points={points} fill="none" stroke="currentColor" strokeWidth="1.4" />
+              ))}
+            </g>
+            {chart.gaps && scale ? (
+              <>
+                <g className="text-ink-muted">
+                  <line x1={PAST.left} x2={plotRight} y1={chart.gaps.zeroY} y2={chart.gaps.zeroY} stroke="currentColor" strokeWidth="0.6" />
+                  {chart.gaps.bars.map((b) => (
+                    <rect key={b.x} x={b.x} y={b.y} width={b.width} height={b.height} fill="currentColor" />
+                  ))}
+                </g>
+                <g className="text-ink-faint">
+                  <text x={PAST.width - 3} y={PAST.stripTop + 7} textAnchor="end" fontSize="9" fill="currentColor">
+                    {scale.top}
+                  </text>
+                  <text x={PAST.width - 3} y={PAST.stripBottom - 1} textAnchor="end" fontSize="9" fill="currentColor">
+                    {scale.bottom}
+                  </text>
+                </g>
+              </>
+            ) : null}
+          </svg>
+          <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{says}</p>
+          {chart.gaps ? <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{gapsText(past, chart.gaps)}</p> : null}
+        </>
+      ) : null}
+      {figures?.nothing ? <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{figures.nothing}</p> : null}
+      {figures && figures.rows.length > 0 ? (
+        <div className="mt-1">
+          {figures.rows.map((r) => (
+            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+              <span className="shrink-0 text-ink-muted">{r.label}</span>
+              <span className="min-w-0 text-right tabular-nums text-ink">{r.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {figures?.bias ? <p className="m-0 text-[10.5px] leading-snug text-ink-body">{figures.bias}</p> : null}
+      {past ? <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{pastHow(past)}</p> : null}
+    </div>
   );
 }
 

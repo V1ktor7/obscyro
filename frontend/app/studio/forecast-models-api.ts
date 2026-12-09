@@ -451,3 +451,76 @@ export async function recordForecastDecision(
 export async function fetchShownForecasts(env: string, unitId: string): Promise<{ forecasts: ShownForecast[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts?unit=${enc(unitId)}`);
 }
+
+/** What a comparison of past forecasts with what was measured adds up to, as the server counted it. */
+export interface PastSummary {
+  /** Steps where the forecast kept (its three values) and the measure both have a value. */
+  n: number;
+  /** Among them: measured within [low, high], above high, below low. inside + above + below === n. */
+  inside: number;
+  above: number;
+  below: number;
+  /** inside / n: the share of the measured steps that fell inside the range. Null when n is 0. */
+  insideShare: number | null;
+  /** Mean of |likely - measured| over those steps, in the measure's unit. Null when n is 0. */
+  meanGap: number | null;
+  /** Mean of what was measured over the same steps. Null when n is 0. */
+  meanMeasured: number | null;
+  /** meanGap / meanMeasured. Null when meanMeasured is not above zero. */
+  gapShare: number | null;
+  /** Mean of (likely - measured): positive when the model forecast too high. Null when n is 0. */
+  bias: number | null;
+  /** The step where |likely - measured| was largest. gap is signed (likely - measured); share = |gap| / measured, null when measured <= 0. */
+  widest: { at: string; measured: number; likely: number; gap: number; share: number | null } | null;
+}
+
+/**
+ * What a shown model forecast for a unit, held against what was measured
+ * since. For each step of the window, the latest forecast the model froze at
+ * least the lead before that step, beside the reading in force at that step.
+ * A step with no forecast, or with no reading in force, holds null: it is
+ * never filled in.
+ */
+export interface ForecastPast {
+  model: { key: string; label: string };
+  metric: string;
+  /** The measure's unit. */
+  unit: string | null;
+  step: ForecastStep;
+  /** The lead asked for, in steps of the model. */
+  leadSteps: number;
+  /** How often the model runs on trial, in hours. */
+  everyHours: number;
+  /** Start of the first step, and end of the last one (the start of the step running now). */
+  from: string;
+  to: string;
+  /**
+   * How long a reading is let hold with no newer one, in hours, the way the model's score reads it; null when it
+   * holds until the next reading. A step `measured` has a value for may be a reading carried forward this long.
+   */
+  holdHours: number | null;
+  /** One value per step from `from`, oldest first. All the arrays have the same length. */
+  measured: Cell[];
+  low: Cell[];
+  likely: Cell[];
+  high: Cell[];
+  /** For each step, how many steps before it the forecast kept was made. Null when no forecast is kept for the step. */
+  madeBefore: Cell[];
+  /** likely - measured where both have a value, else null. */
+  gap: Cell[];
+  /** gap / measured (signed) where measured > 0, else null. */
+  gapShare: Cell[];
+  /** Distinct origins the kept forecasts come from. */
+  origins: number;
+  summary: PastSummary;
+}
+
+/**
+ * What a model forecast for a unit over the last days, each step with the
+ * forecast frozen at least `leadHours` before it, held against what was
+ * measured. `past` is null when the display rule does not let the model
+ * through: such a model gives nothing to a screen. Counted on the server.
+ */
+export async function fetchForecastPast(env: string, unitId: string, model: string, leadHours: number, days?: number): Promise<{ past: ForecastPast | null }> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/past?unit=${enc(unitId)}&model=${enc(model)}&lead=${enc(String(leadHours))}${days ? `&days=${enc(String(days))}` : ""}`);
+}

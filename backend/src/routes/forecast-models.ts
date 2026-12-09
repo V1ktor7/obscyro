@@ -10,6 +10,7 @@ import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecisio
 import { followsOf } from "../services/forecast-follows.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
+import { PAST_DAYS, PAST_DAYS_MAX, forecastPast } from "../services/forecast-past.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
@@ -368,6 +369,69 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { metric: req.query.metric, forecasts: (await shownForecastsOfMetric(req.db, env, req.query.metric)).map(asRecord) };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/past",
+    {
+      schema: {
+        summary: "What a shown model forecast for a unit, held against what was measured since",
+        description:
+          "A model on trial forecasts the same hour several times, from closer each time. This holds one forecast " +
+          "against the reading for every step (an hour; a day for a model that forecasts by the day) of the last " +
+          `\`days\` days (${PAST_DAYS} by default, ${PAST_DAYS_MAX} at most) at the unit \`unit\`, for the model \`model\` (its key). ` +
+          "The rule is the same for every step: the latest forecast the model froze at least `lead` hours before " +
+          "that step is kept, and its low, likely and high values for that step are held against what the twin " +
+          "measured for it. `lead` is counted from a forecast's origin, the end of the history the model was shown " +
+          "to make it. It is a whole number of the model's steps, given in hours (a multiple of 24 for a model " +
+          "that forecasts by the day), and it stays under the model's horizon. With a model that runs every 6 h " +
+          "and a lead of 24, the forecast kept for an hour was made 24 to 29 h before it. `past` names the `model` " +
+          "(`key`, `label`), the `metric`, the measure's `unit`, the `step`, the lead in steps (`leadSteps`), how " +
+          "often the model runs on trial in hours (`everyHours`), and the window: `from` is the start of its first " +
+          "step, `to` the end of its last one, which is the start of the step running now (that step is left out: " +
+          "it has not been measured whole). Then one value per step, oldest first, in arrays of the same length: " +
+          "`measured`, what the twin measured, read the way the model's score reads it (a reading is in force until " +
+          "the next one, and for `holdHours` hours at most; when `holdHours` is null, until the next one, however " +
+          "late it comes: a step measured that way is a reading carried forward, and it counts); `low`, `likely` and " +
+          "`high`, the forecast kept; `madeBefore`, how many steps before the step that forecast was made; `gap`, " +
+          "likely minus measured, above zero when the model forecast too high; `gapShare`, that gap as a share of " +
+          "what was measured, where the measure is above zero. `origins` counts the distinct forecasts the kept " +
+          "values come from. `summary` gives the figures over the window, counted only on the steps where the " +
+          "forecast kept and the measure both have a value (`n`): how many readings fell `inside` the range, " +
+          "`above` it and `below` it (the three add up to `n`), `inside` as a share of `n` (`insideShare`), the mean " +
+          "of the gap without its sign (`meanGap`), " +
+          "the mean of what was measured over the same steps (`meanMeasured`), the first as a share of the second " +
+          "(`gapShare`, null when that mean is not above zero), the mean of the signed gap (`bias`, above zero " +
+          "when the model forecast too high on average), and the step where the gap was `widest` (`at`, " +
+          "`measured`, `likely`, the signed `gap` and its `share` of what was measured). A step with no forecast, " +
+          "or with no reading in force, is left out and never filled in: it is null in the arrays, and it does not count in " +
+          "`summary`. That is so when no forecast was frozen far enough ahead of the step, when none reaches it, " +
+          "and when the forecast kept has a value missing for it: an older forecast is never put in its place. " +
+          "`past` is null when the display rule does not let the model through (the rule of `/forecasts`: not on " +
+          "trial, too few of its forecasts measured, not strictly better than the better of the two rules, or the " +
+          "reference itself): a model that has not earned its place gives a screen nothing, of the past as of " +
+          "what is ahead. A lead that is not a whole number of steps, or that reaches the model's horizon, is " +
+          "refused (`PAST_REFUSED`, with the reason). Every figure is computed from frozen forecasts and the " +
+          "twin's readings, none by a language model. Nothing is written. Aggregate values about a unit, never " +
+          "about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({
+          unit: z.string().uuid(),
+          model: key,
+          lead: z.coerce.number().int().min(1).max(8064),
+          days: z.coerce.number().int().min(1).max(PAST_DAYS_MAX).optional(),
+        }),
+        response: { 200: z.object({ past: record.nullable() }), 400: errorEnvelope, 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const model = await getModel(req.db, env.id, req.query.model);
+      const past = await forecastPast(req.db, env, model, req.query.unit, { leadHours: req.query.lead, days: req.query.days });
+      return { past: past ? asRecord(past) : null };
     },
   );
 

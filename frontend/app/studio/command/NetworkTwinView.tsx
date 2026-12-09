@@ -125,6 +125,7 @@ import {
   fetchForecastAround,
   fetchForecastFollows,
   fetchForecastOptions,
+  fetchForecastPast,
   fetchForecastsByUnit,
   fetchShownForecasts,
   recordForecastDecision,
@@ -1778,6 +1779,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     [env, readUnitId],
   );
 
+  // What a shown model forecast for that unit over the last days, held against
+  // what was measured since: for each step, the latest forecast frozen at least
+  // the lead before it. Counted on the server; the page only draws it.
+  const readPast = useMemo(
+    () => (env && readUnitId ? (model: string, leadHours: number) => fetchForecastPast(env, readUnitId, model, leadHours).then((r) => r.past) : undefined),
+    [env, readUnitId],
+  );
+
   // What each action type would change on that forecast (A16): counted on the
   // server for the instant of its peak, at the unit, with the site on screen
   // named too since a type can be bounded to either.
@@ -3017,6 +3026,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             levers={siteLevers}
             readFollows={readFollows}
             readOptions={readOptions}
+            readPast={readPast}
             picked={pickedHere ? { metric: pickedHere.metric, key: pickedHere.key } : null}
             onPick={readUnitId ? (pick) => setActionPick(pick ? { unitId: readUnitId, ...pick } : null) : undefined}
             onRecord={recordDecision}

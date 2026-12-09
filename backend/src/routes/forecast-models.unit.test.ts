@@ -35,6 +35,7 @@ test("the forecast model routes register and compile", async () => {
     ["POST", "/v1/ontology/:env/forecast-models/:key/trial"],
     ["GET", "/v1/ontology/:env/forecasts"],
     ["GET", "/v1/ontology/:env/forecasts/by-unit"],
+    ["GET", "/v1/ontology/:env/forecasts/past"],
     ["GET", "/v1/ontology/:env/forecasts/follows"],
     ["GET", "/v1/ontology/:env/forecasts/options"],
     ["GET", "/v1/ontology/:env/forecasts/around"],

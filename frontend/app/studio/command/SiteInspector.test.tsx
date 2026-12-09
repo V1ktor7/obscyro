@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
 import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform-api";
 
 import type { ActionType } from "../analyst-api";
-import type { ForecastDecision, ForecastFollow, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { ForecastDecision, ForecastFollow, ForecastOptions, ForecastPast, PastSummary, ShownForecast } from "../forecast-models-api";
 import { decisionSaid } from "./forecast-decisions";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
@@ -1051,5 +1051,232 @@ describe("what follows from the value aimed at, in the forecast block", () => {
     inspector({ forecasts: [old], readFollows });
     expect(noBox()).toBeNull();
     expect(readFollows).not.toHaveBeenCalled();
+  });
+});
+
+describe("what the model said in the past, held against what was measured", () => {
+  const HOUR = 3_600_000;
+  const NOW = Date.parse(AT);
+  const ORIGIN = NOW - 5 * HOUR;
+  const forecast = (over: Partial<ShownForecast> = {}): ShownForecast => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service", said: null },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    origin: new Date(ORIGIN).toISOString(),
+    issuedAt: new Date(ORIGIN + 26 * 60_000).toISOString(),
+    low: Array.from({ length: 72 }, (_, h) => 60 + h),
+    likely: Array.from({ length: 72 }, (_, h) => 80 + h),
+    high: Array.from({ length: 72 }, (_, h) => 100 + h),
+    record: { overall: { n: 1284, model: 6.2, reference: 29.4, held: 8.3, inside: 0.8 }, why: "Its error is 6.2, under both rules.", windowDays: 14 },
+    shown: { historySteps: 336, companions: [] },
+    ...over,
+  });
+  // The summary is the server's. It is not what the arrays below would add up to, on purpose:
+  // a figure on screen that did not come from it would show.
+  const SUMMARY: PastSummary = {
+    n: 160,
+    inside: 118,
+    above: 30,
+    below: 12,
+    insideShare: 0.7375,
+    meanGap: 14.2,
+    meanMeasured: 129.1,
+    gapShare: 0.11,
+    bias: -6.1,
+    widest: { at: "2026-12-05T19:00:00.000Z", measured: 133, likely: 92, gap: -41, share: 0.3083 },
+  };
+  // The seven days before the reading, hour by hour. One hour has no reading; the first thirty have no forecast.
+  // Readings run from 120% to 143%, the forecast kept from 62% to 181%, always 10 points under what was measured.
+  const STEPS = Array.from({ length: 168 }, (_, i) => i);
+  const kept = (i: number) => i >= 30;
+  const past = (over: Partial<ForecastPast> = {}): ForecastPast => ({
+    model: { key: "chronos_2", label: "Chronos-2" },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    leadSteps: 24,
+    everyHours: 6,
+    from: new Date(NOW - 168 * HOUR).toISOString(),
+    to: AT,
+    holdHours: 3,
+    measured: STEPS.map((i) => (i === 100 ? null : 120 + (i % 24))),
+    low: STEPS.map((i) => (kept(i) ? 62 + (i % 24) : null)),
+    likely: STEPS.map((i) => (kept(i) ? 110 + (i % 24) : null)),
+    high: STEPS.map((i) => (kept(i) ? 158 + (i % 24) : null)),
+    madeBefore: STEPS.map((i) => (kept(i) ? 24 + (i % 6) : null)),
+    gap: STEPS.map((i) => (kept(i) && i !== 100 ? -10 : null)),
+    gapShare: STEPS.map((i) => (kept(i) && i !== 100 ? -10 / (120 + (i % 24)) : null)),
+    origins: 23,
+    summary: SUMMARY,
+    ...over,
+  });
+  const block = () => screen.getByRole("region", { name: "Forecast of Occupation des civières" });
+  const held = () => within(block()).getByRole("group", { name: "Held against what was measured" });
+  const noHeld = () => screen.queryByRole("group", { name: "Held against what was measured" });
+  const DRAWN =
+    "The last 7 days. The light line is what was measured; the band is the range forecast 24 h before, with the likely value inside it, between 62% and 181% on this drawing. The dashed line is the alert threshold, 100%.";
+
+  it("draws what it said against what was measured once read, and writes the server's figures", async () => {
+    const readPast = vi.fn().mockResolvedValue(past());
+    inspector({ forecasts: [forecast()], readPast });
+    // Until the server answers, the block says it is reading and shows no figure.
+    expect(within(held()).getByText("Reading what it said…")).toBeTruthy();
+    await within(held()).findByText("118 of 160 hours · 74%");
+    // It opens a day ahead: the forecast of each hour as it stood at least 24 hours before.
+    expect(readPast).toHaveBeenCalledTimes(1);
+    expect(readPast).toHaveBeenCalledWith("chronos_2", 24);
+    const h = within(held());
+    const leads = within(h.getByRole("group", { name: "How far ahead the forecast was made" })).getAllByRole("button");
+    expect(leads.map((l) => [l.textContent, l.getAttribute("aria-pressed")])).toEqual([["6 h ahead", "false"], ["24 h ahead", "true"], ["48 h ahead", "false"]]);
+
+    // What was measured is in ink, broken once where an hour has no reading; what was forecast is one band, in the colour of a model.
+    const drawing = h.getByRole("img", { name: DRAWN });
+    expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(2);
+    expect(drawing.querySelectorAll("g.text-scenario polygon")).toHaveLength(1);
+    expect(drawing.querySelectorAll("g.text-scenario polyline")).toHaveLength(1);
+    expect(h.getByText("threshold, 100%")).toBeTruthy();
+    // One tick a day, whatever the clock of the person looking.
+    expect(drawing.querySelectorAll("g.text-ink-faint line")).toHaveLength(7);
+    // Under it, the gap of each hour that has both: 138 hours with a forecast, one of them with no reading.
+    expect(drawing.querySelectorAll("g.text-ink-muted rect")).toHaveLength(137);
+    // No gap passes 10% of what was measured: the strip is never stretched further than that.
+    expect(h.getByText("+10%")).toBeTruthy();
+    expect(h.getByText("-10%")).toBeTruthy();
+    expect(h.getByText(DRAWN)).toBeTruthy();
+    expect(h.getByText("Below: the gap for each hour, as a share of what was measured. Up, the forecast was too high; down, too low.")).toBeTruthy();
+
+    // The figures are the summary's, not a count of what is drawn.
+    const figure = (label: string) => h.getByText(label).nextElementSibling!.textContent;
+    expect(figure("Measured inside the range")).toBe("118 of 160 hours · 74%");
+    expect(figure("Above the range")).toBe("30 hours");
+    expect(figure("Below the range")).toBe("12 hours");
+    expect(figure("Mean gap")).toBe("14.2 points · 11% of what was measured");
+    expect(figure("Widest gap")).toBe(`41 points (31%), ${whenText("2026-12-05T19:00:00.000Z")}: 92% forecast, 133% measured`);
+    expect(h.getByText("On average it forecast 6.1 points too low.")).toBeTruthy();
+    expect(
+      h.getByText(
+        "For each hour, the latest forecast frozen at least 24 h before it: the model runs every 6 h, and the forecasts kept here were made 24 to 29 h before. A reading holds until the next one, for 3 h at most. An hour with no forecast, or with no reading in force, is left out, never filled in.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("is under the record of the model, before its three errors, and borrows no colour of an alert", async () => {
+    inspector({ forecasts: [forecast()], readPast: vi.fn().mockResolvedValue(past()) });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    const text = block().textContent ?? "";
+    expect(text.indexOf("Its record")).toBeLessThan(text.indexOf("Held against what was measured"));
+    expect(text.indexOf("never filled in.")).toBeLessThan(text.indexOf("6.2 points · lowest"));
+    // A gap is not an alert: red and yellow stay what a measure crossed.
+    expect(block().querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
+    // The figures are in ink; only the lead picked and the forecast drawn take the colour of a model.
+    expect(within(held()).getByText("118 of 160 hours · 74%").className).toContain("text-ink");
+    expect(within(held()).getByRole("button", { name: "24 h ahead" }).className).toContain("text-scenario");
+  });
+
+  it("reads again with the lead a person picks, and never leaves the answer for another lead on screen", async () => {
+    let answer: (p: ForecastPast | null) => void = () => undefined;
+    const readPast = vi
+      .fn()
+      .mockResolvedValueOnce(past())
+      .mockImplementationOnce(() => new Promise<ForecastPast | null>((resolve) => (answer = resolve)));
+    inspector({ forecasts: [forecast()], readPast });
+    await within(held()).findByText("118 of 160 hours · 74%");
+
+    fireEvent.click(within(held()).getByRole("button", { name: "6 h ahead" }));
+    expect(readPast).toHaveBeenCalledTimes(2);
+    expect(readPast).toHaveBeenLastCalledWith("chronos_2", 6);
+    expect(within(held()).getByRole("button", { name: "6 h ahead" }).getAttribute("aria-pressed")).toBe("true");
+    // Until the server answers for that lead, nothing read for a day ahead is shown under it.
+    expect(within(held()).getByText("Reading what it said…")).toBeTruthy();
+    expect(within(held()).queryByText("118 of 160 hours · 74%")).toBeNull();
+    expect(within(held()).queryByRole("img")).toBeNull();
+
+    const base = past();
+    answer({ ...base, leadSteps: 6, madeBefore: base.madeBefore.map((m) => (m === null ? null : m - 18)), summary: { ...SUMMARY, n: 166, inside: 150, above: 10, below: 6, insideShare: 0.9036 } });
+    expect(await within(held()).findByText("150 of 166 hours · 90%")).toBeTruthy();
+    expect(within(held()).getByRole("img", { name: /the band is the range forecast 6 h before/ })).toBeTruthy();
+    expect(within(held()).getByText(/^For each hour, the latest forecast frozen at least 6 h before it: the model runs every 6 h, and the forecasts kept here were made 6 to 11 h before\. A reading holds/)).toBeTruthy();
+  });
+
+  it("reads again when the model has forecast again, and shows nothing read for the forecast before", async () => {
+    const readPast = vi
+      .fn()
+      .mockResolvedValueOnce(past())
+      .mockImplementationOnce(() => new Promise<ForecastPast | null>(() => undefined));
+    const { rerender, props } = inspector({ forecasts: [forecast()], readPast });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    // The same model, the same origin, frozen again a little later: another hour may have been measured since.
+    rerender(<SiteInspector {...props} forecasts={[forecast({ issuedAt: new Date(ORIGIN + 50 * 60_000).toISOString() })]} />);
+    expect(readPast).toHaveBeenCalledTimes(2);
+    expect(within(held()).getByText("Reading what it said…")).toBeTruthy();
+    expect(within(held()).queryByText("118 of 160 hours · 74%")).toBeNull();
+  });
+
+  it("keeps the lead a person picked when the model forecasts again", async () => {
+    const readPast = vi.fn().mockResolvedValue(past());
+    const { rerender, props } = inspector({ forecasts: [forecast()], readPast });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    fireEvent.click(within(held()).getByRole("button", { name: "6 h ahead" }));
+    expect(readPast).toHaveBeenLastCalledWith("chronos_2", 6);
+    // The model's next run: a forecast with a new origin, so the block of the forecast is made anew.
+    rerender(
+      <SiteInspector
+        {...props}
+        forecasts={[forecast({ origin: new Date(ORIGIN + 6 * HOUR).toISOString(), issuedAt: new Date(ORIGIN + 6 * HOUR + 25 * 60_000).toISOString() })]}
+      />,
+    );
+    // The pick is the panel's, not the block's: it is still the lead read, and the lead shown as picked.
+    expect(within(held()).getByRole("button", { name: "6 h ahead" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(held()).getByRole("button", { name: "24 h ahead" }).getAttribute("aria-pressed")).toBe("false");
+    expect(readPast).toHaveBeenLastCalledWith("chronos_2", 6);
+  });
+
+  it("says that nothing can be compared yet, instead of figures", async () => {
+    const none = STEPS.map(() => null);
+    const empty: PastSummary = { n: 0, inside: 0, above: 0, below: 0, insideShare: null, meanGap: null, meanMeasured: null, gapShare: null, bias: null, widest: null };
+    inspector({
+      forecasts: [forecast()],
+      readPast: vi.fn().mockResolvedValue(past({ low: none, likely: none, high: none, madeBefore: none, gap: none, gapShare: none, origins: 0, summary: empty })),
+    });
+    const h = within(held());
+    expect(await h.findByText("No hour of the last 7 days has both a forecast frozen 24 h before it and a reading: nothing to compare yet.")).toBeTruthy();
+    expect(h.queryByText("Measured inside the range")).toBeNull();
+    // What was measured is still drawn, alone: no band, and no strip of gaps under it.
+    const drawing = h.getByRole("img");
+    expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(2);
+    expect(drawing.querySelectorAll("g.text-scenario polygon, g.text-scenario polyline, rect")).toHaveLength(0);
+    expect(h.queryByText(/^Below: the gap/)).toBeNull();
+  });
+
+  it("says when what it said could not be read, and puts nothing in its place", async () => {
+    inspector({ forecasts: [forecast()], readPast: vi.fn().mockRejectedValue(new Error("network")) });
+    expect(await within(held()).findByText("What it said in the past could not be read.")).toBeTruthy();
+    expect(within(held()).queryByRole("img")).toBeNull();
+    expect(within(held()).queryByText("Measured inside the range")).toBeNull();
+    // Another lead can still be asked for.
+    expect(within(held()).getByRole("button", { name: "6 h ahead" })).toBeTruthy();
+  });
+
+  it("shows nothing of it when the display rule no longer lets the model through", async () => {
+    const readPast = vi.fn().mockResolvedValue(null);
+    inspector({ forecasts: [forecast()], readPast });
+    expect(held()).toBeTruthy();
+    await waitFor(() => expect(noHeld()).toBeNull());
+    expect(readPast).toHaveBeenCalledWith("chronos_2", 24);
+    // The rest of the model's record is untouched.
+    expect(within(block()).getByText("6.2 points · lowest")).toBeTruthy();
+  });
+
+  it("shows nothing of it when the page gave no way to read it, or when the horizon is too short for any lead", () => {
+    inspector({ forecasts: [forecast()] });
+    expect(noHeld()).toBeNull();
+    cleanup();
+    // Six hourly steps: no forecast of this model was ever made six hours before a step it still covered.
+    const readPast = vi.fn().mockResolvedValue(past());
+    const six = (from: number) => Array.from({ length: 6 }, (_, h) => from + h);
+    inspector({ forecasts: [forecast({ low: six(60), likely: six(80), high: six(100) })], readPast });
+    expect(noHeld()).toBeNull();
+    expect(readPast).not.toHaveBeenCalled();
   });
 });

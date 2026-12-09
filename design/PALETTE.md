@@ -110,6 +110,13 @@ maintenant en `ink-faint`. Le seuil d'alerte est un trait pointillé en
 `ink-muted`, pas en `danger` : dans ce bloc, le rouge resterait ce qu'une mesure
 a franchi.
 
+Le second dessin du bloc, « Held against what was measured », suit la même
+règle. Ce qui a été mesuré y est en encre (`ink-body`) ; la fourchette que le
+modèle avait prévue, sa valeur probable et le bouton du délai choisi sont en
+`scenario`. Le seuil et les barres d'écart, sous le dessin, sont en `ink-muted` ;
+les repères des jours et les deux échelles en `ink-faint`. Un écart n'est pas
+une alerte : si large soit-il, une barre ne prend ni `danger` ni `warn`.
+
 **La carte peinte à un moment à venir est l'exception, et elle se déclare.**
 Quand on choisit « +6 h », « +24 h » ou « +48 h » sur la page Network, le point
 d'un site est rempli de la couleur que sa valeur prévue prendrait face au seuil
