@@ -111,6 +111,7 @@ import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
 import { MapKey } from "./MapKey";
+import { PaintKey } from "./PaintKey";
 import type { TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import TimelineRow from "./TimelineRow";
@@ -2611,9 +2612,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             Colour boundaries by
           </p>
           {choroplethOptions.length === 0 ? (
-            <p className="px-2 py-1 text-[10.5px] leading-snug text-ink-faint">
-              No boundary carries a number yet. A property with a numeric value on more than
-              one shape becomes an option here.
+            <p
+              title="A property with a numeric value on more than one shape becomes an option here."
+              className="px-2 py-1 text-[10.5px] leading-snug text-ink-faint"
+            >
+              No boundary carries a number yet.
             </p>
           ) : (
             <>
@@ -2691,37 +2694,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 ))
               )}
             </select>
-            {badgeRule ? (
-              <p className="mt-1.5 text-[10px] leading-snug text-ink-faint">
-                Red where the alert on this measure fires — {badgeMetric} {badgeRule.op}{" "}
-                {badgeRule.threshold}. Amber approaching it. The colour and the alert read the
-                same threshold, so changing the rule changes the map.
-              </p>
-            ) : (
-              <p className="mt-1.5 text-[10px] leading-snug text-warn-ink">
-                No alert rule watches this measure, so there is no threshold to colour by. Sites
-                carrying a value are drawn in a neutral tint rather than judged against a number
-                nobody set.
-              </p>
-            )}
-            {momentShown > 0 ? (
-              <p className="mt-1.5 text-[10px] leading-snug text-scenario">
-                The map is painted {momentShown} h from now. A site with a purple outline
-                is filled by what its forecast gives at that hour, judged against the same
-                threshold: a forecast, not a measurement. A dimmed site has no forecast that
-                reaches that far and keeps its last reading; it is not forecast to stay as it is.
-              </p>
-            ) : null}
-            <p className="mt-2 text-[10px] leading-snug text-ink-faint">
-              Grey means no reading — not a calm one. Square markers are sensors: the reading is
-              the measurement at that spot, not the state of a service. Their size carries nothing,
-              because capacity is not a question a sensor has an answer to.
-            </p>
+            <PaintKey measure={badgeLabel} rule={badgeRule} hoursAhead={momentShown} />
           </div>
-          <p className="px-2 pt-3 text-[10px] leading-relaxed text-ink-faint">
-            node ring = alert severity · badge = {badgeLabel.toLowerCase()} · arcs = flows between
-            sites
-          </p>
           </>
           ) : null}
 
