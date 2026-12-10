@@ -17,6 +17,12 @@ import { pairingOf, type Pairing } from "./investigation";
 // at now: the last value is not carried into the hours ahead. After it comes
 // the forecast, as a range and a likely line of their own. The two never
 // touch as one line, because they are not one thing.
+//
+// Behind the measure, the same model's word for the steps already measured:
+// the range and the likely value it had frozen for each of them, as the server
+// kept them. They are drawn under the staircase, from the start of the window
+// to now and no further. A step with no forecast kept is a hole: the band
+// stops before it and starts again after it, and nothing is drawn across.
 // ---------------------------------------------------------------------------
 
 /** The rectangle the staircase is drawn in, in the units of the SVG's viewBox. */
@@ -51,7 +57,25 @@ export interface SeriesLane {
   nowX: number;
   /** The forecast ahead of now: its range as a closed shape, its likely value as a line. Null when there is none. */
   forecast: { range: string; likely: string } | null;
+  /**
+   * What a model had forecast for the steps behind now: one closed range and
+   * one likely line per stretch of steps that have a forecast. Null when no
+   * step of the window has one.
+   */
+  past: { ranges: string[]; likely: string[] } | null;
 }
+
+/** What a model had forecast for steps already measured: one value per step from `from`, null where no forecast is kept. */
+export interface LanePastSteps {
+  /** Where the first step starts, in milliseconds. */
+  from: number;
+  stepMs: number;
+  low: readonly (number | null)[];
+  likely: readonly (number | null)[];
+  high: readonly (number | null)[];
+}
+
+const finite = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** Midnight of a day on the clock of the person looking, in milliseconds. */
 const dayStart = (day: string): number => new Date(`${day}T00:00:00`).getTime();
@@ -69,6 +93,8 @@ export function seriesLane(input: {
   now?: number;
   /** A forecast to draw after now: one point per step, each standing for `stepMs`. */
   forecast?: { stepMs: number; points: readonly { at: number; low: number; likely: number; high: number }[] } | null;
+  /** What a model had forecast for the steps behind now, to draw under the staircase. */
+  past?: LanePastSteps | null;
 }): SeriesLane {
   const { start, end, box } = input;
   const now = Math.min(end, input.now ?? end);
@@ -77,10 +103,25 @@ export function seriesLane(input: {
   const low = valued.length ? Math.min(...valued) : null;
   const high = valued.length ? Math.max(...valued) : null;
 
+  // What a model had forecast for the steps behind now: those the window shows,
+  // and none that is not over at now. A step with one of its three values
+  // missing has no forecast: it is left out whole, never drawn in part.
+  const pastStep = input.past && input.past.stepMs > 0 ? input.past.stepMs : 0;
+  const behind: { i: number; at: number; low: number; likely: number; high: number }[] = [];
+  if (input.past && pastStep > 0) {
+    for (let i = 0; i < input.past.likely.length; i++) {
+      const at = input.past.from + i * pastStep;
+      if (at + pastStep <= start || at >= now) continue;
+      const [l, m, h] = [input.past.low[i], input.past.likely[i], input.past.high[i]];
+      if (finite(l) && finite(m) && finite(h)) behind.push({ i, at, low: l, likely: m, high: h });
+    }
+  }
+
   // What is forecast shares the scale of what was read: one axis, so that the
-  // two can be compared by eye. What is said to have been read stays what was read.
+  // two can be compared by eye, and a range is never cut by the edge of the
+  // lane. What is said to have been read stays what was read.
   const ahead = (input.forecast?.points ?? []).filter((p) => p.at + (input.forecast?.stepMs ?? 0) > now && p.at < end);
-  const drawn = [...valued, ...ahead.flatMap((p) => [p.low, p.high])];
+  const drawn = [...valued, ...ahead.flatMap((p) => [p.low, p.high]), ...behind.flatMap((s) => [s.low, s.high])];
   const lowest = drawn.length ? Math.min(...drawn) : null;
   const highest = drawn.length ? Math.max(...drawn) : null;
 
@@ -126,6 +167,30 @@ export function seriesLane(input: {
     forecast = { range: [...upper, ...lower].join(" "), likely: stops.map((s) => p(s.px, y(s.likely))).join(" ") };
   }
 
+  // What was forecast for the steps behind now: a point where each step starts,
+  // the last of a stretch held to its end, and never past now.
+  let past: SeriesLane["past"] = null;
+  if (behind.length > 0) {
+    const ranges: string[] = [];
+    const likely: string[] = [];
+    let stretch: typeof behind = [];
+    const flush = () => {
+      const last = stretch[stretch.length - 1];
+      if (!last) return;
+      const stops = [...stretch.map((s) => ({ ...s, px: x(s.at) })), { ...last, px: x(Math.min(now, last.at + pastStep)) }];
+      likely.push(stops.map((s) => p(s.px, y(s.likely))).join(" "));
+      ranges.push([...stops.map((s) => p(s.px, y(s.high))), ...stops.map((s) => p(s.px, y(s.low))).reverse()].join(" "));
+      stretch = [];
+    };
+    for (const s of behind) {
+      // A step with no forecast ends the stretch: nothing is drawn across the hole.
+      if (stretch.length > 0 && s.i !== stretch[stretch.length - 1]!.i + 1) flush();
+      stretch.push(s);
+    }
+    flush();
+    past = { ranges, likely };
+  }
+
   const bands = input.episodes.flatMap((e) => {
     const from = Date.parse(e.startsAt);
     // An episode still open runs to now: it has not been measured past it.
@@ -146,5 +211,5 @@ export function seriesLane(input: {
     return [{ ref: e.ref, title: e.title, day: e.startsOn, x: x(at), from: e.from, pairing: pairingOf(e) }];
   });
 
-  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, bands, marks, marksOutside, nowX: x(now), forecast };
+  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, bands, marks, marksOutside, nowX: x(now), forecast, past };
 }

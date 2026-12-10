@@ -71,7 +71,7 @@ export interface DecisionSaid {
   decided: string;
   /** "Expected at 15:00 with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%." */
   expected: string;
-  /** What the twin held when the instant came, or why there is nothing to set beside what was expected. */
+  /** What the twin held when the instant came, or why there is nothing to set beside what was expected. One short line. */
   measured: string;
   /** True when a reading is set beside what was expected. */
   wasMeasured: boolean;
@@ -82,6 +82,19 @@ export interface DecisionSaid {
 const figure = (d: ForecastDecision, f: { value: number; low: number; high: number }): string =>
   countedLines({ key: d.metric.key, label: d.metric.label, unit: unitOf(d.metric.unit) }, f, [])[0]!.figure ?? "";
 
+/**
+ * Why a reading is set beside what was expected, and no difference is written.
+ * True of every decision measured, so it is said once, behind the fold of the
+ * list, and not under each of them. Its last clause stays on screen (below).
+ */
+export const BESIDE_NOT_SUBTRACTED = "What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.";
+
+/**
+ * The short form of it, on screen under the list whenever a decision in it was
+ * measured: what a reading set beside a decision does not say.
+ */
+export const NOT_ITS_EFFECT = "A change measured after a decision is not its effect.";
+
 /** The lines of one decision. `timeZone` is for tests. */
 export function decisionSaid(d: ForecastDecision, now: number, timeZone?: string): DecisionSaid {
   const aimed = Date.parse(d.aimedAt);
@@ -90,7 +103,7 @@ export function decisionSaid(d: ForecastDecision, now: number, timeZone?: string
   const expected = `Expected ${clock(d.aimedAt)}${after ? ` with it: ${figure(d, after)}` : ""}. As forecast then, with no action: ${figure(d, d.counted.before)}.`;
   let measured: string;
   if (d.measured && d.measured.value !== null) {
-    measured = `Measured then: ${formatMetricValue(d.measured.value, unitOf(d.metric.unit))}, as read ${clock(d.measured.recordedAt)}. It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.`;
+    measured = `Measured then: ${formatMetricValue(d.measured.value, unitOf(d.metric.unit))}, as read ${clock(d.measured.recordedAt)}.`;
   } else if (d.measured) {
     measured = `The twin had no value of ${d.metric.label} when that instant came.`;
   } else if (aimed > now) {
@@ -298,7 +311,16 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
   return { picked: onOneLane(picked), others, more: Math.max(0, listed.length - OTHER_ROWS), peakX, scenario: scenario && others.length > 0 ? scenario : null };
 }
 
-/** The sentence under the timeline that says what the two lanes hold. */
+/**
+ * The actions that can be ready and are not drawn, because the lane holds only
+ * so many rows: a limit of the drawing, said on screen. Null when all are drawn.
+ */
+export function moreText(lanes: Pick<DecisionLanes, "more">): string | null {
+  if (lanes.more <= 0) return null;
+  return `${lanes.more} more action${lanes.more === 1 ? " that can be ready is" : "s that can be ready are"} not drawn.`;
+}
+
+/** The sentence that says what the two lanes hold: behind the fold under the timeline. */
 export function lanesText(lanes: DecisionLanes): string {
   const decided = lanes.picked.some((b) => b.kind === "decided");
   const pick = lanes.picked.some((b) => b.kind === "picked");

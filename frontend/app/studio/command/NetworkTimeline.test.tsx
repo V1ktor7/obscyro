@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { Investigated } from "../analyst-api";
-import type { ForecastDecision } from "../forecast-models-api";
+import type { ForecastDecision, ForecastPast, PastSummary } from "../forecast-models-api";
 import type { TimelinePlan } from "./forecast-decisions";
+import type { LanePast } from "./forecast-past";
 import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
 import type { LaneForecast } from "./site-forecast";
 
@@ -70,6 +71,12 @@ function timeline(props: Partial<Parameters<typeof NetworkTimeline>[0]> = {}) {
   return { ...render(<NetworkTimeline {...all} />), props: all };
 }
 
+/** The fold under the drawing: the sentences that explain it are behind "How to read", closed on arrival. */
+const howToRead = () => screen.getByRole("button", { name: "How to read: the timeline" });
+const noHowToRead = () => screen.queryByRole("button", { name: /^How to read/ });
+/** What is said under the drawing without a click: where the series stands, its figures, the limits of what is drawn. */
+const caption = (container: Element) => container.querySelector("[data-caption]")!.textContent;
+
 describe("the timeline under the network map", () => {
   it("is folded to its counts until it is opened, and its window is the page's", () => {
     const { props } = timeline({ open: false });
@@ -95,15 +102,26 @@ describe("the timeline under the network map", () => {
     expect(screen.getByRole("img", { name: "Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 72 h" })).toBeTruthy();
     expect(container.querySelectorAll("polyline")).toHaveLength(1);
     expect(screen.getByText("Alert threshold: 100%")).toBeTruthy();
-    expect(screen.getByText(/Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h\. Each value holds until the next reading\./)).toBeTruthy();
-    // No investigation on screen: no band, no mark, and nothing said about them.
+    // Under the drawing, without a click: the lowest and the highest reading, and nothing else.
+    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h.");
+    // How a value is read is behind the fold, closed on arrival.
+    expect(howToRead().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(/Each value holds until the next reading/)).toBeNull();
+    fireEvent.click(howToRead());
+    expect(howToRead().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Each value holds until the next reading.")).toBeTruthy();
+    // No investigation on screen: no band, no mark, and nothing said about them, fold open or not.
     expect(screen.queryByText(/Bands are the episodes/)).toBeNull();
     expect(screen.queryByText(/Episode 1/)).toBeNull();
+    // What was said under the drawing has not moved.
+    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h.");
   });
 
   it("says where the series stands while it is read, when it cannot be, and when nothing was kept", () => {
     timeline({ series: series({ state: "reading", history: null }) });
     expect(screen.getByText("Reading the series the twin kept…")).toBeTruthy();
+    // A state is said on screen, and there is nothing to explain yet: no fold.
+    expect(noHowToRead()).toBeNull();
     cleanup();
     timeline({ series: series({ state: "failed", history: null }) });
     expect(screen.getByText("The series could not be read.")).toBeTruthy();
@@ -118,7 +136,9 @@ describe("the timeline under the network map", () => {
   it("says the threshold is not drawn when it is far from what was read", () => {
     timeline({ series: series({ history: history([[40, 20], [10, 30]]) }) });
     expect(screen.queryByText("Alert threshold: 100%")).toBeNull();
+    // A limit of what is drawn: said under the drawing, with the readings, and not behind the fold.
     expect(screen.getByText(/The alert threshold \(100%\) is far from what was read, and is not drawn\./)).toBeTruthy();
+    expect(howToRead().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("draws what an investigation found: its episodes as bands, its events as marks, and says they are only close in time", () => {
@@ -128,8 +148,26 @@ describe("the timeline under the network map", () => {
     expect(screen.getByText(new RegExp(`Clinic closed · ${day(hoursAgo(10))} · in the calendar`))).toBeTruthy();
     // An event without a date is not placed.
     expect(screen.queryByText(/Undated notice/)).toBeNull();
-    expect(screen.getByText(/A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more\./)).toBeTruthy();
     expect(screen.getByText(/3 events of the investigation/)).toBeTruthy();
+    // The label of the drawing says what the bands and the marks are, fold open or not.
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
+      "Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 72 h. Bands are the episodes the investigation counted, and marks its dated events: close in time, and nothing more",
+    );
+    // On screen, what the bands and the marks are is behind the fold.
+    expect(screen.queryByText(/A dashed mark is a candidate/)).toBeNull();
+    fireEvent.click(howToRead());
+    expect(
+      screen.getByText(/Bands are the episodes the investigation counted\. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more\./),
+    ).toBeTruthy();
+  });
+
+  it("says under the drawing how many dated events fall outside the window, without a click", () => {
+    const found = investigation();
+    // Ten days ago: outside a window of 72 hours.
+    found.compared = [...found.compared, { ...found.compared[0]!, ref: "c9", title: "Old notice", startsOn: day(hoursAgo(240)) }];
+    const { container } = timeline({ series: series(), investigation: found });
+    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h. 1 dated event falls outside this window.");
+    expect(screen.queryByText(/Old notice/)).toBeNull();
   });
 });
 
@@ -162,7 +200,16 @@ describe("a forecast on the timeline of the network page", () => {
     // As far ahead as behind: now stands in the middle of the lane, and the measure stops there.
     const staircase = svg.querySelector("polyline.stroke-ink-body")!.getAttribute("points")!;
     expect(staircase.endsWith("480.0,116.0") || /480\.0,[\d.]+$/.test(staircase)).toBe(true);
-    expect(screen.getByText(/Past the mark of now: the forecast of Chronos-2, made .*, its likely value inside its range\. A forecast, not a measurement\. It goes 43 steps further than this window shows: widen the window to see them\./)).toBeTruthy();
+    // Without a click: whose forecast stands past now, that it is not a measurement, and a limit a person can lift by widening the window.
+    expect(caption(container)).toBe(
+      "Stretcher occupancy at CHUM: lowest 124%, highest 141% over the last 24 h. After now: the forecast of Chronos-2, not a measurement. The forecast goes 43 steps further than this window shows: widen the window to see them.",
+    );
+    // When it was made and how it is drawn are behind the fold, in the sentence as it was written.
+    expect(screen.queryByText(/After the mark of now/)).toBeNull();
+    fireEvent.click(howToRead());
+    expect(
+      screen.getByText(/^Each value holds until the next reading\. After the mark of now: the forecast of Chronos-2, made .*, its likely value inside its range\. A forecast, not a measurement\.$/),
+    ).toBeTruthy();
   });
 
   it("draws nothing ahead when no model is shown: the lane ends at now, as before", () => {
@@ -173,7 +220,12 @@ describe("a forecast on the timeline of the network page", () => {
     expect(svg.querySelector("[data-forecast]")).toBeNull();
     expect(svg.getAttribute("aria-label")).toBe("Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 24 h");
     expect(Array.from(svg.querySelectorAll("text")).map((t) => t.textContent)).not.toContain("+24 h · forecast");
+    // Nothing is said of a forecast, under the drawing or behind the fold.
+    fireEvent.click(howToRead());
+    expect(screen.getByText("Each value holds until the next reading.")).toBeTruthy();
     expect(screen.queryByText(/A forecast, not a measurement/)).toBeNull();
+    expect(screen.queryByText(/further than this window shows/)).toBeNull();
+    expect(screen.queryByText(/not a measurement/)).toBeNull();
   });
 
   it("puts an alert where it was raised on the wider axis", () => {
@@ -250,6 +302,9 @@ describe("what was picked and decided, under the forecast on the timeline", () =
       const svg = drawn(p);
       expect(svg.querySelector("[data-lanes]")).toBeNull();
       expect(svg.getAttribute("viewBox")).toBe("0 0 900 150");
+      // Nothing is said of lanes that are not drawn, under the drawing or behind the fold.
+      fireEvent.click(howToRead());
+      expect(screen.getByText(/After the mark of now/)).toBeTruthy();
       expect(screen.queryByText(/Under the forecast/)).toBeNull();
       cleanup();
     }
@@ -291,11 +346,22 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(Number(peak.getAttribute("x1"))).toBeCloseTo(582.5, 1);
     expect(peak.querySelector("title")!.textContent).toBe("The peak of the forecast: what an action has to be ready for.");
     expect(svg.getAttribute("aria-label")).toMatch(/over the next 24 h\. Below, what was picked or decided on that forecast, and the other actions that can be ready$/);
+    // What the two lanes hold is behind the fold: the bars carry their names, and each has its title.
+    expect(screen.queryByText(/Under the forecast/)).toBeNull();
+    fireEvent.click(howToRead());
     expect(
       screen.getByText(
         /Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready\. A person decides: nothing is triggered in the establishment's systems\.$/,
       ),
     ).toBeTruthy();
+  });
+
+  it("says under the drawing how many actions the lane does not draw, without a click", () => {
+    const others = ["Divert ambulances", "Move patients up", "Open a ward", "Call in staff", "Delay electives"].map((name, i) => ({ key: `k${i}`, name, readyAt: at(1 + i) }));
+    const svg = drawn(plan({ others }));
+    // Three rows are drawn, and the two left out are counted on screen.
+    expect(bars(svg, "other")).toHaveLength(3);
+    expect(caption(svg.parentElement!)!.endsWith(" 2 more actions that can be ready are not drawn.")).toBe(true);
   });
 
   it("in Scenario mode names the lane after the scenario and draws its actions in teal, never as a pick", () => {
@@ -317,6 +383,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(inA[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-teal stroke-teal");
     expect(inA[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
     expect(inA[1]!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: in scenario A, not decided. It would be ready .+ if it were decided now.$/);
+    fireEvent.click(howToRead());
     expect(screen.getByText(/the actions of scenario A run from when each would be ready; none of them is decided./)).toBeTruthy();
   });
 
@@ -333,7 +400,199 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(review!.querySelector("title")!.textContent).toMatch(/^Review .+: what is measured then is set beside what was expected with Open overflow stretchers\.$/);
     expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED"]);
     expect(svg.getAttribute("viewBox")).toBe("0 0 900 172");
+    fireEvent.click(howToRead());
     expect(screen.getByText(/a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected\./)).toBeTruthy();
+  });
+});
+
+describe("what a model had forecast, behind the series on the timeline", () => {
+  const HOUR = 3_600_000;
+  // The server's figures. They are not what the arrays below would add up to, on purpose:
+  // a figure counted in the page would show.
+  const SUMMARY: PastSummary = { n: 140, inside: 111, above: 20, below: 9, insideShare: 0.7929, meanGap: 16.1, meanMeasured: 124, gapShare: 0.13, bias: -3.2, widest: null };
+  // The 24 hours before now, hour by hour. The hours that start 14 and 13 hours ago have no forecast kept.
+  const STEPS = Array.from({ length: 24 }, (_, i) => i);
+  const kept = (i: number) => i !== 10 && i !== 11;
+  const past = (over: Partial<ForecastPast> = {}): ForecastPast => ({
+    model: { key: "chronos_2", label: "Chronos-2" },
+    metric: "occupancy",
+    unit: "percent",
+    step: "hour",
+    leadSteps: 24,
+    everyHours: 6,
+    from: hoursAgo(24),
+    to: NOW.toISOString(),
+    holdHours: 3,
+    measured: STEPS.map(() => 130),
+    low: STEPS.map((i) => (kept(i) ? 60 + i : null)),
+    likely: STEPS.map((i) => (kept(i) ? 120 + i : null)),
+    high: STEPS.map((i) => (kept(i) ? 180 + i : null)),
+    madeBefore: STEPS.map((i) => (kept(i) ? 24 + (i % 6) : null)),
+    gap: STEPS.map(() => null),
+    gapShare: STEPS.map(() => null),
+    origins: 4,
+    summary: SUMMARY,
+    ...over,
+  });
+  const read = (over: Partial<ForecastPast> = {}): LanePast => ({ state: "read", past: past(over) });
+  const forecast: LaneForecast = {
+    modelLabel: "Chronos-2",
+    issuedAt: hoursAgo(5),
+    stepMs: HOUR,
+    points: Array.from({ length: 24 }, (_, h) => ({ at: NOW.getTime() + h * HOUR, low: 100 + h, likely: 120 + h, high: 140 + h })),
+    beyond: 0,
+  };
+  // Readings from 124% to 141%: well inside the band the model had given, 60% to 203%.
+  const measured = history([[20, 141], [6, 124]]);
+  const drawn = (s: TimelineSeries, windowHours = 24) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={windowHours} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+    return { container, svg: container.querySelector('svg[role="img"]')! };
+  };
+  const coords = (el: Element) => el.getAttribute("points")!.split(" ").map((pt) => pt.split(",").map(Number) as [number, number]);
+  const line = (container: Element) => container.querySelector("[data-past-line]");
+  const LABEL = "Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 24 h";
+
+  it("draws its range and its likely value under the staircase, for the hours behind now only, lighter than the forecast ahead", () => {
+    const { svg } = drawn(series({ history: measured, forecast, past: read() }));
+    const behind = svg.querySelector('[data-past="true"]')!;
+    const ahead = svg.querySelector('[data-forecast="true"]')!;
+    const staircase = svg.querySelector("polyline.stroke-ink-body")!;
+    // The role of what a model says, never the ink of a measure.
+    expect(behind.querySelector("polygon")!.getAttribute("class")).toBe("fill-scenario");
+    expect(behind.querySelector("polyline")!.getAttribute("class")).toBe("stroke-scenario");
+    // Lighter than what the model says ahead: a fainter band, a thinner and fainter line.
+    expect(Number(behind.querySelector("polygon")!.getAttribute("opacity"))).toBeLessThan(Number(ahead.querySelector("polygon")!.getAttribute("opacity")));
+    expect(Number(behind.querySelector("polyline")!.getAttribute("stroke-width"))).toBeLessThan(Number(ahead.querySelector("polyline")!.getAttribute("stroke-width")));
+    expect(Number(behind.querySelector("polyline")!.getAttribute("opacity"))).toBeLessThan(1);
+    // Under the staircase: drawn before it, so that what was measured is on top and whole.
+    expect(behind.compareDocumentPosition(staircase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(staircase.getAttribute("opacity")).toBeNull();
+    // As far ahead as behind: now stands at 480. The past stops there, and the forecast starts there, as before.
+    const behindXs = Array.from(behind.querySelectorAll("polygon, polyline")).flatMap((el) => coords(el).map(([px]) => px));
+    expect([Math.min(...behindXs), Math.max(...behindXs)]).toEqual([70, 480]);
+    expect(Math.min(...coords(ahead.querySelector("polygon")!).map(([px]) => px))).toBe(480);
+    expect(ahead.querySelector("title")!.textContent).toMatch(/^Forecast of Chronos-2, made .*: its range\. Not a measurement\.$/);
+  });
+
+  it("breaks the band where no forecast was kept, and draws nothing across the hole", () => {
+    const { svg } = drawn(series({ history: measured, forecast, past: read() }));
+    const behind = svg.querySelector('[data-past="true"]')!;
+    // Two stretches: the ten hours before the hole, the twelve after it.
+    expect(behind.querySelectorAll("polygon")).toHaveLength(2);
+    expect(behind.querySelectorAll("polyline")).toHaveLength(2);
+    // An hour is 17.08 wide on this axis: the hole runs from 240.8 to 275.
+    const xs = Array.from(behind.querySelectorAll("polygon, polyline")).flatMap((el) => coords(el).map(([px]) => px));
+    expect(xs.some((px) => px > 241 && px < 274.9)).toBe(false);
+    expect(xs).toEqual(expect.arrayContaining([240.8, 275]));
+  });
+
+  it("holds the whole band inside the lane, and still reports the lowest and highest reading only", () => {
+    const { svg } = drawn(series({ history: measured, forecast, past: read() }));
+    const ys = Array.from(svg.querySelectorAll('[data-past="true"] polygon')).flatMap((el) => coords(el).map(([, py]) => py));
+    // The lane runs from 66 to 116: the band reaches both edges and passes neither.
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([66, 116]);
+    expect(screen.getByText(/Stretcher occupancy at CHUM: lowest 124%, highest 141% over the last 24 h\./)).toBeTruthy();
+    expect(screen.queryByText(/lowest 60%|highest 203%/)).toBeNull();
+  });
+
+  it("says whose forecast it is, how far ahead it was made, and that it is not a measurement", () => {
+    const { svg } = drawn(series({ history: measured, forecast, past: read() }));
+    expect(svg.getAttribute("aria-label")).toBe(`${LABEL}, with what Chronos-2 had forecast 24 h before drawn behind it, then the forecast of Chronos-2 over the next 24 h`);
+    const behind = svg.querySelector('[data-past="true"]')!;
+    expect(Array.from(behind.querySelectorAll("polygon > title")).map((t) => t.textContent)).toEqual(Array(2).fill("Forecast of Chronos-2, made at least 24 h before each hour: its range. Not a measurement."));
+    expect(Array.from(behind.querySelectorAll("polyline > title")).map((t) => t.textContent)).toEqual(Array(2).fill("Forecast of Chronos-2, made at least 24 h before each hour: its likely value. Not a measurement."));
+    // The lead is the one the server answered for.
+    cleanup();
+    const six = drawn(series({ history: measured, past: read({ leadSteps: 6 }) }));
+    expect(six.svg.getAttribute("aria-label")).toBe(`${LABEL}, with what Chronos-2 had forecast 6 h before drawn behind it`);
+    expect(line(six.container)!.textContent).toMatch(/^Forecast of Chronos-2 made 6 h before · /);
+  });
+
+  it("explains the band behind the fold, and keeps its figures in sight", () => {
+    const { container } = drawn(series({ history: measured, forecast, past: read() }));
+    const HOW = "Behind the series, lighter: what Chronos-2 had forecast at least 24 h before each hour, its likely value inside its range. A forecast, not a measurement.";
+    // Closed on arrival: the server's figures are read without a click, the sentence is not on screen.
+    expect(howToRead().getAttribute("aria-expanded")).toBe("false");
+    expect(line(container)!.textContent).toBe("Forecast of Chronos-2 made 24 h before · 111 of 140 hours inside its range (79%) · mean gap 16.1 points (13%)");
+    expect(container.textContent).not.toContain("Behind the series");
+    fireEvent.click(howToRead());
+    // In the order of the drawing: the measure, what was forecast behind it, what is forecast ahead.
+    const said = container.querySelector("[data-how-to-read] p")!.textContent!;
+    expect(said).toContain(HOW);
+    expect(said.indexOf("Each value holds")).toBeLessThan(said.indexOf("Behind the series"));
+    expect(said.indexOf("Behind the series")).toBeLessThan(said.indexOf("After the mark of now"));
+    // Opening it moves no figure.
+    expect(line(container)!.textContent).toBe("Forecast of Chronos-2 made 24 h before · 111 of 140 hours inside its range (79%) · mean gap 16.1 points (13%)");
+    // Nothing is said of a band that is not drawn: while it is read, the fold explains the measure and the forecast ahead only.
+    cleanup();
+    const reading = drawn(series({ history: measured, forecast, past: { state: "reading" } }));
+    fireEvent.click(howToRead());
+    expect(reading.container.textContent).not.toContain("Behind the series");
+    expect(line(reading.container)!.textContent).toBe("Reading the past forecast…");
+  });
+
+  it("writes one line of the server's figures under the lane, and counts none", () => {
+    const { container } = drawn(series({ history: measured, forecast, past: read() }));
+    // 22 hours are drawn; the line says 140, because the server did.
+    expect(line(container)!.textContent).toBe("Forecast of Chronos-2 made 24 h before · 111 of 140 hours inside its range (79%) · mean gap 16.1 points (13%)");
+    expect(container.querySelectorAll("[data-past-line]")).toHaveLength(1);
+    // The lead takes the colour of the band it names; the figures stay in ink.
+    expect(line(container)!.querySelector("span")!.className).toBe("text-scenario");
+    expect(line(container)!.querySelectorAll("span")[1]!.className).toContain("text-ink-body");
+    // A gap is not an alert: no red, no yellow.
+    expect(line(container)!.querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
+  });
+
+  it("is drawn without a forecast ahead too: the lane ends at now, and the band with it", () => {
+    const { svg } = drawn(series({ history: measured, forecast: null, past: read() }));
+    expect(svg.querySelector("[data-forecast]")).toBeNull();
+    const xs = Array.from(svg.querySelectorAll('[data-past="true"] polygon')).flatMap((el) => coords(el).map(([px]) => px));
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([70, 890]);
+    expect(svg.getAttribute("aria-label")).toBe(`${LABEL}, with what Chronos-2 had forecast 24 h before drawn behind it`);
+  });
+
+  it("says briefly that it is reading, or that it could not read, and draws nothing meanwhile", () => {
+    const reading = drawn(series({ history: measured, forecast, past: { state: "reading" } }));
+    expect(line(reading.container)!.textContent).toBe("Reading the past forecast…");
+    expect(reading.svg.querySelector("[data-past]")).toBeNull();
+    expect(reading.svg.getAttribute("aria-label")).toBe(`${LABEL}, then the forecast of Chronos-2 over the next 24 h`);
+    cleanup();
+    const failed = drawn(series({ history: measured, forecast, past: { state: "failed" } }));
+    expect(line(failed.container)!.textContent).toBe("The past forecast could not be read.");
+    expect(failed.svg.querySelector("[data-past]")).toBeNull();
+    // The measure and the forecast ahead are untouched.
+    expect(failed.svg.querySelector("polyline.stroke-ink-body")).toBeTruthy();
+    expect(failed.svg.querySelector('[data-forecast="true"]')).toBeTruthy();
+  });
+
+  it("draws nothing and says nothing when the display rule no longer shows the model, or when nothing was asked", () => {
+    for (const none of [null, undefined]) {
+      const { container, svg } = drawn(series({ history: measured, forecast, past: none }));
+      expect(svg.querySelector("[data-past]")).toBeNull();
+      expect(line(container)).toBeNull();
+      expect(svg.getAttribute("aria-label")).toBe(`${LABEL}, then the forecast of Chronos-2 over the next 24 h`);
+      expect(container.textContent).not.toMatch(/past forecast|Forecast made/);
+      cleanup();
+    }
+  });
+
+  it("says in a few words when there is nothing to compare, and speaks of no band it did not draw", () => {
+    const none = STEPS.map(() => null);
+    const empty: PastSummary = { n: 0, inside: 0, above: 0, below: 0, insideShare: null, meanGap: null, meanMeasured: null, gapShare: null, bias: null, widest: null };
+    const { container, svg } = drawn(series({ history: measured, past: read({ low: none, likely: none, high: none, madeBefore: none, origins: 0, summary: empty }) }));
+    expect(line(container)!.textContent).toBe("Forecast of Chronos-2 made 24 h before · nothing to compare yet");
+    expect(svg.querySelector("[data-past]")).toBeNull();
+    expect(svg.getAttribute("aria-label")).toBe(LABEL);
+    // The staircase is drawn as if nothing had been asked.
+    expect(svg.querySelectorAll("polyline")).toHaveLength(1);
+  });
+
+  it("writes the same line whatever the window: the server compares over the one asked for, whole", () => {
+    const month = read({ from: hoursAgo(30 * 24), to: NOW.toISOString() });
+    const { container } = drawn(series({ history: measured, past: month }), 720);
+    expect(line(container)!.textContent).toBe("Forecast of Chronos-2 made 24 h before · 111 of 140 hours inside its range (79%) · mean gap 16.1 points (13%)");
   });
 });
 

@@ -18,10 +18,26 @@
  * after it, in the colour of what a model says. It is drawn as far ahead as
  * the window looks behind, at most.
  *
+ * Behind the measure, from the start of the window to now, the same model's
+ * word for the hours already measured: the range and the likely value it had
+ * frozen for each of them, at the lead picked in the inspector. It is drawn
+ * under the staircase and lighter than the forecast ahead, so that what was
+ * measured is never hidden. One line under the lane gives the server's
+ * figures of that comparison; the page counts none.
+ *
  * Under the forecast, two more lanes when there is something to put in them:
  * the action picked in the inspector and the decisions recorded, each followed
  * by its review; and the other actions that can still be ready, dashed. They
  * are what a person retained or may retain: nothing there is triggered.
+ *
+ * Under the drawing, what is said on screen is short: where the series
+ * stands, its lowest and highest reading, that what stands after now is a
+ * forecast and not a measurement, the figures of the comparison, and each
+ * limit of what is drawn (a threshold too far to draw, a forecast that goes
+ * further than the window, events outside it, actions not drawn). The
+ * sentences that explain the lines, the bands and the marks are behind one
+ * fold, "How to read", closed on arrival. The drawing keeps its label for a
+ * screen reader either way.
  *
  * Folded to its counts on arrival, like every panel on the map.
  */
@@ -35,7 +51,9 @@ import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
-import { decisionLanes, lanesText, type LaneBar, type TimelinePlan } from "./forecast-decisions";
+import { decisionLanes, lanesText, moreText, type LaneBar, type TimelinePlan } from "./forecast-decisions";
+import { laneAria, laneFigures, laneHow, laneSteps, laneTitle, type LanePast } from "./forecast-past";
+import { HowToRead } from "./HowToRead";
 import { SPANS, spanLabel, type Pairing } from "./investigation";
 import { seriesLane } from "./series-lane";
 import { whenText, type LaneForecast } from "./site-forecast";
@@ -53,6 +71,12 @@ export interface TimelineSeries {
   history: TwinUnitHistory | null;
   /** The forecast of a model the display rule lets through, for this unit and this measure. Null when there is none. */
   forecast?: LaneForecast | null;
+  /**
+   * What that model had forecast for the hours behind now, as far as the page
+   * has read it: drawn behind the series. Null when there is nothing to hold
+   * against it, and when the display rule no longer lets the model through.
+   */
+  past?: LanePast | null;
 }
 
 /** "18 h", "3 d": a stretch of time ahead, as short as the buttons say theirs. */
@@ -122,9 +146,11 @@ export default function NetworkTimeline({
   const feeds = feedEvents.filter((e) => new Date(e.receivedAt).getTime() >= start);
 
   const readings = series?.history?.readings;
+  // What the model had forecast for the hours behind now, once read. Held against the measure, never in its place.
+  const behind = series?.past?.state === "read" ? series.past.past : null;
   const lane = useMemo(
     () =>
-      readings || forecast
+      readings || forecast || behind
         ? seriesLane({
             readings: readings ?? [],
             start,
@@ -135,16 +161,52 @@ export default function NetworkTimeline({
             episodes: investigation?.episodes ?? [],
             events: investigation?.compared ?? [],
             forecast,
+            past: behind ? laneSteps(behind) : null,
           })
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation, forecast],
+    [readings, windowHours, series?.threshold, investigation, forecast, behind],
   );
+  // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
+  const behindDrawn = behind && lane?.past ? behind : null;
+  const figures = behind ? laneFigures(behind) : null;
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   // What was picked and decided stands on the same axis as the series it was decided on.
   const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
   const height = !series ? 64 : !lanes ? 150 : PICK_Y + 28 + (lanes.others.length > 0 ? 4 + lanes.others.length * OTHER_ROW : 0);
+  // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
+  // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
+  const said: string[] = [];
+  const how: string[] = [];
+  if (series) {
+    if (series.state === "reading") said.push("Reading the series the twin kept…");
+    else if (series.state === "failed") said.push("The series could not be read.");
+    else if (lane && lane.low !== null && lane.high !== null) {
+      said.push(`${series.label} at ${series.unitName}: lowest ${format(lane.low)}, highest ${format(lane.high)} over the last ${spanLabel(windowHours)}.`);
+      how.push("Each value holds until the next reading.");
+    } else if (series.history?.since) said.push(`No reading of ${series.label} was kept at ${series.unitName} over the last ${spanLabel(windowHours)}.`);
+    else said.push(`No reading of ${series.label} has been kept at ${series.unitName} yet.`);
+    if (series.state === "read" && lane && series.threshold !== null && lane.thresholdY === null && lane.low !== null) {
+      said.push(`The alert threshold (${format(series.threshold)}) is far from what was read, and is not drawn.`);
+    }
+    if (behindDrawn) how.push(laneHow(behindDrawn));
+    if (forecast) {
+      // What is measured and what a model said stay distinct without a click: whose forecast it is, and that it is one.
+      said.push(`After now: the forecast of ${forecast.modelLabel}, not a measurement.`);
+      how.push(`After the mark of now: the forecast of ${forecast.modelLabel}, made ${whenText(forecast.issuedAt)}, its likely value inside its range. A forecast, not a measurement.`);
+      if (forecast.beyond > 0) said.push(`The forecast goes ${forecast.beyond} step${forecast.beyond === 1 ? "" : "s"} further than this window shows: widen the window to see them.`);
+    }
+    if (investigation) {
+      how.push("Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.");
+      if (lane && lane.marksOutside > 0) said.push(`${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.`);
+    }
+    if (lanes) {
+      how.push(lanesText(lanes).trim());
+      const more = moreText(lanes);
+      if (more) said.push(more);
+    }
+  }
   const laneBar = (b: LaneBar, y: number, h: number) => (
     <g key={b.key} data-lane={b.kind}>
       <rect x={b.x} y={y} width={b.width} height={h} className={BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} strokeWidth="1" strokeDasharray={BAR[b.kind].dash} />
@@ -195,8 +257,8 @@ export default function NetworkTimeline({
             aria-label={
               series
                 ? `Timeline: alerts, feed events, and ${series.label} at ${series.unitName} over the last ${spanLabel(windowHours)}${
-                    forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""
-                  }${lanes ? ". Below, what was picked or decided on that forecast, and the other actions that can be ready" : ""}`
+                    behindDrawn ? `, ${laneAria(behindDrawn)}` : ""
+                  }${forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""}${investigation ? ". Bands are the episodes the investigation counted, and marks its dated events: close in time, and nothing more" : ""}${lanes ? ". Below, what was picked or decided on that forecast, and the other actions that can be ready" : ""}`
                 : "Timeline lanes for alerts and feed events"
             }
           >
@@ -241,6 +303,21 @@ export default function NetworkTimeline({
                     <title>Episode {b.id.replace(/^e/, "")}: the measure beyond its alert threshold</title>
                   </rect>
                 ))}
+                {/* What the model had forecast for the hours behind now: under the staircase, and lighter than what it says ahead. */}
+                {behindDrawn && lane?.past ? (
+                  <g data-past="true">
+                    {lane.past.ranges.map((points, i) => (
+                      <polygon key={`range-${i}`} points={points} className="fill-scenario" opacity="0.13" strokeWidth="0">
+                        <title>{laneTitle(behindDrawn, "range")}</title>
+                      </polygon>
+                    ))}
+                    {lane.past.likely.map((points, i) => (
+                      <polyline key={`likely-${i}`} points={points} fill="none" className="stroke-scenario" strokeWidth="0.9" opacity="0.6" strokeLinejoin="round">
+                        <title>{laneTitle(behindDrawn, "likely")}</title>
+                      </polyline>
+                    ))}
+                  </g>
+                ) : null}
                 {lane?.thresholdY != null ? (
                   <line x1={LEFT} y1={lane.thresholdY} x2={RIGHT} y2={lane.thresholdY} className="stroke-danger" strokeWidth="1" strokeDasharray="3 3" opacity="0.7">
                     <title>Alert threshold: {format(series.threshold!)}</title>
@@ -322,32 +399,34 @@ export default function NetworkTimeline({
             )}
           </svg>
 
-          {series ? (
-            <p className="mt-0.5 text-[10.5px] leading-snug text-ink-faint">
-              {series.state === "reading"
-                ? "Reading the series the twin kept…"
-                : series.state === "failed"
-                  ? "The series could not be read."
-                  : lane && lane.low !== null && lane.high !== null
-                    ? `${series.label} at ${series.unitName}: lowest ${format(lane.low)}, highest ${format(lane.high)} over the last ${spanLabel(windowHours)}. Each value holds until the next reading.`
-                    : series.history?.since
-                      ? `No reading of ${series.label} was kept at ${series.unitName} over the last ${spanLabel(windowHours)}.`
-                      : `No reading of ${series.label} has been kept at ${series.unitName} yet.`}
-              {series.state === "read" && lane && series.threshold !== null && lane.thresholdY === null && lane.low !== null
-                ? ` The alert threshold (${format(series.threshold)}) is far from what was read, and is not drawn.`
-                : ""}
-              {forecast
-                ? ` Past the mark of now: the forecast of ${forecast.modelLabel}, made ${whenText(forecast.issuedAt)}, its likely value inside its range. A forecast, not a measurement.${
-                    forecast.beyond > 0 ? ` It goes ${forecast.beyond} step${forecast.beyond === 1 ? "" : "s"} further than this window shows: widen the window to see them.` : ""
-                  }`
-                : ""}
-              {investigation
-                ? ` Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.${
-                    lane && lane.marksOutside > 0 ? ` ${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.` : ""
-                  }`
-                : ""}
-              {lanes ? lanesText(lanes) : ""}
+          {/* The comparison drawn behind the series, in one line: the server's figures, written as they came. */}
+          {series?.past ? (
+            <p data-past-line="true" className="mt-0.5 text-[10.5px] leading-snug text-ink-muted">
+              {series.past.state === "reading" ? (
+                "Reading the past forecast…"
+              ) : series.past.state === "failed" ? (
+                "The past forecast could not be read."
+              ) : figures ? (
+                <>
+                  <span className="text-scenario">{figures.made}</span>
+                  <span className="tabular-nums text-ink-body">{figures.figures.map((f) => ` · ${f}`).join("")}</span>
+                </>
+              ) : null}
             </p>
+          ) : null}
+          {series ? (
+            <>
+              {/* What stays under the drawing: where the series stands, its figures, and each limit of what is drawn. */}
+              <p data-caption="true" className="mt-0.5 text-[10.5px] leading-snug text-ink-faint">
+                {said.join(" ")}
+              </p>
+              {/* What the lines, the bands and the marks are: one click away, so that the figures are read first. */}
+              {how.length > 0 ? (
+                <HowToRead about="the timeline" className="mt-0.5">
+                  <p className="text-[10.5px] leading-snug">{how.join(" ")}</p>
+                </HowToRead>
+              ) : null}
+            </>
           ) : (
             <p className="mt-0.5 text-[10.5px] text-ink-faint">Select a site that counts one unit to see its series here.</p>
           )}

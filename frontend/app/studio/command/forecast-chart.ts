@@ -131,7 +131,17 @@ export function forecastChart(input: {
   };
 }
 
-/** What the drawing shows, in one sentence: read by a screen reader, and under the drawing. */
+/**
+ * The span and the scale of the drawing, as short labels: "Last 24 h · next
+ * 67 h · 65% to 209%". The drawing has no axis of its own, so this line is
+ * what stays under it; the sentence that explains it is behind the fold.
+ */
+export function chartScale(c: ForecastChart, format: (v: number) => string): string {
+  const span = c.readings > 0 ? `Last ${c.behindHours} h · next ${c.aheadHours} h` : `Next ${c.aheadHours} h`;
+  return `${span} · ${format(c.low)} to ${format(c.high)}`;
+}
+
+/** What the drawing shows, in one sentence: read by a screen reader, and behind the fold of the block. */
 export function chartText(c: ForecastChart, format: (v: number) => string, rule: BandRule | null): string {
   const behind = c.readings > 0 ? `Measured over the last ${c.behindHours} h, then forecast` : "Forecast";
   const span = `${behind} for the next ${c.aheadHours} h, between ${format(c.low)} and ${format(c.high)} on this drawing.`;

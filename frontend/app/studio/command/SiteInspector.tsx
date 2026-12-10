@@ -13,13 +13,14 @@ import { ruleInWords } from "../live/units-list";
 import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type ReportLine } from "../live/unit-trends";
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
-import { CHART, chartText, forecastChart } from "./forecast-chart";
-import { DECISIONS_SHOWN, decidedFor, decisionSaid, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
+import { CHART, chartScale, chartText, forecastChart } from "./forecast-chart";
+import { BESIDE_NOT_SUBTRACTED, DECISIONS_SHOWN, NOT_ITS_EFFECT, decidedFor, decisionSaid, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
 import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
-import { PAST, defaultLead, gapScale, gapsText, leadsOf, pastChart, pastHow, pastKey, pastLines, pastText, type PastHeld } from "./forecast-past";
+import { NOTHING_YET, PAST, PAST_KEY, gapLimits, gapScale, gapsHow, gapsText, leadPicked, leadsOf, pastChart, pastHow, pastKey, pastLines, pastMissed, pastOver, pastText, type PastHeld } from "./forecast-past";
+import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
-import { againstRule, aimsOf, blindText, defaultAim, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
+import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 
@@ -82,6 +83,17 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // share of what was measured. Counted on the server. An hour with no forecast
 // or no reading is a hole, left out of the figures and never filled in.
 //
+// The forecast block is read by its drawings and its figures. Each of its
+// boxes shows a drawing, figures and short labels, and keeps on screen every
+// state, every refusal and every limit that changes what a person can do, or
+// how a figure is to be read, now.
+// The sentences that explain (what the lines are, how a comparison was put
+// together, where a figure comes from) are behind one fold per box, "How to
+// read", closed on arrival (HowToRead). Each drawing keeps its whole label
+// for a screen reader whether the fold is open or not; what is said of no
+// drawing (what a figure was computed from, what recording keeps) is read by
+// opening the fold.
+//
 // An overlay on the map, never a side panel: it folds to its title.
 // ---------------------------------------------------------------------------
 
@@ -116,6 +128,8 @@ export default function SiteInspector({
   readFollows,
   readOptions,
   readPast,
+  leadsPicked: leadsBy,
+  onPickLead,
   picked = null,
   onPick,
   onRecord,
@@ -169,6 +183,14 @@ export default function SiteInspector({
    * not let the model through. Left out, the block draws nothing of the past.
    */
   readPast?: (model: string, leadHours: number) => Promise<ForecastPast | null>;
+  /**
+   * The lead picked for looking back at each model, in hours, by the model's
+   * key, when the page holds it: the timeline draws that model's past forecasts
+   * with the same lead. Left out, the panel holds the picks itself.
+   */
+  leadsPicked?: Readonly<Record<string, number>>;
+  /** Told of each pick, whoever holds them. */
+  onPickLead?: (model: string, hours: number) => void;
   /** The action picked on the forecast of a measure here and not recorded yet. The page holds it: the timeline draws it too. */
   picked?: { metric: string; key: string } | null;
   /** Left out, no action can be picked. */
@@ -206,8 +228,14 @@ export default function SiteInspector({
   const [open, setOpen] = useState<Record<string, boolean>>({ reports: true, daily: true, day: true, other: false, from: false });
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
   // The lead picked for looking back at a model, by the model's key. Held here and not in the forecast's block:
-  // that block is made anew each time the model forecasts again, and a pick would be lost with it.
-  const [leadsPicked, setLeadsPicked] = useState<Record<string, number>>({});
+  // that block is made anew each time the model forecasts again, and a pick would be lost with it. When the
+  // page holds the picks, it is the page's that are shown: the timeline under the map draws with the same lead.
+  const [leadsHere, setLeadsHere] = useState<Record<string, number>>({});
+  const leadsPicked = leadsBy ?? leadsHere;
+  const pickLead = (model: string, hours: number) => {
+    setLeadsHere((held) => ({ ...held, [model]: hours }));
+    onPickLead?.(model, hours);
+  };
 
   const m = site.metrics;
   const nowIso = reading.detail?.at ?? new Date().toISOString();
@@ -336,7 +364,7 @@ export default function SiteInspector({
                 readOptions={readOptions}
                 readPast={readPast}
                 pickedLead={leadsPicked[f.model.key] ?? null}
-                onPickLead={(hours) => setLeadsPicked((held) => ({ ...held, [f.model.key]: hours }))}
+                onPickLead={(hours) => pickLead(f.model.key, hours)}
                 pickedAction={picked && picked.metric === f.metric ? picked.key : null}
                 onPick={onPick ? (key) => onPick(key ? { metric: f.metric, key } : null) : undefined}
                 onRecord={onRecord}
@@ -621,7 +649,8 @@ function Forecast({
               {chart.mark ? <circle cx={chart.mark.x} cy={chart.mark.y} r="3.5" fill="currentColor" /> : null}
             </g>
           </svg>
-          <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{chartText(chart, format, rule)}</p>
+          {/* The span and the scale, as labels: the drawing has no axis of its own. The sentence is behind the fold, and in the drawing's label. */}
+          <p className="m-0 mt-0.5 text-[10px] tabular-nums text-ink-faint">{chartScale(chart, format)}</p>
         </>
       ) : null}
       {peak ? (
@@ -685,11 +714,12 @@ function Forecast({
 
       {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} /> : null}
 
-      <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeText(f)}</p>
-      {said ? <p className="m-0 break-words text-[10px] leading-relaxed text-ink-faint">{said}</p> : null}
+      {/* Who made it and when stays on screen. What it was made from, and the version that answered, are behind the fold. */}
+      <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-ink-muted">{madeBy(f)}</p>
 
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">Its record</p>
       {readPast ? <HeldAgainst forecast={f} readPast={readPast} rule={rule} format={format} pickedLead={pickedLead} onPickLead={onPickLead} /> : null}
+      <p className="m-0 text-[10.5px] text-ink-muted">{record.over}</p>
       {record.lines.map((l) => (
         <div key={l.who} className="flex items-baseline justify-between gap-2 text-[10.5px]">
           <span className="min-w-0 text-ink-muted">{l.who}</span>
@@ -699,10 +729,29 @@ function Forecast({
           </span>
         </div>
       ))}
-      <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{record.says}</p>
+      {record.inside ? (
+        <div className="flex items-baseline justify-between gap-2 text-[10.5px]">
+          <span className="min-w-0 text-ink-muted">Steps inside its range</span>
+          <span className="shrink-0 tabular-nums text-ink-muted">{record.inside}</span>
+        </div>
+      ) : null}
 
+      {/* A limit is said: what the model was shown and what the twin does not hold stay on screen, each in a line. */}
       <p className="m-0 mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
-      <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{blindText(f, label)}</p>
+      {blindLines(f, label).map((line) => (
+        <p key={line} className="m-0 text-[10px] leading-relaxed text-ink-faint">
+          {line}
+        </p>
+      ))}
+
+      {/* The sentences of the block, as they were written: what the drawing shows, where the forecast comes from, how its record was counted, what it does not see. */}
+      <HowToRead about="the forecast" className="mt-1.5">
+        {chart ? <p>{chartText(chart, format, rule)}</p> : null}
+        <p>{madeText(f)}</p>
+        {said ? <p className="break-words">{said}</p> : null}
+        <p>{record.says}</p>
+        <p>{blindText(f, label)}</p>
+      </HowToRead>
     </section>
   );
 }
@@ -722,6 +771,10 @@ function Forecast({
  * forecast or no reading is a hole in the drawing and is left out of the
  * figures. A model the display rule no longer lets through answers nothing,
  * and nothing is shown of it.
+ *
+ * On screen: the window, the leads, the drawing with a key of four labels,
+ * and the figures. What the drawing shows, how to read the strip and how the
+ * comparison was put together are behind the fold.
  */
 function HeldAgainst({
   forecast: f,
@@ -741,9 +794,13 @@ function HeldAgainst({
   onPickLead: (hours: number) => void;
 }) {
   const leads = leadsOf(f);
-  const lead = leads.find((l) => l.hours === pickedLead) ?? defaultLead(leads);
+  const lead = leadPicked(leads, pickedLead);
   const leadHours = lead ? lead.hours : null;
   const [held, setHeld] = useState<PastHeld | null>(null);
+  // The server's comparison ends at the start of the running step of the model's clock. Once the clock is in the
+  // next one it is read again, so that the drawing keeps up with the measure; what was read stays on screen meanwhile.
+  // No timer: the step is seen to have turned the next time the panel is drawn.
+  const through = Math.floor(Date.now() / STEP_MS[f.step]);
   useEffect(() => {
     if (leadHours === null) return;
     const key = pastKey(f.model.key, leadHours, f.issuedAt);
@@ -756,7 +813,7 @@ function HeldAgainst({
     return () => {
       cancelled = true;
     };
-  }, [readPast, f.model.key, f.issuedAt, leadHours]);
+  }, [readPast, f.model.key, f.issuedAt, leadHours, through]);
   // A horizon too short for any lead: there is no past forecast to hold against anything.
   if (!lead || leadHours === null) return null;
   // An answer for another lead, or for a forecast made before this one, is not shown here.
@@ -767,13 +824,18 @@ function HeldAgainst({
   const chart = past ? pastChart(past, rule) : null;
   const says = past && chart ? pastText(past, format, rule) : null;
   const figures = past ? pastLines(past) : null;
+  // Limits of the drawing, each only when it applies: bars cut at the edge, steps with no bar, a run missed.
+  const limits = past ? [...(chart?.gaps ? gapLimits(past, chart.gaps) : []), pastMissed(past)].filter((l): l is string => l !== null) : [];
   const scale = chart?.gaps ? gapScale(chart.gaps.most) : null;
   const plotRight = PAST.width - PAST.right;
   // Two weeks of days do not each fit a label under a drawing this narrow.
   const labelEvery = chart && chart.days.length > 8 ? 2 : 1;
   return (
     <div role="group" aria-label="Held against what was measured" className="mb-1.5 mt-0.5">
-      <p className="m-0 text-[10.5px] text-ink-muted">Held against what was measured</p>
+      <p className="m-0 text-[10.5px] text-ink-muted">
+        Held against what was measured
+        {past ? <span className="text-ink-faint"> · {pastOver(past)}</span> : null}
+      </p>
       <div role="group" aria-label="How far ahead the forecast was made" className="mt-1 flex flex-wrap gap-1">
         {leads.map((l) => (
           <button
@@ -797,7 +859,7 @@ function HeldAgainst({
           <svg
             viewBox={`0 0 ${PAST.width} ${chart.gaps ? PAST.stripBottom : PAST.height}`}
             role="img"
-            aria-label={says}
+            aria-label={chart.gaps ? `${says} ${gapsText(past, chart.gaps)}` : says}
             className="mt-1 block h-auto w-full border border-line bg-surface"
           >
             <g className="text-ink-faint">
@@ -862,11 +924,41 @@ function HeldAgainst({
               </>
             ) : null}
           </svg>
-          <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{says}</p>
-          {chart.gaps ? <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{gapsText(past, chart.gaps)}</p> : null}
+          {/* The key, as labels, each in the colour it is drawn in: ink for what was measured, the colour of a model for what it said. */}
+          <ul aria-label="Key of the drawing" className="m-0 mt-0.5 flex list-none flex-wrap gap-x-2.5 gap-y-0.5 p-0 text-[10px] text-ink-faint">
+            {chart.measured.length > 0 ? (
+              <li className="flex items-center gap-1">
+                <span aria-hidden="true" className="h-0.5 w-3 bg-current text-ink-body" />
+                {PAST_KEY.measured}
+              </li>
+            ) : null}
+            {chart.ranges.length > 0 ? (
+              <>
+                <li className="flex items-center gap-1">
+                  <span aria-hidden="true" className="h-2 w-3 bg-current text-scenario opacity-25" />
+                  {PAST_KEY.range}
+                </li>
+                <li className="flex items-center gap-1">
+                  <span aria-hidden="true" className="h-0.5 w-3 bg-current text-scenario" />
+                  {PAST_KEY.likely}
+                </li>
+              </>
+            ) : null}
+            {chart.gaps ? (
+              <li className="flex items-center gap-1">
+                <span aria-hidden="true" className="h-2 w-1 bg-current text-ink-muted" />
+                {PAST_KEY.gap}
+              </li>
+            ) : null}
+          </ul>
         </>
       ) : null}
-      {figures?.nothing ? <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{figures.nothing}</p> : null}
+      {limits.length > 0 ? (
+        <p data-past-limits="true" className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">
+          {limits.join(" ")}
+        </p>
+      ) : null}
+      {figures?.nothing ? <p className="m-0 mt-1 text-[10.5px] leading-snug text-ink-body">{NOTHING_YET}</p> : null}
       {figures && figures.rows.length > 0 ? (
         <div className="mt-1">
           {figures.rows.map((r) => (
@@ -878,7 +970,14 @@ function HeldAgainst({
         </div>
       ) : null}
       {figures?.bias ? <p className="m-0 text-[10.5px] leading-snug text-ink-body">{figures.bias}</p> : null}
-      {past ? <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{pastHow(past)}</p> : null}
+      {past ? (
+        <HowToRead about="the comparison with what was measured" className="mt-1">
+          {says ? <p>{says}</p> : null}
+          {chart?.gaps ? <p>{gapsHow(past)}</p> : null}
+          {figures?.nothing ? <p>{figures.nothing}</p> : null}
+          <p>{pastHow(past)}</p>
+        </HowToRead>
+      ) : null}
     </div>
   );
 }
@@ -891,6 +990,10 @@ function HeldAgainst({
  * figures stay in ink. The one place a colour of the palette speaks is the tag
  * under each figure: `ok` when nothing was assumed, `warn` (the role of a
  * hypothesis) when something was, with what, in the institution's own words.
+ *
+ * On screen: each figure with its range and its tag, and one line that says
+ * they are computed and not forecast. What each figure was computed from, and
+ * how the range is obtained, are behind the fold.
  */
 function Follows({ held, label, when, measures }: { held: FollowsHeld; label: string; when: string; measures: TwinMetric[] }) {
   const where = (
@@ -907,18 +1010,24 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
       {held.state === "reading" ? <p className="m-0 mt-1 text-[10px] text-ink-faint">Computing what follows…</p> : null}
       {held.state === "failed" ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">What follows could not be computed. Nothing stands in for it.</p> : null}
       {held.state === "read" && held.rows.length === 0 ? (
-        <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-          No formula of this project follows this forecast. One is declared under {where}: a formula with a value that reads {label} as a shown model
-          forecasts it.
-        </p>
+        <>
+          {/* A limit a person can lift, with where: it stays on screen. What such a formula is, is behind the fold. */}
+          <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No formula of this project follows this forecast. One is declared under {where}.</p>
+          <HowToRead about="what follows" className="mt-1">
+            <p>
+              No formula of this project follows this forecast. One is declared under {where}: a formula with a value that reads {label} as a shown model
+              forecasts it.
+            </p>
+          </HowToRead>
+        </>
       ) : null}
       {held.state === "read" && held.rows.length > 0 ? (
         <>
+          <p className="m-0 mt-0.5 text-[10px] text-ink-faint">Computed by formulas, not forecast by a model.</p>
           <ul className="m-0 mt-0.5 list-none p-0">
             {held.rows.map((r) => {
               const figure = followFigure(r);
               const tag = assumedText(r);
-              const rests = restsText(r, measures);
               return (
                 <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
                   <div className="flex items-baseline justify-between gap-2 text-[11px]">
@@ -935,7 +1044,6 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
                       >
                         {tag.text}
                       </span>
-                      {rests ? <p className="m-0 mt-0.5 text-[10px] leading-relaxed text-ink-faint">{rests}</p> : null}
                     </>
                   ) : (
                     <p className="m-0 text-[10px] leading-relaxed text-ink-faint">{r.problem ?? "It returned no number."}</p>
@@ -944,10 +1052,21 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
               );
             })}
           </ul>
-          <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-            Computed by formulas of this project, not forecast by a model: each figure is the formula at the likely value, then at the two ends of
-            the forecast&rsquo;s range. They are set under {where}.
-          </p>
+          <HowToRead about="what follows" className="mt-1">
+            <p>
+              Computed by formulas of this project, not forecast by a model: each figure is the formula at the likely value, then at the two ends of
+              the forecast&rsquo;s range. They are set under {where}.
+            </p>
+            {/* What each figure was computed from, so that a person can check it: one line per figure that has one. */}
+            {held.rows.map((r) => {
+              const rests = followFigure(r) ? restsText(r, measures) : null;
+              return rests ? (
+                <p key={r.key}>
+                  <span className="text-ink-muted">{r.label}.</span> {rests}
+                </p>
+              ) : null;
+            })}
+          </HowToRead>
         </>
       ) : null}
     </div>
@@ -976,6 +1095,11 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
  * be ready. Its refusal is said in its own words. An action already recorded
  * for this peak on this forecast says so and is not picked a second time; on a
  * forecast made since, its figures have changed and it can be retained again.
+ *
+ * On screen: the peak, the list, the figures, every state and every refusal,
+ * that a count is not a run, that nothing is triggered, and each limit a
+ * person can lift with where to lift it (no delay declared). How the bars are
+ * read, what the count is made of and what recording keeps are behind the fold.
  */
 function Levers({
   peak,
@@ -1046,9 +1170,13 @@ function Levers({
         <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No action type of this project applies at this site. They are set under {where}.</p>
       ) : null}
       {board && levers.types.length > 0 && board.rows.length === 0 ? (
-        <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-          No action type of this project declares a delay, so none can be set against the peak. Delays are set under {where}.
-        </p>
+        <>
+          {/* A limit a person can lift, with where: it stays on screen. What follows from it is behind the fold. */}
+          <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">No action type of this project declares a delay. Delays are set under {where}.</p>
+          <HowToRead about="what may be done" className="mt-1">
+            <p>No action type of this project declares a delay, so none can be set against the peak. Delays are set under {where}.</p>
+          </HowToRead>
+        </>
       ) : null}
       {board && board.rows.length > 0 ? (
         <>
@@ -1105,9 +1233,7 @@ function Levers({
           {pickedRow ? (
             <div role="group" aria-label="Decision" className="mt-1 rounded border border-scenario-line bg-scenario-soft px-2 py-1.5">
               <p className="m-0 text-[10.5px] font-medium text-ink">Picked: {pickedRow.name}</p>
-              <p className="m-0 text-[10px] leading-relaxed text-ink-muted">
-                {pickedRow.says}. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.
-              </p>
+              <p className="m-0 text-[10px] leading-relaxed text-ink-muted">{pickedRow.says}. Picked is not recorded.</p>
               {onRecord ? (
                 <>
                   <button
@@ -1118,10 +1244,8 @@ function Levers({
                   >
                     {recording.state === "recording" ? "Recording…" : "Record the decision"}
                   </button>
-                  <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-                    Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when.
-                    {pickedRow.approver ? ` It can be approved by ${pickedRow.approver}.` : ""} Nothing is triggered in the establishment&apos;s systems.
-                  </p>
+                  {/* What the button does not do stays beside it. What recording keeps is behind the fold. */}
+                  <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">Nothing is triggered in the establishment&apos;s systems.</p>
                 </>
               ) : null}
             </div>
@@ -1147,15 +1271,33 @@ function Levers({
           ) : null}
           {board.undated.length > 0 ? (
             <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-              No delay declared: {board.undated.join(", ")}.{before ? " Nothing says they would be in place at the peak, so they are not counted on it." : ""}
+              No delay declared: {board.undated.join(", ")}. Delays are set under {where}.
             </p>
           ) : null}
+          {/* What the figures are, and are not: a limit, said in one line. */}
           <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-            Each bar runs from now to when the action would be ready; the mark is the peak. The list is set under {where}.{" "}
             {anyFigure
-              ? `The figures under an action are a count on the forecast at its peak, not a run: its size is added to, or taken from, the measure of the site it names, and the formulas that follow the forecast are run again. What ${measure.label} is counted over is taken as last read. Nothing is simulated, and no option is ranked.`
+              ? `A count on the forecast, not a run: what ${measure.label} is counted over is taken as last read. No option is ranked.`
               : "Nothing here says what an action would change: no run was made."}
           </p>
+          <HowToRead about="what may be done" className="mt-1">
+            <p>
+              Each bar runs from now to when the action would be ready; the mark is the peak. The list is set under {where}.
+              {anyFigure
+                ? ` The figures under an action are a count on the forecast at its peak, not a run: its size is added to, or taken from, the measure of the site it names, and the formulas that follow the forecast are run again. What ${measure.label} is counted over is taken as last read. Nothing is simulated, and no option is ranked.`
+                : ""}
+            </p>
+            {board.undated.length > 0 && before ? (
+              <p>No delay declared: {board.undated.join(", ")}. Nothing says they would be in place at the peak, so they are not counted on it.</p>
+            ) : null}
+            {pickedRow ? <p>{pickedRow.says}. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.</p> : null}
+            {pickedRow && onRecord ? (
+              <p>
+                Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when.
+                {pickedRow.approver ? ` It can be approved by ${pickedRow.approver}.` : ""} Nothing is triggered in the establishment&apos;s systems.
+              </p>
+            ) : null}
+          </HowToRead>
         </>
       ) : null}
     </div>
@@ -1171,9 +1313,15 @@ function Levers({
  *
  * `apart`: no forecast of the measure is on screen, so the box stands alone
  * and says so.
+ *
+ * On screen: each decision with what was expected and what was measured, or
+ * why nothing was, and that recording one triggered nothing. What the list
+ * is, and why a reading is set beside what was expected and never subtracted
+ * from it, are behind the fold: said once, not under each decision.
  */
 function Decisions({ decisions, label, now, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; apart?: boolean }) {
   const shown = decisions.slice(0, DECISIONS_SHOWN);
+  const measured = shown.some((d) => decisionSaid(d, now).wasMeasured);
   return (
     <div role="group" aria-label={`Decisions recorded on the forecast of ${label}`} className={cn("rounded border border-line-soft bg-surface px-2 py-1.5", !apart && "mt-2")}>
       <p className={LABEL}>Decisions recorded</p>
@@ -1196,9 +1344,14 @@ function Decisions({ decisions, label, now, apart = false }: { decisions: Foreca
         })}
       </ul>
       {decisions.length > shown.length ? <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">Only the latest {DECISIONS_SHOWN} are listed here.</p> : null}
+      {/* A recorded decision is not an order given, and a reading set beside what was expected is not its effect: both stay on screen. */}
       <p className="m-0 mt-1 text-[10px] leading-relaxed text-ink-faint">
-        What a person retained, counted on a forecast and not run. Nothing was triggered in the establishment&apos;s systems.
+        Nothing was triggered in the establishment&apos;s systems.{measured ? ` ${NOT_ITS_EFFECT}` : ""}
       </p>
+      <HowToRead about="the decisions recorded" className="mt-0.5">
+        <p>What a person retained, counted on a forecast and not run.</p>
+        {measured ? <p>{BESIDE_NOT_SUBTRACTED}</p> : null}
+      </HowToRead>
     </div>
   );
 }

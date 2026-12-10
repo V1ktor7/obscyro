@@ -119,6 +119,17 @@ function inspector(props: Partial<Parameters<typeof SiteInspector>[0]> = {}) {
   return { props: all, ...render(<SiteInspector {...all} />) };
 }
 
+/**
+ * The fold of one box of the forecast block. The sentences that explain a box
+ * are behind "How to read", closed on arrival; what it is about tells the
+ * folds of a block apart.
+ */
+type Fold = "the forecast" | "the comparison with what was measured" | "what follows" | "what may be done" | "the decisions recorded";
+const howToRead = (scope: HTMLElement, about: Fold) => within(scope).getByRole("button", { name: `How to read: ${about}` });
+const openHow = (scope: HTMLElement, about: Fold) => fireEvent.click(howToRead(scope, about));
+/** The folds inside a scope, by what each is about and whether it is open. */
+const folds = (scope: HTMLElement) => within(scope).queryAllByRole("button", { name: /^How to read: / }).map((b) => [b.textContent, b.getAttribute("aria-expanded")]);
+
 describe("the inspector of a site on the network map", () => {
   it("leads with the open alert, then the measure the map paints", () => {
     inspector();
@@ -274,6 +285,11 @@ describe("the forecast of a model, in the inspector", () => {
     expect(within(b).getByText("151% · 131% to 171%")).toBeTruthy();
     // The threshold is a neutral line: red and yellow stay what a measure crossed.
     expect(b.querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
+    // Under the drawing, its span and its scale as labels: it has no axis of its own. The sentence is behind the fold.
+    expect(within(b).getByText("Last 24 h · next 67 h · 65% to 209%")).toBeTruthy();
+    expect(within(b).queryByText(/on this drawing/)).toBeNull();
+    openHow(b, "the forecast");
+    expect(within(b).getByText("Measured over the last 24 h, then forecast for the next 67 h, between 65% and 209% on this drawing. The dashed line is the alert threshold, 100%.")).toBeTruthy();
   });
 
   it("draws the forecast alone when no reading of the measure was kept, and no highest step without a threshold", () => {
@@ -283,6 +299,8 @@ describe("the forecast of a model, in the inspector", () => {
     expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(0);
     expect(within(b).queryByText(/^threshold,/)).toBeNull();
     expect(within(b).queryByText(/^Likely at its/)).toBeNull();
+    // No reading drawn: the label under the drawing speaks of the hours ahead only.
+    expect(within(b).getByText("Next 67 h · 65% to 171%")).toBeTruthy();
   });
 
   it("opens on the hour the map is painted at, and still lets a person aim elsewhere", () => {
@@ -296,17 +314,56 @@ describe("the forecast of a model, in the inspector", () => {
     expect(within(block()).getByText("Likely value in 24 h. Range: 89% to 129%.")).toBeTruthy();
   });
 
-  it("says which model made it and when, how it has done against the two rules, and what it does not see", () => {
+  it("says which model made it and when, how it has done against the two rules, and what it does not see, in figures and short lines", () => {
     inspector({ forecasts: [forecast()] });
     const b = within(block());
-    expect(b.getByText(`Made ${whenText(ORIGIN + 26 * 60_000)} by Chronos-2, from what was known at ${whenText(ORIGIN)}.`)).toBeTruthy();
-    expect(b.getByText("chronos-2 · chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766")).toBeTruthy();
-    // Its record: the three errors side by side, the lowest marked.
+    // Who made it and when. What it was made from and the version that answered are behind the fold.
+    expect(b.getByText(`Made ${whenText(ORIGIN + 26 * 60_000)} by Chronos-2.`)).toBeTruthy();
+    // Its record: what the three figures are and over what, then the three errors side by side, the lowest marked.
+    expect(b.getByText("Mean error · 1,284 steps, last 14 days")).toBeTruthy();
     expect(b.getByText("6.2 points · lowest")).toBeTruthy();
     expect(b.getByText("“the last value holds”").nextElementSibling!.textContent).toBe("8.3 points");
     expect(b.getByText("“the same hour a week before”").nextElementSibling!.textContent).toBe("29.4 points");
+    expect(b.getByText("Steps inside its range").nextElementSibling!.textContent).toBe("80%");
+    // A limit is said without a click: what the model was shown, and what the twin does not hold.
+    const text = block().textContent ?? "";
+    expect(text.indexOf("What it does not see")).toBeLessThan(text.indexOf("Shown 14 days of Occupation des civières, nothing else."));
+    expect(b.getByText("Shown 14 days of Occupation des civières, nothing else.")).toBeTruthy();
+    expect(b.getByText("Ward beds, staff and calls to 811 are not in the twin.")).toBeTruthy();
+    // A share the server did not give is not written.
+    cleanup();
+    inspector({ forecasts: [forecast({ record: { ...forecast().record, overall: { ...forecast().record.overall, inside: null } } })] });
+    expect(within(block()).queryByText("Steps inside its range")).toBeNull();
+  });
+
+  it("keeps the sentences that explain the forecast behind one fold, closed on arrival", () => {
+    inspector({ forecasts: [forecast()] });
+    const b = within(block());
+    const made = `Made ${whenText(ORIGIN + 26 * 60_000)} by Chronos-2, from what was known at ${whenText(ORIGIN)}.`;
+    const drawn = "Forecast for the next 67 h, between 65% and 171% on this drawing. The dashed line is the alert threshold, 100%.";
+    // One fold for the block, and nothing of its sentences on screen.
+    expect(folds(block())).toEqual([["How to read: the forecast", "false"]]);
+    expect(b.queryByText(made)).toBeNull();
+    expect(b.queryByText(/chronos-forecasting/)).toBeNull();
+    expect(b.queryByText(/^Mean error over the/)).toBeNull();
+    expect(b.queryByText(/^The model was shown/)).toBeNull();
+    expect(b.queryByText(drawn)).toBeNull();
+    // The drawing keeps its sentence for a screen reader, fold closed.
+    expect(b.getByRole("img", { name: `Occupation des civières. ${drawn}` })).toBeTruthy();
+
+    openHow(block(), "the forecast");
+    expect(folds(block())).toEqual([["How to read: the forecast", "true"]]);
+    // The sentences, word for word: what the drawing shows, where the forecast comes from, how its record was counted, what it does not see.
+    expect(b.getByText(drawn)).toBeTruthy();
+    expect(b.getByText(made)).toBeTruthy();
+    expect(b.getByText("chronos-2 · chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766")).toBeTruthy();
     expect(b.getByText("Mean error over the 1,284 steps of its frozen forecasts measured in the last 14 days. 80% of them fell inside its range.")).toBeTruthy();
     expect(b.getByText(/^The model was shown 14 days of Occupation des civières and nothing else\. Nothing that happened after it was made is in it\. Ward beds, staff and calls to 811 are not in the twin\./)).toBeTruthy();
+    // Opening it moves no figure, and it folds again.
+    expect(b.getByText("109%")).toBeTruthy();
+    expect(b.getByText("6.2 points · lowest")).toBeTruthy();
+    openHow(block(), "the forecast");
+    expect(b.queryByText(made)).toBeNull();
   });
 
   it("aims at another instant when asked", () => {
@@ -410,9 +467,19 @@ describe("what may be done before the peak, in the forecast block", () => {
       `Open overflow stretchersTakes 3 hoursReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peakCan be approved by Director of nursing.`,
       `Call in staff, next shiftTakes 12 hoursReady ${clockText(NOW + 12 * HOUR, NOW)} · too late for this peak`,
     ]);
-    // It sends to where the list is set, and says it gives no figure of an effect.
-    expect(b.getAllByRole("link", { name: "Ontology, Action types" })[0]!.getAttribute("href")).toBe("/studio/manager?view=actionTypes");
-    expect(b.getByText(/Nothing here says what an action would change: no run was made\./)).toBeTruthy();
+    // It says without a click that it gives no figure of an effect: a limit, in one line.
+    expect(b.getByText("Nothing here says what an action would change: no run was made.")).toBeTruthy();
+    // How the bars are read and where the list is set are behind the one fold of the box, closed on arrival.
+    expect(folds(box())).toEqual([["How to read: what may be done", "false"]]);
+    expect(b.queryByText(/^Each bar runs from now/)).toBeNull();
+    expect(b.queryByRole("link", { name: "Ontology, Action types" })).toBeNull();
+    openHow(box(), "what may be done");
+    expect(b.getByText(/^Each bar runs from now to when the action would be ready; the mark is the peak\. The list is set under/)).toBeTruthy();
+    expect(b.getByRole("link", { name: "Ontology, Action types" }).getAttribute("href")).toBe("/studio/manager?view=actionTypes");
+    // The sentence left on screen is not said a second time.
+    expect(b.getAllByText(/Nothing here says what an action would change/)).toHaveLength(1);
+    // Opening it moves nothing of the list.
+    expect(b.getAllByRole("listitem").map((li) => li.textContent)).toEqual(rows);
   });
 
   it("is inside the forecast block, after the threshold sentence, and borrows no colour of a measure", () => {
@@ -448,14 +515,21 @@ describe("what may be done before the peak, in the forecast block", () => {
     const builtIn = [type({ key: "capacity", name: "Add or close capacity", builtIn: true, declared: false }), type({ key: "measure", name: "Apply a measure", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null }, builtIn: true, declared: false })];
     inspector({ forecasts: [forecast()], levers: read(builtIn) });
     const b = within(box());
-    expect(box().textContent).toContain("No action type of this project declares a delay, so none can be set against the peak. Delays are set under Ontology, Action types.");
+    // A limit a person can lift: said without a click, in one line, with where a delay is declared.
+    expect(box().textContent).toContain("No action type of this project declares a delay. Delays are set under Ontology, Action types.");
+    expect(b.getByRole("link", { name: "Ontology, Action types" }).getAttribute("href")).toBe("/studio/manager?view=actionTypes");
     expect(b.queryByRole("list")).toBeNull();
     expect(b.queryByText(/can be ready before the peak/)).toBeNull();
+    // What follows from it is behind the fold.
+    expect(box().textContent).not.toContain("so none can be set against the peak");
+    openHow(box(), "what may be done");
+    expect(box().textContent).toContain("No action type of this project declares a delay, so none can be set against the peak. Delays are set under Ontology, Action types.");
     cleanup();
-    // Some declare one: they are listed, and the others are named apart.
+    // Some declare one: they are listed, and the others are named apart, with where a delay is declared.
     inspector({ forecasts: [forecast()], levers: read([...builtIn, TYPES[1]!]) });
     expect(within(box()).getAllByRole("listitem").length).toBe(1);
-    expect(within(box()).getByText("No delay declared: Add or close capacity, Apply a measure.")).toBeTruthy();
+    expect(box().textContent).toContain("No delay declared: Add or close capacity, Apply a measure. Delays are set under Ontology, Action types.");
+    expect(within(box()).getByRole("link", { name: "Ontology, Action types" }).getAttribute("href")).toBe("/studio/manager?view=actionTypes");
   });
 
   it("says when no type applies here, when the list is being read, and when it could not be", () => {
@@ -630,9 +704,19 @@ describe("what an action would change, counted on the forecast at its peak", () 
     expect(screen.getByRole("group", { name: "All 3 together" }).textContent).toBe(
       "All 3 togetherOpen overflow stretchers, Divert ambulances and Move patients up to a ward, counted at once.Occupation des civières192% · 175% to 209%Patients beyond its stretchers58 · 47 to 68Nurses needed, evening shift25 · 23 to 27Assumed: 10 units, the most this type declares; 5 patients, the most this type declares",
     );
-    expect(box().textContent).toContain("The figures under an action are a count on the forecast at its peak, not a run");
-    expect(box().textContent).toContain("What Occupation des civières is counted over is taken as last read. Nothing is simulated, and no option is ranked.");
+    // What the figures are, what they rest on, and what they are not: said without a click, in one line.
+    expect(within(box()).getByText("A count on the forecast, not a run: what Occupation des civières is counted over is taken as last read. No option is ranked.")).toBeTruthy();
     expect(box().textContent).not.toContain("Nothing here says what an action would change");
+    // What the count is made of is behind the one fold of the box, closed on arrival.
+    expect(folds(box())).toEqual([["How to read: what may be done", "false"]]);
+    expect(box().textContent).not.toContain("The figures under an action are a count");
+    openHow(box(), "what may be done");
+    expect(box().textContent).toContain("The list is set under Ontology, Action types. The figures under an action are a count on the forecast at its peak, not a run");
+    expect(box().textContent).toContain("What Occupation des civières is counted over is taken as last read. Nothing is simulated, and no option is ranked.");
+    // Opening it moves no figure.
+    expect(asIs.textContent).toBe(
+      "As forecast at the peak, with no actionOccupation des civières260% · 240% to 280%Patients beyond its stretchers85 · 74 to 95Nurses needed, evening shift28 · 26 to 30",
+    );
   });
 
   it("colours only what says where a size comes from: a figure never takes the colour of a measure", async () => {
@@ -737,6 +821,10 @@ describe("what an action would change, counted on the forecast at its peak", () 
     const builtIn = type({ key: "capacity", name: "Add or close capacity", builtIn: true, declared: false });
     inspector({ forecasts: [forecast()], levers: { state: "read", types: [...TYPES, builtIn] }, readOptions: vi.fn().mockResolvedValue(ANSWER) });
     await screen.findByRole("group", { name: "As forecast, with no action" });
+    // Named without a click, with where a delay is declared; why they are not counted is behind the fold.
+    expect(box().textContent).toContain("No delay declared: Add or close capacity. Delays are set under Ontology, Action types.");
+    expect(box().textContent).not.toContain("Nothing says they would be in place");
+    openHow(box(), "what may be done");
     expect(within(box()).getByText("No delay declared: Add or close capacity. Nothing says they would be in place at the peak, so they are not counted on it.")).toBeTruthy();
   });
 
@@ -768,10 +856,12 @@ describe("what an action would change, counted on the forecast at its peak", () 
     it("lets a person pick an action that can be ready and has a figure, and no other", async () => {
       const { props } = await counted();
       // Three actions were counted in time. The one that comes too late has no figure, and cannot be picked.
+      // The only other button of the box is its fold.
       expect(within(box()).getAllByRole("button").map((b) => b.textContent)).toEqual([
         "Pick this action: Divert ambulances",
         "Pick this action: Move patients up to a ward",
         "Pick this action: Open overflow stretchers",
+        "How to read: what may be done",
       ]);
       expect(within(row("Call in staff, next shift")).queryByRole("button")).toBeNull();
       expect(pick("Open overflow stretchers").getAttribute("aria-pressed")).toBe("false");
@@ -782,11 +872,12 @@ describe("what an action would change, counted on the forecast at its peak", () 
     });
 
     it("offers no pick when the page gave no way to hold one, or before anything was counted", async () => {
+      // The fold of the box is its only button then.
       await counted({ onPick: undefined });
-      expect(within(box()).queryAllByRole("button")).toEqual([]);
+      expect(within(box()).queryAllByRole("button").map((b) => b.textContent)).toEqual(["How to read: what may be done"]);
       cleanup();
       inspector({ forecasts: [forecast()], levers, onPick: vi.fn() });
-      expect(within(box()).queryAllByRole("button")).toEqual([]);
+      expect(within(box()).queryAllByRole("button").map((b) => b.textContent)).toEqual(["How to read: what may be done"]);
     });
 
     it("shows what is picked, says it is not recorded, and unpicks it when asked", async () => {
@@ -794,11 +885,14 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(pick("Open overflow stretchers", true).getAttribute("aria-pressed")).toBe("true");
       expect(pick("Divert ambulances").getAttribute("aria-pressed")).toBe("false");
       const group = screen.getByRole("group", { name: "Decision" });
-      expect(group.textContent).toBe(
-        `Picked: Open overflow stretchersReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peak. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.`,
-      );
+      // When it would be ready, and that a pick is not a record: said without a click.
+      expect(group.textContent).toBe(`Picked: Open overflow stretchersReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peak. Picked is not recorded.`);
       // No way to record was given: nothing offers to.
       expect(within(group).queryByRole("button")).toBeNull();
+      // Where the pick is drawn is behind the fold of the box, and nothing is said there of recording.
+      openHow(box(), "what may be done");
+      expect(box().textContent).toContain(`Ready ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peak. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.`);
+      expect(box().textContent).not.toContain("Recording keeps this action");
       fireEvent.click(pick("Open overflow stretchers", true));
       expect(props.onPick).toHaveBeenCalledWith(null);
     });
@@ -817,7 +911,12 @@ describe("what an action would change, counted on the forecast at its peak", () 
       const onRecord = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
       await counted({ picked: { metric: "occupancy", key: "overflow" }, onRecord });
       const group = screen.getByRole("group", { name: "Decision" });
-      expect(group.textContent).toContain(
+      // What the button does not do is said beside it, without a click.
+      expect(within(group).getByText("Nothing is triggered in the establishment's systems.")).toBeTruthy();
+      // What recording keeps is behind the fold of the box.
+      expect(box().textContent).not.toContain("Recording keeps this action");
+      openHow(box(), "what may be done");
+      expect(box().textContent).toContain(
         "Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when. It can be approved by Director of nursing. Nothing is triggered in the establishment's systems.",
       );
       fireEvent.click(within(group).getByRole("button", { name: "Record the decision" }));
@@ -868,11 +967,61 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(first!.textContent).toBe(`Open overflow stretchers${said.decided}${said.expected}Not measured yet: that instant has not come.Assumed: 10 units, the most this type declares`);
       expect(said.expected).toContain("with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%.");
       // Once measured: set beside what was expected, and no difference is written.
-      expect(second!.textContent).toContain("Measured then: 231%, as read ");
-      expect(second!.textContent).toContain("It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
+      // One short line: the figure and when it was read, then the tag of what was assumed.
+      expect(second!.textContent).toMatch(/Measured then: 231%, as read [^.]+\.Assumed: 10 units, the most this type declares$/);
       expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
-      expect(group.textContent).toContain("What a person retained, counted on a forecast and not run. Nothing was triggered in the establishment's systems.");
       expect(group.textContent).not.toContain("Only the latest");
+      // A recorded decision is not an order given, and a reading beside it is not its effect: both are said without a click.
+      expect(within(group).getByText("Nothing was triggered in the establishment's systems. A change measured after a decision is not its effect.")).toBeTruthy();
+      // What the list is, and why nothing is subtracted, are behind the one fold of the box: said once, not under each decision.
+      expect(folds(group)).toEqual([["How to read: the decisions recorded", "false"]]);
+      expect(group.textContent).not.toContain("What a person retained");
+      expect(group.textContent).not.toContain("set beside");
+      openHow(group, "the decisions recorded");
+      expect(within(group).getByText("What a person retained, counted on a forecast and not run.")).toBeTruthy();
+      expect(group.textContent).toContain("What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
+      // The sentence left on screen is not said a second time.
+      expect(within(group).getAllByText(/Nothing was triggered/)).toHaveLength(1);
+      // Still no difference written anywhere.
+      expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
+    });
+
+    it("says nothing of a reading set beside an expectation when no decision listed was measured", async () => {
+      await counted({ decisions: [decision()] });
+      const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
+      expect(within(group).getByText("Not measured yet: that instant has not come.")).toBeTruthy();
+      // Nothing was measured: nothing to warn about on screen either.
+      expect(within(group).getByText("Nothing was triggered in the establishment's systems.")).toBeTruthy();
+      expect(group.textContent).not.toContain("is not its effect");
+      openHow(group, "the decisions recorded");
+      expect(group.textContent).toContain("What a person retained, counted on a forecast and not run.");
+      expect(group.textContent).not.toContain("set beside");
+    });
+
+    it("has one fold per box, all closed on arrival, with every figure and every state read without them", async () => {
+      await counted({ decisions: [decision()], readFollows: vi.fn().mockResolvedValue([]) });
+      await screen.findByText(/^No formula of this project follows this forecast/);
+      const block = screen.getByRole("region", { name: "Forecast of Occupation des civières" });
+      // In the order of the block: what follows, what may be done, the decisions, then the forecast itself.
+      expect(folds(block)).toEqual([
+        ["How to read: what follows", "false"],
+        ["How to read: what may be done", "false"],
+        ["How to read: the decisions recorded", "false"],
+        ["How to read: the forecast", "false"],
+      ]);
+      const b = within(block);
+      // The heading, the figures, the states and the buttons are all there without a click.
+      expect(b.getByText("Forecast · not a measurement")).toBeTruthy();
+      expect(b.getByText(`The forecast peaks at 260%, ${clockText(NOW + 6 * HOUR, NOW)}, in 6 h.`)).toBeTruthy();
+      expect(b.getByText("3 of 4 can be ready before the peak, if decided now.")).toBeTruthy();
+      expect(b.getAllByText("260% · 240% to 280%").length).toBeGreaterThan(0);
+      expect(b.getByText("Not measured yet: that instant has not come.")).toBeTruthy();
+      expect(b.getByText("Nothing was triggered in the establishment's systems.")).toBeTruthy();
+      expect(b.getByRole("button", { name: "Pick this action: Divert ambulances" })).toBeTruthy();
+      expect(b.getByText("6.2 points · lowest")).toBeTruthy();
+      // Opening one leaves the others closed.
+      openHow(block, "what may be done");
+      expect(folds(block).map(([, open]) => open)).toEqual(["false", "true", "false", "false"]);
     });
 
     it("says that an action is already decided for this peak, and does not offer to pick it twice on the same forecast", async () => {
@@ -969,9 +1118,10 @@ describe("what follows from the value aimed at, in the forecast block", () => {
     expect(readFollows).toHaveBeenCalledWith("occupancy", iso(6));
     const b = within(box());
     expect(b.getByText(whenText(NOW + 6 * HOUR))).toBeTruthy();
+    // Each figure with its range and its tag: what was assumed is never behind a fold.
     expect(b.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Patients beyond its stretchers80 · 55 to 103Nothing assumedFrom Functional stretchers 53 as last read and Occupation des civières 250% forecast.",
-      "Nurses needed, evening shift27 · 22 to 32Assumed: 1 nurse for 5 patientsFrom Functional stretchers 53 as last read and Occupation des civières 250% forecast.",
+      "Patients beyond its stretchers80 · 55 to 103Nothing assumed",
+      "Nurses needed, evening shift27 · 22 to 32Assumed: 1 nurse for 5 patients",
     ]);
     // A hypothesis is the one thing here that takes the colour of a hypothesis; a figure never does.
     expect(b.getByText("Assumed: 1 nurse for 5 patients").className).toContain("text-warn-ink");
@@ -980,9 +1130,21 @@ describe("what follows from the value aimed at, in the forecast block", () => {
       expect(b.getByText(figure).className).toContain("text-ink");
       expect(b.getByText(figure).className).not.toMatch(/warn|danger|ok/);
     }
-    // Not forecast by a model: it says so, and where the formulas are set.
+    // Not forecast by a model: it says so without a click, in one line.
+    expect(b.getByText("Computed by formulas, not forecast by a model.")).toBeTruthy();
+    // How the range is obtained, where the formulas are set and what each figure was computed from are behind the one fold of the box.
+    expect(folds(box())).toEqual([["How to read: what follows", "false"]]);
+    expect(box().textContent).not.toContain("From Functional stretchers");
+    expect(b.queryByRole("link", { name: "Ontology, Functions" })).toBeNull();
+    openHow(box(), "what follows");
     expect(box().textContent).toContain("Computed by formulas of this project, not forecast by a model: each figure is the formula at the likely value, then at the two ends of the forecast’s range.");
     expect(b.getByRole("link", { name: "Ontology, Functions" }).getAttribute("href")).toBe("/studio/manager?view=functions");
+    // One line per figure, named, with the sentence as it was written.
+    expect(box().textContent).toContain("Patients beyond its stretchers. From Functional stretchers 53 as last read and Occupation des civières 250% forecast.");
+    expect(box().textContent).toContain("Nurses needed, evening shift. From Functional stretchers 53 as last read and Occupation des civières 250% forecast.");
+    // Opening it moves no figure.
+    expect(b.getByText("80 · 55 to 103")).toBeTruthy();
+    expect(b.getByText("27 · 22 to 32")).toBeTruthy();
   });
 
   it("is inside the forecast block, under the value it is computed from and before the record of the model", async () => {
@@ -1031,14 +1193,22 @@ describe("what follows from the value aimed at, in the forecast block", () => {
   it("says that no formula follows the forecast, and where one is declared", async () => {
     inspector({ forecasts: [forecast()], readFollows: vi.fn().mockResolvedValue([]), moment: 6 });
     await within(box()).findByText(/^No formula of this project follows this forecast\./);
-    expect(box().textContent).toContain("One is declared under Ontology, Functions: a formula with a value that reads Occupation des civières as a shown model forecasts it.");
+    // A limit a person can lift: said without a click, in one line, with where a formula is declared.
+    expect(box().textContent).toContain("No formula of this project follows this forecast. One is declared under Ontology, Functions.");
+    expect(within(box()).getByRole("link", { name: "Ontology, Functions" }).getAttribute("href")).toBe("/studio/manager?view=functions");
     expect(within(box()).queryByRole("list")).toBeNull();
+    // What such a formula is, is behind the fold.
+    expect(box().textContent).not.toContain("a formula with a value that reads");
+    openHow(box(), "what follows");
+    expect(box().textContent).toContain("One is declared under Ontology, Functions: a formula with a value that reads Occupation des civières as a shown model forecasts it.");
   });
 
   it("says when what follows could not be computed, and puts nothing in its place", async () => {
     inspector({ forecasts: [forecast()], readFollows: vi.fn().mockRejectedValue(new Error("network")), moment: 6 });
     expect(await within(box()).findByText("What follows could not be computed. Nothing stands in for it.")).toBeTruthy();
     expect(within(box()).queryByRole("list")).toBeNull();
+    // A state is said on screen, and there is nothing to explain: no fold.
+    expect(folds(box())).toEqual([]);
   });
 
   it("says nothing of it when the page gave no way to read it, or when the forecast is over", () => {
@@ -1116,12 +1286,15 @@ describe("what the model said in the past, held against what was measured", () =
   const noHeld = () => screen.queryByRole("group", { name: "Held against what was measured" });
   const DRAWN =
     "The last 7 days. The light line is what was measured; the band is the range forecast 24 h before, with the likely value inside it, between 62% and 181% on this drawing. The dashed line is the alert threshold, 100%.";
+  const GAPS = "Below: the gap for each hour, as a share of what was measured. Up, the forecast was too high; down, too low.";
 
   it("draws what it said against what was measured once read, and writes the server's figures", async () => {
     const readPast = vi.fn().mockResolvedValue(past());
     inspector({ forecasts: [forecast()], readPast });
-    // Until the server answers, the block says it is reading and shows no figure.
+    // Until the server answers, the block says it is reading and shows no figure. There is nothing to explain yet: no fold.
     expect(within(held()).getByText("Reading what it said…")).toBeTruthy();
+    expect(held().firstElementChild!.textContent).toBe("Held against what was measured");
+    expect(folds(held())).toEqual([]);
     await within(held()).findByText("118 of 160 hours · 74%");
     // It opens a day ahead: the forecast of each hour as it stood at least 24 hours before.
     expect(readPast).toHaveBeenCalledTimes(1);
@@ -1131,7 +1304,8 @@ describe("what the model said in the past, held against what was measured", () =
     expect(leads.map((l) => [l.textContent, l.getAttribute("aria-pressed")])).toEqual([["6 h ahead", "false"], ["24 h ahead", "true"], ["48 h ahead", "false"]]);
 
     // What was measured is in ink, broken once where an hour has no reading; what was forecast is one band, in the colour of a model.
-    const drawing = h.getByRole("img", { name: DRAWN });
+    // Its label says the lines and the strip under them, whether the fold is open or not.
+    const drawing = h.getByRole("img", { name: `${DRAWN} ${GAPS}` });
     expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(2);
     expect(drawing.querySelectorAll("g.text-scenario polygon")).toHaveLength(1);
     expect(drawing.querySelectorAll("g.text-scenario polyline")).toHaveLength(1);
@@ -1143,8 +1317,10 @@ describe("what the model said in the past, held against what was measured", () =
     // No gap passes 10% of what was measured: the strip is never stretched further than that.
     expect(h.getByText("+10%")).toBeTruthy();
     expect(h.getByText("-10%")).toBeTruthy();
-    expect(h.getByText(DRAWN)).toBeTruthy();
-    expect(h.getByText("Below: the gap for each hour, as a share of what was measured. Up, the forecast was too high; down, too low.")).toBeTruthy();
+    // What is needed to read it at a glance: the window beside the title, and the key of the drawing as labels.
+    expect(held().firstElementChild!.textContent).toBe("Held against what was measured · the last 7 days");
+    const key = () => within(h.getByRole("list", { name: "Key of the drawing" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(key()).toEqual(["measured", "range forecast", "likely", "gap"]);
 
     // The figures are the summary's, not a count of what is drawn.
     const figure = (label: string) => h.getByText(label).nextElementSibling!.textContent;
@@ -1154,11 +1330,44 @@ describe("what the model said in the past, held against what was measured", () =
     expect(figure("Mean gap")).toBe("14.2 points · 11% of what was measured");
     expect(figure("Widest gap")).toBe(`41 points (31%), ${whenText("2026-12-05T19:00:00.000Z")}: 92% forecast, 133% measured`);
     expect(h.getByText("On average it forecast 6.1 points too low.")).toBeTruthy();
-    expect(
-      h.getByText(
-        "For each hour, the latest forecast frozen at least 24 h before it: the model runs every 6 h, and the forecasts kept here were made 24 to 29 h before. A reading holds until the next one, for 3 h at most. An hour with no forecast, or with no reading in force, is left out, never filled in.",
-      ),
-    ).toBeTruthy();
+
+    // The sentences are behind the one fold of the comparison, closed on arrival. The drawing keeps its own for a screen reader.
+    // Nothing is cut, nothing was measured at zero and no run was missed: no limit of the drawing to say.
+    expect(held().querySelector("[data-past-limits]")).toBeNull();
+    const HOW =
+      "For each hour, the latest forecast frozen at least 24 h before it: the model runs every 6 h, and the forecasts kept here were made 24 to 29 h before. A reading holds until the next one, for 3 h at most. An hour with no forecast, or with no reading in force, is left out, never filled in.";
+    expect(folds(held())).toEqual([["How to read: the comparison with what was measured", "false"]]);
+    for (const sentence of [DRAWN, GAPS, HOW]) expect(h.queryByText(sentence)).toBeNull();
+    openHow(held(), "the comparison with what was measured");
+    // Word for word, in the order of the drawing: the lines, the strip under them, then how the comparison was put together.
+    for (const sentence of [DRAWN, GAPS, HOW]) expect(h.getByText(sentence)).toBeTruthy();
+    const said = held().textContent ?? "";
+    expect(said.indexOf(DRAWN)).toBeLessThan(said.indexOf(GAPS));
+    expect(said.indexOf(GAPS)).toBeLessThan(said.indexOf(HOW));
+    // Opening it moves no figure and no label.
+    expect(figure("Measured inside the range")).toBe("118 of 160 hours · 74%");
+    expect(figure("Mean gap")).toBe("14.2 points · 11% of what was measured");
+    expect(key()).toEqual(["measured", "range forecast", "likely", "gap"]);
+  });
+
+  it("keeps on screen what the drawing leaves out or shows otherwise than it is: bars cut, hours with no bar, a run missed", async () => {
+    // Hour 30 was measured near zero and its gap is three times what was measured; hour 31 was measured at zero; one forecast kept is 40 h old.
+    const odd = past();
+    odd.gapShare = odd.gapShare.map((g, i) => (i === 30 ? 3 : i === 31 ? null : g));
+    odd.gap = odd.gap.map((g, i) => (i === 31 ? 12 : g));
+    odd.madeBefore = odd.madeBefore.map((m, i) => (i === 30 ? 40 : m));
+    inspector({ forecasts: [forecast()], readPast: vi.fn().mockResolvedValue(odd) });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    const limits = held().querySelector("[data-past-limits]")!;
+    expect(limits.textContent).toBe(
+      "One bar is wider than 100% and cut at the edge. One hour measured at zero has no bar: a gap is no share of nothing. Where a run was missed, the forecast before it is kept.",
+    );
+    // Read without opening the fold, which is still closed.
+    expect(folds(held())).toEqual([["How to read: the comparison with what was measured", "false"]]);
+    // The fold says how the strip is read, and does not say its limits a second time.
+    openHow(held(), "the comparison with what was measured");
+    expect(within(held()).getByText(GAPS)).toBeTruthy();
+    expect(within(held()).getAllByText(/cut at the edge/)).toHaveLength(1);
   });
 
   it("is under the record of the model, before its three errors, and borrows no colour of an alert", async () => {
@@ -1166,7 +1375,10 @@ describe("what the model said in the past, held against what was measured", () =
     await within(held()).findByText("118 of 160 hours · 74%");
     const text = block().textContent ?? "";
     expect(text.indexOf("Its record")).toBeLessThan(text.indexOf("Held against what was measured"));
-    expect(text.indexOf("never filled in.")).toBeLessThan(text.indexOf("6.2 points · lowest"));
+    expect(text.indexOf("On average it forecast 6.1 points too low.")).toBeLessThan(text.indexOf("Mean error · 1,284 steps, last 14 days"));
+    expect(text.indexOf("Mean error · 1,284 steps, last 14 days")).toBeLessThan(text.indexOf("6.2 points · lowest"));
+    // Its fold comes with it: after its figures, before the three errors.
+    expect(text.indexOf("How to read: the comparison with what was measured")).toBeLessThan(text.indexOf("Mean error · 1,284 steps, last 14 days"));
     // A gap is not an alert: red and yellow stay what a measure crossed.
     expect(block().querySelector('[class*="danger"], [class*="warn"]')).toBeNull();
     // The figures are in ink; only the lead picked and the forecast drawn take the colour of a model.
@@ -1196,6 +1408,8 @@ describe("what the model said in the past, held against what was measured", () =
     answer({ ...base, leadSteps: 6, madeBefore: base.madeBefore.map((m) => (m === null ? null : m - 18)), summary: { ...SUMMARY, n: 166, inside: 150, above: 10, below: 6, insideShare: 0.9036 } });
     expect(await within(held()).findByText("150 of 166 hours · 90%")).toBeTruthy();
     expect(within(held()).getByRole("img", { name: /the band is the range forecast 6 h before/ })).toBeTruthy();
+    // How it was put together, for the lead on screen, behind the fold.
+    openHow(held(), "the comparison with what was measured");
     expect(within(held()).getByText(/^For each hour, the latest forecast frozen at least 6 h before it: the model runs every 6 h, and the forecasts kept here were made 6 to 11 h before\. A reading holds/)).toBeTruthy();
   });
 
@@ -1232,6 +1446,46 @@ describe("what the model said in the past, held against what was measured", () =
     expect(readPast).toHaveBeenLastCalledWith("chronos_2", 6);
   });
 
+  it("shows the lead the page holds and tells the page of a pick, so that the timeline under the map draws with the same one", async () => {
+    const readPast = vi.fn().mockResolvedValue(past());
+    const onPickLead = vi.fn();
+    const pressed = (name: string) => within(held()).getByRole("button", { name }).getAttribute("aria-pressed");
+    const { rerender, props } = inspector({ forecasts: [forecast()], readPast, leadsPicked: { chronos_2: 6 }, onPickLead });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    // The page's lead for this model, not the one the block would open on.
+    expect(readPast).toHaveBeenCalledTimes(1);
+    expect(readPast).toHaveBeenCalledWith("chronos_2", 6);
+    expect([pressed("6 h ahead"), pressed("24 h ahead")]).toEqual(["true", "false"]);
+
+    // A pick goes to the page, with the model it is for. Until the page hands it back, the lead it holds is the one shown and read.
+    fireEvent.click(within(held()).getByRole("button", { name: "48 h ahead" }));
+    expect(onPickLead).toHaveBeenCalledTimes(1);
+    expect(onPickLead).toHaveBeenCalledWith("chronos_2", 48);
+    expect([pressed("6 h ahead"), pressed("48 h ahead")]).toEqual(["true", "false"]);
+    expect(readPast).toHaveBeenCalledTimes(1);
+
+    rerender(<SiteInspector {...props} leadsPicked={{ chronos_2: 48 }} />);
+    expect([pressed("6 h ahead"), pressed("48 h ahead")]).toEqual(["false", "true"]);
+    expect(readPast).toHaveBeenCalledTimes(2);
+    expect(readPast).toHaveBeenLastCalledWith("chronos_2", 48);
+
+    // A lead held for another model says nothing of this one: its block opens a day ahead.
+    cleanup();
+    inspector({ forecasts: [forecast()], readPast, leadsPicked: { another_model: 6 }, onPickLead });
+    expect(pressed("24 h ahead")).toBe("true");
+  });
+
+  it("holds the pick itself when the page does not, and still tells whoever listens", async () => {
+    const readPast = vi.fn().mockResolvedValue(past());
+    const onPickLead = vi.fn();
+    inspector({ forecasts: [forecast()], readPast, onPickLead });
+    await within(held()).findByText("118 of 160 hours · 74%");
+    fireEvent.click(within(held()).getByRole("button", { name: "6 h ahead" }));
+    expect(onPickLead).toHaveBeenCalledWith("chronos_2", 6);
+    expect(within(held()).getByRole("button", { name: "6 h ahead" }).getAttribute("aria-pressed")).toBe("true");
+    expect(readPast).toHaveBeenLastCalledWith("chronos_2", 6);
+  });
+
   it("says that nothing can be compared yet, instead of figures", async () => {
     const none = STEPS.map(() => null);
     const empty: PastSummary = { n: 0, inside: 0, above: 0, below: 0, insideShare: null, meanGap: null, meanMeasured: null, gapShare: null, bias: null, widest: null };
@@ -1240,12 +1494,19 @@ describe("what the model said in the past, held against what was measured", () =
       readPast: vi.fn().mockResolvedValue(past({ low: none, likely: none, high: none, madeBefore: none, gap: none, gapShare: none, origins: 0, summary: empty })),
     });
     const h = within(held());
-    expect(await h.findByText("No hour of the last 7 days has both a forecast frozen 24 h before it and a reading: nothing to compare yet.")).toBeTruthy();
+    // The state is said without a click, in three words.
+    expect(await h.findByText("Nothing to compare yet.")).toBeTruthy();
     expect(h.queryByText("Measured inside the range")).toBeNull();
     // What was measured is still drawn, alone: no band, and no strip of gaps under it.
     const drawing = h.getByRole("img");
     expect(drawing.querySelectorAll("g.text-ink-body polyline")).toHaveLength(2);
     expect(drawing.querySelectorAll("g.text-scenario polygon, g.text-scenario polyline, rect")).toHaveLength(0);
+    // Only what is drawn is keyed.
+    expect(within(h.getByRole("list", { name: "Key of the drawing" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["measured"]);
+    // Why there is nothing to compare is behind the fold, word for word. Nothing is said there of a strip that is not drawn.
+    expect(h.queryByText(/has both a forecast frozen/)).toBeNull();
+    openHow(held(), "the comparison with what was measured");
+    expect(h.getByText("No hour of the last 7 days has both a forecast frozen 24 h before it and a reading: nothing to compare yet.")).toBeTruthy();
     expect(h.queryByText(/^Below: the gap/)).toBeNull();
   });
 
@@ -1254,6 +1515,8 @@ describe("what the model said in the past, held against what was measured", () =
     expect(await within(held()).findByText("What it said in the past could not be read.")).toBeTruthy();
     expect(within(held()).queryByRole("img")).toBeNull();
     expect(within(held()).queryByText("Measured inside the range")).toBeNull();
+    // A state is said on screen, and there is nothing to explain: no fold.
+    expect(folds(held())).toEqual([]);
     // Another lead can still be asked for.
     expect(within(held()).getByRole("button", { name: "6 h ahead" })).toBeTruthy();
   });

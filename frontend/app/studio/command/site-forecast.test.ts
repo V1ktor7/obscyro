@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ShownForecast } from "../forecast-models-api";
-import { againstRule, aimsOf, blindText, defaultAim, forecastEnd, laneForecast, madeText, overText, pointsAhead, rangeText, recordOf, saidText, whenText } from "./site-forecast";
+import { againstRule, aimsOf, blindLines, blindText, defaultAim, forecastEnd, laneForecast, madeBy, madeText, overText, pointsAhead, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 
 const HOUR = 3_600_000;
 // A forecast made at 18:26 from what was known at 18:00, for the 72 hours after: 200 at the first hour, one more each hour.
@@ -95,6 +95,8 @@ describe("what the block says", () => {
 
   it("says which model made it, when, and from what was known at which instant", () => {
     expect(madeText(forecast(), "UTC")).toBe("Made Sat, Nov 28, 18:26 by Chronos-2, from what was known at Sat, Nov 28, 18:00.");
+    // What stays on screen of it: who and when. The rest is behind the fold of the block.
+    expect(madeBy(forecast(), "UTC")).toBe("Made Sat, Nov 28, 18:26 by Chronos-2.");
     expect(saidText(forecast())).toBe("chronos-2 · chronos-forecasting 2.3.2, amazon/chronos-2@29ec3766");
     expect(saidText(forecast({ model: { ...forecast().model, said: null } }))).toBeNull();
   });
@@ -107,6 +109,13 @@ describe("what the block says", () => {
       { who: "“the same hour a week before”", value: "29.4 points", best: false },
     ]);
     expect(r.says).toBe("Mean error over the 1,284 steps of its frozen forecasts measured in the last 14 days. 80% of them fell inside its range.");
+    // The same figures as a label and a number, for what stays on screen.
+    expect(r.over).toBe("Mean error · 1,284 steps, last 14 days");
+    expect(r.inside).toBe("80%");
+    // A share the server did not give is not written, in the label or in the sentence.
+    const unshared = recordOf(forecast({ record: { ...forecast().record, overall: { ...forecast().record.overall, inside: null } } }));
+    expect(unshared.inside).toBeNull();
+    expect(unshared.says).toBe("Mean error over the 1,284 steps of its frozen forecasts measured in the last 14 days.");
   });
 
   it("says what the model was shown, and so what it does not see", () => {
@@ -114,6 +123,9 @@ describe("what the block says", () => {
       "The model was shown 14 days of Stretcher occupancy and nothing else. Nothing that happened after it was made is in it. Ward beds, staff and calls to 811 are not in the twin. No model can be shown them, and a forecast made without them does not see them.",
     );
     const withCalendar = forecast({ shown: { historySteps: 100, companions: [{ name: "hour", kind: "known" }, { name: "present", kind: "past" }] } });
+    // The same limit in two short lines, for what stays on screen: the figure, and what the twin does not hold.
+    expect(blindLines(forecast(), "Stretcher occupancy")).toEqual(["Shown 14 days of Stretcher occupancy, nothing else.", "Ward beds, staff and calls to 811 are not in the twin."]);
+    expect(blindLines(withCalendar, "Stretcher occupancy")[0]).toBe("Shown 100 hours of Stretcher occupancy, with hour, present.");
     expect(blindText(withCalendar, "Stretcher occupancy")).toMatch(/^The model was shown 100 hours of Stretcher occupancy, with hour, present\. /);
   });
 });

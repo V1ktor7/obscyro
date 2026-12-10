@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TwinUnitHistory } from "@/lib/platform-api";
 
-import { CHART, chartText, forecastChart } from "./forecast-chart";
+import { CHART, chartScale, chartText, forecastChart } from "./forecast-chart";
 import { pointsAhead } from "./site-forecast";
 
 const HOUR = 3_600_000;
@@ -127,5 +127,14 @@ describe("one drawing for what was measured and what is forecast", () => {
     expect(chartText(withReadings, pct, RULE)).toBe("Measured over the last 4 h, then forecast for the next 4 h, between 100% and 290% on this drawing. The dashed line is the alert threshold, 100%.");
     const alone = forecastChart({ forecast: FORECAST, history: null, rule: null, mark: null, now: NOW })!;
     expect(chartText(alone, pct, null)).toBe("Forecast for the next 4 h, between 140% and 290% on this drawing.");
+  });
+
+  it("gives the span and the scale as short labels, for what stays under a drawing that has no axis", () => {
+    const pct = (v: number) => `${Math.round(v)}%`;
+    const withReadings = forecastChart({ forecast: FORECAST, history: history([{ at: NOW - 4 * HOUR, value: 150 }]), rule: RULE, mark: null, now: NOW })!;
+    // The same figures as the sentence, and no other.
+    expect(chartScale(withReadings, pct)).toBe("Last 4 h · next 4 h · 100% to 290%");
+    const alone = forecastChart({ forecast: FORECAST, history: null, rule: null, mark: null, now: NOW })!;
+    expect(chartScale(alone, pct)).toBe("Next 4 h · 140% to 290%");
   });
 });

@@ -1,7 +1,8 @@
 import type { ForecastPast, ShownForecast } from "../forecast-models-api";
 import { errorText } from "../lab/imported-models";
 import { formatMetricValue } from "../twin-ui";
-import { whenText } from "./site-forecast";
+import type { LanePastSteps } from "./series-lane";
+import { STEP_MS, whenText } from "./site-forecast";
 import type { BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
@@ -63,6 +64,103 @@ export type PastHeld = { key: string; state: "reading" } | { key: string; state:
  * again: an hour more has been measured since.
  */
 export const pastKey = (model: string, leadHours: number, issuedAt = ""): string => `${model}|${leadHours}|${issuedAt}`;
+
+/**
+ * The lead a model is looked back at with: the one a person picked while it is
+ * still offered, the one a block opens on otherwise. The inspector and the
+ * timeline both read it here, so that they never show two different leads.
+ */
+export function leadPicked(leads: readonly Lead[], picked: number | null | undefined): Lead | null {
+  return leads.find((l) => l.hours === picked) ?? defaultLead(leads);
+}
+
+// --- the same comparison, behind the series on the timeline --------------------------------
+
+/** The widest window the server compares over, in days: the widest the timeline offers. */
+export const PAST_DAYS_MOST = 30;
+
+/** What the timeline asks the server for: one unit, one model, one lead, one window. */
+export interface LaneAsk {
+  /** What the answer is shown under: the project, the unit, the model, the lead, the forecast on screen and the window. */
+  key: string;
+  /**
+   * The step of the model's clock the answer is read in. The server's window
+   * ends at the start of the running step, so what was read in one step is
+   * read again in the next: the band keeps up with the measure.
+   */
+  through: number;
+  unitId: string;
+  model: string;
+  leadHours: number;
+  days: number;
+}
+
+/**
+ * What the timeline reads to draw a model's past forecasts behind the series,
+ * or null when it reads nothing: the timeline is folded, no unit's series is
+ * drawn, no model is shown for the measure, or its horizon is too short for
+ * any lead.
+ *
+ * The lead is the one picked in the inspector for that model. The window is
+ * the timeline's own, in whole days: the server counts by the day.
+ */
+export function laneAsk(input: {
+  env: string | null | undefined;
+  /** The timeline is unfolded. */
+  open: boolean;
+  /** The unit whose series the lane draws. Null when no site that counts one unit is selected, or when the measure is not kept over time. */
+  unitId: string | null;
+  /** The forecast of a shown model for the measure the lane draws. Null when there is none. */
+  forecast: Pick<ShownForecast, "model" | "origin" | "step" | "likely"> | null;
+  /** The lead picked for each model, in hours, by the model's key. */
+  leadsPicked: Readonly<Record<string, number>>;
+  windowHours: number;
+  /** The instant the page draws at, in milliseconds. */
+  now: number;
+}): LaneAsk | null {
+  const { env, unitId, forecast } = input;
+  if (!env || !input.open || !unitId || !forecast) return null;
+  const lead = leadPicked(leadsOf(forecast), input.leadsPicked[forecast.model.key]);
+  if (!lead) return null;
+  const days = Math.min(PAST_DAYS_MOST, Math.max(1, Math.ceil(input.windowHours / 24)));
+  // A forecast made again has another origin: it is read again, once.
+  const key = `${env}|${unitId}|${pastKey(forecast.model.key, lead.hours, forecast.origin)}|${days}`;
+  return { key, through: Math.floor(input.now / STEP_MS[forecast.step]), unitId, model: forecast.model.key, leadHours: lead.hours, days };
+}
+
+/**
+ * What reads an ask from the server: the unit, the model, the lead and the
+ * window asked for, in the project of the page, and of what comes back the
+ * comparison alone.
+ */
+export function laneReader(
+  env: string,
+  fetchPast: (env: string, unitId: string, model: string, leadHours: number, days: number) => Promise<{ past: ForecastPast | null }>,
+): (ask: LaneAsk) => Promise<ForecastPast | null> {
+  return (ask) => fetchPast(env, ask.unitId, ask.model, ask.leadHours, ask.days).then((r) => r.past);
+}
+
+/** What the timeline shows of a comparison, as far as the page has read it. */
+export type LanePast = { state: "reading" } | { state: "failed" } | { state: "read"; past: ForecastPast };
+
+/**
+ * What the timeline shows of the answer the page holds: only one read for what
+ * is asked now. An answer for another unit, model, lead or window is not
+ * shown under this one: until its own comes, the lane says it is reading.
+ * Null when nothing is asked, and when the display rule no longer lets the
+ * model through: nothing is drawn, and nothing is said.
+ */
+export function lanePast(held: PastHeld | null, key: string | null): LanePast | null {
+  if (key === null) return null;
+  if (!held || held.key !== key) return { state: "reading" };
+  if (held.state !== "read") return { state: held.state };
+  return held.past ? { state: "read", past: held.past } : null;
+}
+
+/** The steps of a comparison, as the lane of the timeline places them: nothing is changed, a hole stays a hole. */
+export function laneSteps(past: Pick<ForecastPast, "from" | "step" | "low" | "likely" | "high">): LanePastSteps {
+  return { from: Date.parse(past.from), stepMs: STEP_MS[past.step], low: past.low, likely: past.likely, high: past.high };
+}
 
 // --- the drawing ------------------------------------------------------------------------------
 
@@ -260,11 +358,26 @@ function windowText(past: Pick<ForecastPast, "from" | "to">): string {
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** A share, as a whole percentage: 0.31 is "31%". */
 export const shareText = (share: number): string => `${Math.round(Math.abs(share) * 100)}%`;
+/** A count of steps, in the model's own: "140 hours", "1 day". */
+const stepsCount = (past: Pick<ForecastPast, "step">, n: number): string => `${n.toLocaleString("en-CA")} ${stepWord(past)}${n === 1 ? "" : "s"}`;
+
+/** The window a comparison covers, as a label beside its title: "the last 7 days". */
+export const pastOver = (past: Pick<ForecastPast, "from" | "to">): string => windowText(past);
+
+/**
+ * The key of the drawing, as short labels: what the line in ink is, what the
+ * band and the line inside it are, and what the bars of the strip are. What
+ * stays under the drawing; the sentences are behind the fold.
+ */
+export const PAST_KEY = { measured: "measured", range: "range forecast", likely: "likely", gap: "gap" } as const;
+
+/** Said in place of the figures when no step has both a forecast and a reading. The whole sentence is behind the fold. */
+export const NOTHING_YET = "Nothing to compare yet.";
 
 /**
  * What the drawing shows, in one sentence: read by a screen reader, and
- * written under the drawing. The Studio is drawn on a dark surface, so what
- * was measured, in ink, is the light line.
+ * written behind the fold of the block. The Studio is drawn on a dark
+ * surface, so what was measured, in ink, is the light line.
  */
 export function pastText(past: Worded & Shape, format: (v: number) => string, rule: BandRule | null): string {
   const extent = extentOf(stepsOf(past), rule);
@@ -274,18 +387,28 @@ export function pastText(past: Worded & Shape, format: (v: number) => string, ru
   return rule ? `${says} The dashed line is the alert threshold, ${format(rule.threshold)}.` : says;
 }
 
+/** How the strip under the drawing is read: what a bar is, and which way is up. Behind the fold of the block. */
+export function gapsHow(past: Pick<ForecastPast, "step">): string {
+  return `Below: the gap for each ${stepWord(past)}, as a share of what was measured. Up, the forecast was too high; down, too low.`;
+}
+
 /**
- * What the strip under the drawing shows, and what it leaves out: a bar cut at
- * the edge of the strip, and a step whose gap has no share because nothing was
- * measured above zero.
+ * What the strip does not draw as it is, each said only when it applies: a bar
+ * cut at the edge of the strip, and a step whose gap has no share because
+ * nothing was measured above zero. Limits of the drawing: they stay on screen.
  */
-export function gapsText(past: Pick<ForecastPast, "step" | "gap" | "gapShare">, gaps?: { most: number; cut: number } | null): string {
+export function gapLimits(past: Pick<ForecastPast, "step" | "gap" | "gapShare">, gaps?: { most: number; cut: number } | null): string[] {
   const word = stepWord(past);
-  const says = `Below: the gap for each ${word}, as a share of what was measured. Up, the forecast was too high; down, too low.`;
-  const cut = gaps && gaps.cut > 0 ? ` ${gaps.cut === 1 ? "One bar is" : `${gaps.cut.toLocaleString("en-CA")} bars are`} wider than ${shareText(gaps.most)} and cut at the edge.` : "";
+  const limits: string[] = [];
+  if (gaps && gaps.cut > 0) limits.push(`${gaps.cut === 1 ? "One bar is" : `${gaps.cut.toLocaleString("en-CA")} bars are`} wider than ${shareText(gaps.most)} and cut at the edge.`);
   const unshared = past.gap.filter((g, i) => value(g) !== null && value(past.gapShare[i]) === null).length;
-  const none = unshared > 0 ? ` ${unshared === 1 ? `One ${word}` : `${unshared.toLocaleString("en-CA")} ${word}s`} measured at zero ${unshared === 1 ? "has" : "have"} no bar: a gap is no share of nothing.` : "";
-  return `${says}${cut}${none}`;
+  if (unshared > 0) limits.push(`${unshared === 1 ? `One ${word}` : `${unshared.toLocaleString("en-CA")} ${word}s`} measured at zero ${unshared === 1 ? "has" : "have"} no bar: a gap is no share of nothing.`);
+  return limits;
+}
+
+/** The strip in whole sentences, how it is read then what it leaves out: the label of the drawing carries them. */
+export function gapsText(past: Pick<ForecastPast, "step" | "gap" | "gapShare">, gaps?: { most: number; cut: number } | null): string {
+  return [gapsHow(past), ...gapLimits(past, gaps)].join(" ");
 }
 
 /** The scale of the strip, as written at its two ends: "+31%" and "-31%". */
@@ -312,7 +435,7 @@ export function pastLines(past: Pick<ForecastPast, "from" | "to" | "step" | "lea
   if (s.n === 0) {
     return { rows: [], bias: null, nothing: `No ${word} of ${windowText(past)} has both a forecast frozen ${leadText(past)} before it and a reading: nothing to compare yet.` };
   }
-  const count = (n: number) => `${n.toLocaleString("en-CA")} ${word}${n === 1 ? "" : "s"}`;
+  const count = (n: number) => stepsCount(past, n);
   const unit = unitOf(past.unit);
   const rows = [
     // The share is the server's too: the page divides nothing.
@@ -348,6 +471,68 @@ function gapText(v: number, unit: Unit): string {
   return v.toLocaleString("en-CA", { maximumFractionDigits: gapDecimals(unit) });
 }
 
+// --- the words of the timeline ----------------------------------------------------------------
+
+/**
+ * Whose forecast is drawn behind the measure on the timeline, how far ahead it
+ * was made, and that it is not a measurement: the title of the band, or of the
+ * line inside it.
+ */
+export function laneTitle(past: Pick<ForecastPast, "model" | "step" | "leadSteps">, part: "range" | "likely"): string {
+  return `Forecast of ${past.model.label}, made at least ${leadText(past)} before each ${stepWord(past)}: its ${part === "range" ? "range" : "likely value"}. Not a measurement.`;
+}
+
+/**
+ * What the band behind the series is, in one sentence: said behind the fold
+ * under the timeline, beside the sentence that says what stands past the mark
+ * of now.
+ */
+export function laneHow(past: Pick<ForecastPast, "model" | "step" | "leadSteps">): string {
+  return `Behind the series, lighter: what ${past.model.label} had forecast at least ${leadText(past)} before each ${stepWord(past)}, its likely value inside its range. A forecast, not a measurement.`;
+}
+
+/** What the label of the timeline adds once the comparison is drawn, after it has named the series. */
+export function laneAria(past: Pick<ForecastPast, "model" | "step" | "leadSteps">): string {
+  return `with what ${past.model.label} had forecast ${leadText(past)} before drawn behind it`;
+}
+
+export interface LaneFigures {
+  /** Whose forecast is held against the measure, and how far ahead it was made. */
+  made: string;
+  /** The server's figures, each written as it came; or the few words said when there is nothing to compare. */
+  figures: string[];
+}
+
+/**
+ * The comparison in one line, under the lane of the timeline. Every number is
+ * the server's summary: the page writes them and counts nothing. The line
+ * names the model: what stands behind the measure is its word, not a reading.
+ * The window is the timeline's own, which the server compares over whole.
+ */
+export function laneFigures(past: Pick<ForecastPast, "model" | "step" | "leadSteps" | "unit" | "summary">): LaneFigures {
+  const s = past.summary;
+  const made = `Forecast of ${past.model.label} made ${leadText(past)} before`;
+  if (s.n === 0) return { made, figures: ["nothing to compare yet"] };
+  const unit = unitOf(past.unit);
+  const figures = [`${s.inside.toLocaleString("en-CA")} of ${stepsCount(past, s.n)} inside its range${s.insideShare !== null ? ` (${shareText(s.insideShare)})` : ""}`];
+  if (s.meanGap !== null) figures.push(`mean gap ${gapText(s.meanGap, unit)}${s.gapShare !== null ? ` (${shareText(s.gapShare)})` : ""}`);
+  return { made, figures };
+}
+
+/**
+ * Said when a forecast kept here is older than the model's rhythm allows: a
+ * run was missed, and the forecast before it stands in. The lead on the button
+ * then says less than how old those forecasts are, so it stays on screen. Null
+ * when no run was missed.
+ */
+export function pastMissed(past: Pick<ForecastPast, "step" | "leadSteps" | "everyHours" | "madeBefore">): string | null {
+  const kept = past.madeBefore.map((m) => value(m)).filter((m): m is number => m !== null);
+  if (kept.length === 0) return null;
+  // A model that runs every 6 h freezes a forecast at most 5 h after the latest one a lead lets through.
+  const every = past.step === "hour" ? Math.max(1, Math.round(past.everyHours)) : Math.max(1, Math.ceil(past.everyHours / 24));
+  return Math.max(...kept) > past.leadSteps + every - 1 ? "Where a run was missed, the forecast before it is kept." : null;
+}
+
 /**
  * How the comparison was put together: which forecast is kept for a step, how
  * long before it that forecast was made, and what is left out.
@@ -360,10 +545,8 @@ export function pastHow(past: Pick<ForecastPast, "step" | "leadSteps" | "everyHo
   let made = `: the model runs every ${past.everyHours} h.`;
   if (kept.length > 0) {
     const [soonest, furthest] = [Math.min(...kept), Math.max(...kept)];
-    // A model that runs every 6 h freezes a forecast at most 5 h after the latest one a lead lets through.
-    const every = past.step === "hour" ? Math.max(1, Math.round(past.everyHours)) : Math.max(1, Math.ceil(past.everyHours / 24));
-    const missed = furthest > past.leadSteps + every - 1 ? " Where a run was missed, the forecast before it is kept." : "";
-    made = `: the model runs every ${past.everyHours} h, and the forecasts kept here were made ${furthest > soonest ? `${soonest} to ${stepsText(past, furthest)}` : stepsText(past, soonest)} before.${missed}`;
+    const missed = pastMissed(past);
+    made = `: the model runs every ${past.everyHours} h, and the forecasts kept here were made ${furthest > soonest ? `${soonest} to ${stepsText(past, furthest)}` : stepsText(past, soonest)} before.${missed ? ` ${missed}` : ""}`;
   }
   // What was measured is read the way the model's score reads it: a reading stays in force for a while.
   const holds = past.holdHours !== null && past.holdHours !== undefined ? ` A reading holds until the next one, for ${past.holdHours} h at most.` : " A reading holds until the next one.";

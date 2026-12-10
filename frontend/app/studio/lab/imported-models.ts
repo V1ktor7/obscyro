@@ -13,8 +13,11 @@ import type { ServedModel, Backtest, Companion, ForecastModel, ModelDraft, Model
 export const RULE_WEEK = "the same hour a week before";
 export const RULE_HELD = "the last value holds";
 
+/** What the twin does not hold, named: the one line that stays on screen where the rest is folded away. */
+export const TWIN_LACKS = "Ward beds, staff and calls to 811 are not in the twin.";
+
 /** What the twin does not hold: no model can be shown it, and the screen says so. */
-export const NOT_IN_THE_TWIN = "Ward beds, staff and calls to 811 are not in the twin. No model can be shown them, and a forecast made without them does not see them.";
+export const NOT_IN_THE_TWIN = `${TWIN_LACKS} No model can be shown them, and a forecast made without them does not see them.`;
 
 // --- the road a model travels -------------------------------------------------------------
 

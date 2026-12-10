@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { ForecastDecision } from "../forecast-models-api";
-import { OTHER_ROWS, decidedFor, decisionLanes, decisionSaid, decisionsOf, lanesText, refusalOf, timelinePlan } from "./forecast-decisions";
+import { BESIDE_NOT_SUBTRACTED, OTHER_ROWS, decidedFor, decisionLanes, decisionSaid, decisionsOf, lanesText, moreText, refusalOf, timelinePlan } from "./forecast-decisions";
 import type { SiteLevers } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -67,10 +67,11 @@ describe("a decision taken on a forecast, as the inspector words it", () => {
 
     const later = Date.parse("2026-12-03T20:30:00.000Z");
     const read = decisionSaid(decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } }), later, TZ);
-    expect(read.measured).toBe(
-      "Measured then: 231%, as read at 14:42. It is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.",
-    );
+    // One short line under the decision: the figure, and when it was read.
+    expect(read.measured).toBe("Measured then: 231%, as read at 14:42.");
     expect(read.wasMeasured).toBe(true);
+    // Why nothing is subtracted is true of every decision measured: said once for the list, behind its fold.
+    expect(BESIDE_NOT_SUBTRACTED).toBe("What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
     // No difference is written anywhere.
     expect(`${read.expected} ${read.measured}`).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
 
@@ -294,6 +295,12 @@ describe("what was picked and decided, on the timeline's axis", () => {
     expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on the second fl…");
     const none_ = decisionLanes({ ...AXIS, ...none, x1: 420, picked: { key: "a", name: "Open ten overflow stretchers", readyAt: NOW + 11 * HOUR } })!;
     expect(none_.picked[0]!.label).toBe("");
+  });
+
+  it("says on screen how many actions the lane does not draw, and nothing when it draws them all", () => {
+    expect(moreText({ more: 0 })).toBeNull();
+    expect(moreText({ more: 1 })).toBe("1 more action that can be ready is not drawn.");
+    expect(moreText({ more: 3 })).toBe("3 more actions that can be ready are not drawn.");
   });
 
   it("says what the lanes hold, and that a person decides", () => {

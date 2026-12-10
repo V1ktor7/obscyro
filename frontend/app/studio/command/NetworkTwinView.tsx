@@ -110,8 +110,10 @@ import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import NetworkAnalyst from "./NetworkAnalyst";
-import NetworkTimeline, { type TimelineSeries } from "./NetworkTimeline";
+import { MapKey } from "./MapKey";
+import type { TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
+import TimelineRow from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
@@ -135,6 +137,8 @@ import {
   type UnitForecast,
 } from "../forecast-models-api";
 import { decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
+import { laneAsk, laneReader } from "./forecast-past";
+import { useLanePast } from "./use-lane-past";
 import type { HistoryState } from "../live/unit-history";
 import {
   choroplethIntensity,
@@ -1786,6 +1790,26 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     () => (env && readUnitId ? (model: string, leadHours: number) => fetchForecastPast(env, readUnitId, model, leadHours).then((r) => r.past) : undefined),
     [env, readUnitId],
   );
+  // The lead each model is looked back at with, by the model's key: picked in
+  // the inspector, and the one the timeline draws with. Held here so that the
+  // two never show two different leads.
+  const [leadsPicked, setLeadsPicked] = useState<Record<string, number>>({});
+  const pickLead = useCallback((model: string, hours: number) => setLeadsPicked((held) => ({ ...held, [model]: hours })), []);
+
+  // The same comparison behind the series on the timeline: what the model of
+  // the measure drawn had frozen for the hours of the timeline's own window, at
+  // the lead picked. Asked only while the timeline is open and draws a series,
+  // once per unit, model, lead, window and forecast, and once more each time the
+  // model's clock passes into its next step: the server's comparison ends at the
+  // start of the running one. No timer of its own: the page draws again every
+  // minute while a series is on screen, and that is when the step is seen to turn.
+  // The lane draws the forecast of the measure it draws, and of no other.
+  const laneShown = useMemo(() => unitForecasts.find((f) => f.metric === badgeMetric) ?? null, [unitForecasts, badgeMetric]);
+  const readLanePast = useMemo(() => (env ? laneReader(env, fetchForecastPast) : null), [env]);
+  const lanePastShown = useLanePast(
+    laneAsk({ env, open: timelineOpen, unitId: laneKey ? readUnitId : null, forecast: laneShown, leadsPicked, windowHours, now: Date.now() }),
+    readLanePast,
+  );
 
   // What each action type would change on that forecast (A16): counted on the
   // server for the instant of its peak, at the unit, with the site on screen
@@ -2030,8 +2054,6 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     if (!selected || !laneKey) return null;
     // Kept with what it was read for: one unit's series never shows under another's name.
     const held = laneHeld && laneHeld.key === laneKey ? laneHeld : null;
-    // The lane draws the forecast of the measure it draws, and of no other.
-    const forecast = unitForecasts.find((f) => f.metric === badgeMetric) ?? null;
     return {
       unitName: selected.contributingUnits[0]?.name || selected.name,
       label: badgeLabel,
@@ -2039,9 +2061,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       threshold: badgeRule?.threshold ?? null,
       state: !held ? "reading" : held.history ? "read" : "failed",
       history: held?.history ?? null,
-      forecast: forecast ? laneForecast(forecast, Date.now(), windowHours * 3_600_000) : null,
+      forecast: laneShown ? laneForecast(laneShown, Date.now(), windowHours * 3_600_000) : null,
+      // What that model had forecast for the hours behind now: only the answer read for this unit, lead and window.
+      past: lanePastShown,
     };
-  }, [selected, laneKey, laneHeld, badgeLabel, badgeUnit, badgeRule, unitForecasts, badgeMetric, windowHours]);
+  }, [selected, laneKey, laneHeld, badgeLabel, badgeUnit, badgeRule, laneShown, lanePastShown, windowHours]);
   // An investigation is drawn only on the series it was made of.
   const investigationHere =
     investigation && investigation.unitId === readUnitId && investigation.metric === badgeMetric ? (investigation.result.answer?.investigation ?? null) : null;
@@ -2545,6 +2569,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           >
           {panelTab === "layers" ? (
           <>
+          {/* What the marks on the map are. It used to take width from the timeline, at the bottom of the map. */}
+          <MapKey areas={shapes.length > 0} />
           <p className="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-ink-faint">
             Layers
           </p>
@@ -3027,6 +3053,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             readFollows={readFollows}
             readOptions={readOptions}
             readPast={readPast}
+            leadsPicked={leadsPicked}
+            onPickLead={pickLead}
             picked={pickedHere ? { metric: pickedHere.metric, key: pickedHere.key } : null}
             onPick={readUnitId ? (pick) => setActionPick(pick ? { unitId: readUnitId, ...pick } : null) : undefined}
             onRecord={recordDecision}
@@ -3066,41 +3094,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </div>
         </div>
 
-        <div className="flex shrink-0 items-end gap-2">
-                {/* The legend used to name patients / supplies / data — the three
-                  lanes the server once matched by regex. Lanes are the
-                  ontology's link types now, and they are listed in the rail
-                  with their own colours, so naming three fixed ones here was
-                  simply wrong. */}
-              <div className={cn(OVERLAY_BAR, "flex shrink-0 gap-3 px-2.5 py-1.5 text-[10px] text-ink-muted")}>
-                <span className="flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full border-2 border-ok" />
-                  site
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="h-[3px] w-3 rounded bg-ink-faint" />
-                  flow · see rail
-                </span>
-                {shapes.length > 0 ? (
-                  <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-3 rounded-sm border border-ink-body bg-ink-muted/10" />
-                    area
-                  </span>
-                ) : null}
-              </div>
-          <NetworkTimeline
-          className="min-w-0 flex-1"
-        alerts={alerts}
-        feedEvents={feedEvents}
-        windowHours={windowHours}
-        onWindow={setWindowHours}
-        open={timelineOpen}
-        onOpen={setTimelineOpen}
-        series={timelineSeries}
-        investigation={investigationHere}
-        plan={planHere}
-      />
-        </div>
+        {/* The timeline alone, as wide as the map. The key of the map's marks that shared this row is at the
+            top of the Layers tab (MapKey); the row stops short of the bottom edge, so that the map's own
+            wordmark and attribution stay readable under it, where no panel reaches. */}
+        <TimelineRow
+          alerts={alerts}
+          feedEvents={feedEvents}
+          windowHours={windowHours}
+          onWindow={setWindowHours}
+          open={timelineOpen}
+          onOpen={setTimelineOpen}
+          series={timelineSeries}
+          investigation={investigationHere}
+          plan={planHere}
+        />
       </div>
 
       {showCoverage && env ? (

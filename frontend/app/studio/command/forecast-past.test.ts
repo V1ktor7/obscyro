@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForecastPast, PastSummary } from "../forecast-models-api";
-import { GAP_CAP, PAST, defaultLead, gapScale, gapsText, leadsOf, pastChart, pastHow, pastKey, pastLines, pastText } from "./forecast-past";
+import {
+  GAP_CAP,
+  NOTHING_YET,
+  PAST,
+  PAST_DAYS_MOST,
+  PAST_KEY,
+  defaultLead,
+  gapLimits,
+  gapScale,
+  gapsHow,
+  gapsText,
+  laneAria,
+  laneAsk,
+  laneFigures,
+  laneHow,
+  lanePast,
+  laneReader,
+  laneSteps,
+  laneTitle,
+  leadPicked,
+  leadsOf,
+  pastChart,
+  pastHow,
+  pastKey,
+  pastLines,
+  pastMissed,
+  pastOver,
+  pastText,
+} from "./forecast-past";
 
 const HOUR = 3_600_000;
 const MTL = "America/Toronto";
@@ -331,6 +359,18 @@ describe("what the comparison says, in words", () => {
   });
 });
 
+describe("what stays on screen of the comparison, in short labels", () => {
+  it("names the window beside the title, as the server answered it", () => {
+    expect(pastOver(past({ from: iso(FROM), to: iso(FROM + 7 * 24 * HOUR) }))).toBe("the last 7 days");
+    expect(pastOver(past({ from: iso(FROM), to: iso(FROM + 24 * HOUR) }))).toBe("the last day");
+  });
+
+  it("keys the drawing in four words, and says in three that there is nothing to compare", () => {
+    expect(PAST_KEY).toEqual({ measured: "measured", range: "range forecast", likely: "likely", gap: "gap" });
+    expect(NOTHING_YET).toBe("Nothing to compare yet.");
+  });
+});
+
 describe("a gap too wide for the strip", () => {
   it("cuts a bar at the edge instead of letting one hour set the scale for all", () => {
     // One hour measured near zero: the forecast was 49 times what was measured.
@@ -358,4 +398,173 @@ describe("a gap too wide for the strip", () => {
     expect(gapsText(zero, { most: 0.2, cut: 0 })).toBe(`${base} 2 hours measured at zero have no bar: a gap is no share of nothing.`);
     expect(gapsText(past({ gap: [10], gapShare: [null] }))).toBe(`${base} One hour measured at zero has no bar: a gap is no share of nothing.`);
   });
+
+  it("keeps apart how the strip is read, for the fold, and what it leaves out, for the screen", () => {
+    expect(gapsHow(past())).toBe("Below: the gap for each hour, as a share of what was measured. Up, the forecast was too high; down, too low.");
+    expect(gapsHow(past({ step: "day" }))).toMatch(/^Below: the gap for each day,/);
+    // Nothing cut and nothing measured at zero: nothing to say on screen.
+    expect(gapLimits(past(), { most: 0.2, cut: 0 })).toEqual([]);
+    const zero = past({ gap: [10, -5, null, 5, 12, null, -20, 10], gapShare: [null, -0.05, null, 0.04, null, null, -0.2, 0.1] });
+    expect(gapLimits(zero, { most: 1, cut: 2 })).toEqual(["2 bars are wider than 100% and cut at the edge.", "2 hours measured at zero have no bar: a gap is no share of nothing."]);
+  });
+
+  it("says when a run was missed, and only then: the lead on the button then says less than how old the forecasts kept are", () => {
+    // Every 6 h and 24 h ahead: a forecast kept is 24 to 29 h old. Older than that, a run was missed.
+    const kept = (madeBefore: (number | null)[]) => past({ leadSteps: 24, everyHours: 6, madeBefore });
+    expect(pastMissed(kept([24, 25, 29, null, 26, 27, 28, 24]))).toBeNull();
+    expect(pastMissed(kept([24, 25, 30, null, 26, 27, 28, 24]))).toBe("Where a run was missed, the forecast before it is kept.");
+    expect(pastMissed(kept([null, null, null, null, null, null, null, null]))).toBeNull();
+    // The sentence of the fold still carries it.
+    expect(pastHow(kept([24, 25, 30, null, 26, 27, 28, 24]))).toContain("Where a run was missed, the forecast before it is kept.");
+  });
+});
+
+describe("the same comparison, asked for by the timeline under the map", () => {
+  const shown = (horizon = 72, over: Partial<NonNullable<Parameters<typeof laneAsk>[0]["forecast"]>> = {}) => ({
+    model: { key: "chronos_2", label: "Chronos-2", source: "service" as const, said: null },
+    origin: "2026-12-09T12:00:00.000Z",
+    step: "hour" as const,
+    likely: Array.from({ length: horizon }, () => 1),
+    ...over,
+  });
+  // 14:20 on the day the model last ran: two hours into its forecast.
+  const NOW = Date.parse("2026-12-09T14:20:00.000Z");
+  const ask = (over: Partial<Parameters<typeof laneAsk>[0]> = {}) => laneAsk({ env: "mtl", open: true, unitId: "u1", forecast: shown(), leadsPicked: {}, windowHours: 72, now: NOW, ...over });
+
+  it("reads nothing while the timeline is folded, without a series, without a shown model, or with a horizon too short for any lead", () => {
+    expect(ask({ open: false })).toBeNull();
+    expect(ask({ unitId: null })).toBeNull();
+    expect(ask({ forecast: null })).toBeNull();
+    expect(ask({ env: null })).toBeNull();
+    expect(ask({ forecast: shown(6) })).toBeNull();
+  });
+
+  it("asks with the lead picked in the inspector for that model, and with the one its block opens on until one is picked", () => {
+    expect(ask()).toEqual({ key: "mtl|u1|chronos_2|24|2026-12-09T12:00:00.000Z|3", through: Math.floor(NOW / HOUR), unitId: "u1", model: "chronos_2", leadHours: 24, days: 3 });
+    expect(ask({ leadsPicked: { chronos_2: 6 } })!.leadHours).toBe(6);
+    expect(ask({ leadsPicked: { chronos_2: 48 } })!.leadHours).toBe(48);
+    // A pick made for another model says nothing of this one.
+    expect(ask({ leadsPicked: { another: 6 } })!.leadHours).toBe(24);
+    // A lead the horizon does not offer is not asked for: the server would refuse it.
+    expect(ask({ leadsPicked: { chronos_2: 72 } })!.leadHours).toBe(24);
+    // One rule for the inspector and the timeline.
+    expect(leadPicked(leadsOf(shown()), 48)).toEqual({ hours: 48, label: "48 h" });
+    expect(leadPicked(leadsOf(shown()), null)).toEqual(defaultLead(leadsOf(shown())));
+    expect(leadPicked([], 24)).toBeNull();
+  });
+
+  it("asks for the whole days that cover the timeline's window, a month at most", () => {
+    const days = (windowHours: number) => ask({ windowHours })!.days;
+    expect([24, 72, 168, 720].map(days)).toEqual([1, 3, 7, 30]);
+    expect(days(30)).toBe(2);
+    expect(PAST_DAYS_MOST).toBe(30);
+    expect(days(2000)).toBe(30);
+  });
+
+  it("keeps an answer with what it was read for: another project, unit, model, lead, window or forecast is another key", () => {
+    const keys = [
+      ask(),
+      ask({ env: "qc" }),
+      ask({ unitId: "u2" }),
+      ask({ forecast: shown(72, { model: { key: "naive", label: "Naive", source: "service", said: null } }) }),
+      ask({ leadsPicked: { chronos_2: 6 } }),
+      ask({ windowHours: 168 }),
+      // The model ran again: an hour more has been measured since.
+      ask({ forecast: shown(72, { origin: "2026-12-09T18:00:00.000Z" }) }),
+    ].map((a) => a!.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    // The same thing asked again is the same key: it is not read twice.
+    expect(ask()!.key).toBe(keys[0]);
+  });
+
+  it("is read again once the model's clock is in its next step: the server's comparison ends at the start of the running one", () => {
+    // Within the hour, the same step: nothing more to read.
+    expect(ask({ now: NOW + 39 * 60_000 })!.through).toBe(ask()!.through);
+    // The hour has turned: one step later, under the same key, so that what was read stays on screen meanwhile.
+    const later = ask({ now: NOW + 40 * 60_000 })!;
+    expect(later.through).toBe(ask()!.through + 1);
+    expect(later.key).toBe(ask()!.key);
+    // A model that forecasts by the day is read again once a day, at the server's midnight.
+    const daily = (now: number) => ask({ forecast: shown(14, { step: "day" }), now })!.through;
+    expect(daily(NOW + 9 * HOUR)).toBe(daily(NOW));
+    expect(daily(NOW + 10 * HOUR)).toBe(daily(NOW) + 1);
+  });
+
+  it("reads what is asked from the server: the project, the unit, the model, the lead and the days of the window, and gives the comparison alone", async () => {
+    const read = past();
+    const asked: unknown[][] = [];
+    const reader = laneReader("mtl", (...args) => {
+      asked.push(args);
+      return Promise.resolve({ past: read });
+    });
+    await expect(reader(ask({ leadsPicked: { chronos_2: 6 }, windowHours: 24 })!)).resolves.toBe(read);
+    await reader(ask({ windowHours: 720 })!);
+    expect(asked).toEqual([
+      ["mtl", "u1", "chronos_2", 6, 1],
+      ["mtl", "u1", "chronos_2", 24, 30],
+    ]);
+    // A model the display rule no longer lets through: nothing, passed on as nothing.
+    await expect(laneReader("mtl", () => Promise.resolve({ past: null }))(ask()!)).resolves.toBeNull();
+  });
+
+  it("never shows an answer read for another unit, lead or window under the one on screen", () => {
+    const key = ask()!.key;
+    const read = past();
+    const held = { key, state: "read" as const, past: read };
+    expect(lanePast(held, key)).toEqual({ state: "read", past: read });
+    for (const other of [ask({ unitId: "u2" }), ask({ leadsPicked: { chronos_2: 6 } }), ask({ windowHours: 168 })]) {
+      expect(lanePast(held, other!.key)).toEqual({ state: "reading" });
+    }
+    expect(lanePast(null, key)).toEqual({ state: "reading" });
+    expect(lanePast({ key, state: "reading" }, key)).toEqual({ state: "reading" });
+    expect(lanePast({ key, state: "failed" }, key)).toEqual({ state: "failed" });
+    // Nothing asked: nothing shown, whatever is still held.
+    expect(lanePast(held, null)).toBeNull();
+    // The display rule no longer lets the model through: nothing is drawn, and nothing is said.
+    expect(lanePast({ key, state: "read", past: null }, key)).toBeNull();
+  });
+});
+
+describe("the comparison on the timeline, in words", () => {
+  it("hands the lane the steps as the server gave them, holes included", () => {
+    const p = past();
+    expect(laneSteps(p)).toEqual({ from: FROM, stepMs: HOUR, low: p.low, likely: p.likely, high: p.high });
+    expect(laneSteps(past({ step: "day" })).stepMs).toBe(24 * HOUR);
+  });
+
+  it("titles the band and its line: whose forecast, how far ahead it was made, and that it is not a measurement", () => {
+    expect(laneTitle(past(), "range")).toBe("Forecast of Chronos-2, made at least 24 h before each hour: its range. Not a measurement.");
+    expect(laneTitle(past({ step: "day", leadSteps: 3 }), "likely")).toBe("Forecast of Chronos-2, made at least 3 d before each day: its likely value. Not a measurement.");
+    expect(laneAria(past({ leadSteps: 6 }))).toBe("with what Chronos-2 had forecast 6 h before drawn behind it");
+  });
+
+  it("says in one sentence what the band behind the series is, for the fold under the timeline", () => {
+    expect(laneHow(past())).toBe(
+      "Behind the series, lighter: what Chronos-2 had forecast at least 24 h before each hour, its likely value inside its range. A forecast, not a measurement.",
+    );
+    expect(laneHow(past({ step: "day", leadSteps: 3 }))).toMatch(/at least 3 d before each day, its likely value inside its range/);
+  });
+
+  it("writes one line of the server's figures, and counts none", () => {
+    // The arrays of this comparison hold eight steps: the figures are the summary's, not a count of them.
+    expect(laneFigures(past())).toEqual({ made: "Forecast of Chronos-2 made 24 h before", figures: ["118 of 160 hours inside its range (74%)", "mean gap 14.2 points (11%)"] });
+    expect(laneFigures(past({ summary: { ...SUMMARY, n: 140, inside: 111, insideShare: 0.7929, meanGap: 16.1, gapShare: 0.13 } })).figures).toEqual([
+      "111 of 140 hours inside its range (79%)",
+      "mean gap 16.1 points (13%)",
+    ]);
+    // A daily model counts days, and a count is written without a unit.
+    expect(laneFigures(past({ unit: "count", step: "day", leadSteps: 1, summary: { ...SUMMARY, n: 7, inside: 5, insideShare: 0.7143 } }))).toEqual({
+      made: "Forecast of Chronos-2 made 1 d before",
+      figures: ["5 of 7 days inside its range (71%)", "mean gap 14.2 (11%)"],
+    });
+    // The gap of a ratio keeps the decimals of a ratio.
+    expect(laneFigures(past({ unit: "ratio", summary: { ...SUMMARY, meanGap: 0.042, gapShare: 0.05 } })).figures[1]).toBe("mean gap 0.04 (5%)");
+  });
+
+  it("leaves out a share the server could not give, and says in a few words when there is nothing to compare", () => {
+    expect(laneFigures(past({ summary: { ...SUMMARY, n: 1, inside: 1, insideShare: 1, gapShare: null } })).figures).toEqual(["1 of 1 hour inside its range (100%)", "mean gap 14.2 points"]);
+    const empty: PastSummary = { n: 0, inside: 0, above: 0, below: 0, insideShare: null, meanGap: null, meanMeasured: null, gapShare: null, bias: null, widest: null };
+    expect(laneFigures(past({ summary: empty }))).toEqual({ made: "Forecast of Chronos-2 made 24 h before", figures: ["nothing to compare yet"] });
+  });
+
 });

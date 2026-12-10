@@ -1,5 +1,5 @@
 import type { ShownForecast } from "../forecast-models-api";
-import { NOT_IN_THE_TWIN, errorLines, type ErrorLine } from "../lab/imported-models";
+import { NOT_IN_THE_TWIN, TWIN_LACKS, errorLines, type ErrorLine } from "../lab/imported-models";
 import { ruleInWords } from "../live/units-list";
 import { formatMetricValue } from "../twin-ui";
 import { bandFor, type BandRule } from "./site-metric";
@@ -126,6 +126,15 @@ export function madeText(f: Pick<ShownForecast, "model" | "issuedAt" | "origin" 
   return `Made ${whenText(f.issuedAt, "hour", timeZone)} by ${f.model.label}, from what was known at ${whenText(f.origin, f.step, timeZone)}.`;
 }
 
+/**
+ * Which model made the forecast, and when: the part of `madeText` that stays
+ * on screen. What it was made from, and the version that answered, are behind
+ * the fold of the block.
+ */
+export function madeBy(f: Pick<ShownForecast, "model" | "issuedAt">, timeZone?: string): string {
+  return `Made ${whenText(f.issuedAt, "hour", timeZone)} by ${f.model.label}.`;
+}
+
 /** What answered, in its own words: the name and the version the model gave. Null when it gave none. */
 export function saidText(f: Pick<ShownForecast, "model">): string | null {
   const said = f.model.said;
@@ -136,27 +145,50 @@ export function saidText(f: Pick<ShownForecast, "model">): string | null {
 export interface ForecastRecord {
   /** The three errors, side by side: the model and the two rules it is held to. */
   lines: ErrorLine[];
-  /** Over what they were counted, and how often a measure fell inside the range. */
+  /** What the three figures are and over what they were counted, as a short label: "Mean error · 1,284 steps, last 14 days". */
+  over: string;
+  /** How often a measure fell inside the range, as a figure: "80%". Null when the server gave none. */
+  inside: string | null;
+  /** Over what they were counted, and how often a measure fell inside the range: the sentence, behind the fold. */
   says: string;
 }
 
 /** The model's record: its frozen forecasts of the last days, held against what was measured since. */
 export function recordOf(f: Pick<ShownForecast, "model" | "record" | "unit">): ForecastRecord {
   const { overall, windowDays } = f.record;
-  const inside = overall.inside === null ? "" : ` ${Math.round(overall.inside * 100)}% of them fell inside its range.`;
+  const steps = overall.n.toLocaleString("en-CA");
+  // The share is the server's: the page rounds it, and counts nothing.
+  const share = overall.inside === null ? null : `${Math.round(overall.inside * 100)}%`;
   return {
     lines: errorLines(overall, f.unit, f.model.label),
-    says: `Mean error over the ${overall.n.toLocaleString("en-CA")} steps of its frozen forecasts measured in the last ${windowDays} days.${inside}`,
+    over: `Mean error · ${steps} step${overall.n === 1 ? "" : "s"}, last ${windowDays} days`,
+    inside: share,
+    says: `Mean error over the ${steps} steps of its frozen forecasts measured in the last ${windowDays} days.${share === null ? "" : ` ${share} of them fell inside its range.`}`,
   };
+}
+
+/** How much of the measure a model was shown, and what with: "14 days", and the names of what came with it. */
+function shownOf(f: Pick<ShownForecast, "shown" | "step">): { history: string; companions: string[] } {
+  const n = f.shown.historySteps;
+  const history = f.step === "hour" ? (n % 24 === 0 ? `${n / 24} day${n === 24 ? "" : "s"}` : `${n} hours`) : `${n} day${n === 1 ? "" : "s"}`;
+  return { history, companions: f.shown.companions.map((c) => c.name) };
 }
 
 /** What the forecast was made from, and so what it does not see. */
 export function blindText(f: Pick<ShownForecast, "shown" | "step">, measureLabel: string): string {
-  const n = f.shown.historySteps;
-  const history = f.step === "hour" ? (n % 24 === 0 ? `${n / 24} day${n === 24 ? "" : "s"}` : `${n} hours`) : `${n} day${n === 1 ? "" : "s"}`;
-  const companions = f.shown.companions.map((c) => c.name);
+  const { history, companions } = shownOf(f);
   const shown = companions.length ? `The model was shown ${history} of ${measureLabel}, with ${companions.join(", ")}` : `The model was shown ${history} of ${measureLabel} and nothing else`;
   return `${shown}. Nothing that happened after it was made is in it. ${NOT_IN_THE_TWIN}`;
+}
+
+/**
+ * The same limit in two short lines, for what stays on screen: what the model
+ * was shown, and what the twin does not hold. The sentences of `blindText` are
+ * behind the fold of the block.
+ */
+export function blindLines(f: Pick<ShownForecast, "shown" | "step">, measureLabel: string): string[] {
+  const { history, companions } = shownOf(f);
+  return [`Shown ${history} of ${measureLabel}, ${companions.length ? `with ${companions.join(", ")}` : "nothing else"}.`, TWIN_LACKS];
 }
 
 /** A forecast whose last step is behind us: said, rather than shown as if it still looked ahead. */

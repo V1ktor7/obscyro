@@ -115,7 +115,21 @@ règle. Ce qui a été mesuré y est en encre (`ink-body`) ; la fourchette que l
 modèle avait prévue, sa valeur probable et le bouton du délai choisi sont en
 `scenario`. Le seuil et les barres d'écart, sous le dessin, sont en `ink-muted` ;
 les repères des jours et les deux échelles en `ink-faint`. Un écart n'est pas
-une alerte : si large soit-il, une barre ne prend ni `danger` ni `warn`.
+une alerte : si large soit-il, une barre ne prend ni `danger` ni `warn`. La clé
+sous ce dessin reprend, étiquette par étiquette, la couleur de ce qu'elle nomme.
+
+Sur la frise, la même fourchette et la même valeur probable passent derrière la
+série, du début de la fenêtre jusqu'à maintenant. Elles restent en `scenario`,
+sous l'escalier des relevés, qui garde son encre (`ink-body`), et plus pâles que
+la prévision devant maintenant : une bande à 0,13 d'opacité contre 0,22, un
+trait de 0,9 à 0,6 d'opacité contre un trait plein de 1,4. Ce qui a été mesuré
+n'est jamais caché par ce qu'un modèle en avait dit. Sous le dessin, la ligne
+de la comparaison écrit le délai en `scenario` et les chiffres du serveur en
+`ink-body`.
+
+Dans ce bloc et sous la frise, les phrases qui expliquent sont derrière un
+repli, « How to read », en `ink-faint` : ouvert ou fermé, il ne prend aucune
+couleur de mesure ni d'alerte.
 
 **La carte peinte à un moment à venir est l'exception, et elle se déclare.**
 Quand on choisit « +6 h », « +24 h » ou « +48 h » sur la page Network, le point

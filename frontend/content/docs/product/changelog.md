@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "e40313aab22e3e3d"
+translatedFrom: "e967451f2bae53b4"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 9 December 2026
 
+- **Change · Network.** The forecast held against the measure is also read on the timeline, and the page carries less text. When the timeline is open, for a site whose painted measure a shown model forecasts, the purple band of what that model had forecast runs behind the line of what was measured, from the start of the window to now, lighter than the forecast that follows. It follows the timeline's window (24 h, 72 h, 7 days or 30 days) and the lead picked in the site's inspector. A line under the drawing gives the figures, counted by the program: how many hours fell inside the range, and the mean gap. An hour with no forecast leaves a hole in the band, never filled in. The band is read again every hour, to keep up with the measure. The map's legend (site, flow, area) no longer takes room beside the timeline, which is now as wide as the map: it is at the top of the Layers tab, in the left panel. The timeline stops a little short of the bottom of the map, so that the wordmark and the attribution of the map's provider stay readable. In the inspector of a site and under the timeline, the explanations are folded behind “How to read”, one button per box, closed on arrival; the figures, the states, the refusals and the limits that change how a figure is read stay in view.
 - **New feature · Network.** A model's range, held against what was measured. In the inspector of a site, under “Its record”, the forecast block holds a second drawing: the last seven days. The purple band is the range the model had forecast for each hour, with its likely value inside it; the light line, over it, is what was measured since. Where the line stays inside the band, the range held. Below, one bar per hour gives the gap as a percentage of what was measured: up, the model had forecast too high; down, too low. Buttons pick how many hours before the hour the forecast was made: 6, 24 or 48 hours for a model that forecasts 72 hours. The figures follow: how many readings fell inside the range, how many above and below, the mean gap in the measure's unit and as a percentage, the widest gap with its hour, and whether the model leaned too high or too low. For each hour, the latest forecast made at least that long before it is the one kept; an hour with no forecast or no reading is left out, never filled in. Everything is counted by the program, from the frozen forecasts and the twin's readings. This drawing looks back, for one emergency room and one lead at a time: it does not say the next forecast will be right, and a gap is not an alert. Nothing is shown of a model that does not beat both simple rules.
 
 ## 6 December 2026

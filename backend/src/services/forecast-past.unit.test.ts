@@ -12,7 +12,7 @@ import forecastModelRoutes from "../routes/forecast-models.js";
 import type { Cell } from "./forecast-contract.js";
 import { modelDraft, type ForecastModel } from "./forecast-models.js";
 import { PAST_DAYS, PAST_DAYS_MAX, forecastPast, pastOf, type PastRow } from "./forecast-past.js";
-import { DISPLAY_WINDOW_DAYS } from "./forecast-trial.js";
+import { GRID_MAX } from "./series.js";
 
 // ---------------------------------------------------------------------------
 // A past forecast held against what was measured.
@@ -308,12 +308,15 @@ test("the lead and the window asked for are the ones read", async () => {
   assert.equal(far!.summary.n, 28);
   assert.equal(far!.likely.filter((v) => v === null).length, 140, "an hour no forecast reaches from that far is a gap");
 
-  // The window is bounded: a day at least, the rule's own fortnight at most.
-  assert.ok(PAST_DAYS_MAX <= DISPLAY_WINDOW_DAYS);
+  // The window is bounded: a day at least, a month at most, which one grid read holds by the hour.
+  assert.equal(PAST_DAYS_MAX, 30);
+  assert.ok(PAST_DAYS_MAX * 24 <= GRID_MAX);
   for (const [days, steps, from] of [
     [2, 48, "2026-12-07T14:00:00.000Z"],
     [0, 24, "2026-12-08T14:00:00.000Z"],
-    [99, PAST_DAYS_MAX * 24, "2026-11-25T14:00:00.000Z"],
+    // A month: the widest window of the timeline of the network page.
+    [30, 720, "2026-11-09T14:00:00.000Z"],
+    [99, PAST_DAYS_MAX * 24, "2026-11-09T14:00:00.000Z"],
   ] as const) {
     const past = await forecastPast(twinDb().db, PROJECT, model(), U1, { leadHours: 24, days, now: NOW });
     assert.equal(past!.from, from);
@@ -443,8 +446,8 @@ test("the route asks for a unit, a model and a lead, and bounds the window", asy
   assert.equal((await past(`${UNIT}&model=${encodeURIComponent("Chronos 2")}&lead=24`)).statusCode, 400);
   // A lead is a whole number of hours, from 1 to the longest horizon a model can have.
   for (const lead of ["0", "1.5", "8065", "soon", ""]) assert.equal((await past(`${UNIT}&model=chronos_2&lead=${lead}`)).statusCode, 400, `lead=${lead}`);
-  // The window is 1 to 14 days.
-  for (const days of ["0", "15", "2.5"]) assert.equal((await past(`${UNIT}&model=chronos_2&lead=24&days=${days}`)).statusCode, 400, `days=${days}`);
+  // The window is 1 to 30 days.
+  for (const days of ["0", "31", "2.5"]) assert.equal((await past(`${UNIT}&model=chronos_2&lead=24&days=${days}`)).statusCode, 400, `days=${days}`);
   // Well formed: it stops at the door, for want of a key.
   assert.equal((await past(`${UNIT}&model=chronos_2&lead=24`)).statusCode, 401);
   assert.equal((await past(`${UNIT}&model=chronos_2&lead=8064&days=${PAST_DAYS_MAX}`)).statusCode, 401);

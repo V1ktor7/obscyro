@@ -49,8 +49,13 @@ import { TWIN_PREFIX } from "./series.js";
 
 /** The default window, in days. */
 export const PAST_DAYS = 7;
-/** The widest window: never wider than the display rule's own (DISPLAY_WINDOW_DAYS). */
-export const PAST_DAYS_MAX = 14;
+/**
+ * The widest window: a month, as far back as the timeline of the network page looks. By the hour that is 720
+ * steps, well inside what one grid read returns (GRID_MAX). It is wider than the display rule's own fortnight
+ * (DISPLAY_WINDOW_DAYS) on purpose: the rule decides whether the model is shown, and what a shown model froze
+ * before that fortnight is still what it said.
+ */
+export const PAST_DAYS_MAX = 30;
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
