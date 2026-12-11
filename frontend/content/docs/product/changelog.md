@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "328ac02640ec630c"
+translatedFrom: "402d74d754a619b4"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 11 December 2026
+
+- **Change · Network.** The map first draws only the sites that have something to say. A site with no reading of the painted measure, no forecast, no open alert and no flow is no longer drawn: in a project where about a hundred sites report out of more than a thousand, the grey dots no longer bury the others. The bar says how many are drawn (“live · 150 of 1598 sites”). In the Layers tab, under the colour key, a button draws them all again (“Show 1,448 sites with no reading”) and takes them off again. A picked site always stays visible, and nothing is deleted from the twin.
 
 ## 9 December 2026
 

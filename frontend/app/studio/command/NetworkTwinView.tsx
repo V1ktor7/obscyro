@@ -122,6 +122,7 @@ import { SCENARIOS_MOST, addScenario, appliedText, applyScenario, discardScenari
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
+import { keepSelected, quietLabel, quietSiteIds } from "./quiet-sites";
 import { SITE_ID, nameSelected, tagAround } from "./site-label";
 import {
   fetchForecastDecisions,
@@ -307,6 +308,9 @@ interface GeoFeatureCollection {
 
 type GeoSource = { setData: (d: GeoFeatureCollection) => void } | undefined;
 
+/** No site left off the map. One instance, so effects do not rerun for it. */
+const NO_QUIET: Set<string> = new Set();
+
 interface SavedView {
   name: string;
   layers: LayerToggles;
@@ -388,6 +392,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // you start in — hiding one site should be one click, not a list you first
   // have to build.
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  // Sites with nothing to read stay off the map until asked (D10).
+  const [showQuiet, setShowQuiet] = useState(false);
   // Read inside the marker closure, which is built once per redraw and must
   // not capture a stale selection.
   const selectedRef = useRef<string | null>(null);
@@ -1217,11 +1223,26 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
   const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
   const paintedSites = useMemo(() => paintedAhead(forecastOfSite, momentShown, mapClock), [forecastOfSite, momentShown, mapClock]);
+  // A site with no reading, no forecast, no alert and no flow says nothing:
+  // it is left off the map by default, and the Layers tab draws it again.
+  const quietAll = useMemo(() => {
+    if (!network) return NO_QUIET;
+    const flowEnds = new Set<string>();
+    for (const f of network.flows) {
+      flowEnds.add(f.fromId);
+      flowEnds.add(f.toId);
+    }
+    return quietSiteIds(network.sites, { metric: badgeMetric, forecast: forecastOfSite, flowEnds });
+  }, [network, badgeMetric, forecastOfSite]);
+  const quietIds = useMemo(
+    () => (showQuiet ? NO_QUIET : keepSelected(quietAll, selectedId)),
+    [showQuiet, quietAll, selectedId],
+  );
   const momentSentence = useMemo(() => {
     if (momentShown === 0 || !network) return "";
-    const drawn = network.sites.filter((s) => !isSiteHidden(s, hiddenIds));
+    const drawn = network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id));
     return momentText(momentShown, mapClock, drawn.filter((s) => paintedSites.has(s.id)).length, drawn.length);
-  }, [momentShown, network, hiddenIds, paintedSites, mapClock]);
+  }, [momentShown, network, hiddenIds, quietIds, paintedSites, mapClock]);
 
   const positions = useMemo(() => {
     const m = new Map<string, [number, number]>();
@@ -1339,6 +1360,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         // overlap, so matching on `site.id` hid nothing at all. A site is hidden
         // when every unit standing on it is.
         if (isSiteHidden(site, hiddenIds)) continue;
+        // Nothing to read on it: off the map until the Layers tab asks.
+        if (quietIds.has(site.id)) continue;
         // The replay draws these sites itself. Two things painting one hospital
         // in two different colours is worse than either of them alone.
         if (replayFrame) continue;
@@ -1440,7 +1463,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     return () => {
       mounted = false;
     };
-  }, [network, mapReady, positions, hiddenIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock]);
+  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock]);
 
   // Flow arcs: update sources when flows or toggles change.
   useEffect(() => {
@@ -1545,7 +1568,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   }
 
   function fitNetwork() {
-    fitSites((network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds)).map((s) => s.id));
+    fitSites((network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).map((s) => s.id));
   }
 
   /**
@@ -2273,7 +2296,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         {network && !inScenario ? (
           <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok-ink">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            live · {hiddenIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds)).length} of ` : ""}
+            live · {hiddenIds.size > 0 || quietIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).length} of ` : ""}
             {network.sites.length} site{network.sites.length === 1 ? "" : "s"}
           </span>
         ) : null}
@@ -2695,6 +2718,17 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               )}
             </select>
             <PaintKey measure={badgeLabel} rule={badgeRule} hoursAhead={momentShown} />
+            {quietAll.size > 0 ? (
+              <button
+                type="button"
+                data-quiet-sites
+                aria-pressed={showQuiet}
+                onClick={() => setShowQuiet((v) => !v)}
+                className="mt-3 w-full rounded border border-line bg-surface px-2 py-1.5 text-left text-[11px] text-ink-muted hover:border-line-strong hover:text-ink"
+              >
+                {showQuiet ? "Hide the sites with no reading" : quietLabel(quietAll.size)}
+              </button>
+            ) : null}
           </div>
           </>
           ) : null}

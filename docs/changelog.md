@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 11 décembre 2026
+
+- **Modification · Network.** La carte ne dessine d'emblée que les sites qui ont quelque chose à dire. Un site sans relevé de la mesure colorée, sans prévision, sans alerte ouverte et sans flux n'est plus dessiné : dans un projet où une centaine de sites rapportent sur plus d'un millier, les points gris n'enterrent plus les autres. La barre dit combien sont dessinés (« live · 150 of 1598 sites »). Dans l'onglet Layers, sous la clé des couleurs, un bouton les redessine tous (« Show 1,448 sites with no reading ») et les retire de nouveau. Un site choisi reste toujours visible, et rien n'est supprimé du jumeau.
+
 ## 9 décembre 2026
 
 - **Modification · Network.** L'onglet Layers dit ses couleurs par une clé. Sous la mesure colorée, une pastille par couleur que la carte peint : le rouge avec le chiffre de la règle (« > 100 »), l'orange à l'approche, le gris d'un site sans relevé, le carré d'un capteur ; et, quand la carte est peinte à un moment à venir, que c'est une prévision et non une mesure. Les paragraphes qui l'expliquaient sont derrière « How to read ».
