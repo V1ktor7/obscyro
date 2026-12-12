@@ -5,8 +5,9 @@
  * properties of a type, and the measures read from them were edited from the
  * Units page. Whoever looks after a type wants both in one table, with where
  * each value comes from, and in one place what would be touched by changing
- * it: the models that forecast its measures, the rules that watch them, the
- * functions that read them.
+ * it: the datasets that fill it, the models that forecast its measures, the
+ * rules that watch them, the functions that read them, the action types
+ * counted in them.
  *
  * Everything here is read from what the project declares. Nothing is counted
  * that a list does not hold: a list that could not be read is named as unread
@@ -14,8 +15,10 @@
  */
 import type { TwinAlertRule, TwinMetric, TwinMetricSelector } from "@/lib/platform-api";
 import type { PropertyDefinition } from "@/lib/property-schema";
-import type { FunctionType } from "../analyst-api";
+import type { ActionType, FunctionType } from "../analyst-api";
+import type { Datasource, Sync } from "../connectivity-api";
 import type { ForecastModel } from "../forecast-models-api";
+import { delayLabel } from "./action-types";
 import { lookedAt, ruleTitle } from "./alert-rules";
 import { readsMeasure } from "./function-types";
 
@@ -104,7 +107,27 @@ export function carriedBy(
   return [...properties, ...measures];
 }
 
+/** How often a sync runs, in words: "every hour", "every 15 min", "every 2 days". */
+export function everyText(seconds: number): string {
+  const said = (n: number, one: string, many: string) => (n === 1 ? `every ${one}` : `every ${n} ${many}`);
+  if (seconds % 86_400 === 0) return said(seconds / 86_400, "day", "days");
+  if (seconds % 3_600 === 0) return said(seconds / 3_600, "hour", "hours");
+  if (seconds % 60 === 0) return `every ${seconds / 60} min`;
+  return `every ${seconds} s`;
+}
+
+/** What else may rest on a type, read from three more lists of the project. */
+export interface TypeRestsMore {
+  actions?: readonly ActionType[];
+  datasources?: readonly Pick<Datasource, "objectTypeName" | "datasetId" | "datasetName">[];
+  syncs?: readonly Pick<Sync, "datasetId" | "name" | "status" | "intervalSeconds">[];
+}
+
 export interface TypeRests {
+  /** One line per dataset mapped onto the type, with the syncs that refresh that dataset. None: nothing refreshes it. */
+  fedBy: { dataset: string; syncs: string[] }[];
+  /** One line per action type whose size is counted in a measure of the type. */
+  actedOnBy: { key: string; action: string; measure: string; delay: string | null; on: boolean }[];
   /** One line per model that forecasts a measure of the type. */
   forecastBy: { model: string; measure: string; said: string; shown: boolean }[];
   /** One line per alert rule on a measure of the type. */
@@ -129,10 +152,27 @@ export function restsOn(
   rules: readonly TwinAlertRule[],
   models: readonly Model[],
   functions: readonly FunctionType[],
+  more: TypeRestsMore = {},
 ): TypeRests {
   const mine = metrics.filter((m) => m.objectType === type && m.active);
   const label = new Map(mine.map((m) => [m.key, m.label]));
+  // Only the effects that are counted on a forecast name a measure in their bounds.
+  const countedIn = (a: ActionType): string | null => {
+    const measure = (a.bounds as { measure?: unknown } | undefined)?.measure;
+    return typeof measure === "string" ? measure : null;
+  };
   return {
+    fedBy: (more.datasources ?? [])
+      .filter((d) => d.objectTypeName === type)
+      .map((d) => ({
+        dataset: d.datasetName,
+        syncs: (more.syncs ?? [])
+          .filter((s) => s.datasetId === d.datasetId)
+          .map((s) => `${s.name} · ${s.status}${s.intervalSeconds ? ` · ${everyText(s.intervalSeconds)}` : ""}`),
+      })),
+    actedOnBy: (more.actions ?? [])
+      .filter((a) => label.has(countedIn(a) ?? ""))
+      .map((a) => ({ key: a.key, action: a.name, measure: label.get(countedIn(a)!)!, delay: delayLabel(a), on: a.active })),
     forecastBy: models
       .filter((m) => label.has(m.metric))
       .map((m) => ({

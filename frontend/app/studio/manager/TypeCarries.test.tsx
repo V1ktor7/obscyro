@@ -8,7 +8,9 @@ import type { EnvObjectType } from "@/lib/platform-api";
 const api = vi.hoisted(() => ({ listTwinAlertRules: vi.fn(), listTwinMetrics: vi.fn() }));
 vi.mock("@/lib/platform-api", async (orig) => ({ ...(await orig<typeof import("@/lib/platform-api")>()), ...api }));
 
-const analyst = vi.hoisted(() => ({ fetchFunctionTypes: vi.fn() }));
+const analyst = vi.hoisted(() => ({ fetchFunctionTypes: vi.fn(), fetchDeclaredActionTypes: vi.fn() }));
+const feeds = vi.hoisted(() => ({ listDatasources: vi.fn(), listSyncs: vi.fn() }));
+vi.mock("../connectivity-api", async (orig) => ({ ...(await orig<typeof import("../connectivity-api")>()), ...feeds }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...analyst }));
 
 const models = vi.hoisted(() => ({ fetchForecastModels: vi.fn() }));
@@ -44,7 +46,14 @@ const occupancy = {
   active: true,
 };
 
+const occupied = { ...occupancy, id: "m2", key: "occupied", label: "Civières occupées", unit: "number", denominator: null };
+
 function served() {
+  analyst.fetchDeclaredActionTypes.mockResolvedValue([
+    { key: "open", name: "Open overflow stretchers", effect: "capacity", bounds: { measure: "occupied" }, leadHours: 3, sizedBy: null, approver: "", active: true },
+  ]);
+  feeds.listDatasources.mockResolvedValue({ datasources: [{ objectTypeName: "Installation", datasetId: "d1", datasetName: "MSSS — Situation horaire" }] });
+  feeds.listSyncs.mockResolvedValue({ syncs: [{ datasetId: "d1", name: "Urgences, horaire", status: "active", intervalSeconds: 3600 }] });
   api.listTwinMetrics.mockResolvedValue({ metrics: [occupancy] });
   api.listTwinAlertRules.mockResolvedValue({
     rules: [{ id: "r1", environmentId: "e", unitKind: null, metric: "occupancy", op: ">", threshold: 100, severity: "critical", messageTemplate: "", recommendationTemplate: "" }],
@@ -82,6 +91,28 @@ describe("TypeCarries", () => {
     expect(rests.textContent).toContain("Infirmières nécessaires");
   });
 
+  it("says what feeds the type and which action types are counted in its measures", async () => {
+    served();
+    api.listTwinMetrics.mockResolvedValue({ metrics: [occupancy, occupied] });
+    render(<TypeCarries env="demo" type={type} />);
+    const rests = await screen.findByRole("complementary", { name: "What rests on this type" });
+    expect(rests.textContent).toContain("MSSS — Situation horaire");
+    expect(rests.textContent).toContain("Urgences, horaire · active · every hour");
+    expect(rests.textContent).toContain("Open overflow stretchers · Takes 3 hours");
+    expect(rests.textContent).toContain("counted in Civières occupées");
+  });
+
+  it("says that no sync refreshes a dataset, and names the syncs it could not read", async () => {
+    served();
+    feeds.listSyncs.mockResolvedValue({ syncs: [] });
+    const first = render(<TypeCarries env="demo" type={type} />);
+    expect((await screen.findByRole("complementary", { name: "What rests on this type" })).textContent).toContain("No sync refreshes it.");
+    first.unmount();
+    feeds.listSyncs.mockRejectedValue(new Error("down"));
+    render(<TypeCarries env="demo" type={type} />);
+    expect((await screen.findByRole("complementary", { name: "What rests on this type" })).textContent).toContain("Its syncs could not be read.");
+  });
+
   it("names a list that could not be read instead of showing it as empty", async () => {
     served();
     api.listTwinAlertRules.mockRejectedValue(new Error("down"));
@@ -96,9 +127,12 @@ describe("TypeCarries", () => {
     api.listTwinAlertRules.mockResolvedValue({ rules: [] });
     models.fetchForecastModels.mockResolvedValue({ models: [], offer: {} });
     analyst.fetchFunctionTypes.mockResolvedValue({ types: [] });
+    analyst.fetchDeclaredActionTypes.mockResolvedValue([]);
+    feeds.listDatasources.mockResolvedValue({ datasources: [] });
+    feeds.listSyncs.mockResolvedValue({ syncs: [] });
     render(<TypeCarries env="demo" type={{ ...type, propertySchema: [] }} />);
     expect(await screen.findByText("This type declares no property, and no measure is read on it.")).toBeTruthy();
-    expect(screen.getAllByText("Nothing.")).toHaveLength(3);
+    expect(screen.getAllByText("Nothing.")).toHaveLength(5);
   });
 });
 

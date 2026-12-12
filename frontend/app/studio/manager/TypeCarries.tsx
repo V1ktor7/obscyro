@@ -3,16 +3,18 @@
 /**
  * Under the list of object types, for the type that is open: one table of what
  * it carries (its properties and the measures read on it, with where each
- * value comes from), and what rests on it (the models, rules and functions
- * that would be touched by changing it).
+ * value comes from), and what rests on it (the datasets that fill it, and the
+ * models, rules, functions and action types that would be touched by changing
+ * it).
  *
- * The four lists are read once per project. A list that cannot be read is
+ * The lists are read once per project. A list that cannot be read is
  * named as unread: an empty line must mean "none", never "unknown".
  */
 import { useEffect, useMemo, useState } from "react";
 import { listTwinAlertRules, listTwinMetrics, type EnvObjectType, type TwinAlertRule, type TwinMetric } from "@/lib/platform-api";
 import { cn } from "@/lib/cn";
-import { fetchFunctionTypes, type FunctionType } from "../analyst-api";
+import { fetchDeclaredActionTypes, fetchFunctionTypes, type ActionType, type FunctionType } from "../analyst-api";
+import { listDatasources, listSyncs, type Datasource, type Sync } from "../connectivity-api";
 import { fetchForecastModels, type ForecastModel } from "../forecast-models-api";
 import { carriedBy, restsOn, type Origin } from "./type-rests";
 
@@ -30,6 +32,9 @@ interface Lists {
   rules: TwinAlertRule[];
   models: ForecastModel[];
   functions: FunctionType[];
+  actions: ActionType[];
+  datasources: Datasource[];
+  syncs: Sync[];
   unread: string[];
 }
 
@@ -39,19 +44,33 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
   useEffect(() => {
     let alive = true;
     setLists(null);
-    void Promise.allSettled([listTwinMetrics(env), listTwinAlertRules(env), fetchForecastModels(env), fetchFunctionTypes(env)]).then(
-      ([metrics, rules, models, functions]) => {
+    void Promise.allSettled([
+      listTwinMetrics(env),
+      listTwinAlertRules(env),
+      fetchForecastModels(env),
+      fetchFunctionTypes(env),
+      fetchDeclaredActionTypes(env),
+      listDatasources(env),
+      listSyncs(env),
+    ]).then(
+      ([metrics, rules, models, functions, actions, datasources, syncs]) => {
         if (!alive) return;
         const unread: string[] = [];
         if (metrics.status === "rejected") unread.push("measures");
         if (rules.status === "rejected") unread.push("rules");
         if (models.status === "rejected") unread.push("models");
         if (functions.status === "rejected") unread.push("functions");
+        if (actions.status === "rejected") unread.push("actions");
+        if (datasources.status === "rejected") unread.push("sources");
+        if (syncs.status === "rejected") unread.push("syncs");
         setLists({
           metrics: metrics.status === "fulfilled" ? metrics.value.metrics : [],
           rules: rules.status === "fulfilled" ? rules.value.rules : [],
           models: models.status === "fulfilled" ? models.value.models : [],
           functions: functions.status === "fulfilled" ? functions.value.types : [],
+          actions: actions.status === "fulfilled" ? actions.value : [],
+          datasources: datasources.status === "fulfilled" ? datasources.value.datasources : [],
+          syncs: syncs.status === "fulfilled" ? syncs.value.syncs : [],
           unread,
         });
       },
@@ -63,7 +82,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
 
   const rows = useMemo(() => (lists ? carriedBy(type, lists.metrics, lists.models) : []), [lists, type]);
   const rests = useMemo(
-    () => (lists ? restsOn(type.name, lists.metrics, lists.rules, lists.models, lists.functions) : null),
+    () => (lists ? restsOn(type.name, lists.metrics, lists.rules, lists.models, lists.functions, { actions: lists.actions, datasources: lists.datasources, syncs: lists.syncs }) : null),
     [lists, type.name],
   );
 
@@ -129,6 +148,16 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
 
       <aside aria-label="What rests on this type" className="flex-[0_1_300px] rounded-md border border-line bg-surface p-3">
         <h3 className="text-[13px] font-semibold text-ink">What rests on this type</h3>
+        <Rests title="Fed by" unread={unread("sources")}>
+          {rests.fedBy.map((f) => (
+            <li key={f.dataset}>
+              {f.dataset}
+              <span className="block text-ink-muted">
+                {unread("syncs") ? "Its syncs could not be read." : f.syncs.length ? f.syncs.join("; ") : "No sync refreshes it."}
+              </span>
+            </li>
+          ))}
+        </Rests>
         <Rests title="Forecast by" unread={unread("models") || unread("measures")}>
           {rests.forecastBy.map((f) => (
             <li key={`${f.model}:${f.measure}`}>
@@ -147,6 +176,18 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
         <Rests title="Read by" unread={unread("functions") || unread("measures")}>
           {rests.readBy.map((f) => (
             <li key={f}>{f}</li>
+          ))}
+        </Rests>
+        <Rests title="Acted on by" unread={unread("actions") || unread("measures")}>
+          {rests.actedOnBy.map((a) => (
+            <li key={a.key}>
+              <span className={a.on ? "text-ink-body" : "text-ink-faint"}>
+                {a.action}
+                {a.on ? "" : " (off)"}
+                {a.delay ? ` · ${a.delay}` : ""}
+              </span>
+              <span className="block text-ink-muted">counted in {a.measure}</span>
+            </li>
           ))}
         </Rests>
       </aside>

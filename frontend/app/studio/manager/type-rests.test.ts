@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { TwinAlertRule, TwinMetric } from "@/lib/platform-api";
 import type { PropertyDefinition } from "@/lib/property-schema";
-import type { FunctionType } from "../analyst-api";
-import { carriedBy, modelSaid, originOf, restsOn, selectorText } from "./type-rests";
+import type { ActionType, FunctionType } from "../analyst-api";
+import { carriedBy, everyText, modelSaid, originOf, restsOn, selectorText } from "./type-rests";
 
 const metric = (over: Partial<TwinMetric>): TwinMetric => ({
   id: "m",
@@ -125,5 +125,53 @@ describe("restsOn", () => {
 
   it("names the functions that read the type or one of its measures, and says which are off", () => {
     expect(rests.readBy).toEqual(["Count", "Past", "Nurses (off)"]);
+  });
+});
+
+describe("what feeds a type, and what acts on it", () => {
+  const action = (over: Record<string, unknown>): ActionType =>
+    ({ key: "open", name: "Open overflow stretchers", effect: "capacity", bounds: { measure: "occupied" }, leadHours: 3, sizedBy: null, approver: "", active: true, ...over }) as unknown as ActionType;
+  const more = {
+    actions: [
+      action({}),
+      action({ key: "off", name: "Move patients up", bounds: { measure: "occupied" }, leadHours: null, active: false }),
+      // Counted in a measure of another type, or in none: it does not act on this one.
+      action({ key: "air", name: "Close a vent", bounds: { measure: "air" } }),
+      action({ key: "none", name: "Call in staff", effect: "unmodelled", bounds: {} }),
+    ],
+    datasources: [
+      { objectTypeName: "Installation", datasetId: "d1", datasetName: "MSSS — Situation horaire" },
+      { objectTypeName: "Installation", datasetId: "d2", datasetName: "MSSS — M02 installations" },
+      { objectTypeName: "Station", datasetId: "d3", datasetName: "RSQA — stations" },
+    ],
+    syncs: [
+      { datasetId: "d1", name: "Urgences, horaire", status: "active", intervalSeconds: 3600 },
+      { datasetId: "d3", name: "Air", status: "active", intervalSeconds: 900 },
+    ],
+  };
+  const rests = restsOn("Installation", [occupied, occupancy, elsewhere], [], [], [], more);
+
+  it("names the datasets mapped onto the type, each with the sync that refreshes it, or none", () => {
+    expect(rests.fedBy).toEqual([
+      { dataset: "MSSS — Situation horaire", syncs: ["Urgences, horaire · active · every hour"] },
+      { dataset: "MSSS — M02 installations", syncs: [] },
+    ]);
+  });
+
+  it("names the action types counted in a measure of the type, with their delay and whether they are on", () => {
+    expect(rests.actedOnBy).toEqual([
+      { key: "open", action: "Open overflow stretchers", measure: "Civières occupées", delay: "Takes 3 hours", on: true },
+      { key: "off", action: "Move patients up", measure: "Civières occupées", delay: null, on: false },
+    ]);
+  });
+
+  it("lists nothing of either when the lists are not given", () => {
+    const bare = restsOn("Installation", [occupied], [], [], []);
+    expect(bare.fedBy).toEqual([]);
+    expect(bare.actedOnBy).toEqual([]);
+  });
+
+  it("says how often a sync runs", () => {
+    expect([60, 900, 3600, 7200, 86_400, 172_800, 45].map(everyText)).toEqual(["every 1 min", "every 15 min", "every hour", "every 2 hours", "every day", "every 2 days", "every 45 s"]);
   });
 });
