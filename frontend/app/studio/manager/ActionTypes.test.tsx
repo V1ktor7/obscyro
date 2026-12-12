@@ -559,3 +559,42 @@ describe("reading the page", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("The action types could not be read: That environment was not found.");
   });
 });
+
+describe("what the notice buys", () => {
+  const board = () => screen.getByRole("region", { name: "What the notice buys" });
+
+  it("says that no action declares a delay, when none does", async () => {
+    await page();
+    expect(within(board()).getByText(/No action switched on declares a delay yet\./)).toBeTruthy();
+    expect(within(board()).queryByRole("listitem")).toBeNull();
+  });
+
+  it("sets the dated actions against a peak supposed six hours ahead, and marks the peak as supposed", async () => {
+    await page(list([...BUILT_IN, OVERFLOW, MOVE_UP]));
+    expect(within(board()).getByText("Peak supposed")).toBeTruthy();
+    expect(within(board()).getByRole("button", { name: "6 h" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(board()).getByText("With 6 hours of notice, 1 of the 2 dated actions can be in place before the peak.")).toBeTruthy();
+    const rows = within(board()).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("data-notice-row"))).toEqual([MOVE_UP.key, OVERFLOW.key]);
+    expect(rows[0]!.textContent).toContain(MOVE_UP.name);
+    expect(rows[0]!.textContent).toContain("Ready 4 hours before the peak");
+    expect(rows[1]!.textContent).toContain("too late");
+    // The built-in types declare no delay: named, never set against the peak.
+    expect(within(board()).getByText(/^No delay declared: /).textContent).toContain(BUILT_IN[0]!.name);
+  });
+
+  it("opens the whole list when the notice is long enough", async () => {
+    await page(list([...BUILT_IN, OVERFLOW, MOVE_UP]));
+    fireEvent.click(within(board()).getByRole("button", { name: "48 h" }));
+    expect(within(board()).getByText("With 2 days of notice, all 2 dated actions can be in place before the peak.")).toBeTruthy();
+    expect(within(board()).getByText("The whole list stays open from 2 days of notice.")).toBeTruthy();
+    expect(within(board()).queryByText(/too late/)).toBeNull();
+  });
+
+  it("keeps how to read it behind a fold", async () => {
+    await page(list([...BUILT_IN, MOVE_UP]));
+    expect(within(board()).queryByText(/nothing here is forecast/)).toBeNull();
+    fireEvent.click(within(board()).getByRole("button", { name: /How to read/ }));
+    expect(within(board()).getByText(/nothing here is forecast/)).toBeTruthy();
+  });
+});

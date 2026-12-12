@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "cd3c2e74a637fb48"
+translatedFrom: "f2e85161ca49d2a0"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,8 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 12 December 2026
 
+- **New feature · Ontology.** The Action types page shows what the notice buys. Under the list, “What the notice buys” sets every action that declares a delay against a peak supposed 1, 3, 6, 12, 24 or 48 hours ahead: one bar per action, the peak marked on the same track, and a sentence that counts those that would be in place in time (“With 6 hours of notice, 1 of the 3 dated actions can be in place before the peak.”). One line says from which notice the whole list stays open. The peak there is supposed, and the tag says so; the Network page sets the same list against the forecast peak of a site.
+- **Change · Ontology.** On the Action types page, the explanations move behind a “How to read” fold.
 - **New feature · Ontology.** An object type says what it carries and what rests on it. Under Ontology › Object types, the open type has one table, “What Installation carries”: its properties and the measures read on it, with where each value comes from (“Property”, “Measured”, “Computed”, and the formula of a computed measure), its unit, and the model that forecasts it with its state (“Chronos-2 · shown”). Beside it, “What rests on this type” names the models that forecast its measures, the alert rules that watch them and the functions that read them. A list that could not be read is said to be so, never shown as empty. A click on a row of the list opens the type on the page; its objects are reached from their number, in the row.
 
 ## 11 December 2026

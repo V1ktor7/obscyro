@@ -20,6 +20,9 @@ import {
   standingOf,
   unitsText,
   withEffect,
+  allOpenText,
+  noticeBoard,
+  noticeCount,
 } from "./action-types";
 
 const OFFER: TwinOffer = {
@@ -357,5 +360,51 @@ describe("the form of an action type", () => {
     expect(modesFor(OFFER, "")).toEqual([{ mode: "standard", leadDays: 14 }, { mode: "rush", leadDays: 1 }]);
     expect(modesFor(OFFER, "soins_intensifs")).toEqual([]);
     expect(modesFor(null, "lit")).toEqual([]);
+  });
+});
+
+describe("what the hours of notice buy", () => {
+  // Two hours, twelve hours, two days, and one that declares no delay.
+  const types = [overflow, staff, builtIn, release];
+
+  it("sets the dated actions against a peak supposed six hours ahead, soonest first", () => {
+    const board = noticeBoard(types, 6);
+    expect(board.rows.map((r) => [r.name, r.inTime, r.says])).toEqual([
+      [release.name, true, "Ready 4 hours before the peak"],
+      [staff.name, false, "Ready 6 hours after the peak begins"],
+      [overflow.name, false, "Ready 42 hours after the peak begins"],
+    ]);
+    expect(board.inTime).toBe(1);
+    expect(board.undated).toEqual([builtIn.name]);
+    expect(noticeCount(board, 6)).toBe("With 6 hours of notice, 1 of the 3 dated actions can be in place before the peak.");
+  });
+
+  it("opens more of the list as the notice grows, and says from when it is all open", () => {
+    expect(noticeBoard(types, 1).inTime).toBe(0);
+    expect(noticeCount(noticeBoard(types, 1), 1)).toBe("With 1 hour of notice, none of the 3 dated actions can be in place before the peak.");
+    const twelve = noticeBoard(types, 12);
+    expect(twelve.rows.find((r) => r.name === staff.name)!.says).toBe("Ready as the peak begins");
+    expect(twelve.inTime).toBe(2);
+    const two = noticeBoard(types, 48);
+    expect(noticeCount(two, 48)).toBe("With 2 days of notice, all 3 dated actions can be in place before the peak.");
+    expect(two.allOpenAt).toBe(48);
+    expect(allOpenText(two)).toBe("The whole list stays open from 2 days of notice.");
+  });
+
+  it("draws every bar on one track, with the peak on it, and never lets a long delay flatten the rest", () => {
+    const board = noticeBoard(types, 6);
+    // The track stops at three times the notice: 18 hours.
+    expect(board.peakAt).toBeCloseTo(6 / 18);
+    expect(board.rows[0]!.bar).toBeCloseTo(2 / 18);
+    expect(board.rows[2]!.bar).toBe(1);
+  });
+
+  it("leaves out an action that is switched off, and says nothing of a list with no delay", () => {
+    const board = noticeBoard([{ ...release, active: false }, builtIn], 6);
+    expect(board.rows).toEqual([]);
+    expect(board.allOpenAt).toBeNull();
+    expect(allOpenText(board)).toBeNull();
+    expect(noticeCount(noticeBoard([release], 1), 1)).toBe("With 1 hour of notice, the one dated action cannot be in place before the peak.");
+    expect(allOpenText(noticeBoard([{ ...release, leadHours: 0 }], 6))).toBe("Every dated action is ready at once.");
   });
 });

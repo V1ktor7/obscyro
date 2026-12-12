@@ -390,3 +390,88 @@ export const COUNTED_SAYS: Record<"capacity" | "transfer" | "release", string> =
 
 /** Where a tool is offered, in the words of the screen's tabs. */
 export const WHERE: Record<string, string> = { ask: "Ask", options: "Options", events: "Event finder", investigate: "Investigate" };
+
+// ---------------------------------------------------------------------------
+// What the hours of notice buy.
+//
+// A peak seen N hours ahead leaves open only the actions that can be in place
+// within N hours. The delays are the ones the project declared; the notice is
+// a supposition a person picks, never a forecast. The Network page sets the
+// same list against the forecast of a site (`command/site-levers.ts`).
+// ---------------------------------------------------------------------------
+
+/** The notices offered, in hours. */
+export const NOTICES: readonly number[] = [1, 3, 6, 12, 24, 48];
+
+export interface NoticeRow {
+  key: string;
+  name: string;
+  /** "Ready at once", "Takes 3 hours": the delay as the project declared it. */
+  delay: string;
+  inTime: boolean;
+  /** "Ready 3 hours before the peak", "Ready as the peak begins", "Ready 6 hours after the peak begins". */
+  says: string;
+  /** The share of the track its delay covers, from the decision: 0 to 1. */
+  bar: number;
+}
+
+export interface NoticeBoard {
+  /** The types switched on that declare a delay, soonest first. */
+  rows: NoticeRow[];
+  /** The names of those switched on that declare none: nothing says when they would be in place. */
+  undated: string[];
+  /** How many of the rows can be in place when the peak begins. */
+  inTime: number;
+  /** Where the supposed peak stands on the track, from the decision: 0 to 1. */
+  peakAt: number;
+  /** The fewest hours of notice that leave every dated action open. Null when none is dated. */
+  allOpenAt: number | null;
+}
+
+/**
+ * The action types switched on, set against a peak supposed `noticeHours`
+ * after a decision taken now. In time means in place when the peak begins, at
+ * the latest. The track runs a little past the longer of the notice and the
+ * longest delay, and never past three times the notice: a type that takes a
+ * month would flatten every other bar.
+ */
+export function noticeBoard(types: readonly ActionType[], noticeHours: number): NoticeBoard {
+  const on = types.filter((t) => t.active);
+  const lead = (t: ActionType): number | null => t.leadHours ?? null;
+  const dated = on.filter((t) => lead(t) !== null).sort((a, b) => lead(a)! - lead(b)! || a.name.localeCompare(b.name));
+  const longest = dated.length ? lead(dated[dated.length - 1]!)! : null;
+  const track = Math.max(Math.min(Math.max(noticeHours, longest ?? 0) * 1.1, noticeHours * 3), 1);
+  const rows = dated.map((t): NoticeRow => {
+    const hours = lead(t)!;
+    const inTime = hours <= noticeHours;
+    const says = !inTime
+      ? `Ready ${delayText(hours - noticeHours)} after the peak begins`
+      : hours === noticeHours
+        ? "Ready as the peak begins"
+        : `Ready ${delayText(noticeHours - hours)} before the peak`;
+    return { key: t.key, name: t.name, delay: delayLabel(t)!, inTime, says, bar: Math.min(1, hours / track) };
+  });
+  return {
+    rows,
+    undated: on.filter((t) => lead(t) === null).map((t) => t.name),
+    inTime: rows.filter((r) => r.inTime).length,
+    peakAt: Math.min(1, noticeHours / track),
+    allOpenAt: longest,
+  };
+}
+
+/** How many of the dated actions a notice leaves open, in a sentence. */
+export function noticeCount(board: Pick<NoticeBoard, "rows" | "inTime">, noticeHours: number): string {
+  const n = board.rows.length;
+  const notice = `With ${delayText(noticeHours)} of notice`;
+  if (n === 1) return board.inTime === 1 ? `${notice}, the one dated action can be in place before the peak.` : `${notice}, the one dated action cannot be in place before the peak.`;
+  if (board.inTime === n) return `${notice}, all ${n} dated actions can be in place before the peak.`;
+  if (board.inTime === 0) return `${notice}, none of the ${n} dated actions can be in place before the peak.`;
+  return `${notice}, ${board.inTime} of the ${n} dated actions can be in place before the peak.`;
+}
+
+/** The notice that leaves the whole list open, in a sentence. Null when no action is dated. */
+export function allOpenText(board: Pick<NoticeBoard, "allOpenAt">): string | null {
+  if (board.allOpenAt === null) return null;
+  return board.allOpenAt === 0 ? "Every dated action is ready at once." : `The whole list stays open from ${delayText(board.allOpenAt)} of notice.`;
+}

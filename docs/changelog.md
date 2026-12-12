@@ -9,6 +9,8 @@ Une entrée est écrite le jour où le changement est livré, dans le même comm
 
 ## 12 décembre 2026
 
+- **Nouvelle fonction · Ontology.** La page Action types montre ce que le préavis achète. Sous la liste, « What the notice buys » pose chaque action qui déclare un délai contre un pic supposé à 1, 3, 6, 12, 24 ou 48 heures : une barre par action, le pic marqué sur la même piste, et une phrase qui compte celles qui seraient en place à temps (« With 6 hours of notice, 1 of the 3 dated actions can be in place before the peak. »). Une ligne dit à partir de quel préavis toute la liste reste ouverte. Le pic y est supposé, et l'étiquette le dit ; la page Network pose la même liste contre le pic prévu d'un site.
+- **Modification · Ontology.** Sur la page Action types, les explications passent derrière un repli « How to read ».
 - **Nouvelle fonction · Ontology.** Un type d'objet dit ce qu'il porte et ce qui repose sur lui. Sous Ontology › Object types, le type ouvert a un seul tableau, « What Installation carries » : ses propriétés et les mesures lues sur lui, avec d'où vient chaque valeur (« Property », « Measured », « Computed », et la formule d'une mesure calculée), son unité, et le modèle qui la prévoit avec son état (« Chronos-2 · shown »). À côté, « What rests on this type » nomme les modèles qui prévoient ses mesures, les règles d'alerte qui les regardent et les fonctions qui les lisent. Une liste qui n'a pas pu être lue est dite telle, jamais montrée vide. Un clic sur une ligne de la liste ouvre le type sur la page ; ses objets se rejoignent par leur nombre, dans la ligne.
 
 ## 11 décembre 2026

@@ -31,6 +31,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
+import { HowToRead } from "../command/HowToRead";
+
 import {
   createActionType,
   fetchActionTypes,
@@ -46,8 +48,10 @@ import {
 import {
   COUNTED_SAYS,
   EFFECTS,
+  NOTICES,
   SIZED,
   WHERE,
+  allOpenText,
   blankForm,
   boundsLines,
   delayLabel,
@@ -57,6 +61,8 @@ import {
   formOf,
   measuresFor,
   modesFor,
+  noticeBoard,
+  noticeCount,
   runDayNote,
   sizeLabel,
   sizersFor,
@@ -138,9 +144,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     <div className="flex max-w-5xl flex-col gap-5 text-xs text-ink-body">
       <div className="flex items-start gap-3">
         <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
-          An action type is something the establishment can do in this project: what it changes, within what bounds, in how many hours, what
-          gives its size, and who can approve it. The analyst reads this list and proposes only what it holds. Every proposal is still
-          tested by the engine, and applied only by a person. {declared ? "This project declared its own: the analyst is told to keep to them." : "This project declared none: the four built-in types stand, and the analyst works as it always did."}
+          {declared ? "This project declared its own: the analyst is told to keep to them." : "This project declared none: the four built-in types stand, and the analyst works as it always did."}
         </p>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -243,13 +247,22 @@ export function ActionTypesPage({ env }: { env: string | null }) {
             ),
           )}
         </ul>
-        <p className="leading-relaxed text-ink-faint">
-          Capacity, a measure, a transfer and a recorded response are what a run can be made to change: the analyst tests them. A release,
+        <HowToRead about="the action types">
+          <p>
+            An action type is something the establishment can do in this project: what it changes, within what bounds, in how many hours,
+            what gives its size, and who can approve it. The analyst reads this list and proposes only what it holds. Every proposal is
+            still tested by the engine, and applied only by a person.
+          </p>
+          <p>
+            Capacity, a measure, a transfer and a recorded response are what a run can be made to change: the analyst tests them. A release,
           and anything the twin does not hold such as staff or stocks, is listed with its delay and who can approve it. No run applies it, so
           the analyst names it as a limit and gives no figure of its effect. A price and a delay in days come from the twin&apos;s price
           list, where it prices what the type opens.
-        </p>
+          </p>
+        </HowToRead>
       </section>
+
+      <NoticeSection types={list.types} />
 
       <ToolsSection env={env} tools={tools} onChanged={load} />
     </div>
@@ -257,6 +270,74 @@ export function ActionTypesPage({ env }: { env: string | null }) {
 }
 
 const CHIP = "rounded bg-line-faint px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-ink-body";
+
+/**
+ * What the hours of notice buy: the list set against a peak a person supposes,
+ * so many hours after a decision taken now. Nothing here is forecast; the
+ * delays are the ones declared above.
+ */
+function NoticeSection({ types }: { types: ActionType[] }) {
+  const [notice, setNotice] = useState(6);
+  const board = noticeBoard(types, notice);
+  const allOpen = allOpenText(board);
+  return (
+    <section aria-label="What the notice buys" className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[13px] font-semibold text-ink">What the notice buys</h3>
+        <span className="rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[10px] font-medium text-warn-ink">Peak supposed</span>
+        <div role="group" aria-label="Hours of notice before the peak" className="ml-auto flex overflow-hidden rounded-md border border-line">
+          {NOTICES.map((h) => (
+            <button
+              key={h}
+              type="button"
+              aria-pressed={h === notice}
+              onClick={() => setNotice(h)}
+              className={cn("border-r border-line px-2 py-1 text-[11px] tabular-nums last:border-r-0", h === notice ? "bg-brand-soft font-semibold text-brand-deep" : "bg-surface text-ink-muted hover:text-ink")}
+            >
+              {h} h
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {board.rows.length === 0 ? (
+        <p className="text-ink-muted">No action switched on declares a delay yet. Edit one and fill in “Time before it can apply”: it is then set against the peak here, and on the Network page.</p>
+      ) : (
+        <>
+          <p className="text-[12px] font-medium text-ink">{noticeCount(board, notice)}</p>
+          <ul className="flex flex-col">
+            {board.rows.map((r) => (
+              <li key={r.key} data-notice-row={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-faint py-1.5 last:border-0">
+                <div className="min-w-0 flex-[0_1_240px]">
+                  <p className={cn("m-0 truncate text-[11.5px]", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</p>
+                  <p className={cn("m-0 text-[10.5px]", r.inTime ? "text-ok-ink" : "text-ink-faint")}>
+                    {r.says}
+                    {r.inTime ? "" : " · too late"}
+                  </p>
+                </div>
+                {/* From the decision to ready, with the supposed peak marked on the same track. */}
+                <div className="relative h-2 min-w-[140px] flex-1 bg-line" aria-hidden="true">
+                  <span className={cn("absolute inset-y-0 left-0 min-w-[3px]", r.inTime ? "bg-brand" : "bg-ink-ghost")} style={{ width: `${100 * r.bar}%` }} />
+                  <span className="absolute -bottom-[3px] -top-[3px] w-0 border-l-2 border-warn" style={{ left: `${100 * board.peakAt}%` }} />
+                </div>
+                <span className={cn(CHIP, "shrink-0")}>{r.delay}</span>
+              </li>
+            ))}
+          </ul>
+          {allOpen ? <p className="text-[11px] text-ink-muted">{allOpen}</p> : null}
+        </>
+      )}
+      {board.undated.length > 0 && board.rows.length > 0 ? <p className="text-[11px] text-ink-faint">No delay declared: {board.undated.join(", ")}.</p> : null}
+      <HowToRead about="what the notice buys">
+        <p>
+          Each bar runs from a decision taken now to the moment the action is in place. The yellow mark is a peak supposed so many hours
+          ahead: you pick the hours, nothing here is forecast. An action whose bar passes the mark would be ready too late.
+        </p>
+        <p>The delays are the ones declared on each action above. On the Network page, the same list is set against the forecast peak of a site.</p>
+      </HowToRead>
+    </section>
+  );
+}
 
 /**
  * What a type bounds, in how long it is ready, and where its size comes from.
