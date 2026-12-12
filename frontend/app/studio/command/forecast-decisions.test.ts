@@ -130,6 +130,21 @@ describe("what the page gives the timeline for the measure it draws", () => {
     expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], scenario: { letter: "A", actions: [] }, now: NOW }).others).toEqual([]);
   });
 
+  it("gives the line of a scenario that counts an action, step by step, and none for one that counts nothing", () => {
+    const steps = [
+      { at: new Date(NOW).toISOString(), after: { value: 240 } },
+      { at: new Date(NOW + HOUR).toISOString(), after: { value: 200 } },
+    ];
+    const ask = (counted: { of: string[]; steps: typeof steps } | null) =>
+      timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], scenario: { letter: "A", actions: ["overflow"], counted }, now: NOW });
+    expect(ask({ of: ["overflow"], steps }).curve).toEqual({ stepMs: HOUR, points: [{ at: NOW, value: 240 }, { at: NOW + HOUR, value: 200 }] });
+    // An empty scenario is the forecast itself: no line of its own.
+    expect(ask({ of: [], steps }).curve).toBeNull();
+    expect(ask(null).curve).toBeNull();
+    // Outside Scenario mode there is no such line at all.
+    expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).curve).toBeUndefined();
+  });
+
   it("no longer lists among the others an action already decided for the step of the peak", () => {
     const decided = decision({ action: { key: "overflow", name: "Open overflow stretchers", approver: "", leadHours: 3 } });
     const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [decided], now: NOW });

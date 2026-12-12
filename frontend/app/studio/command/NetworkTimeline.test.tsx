@@ -387,6 +387,17 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(screen.getByText(/the actions of scenario A run from when each would be ready; none of them is decided./)).toBeTruthy();
   });
 
+  it("in Scenario mode draws the scenario as a line of its own over the forecast, in teal, and says it is expected", () => {
+    const curve = { stepMs: HOUR, points: [{ at: at(1), value: 100 }, { at: at(2), value: 90 }] };
+    const line = drawn(plan({ scenario: "A", curve })).querySelector('[data-scenario-curve="true"]')!;
+    expect(line.getAttribute("class")).toContain("stroke-teal");
+    expect(line.querySelector("title")!.textContent).toContain("Scenario A");
+    expect(line.querySelector("title")!.textContent).toContain("Expected, not a measurement.");
+    cleanup();
+    // A scenario that counts nothing is the forecast itself.
+    expect(drawn(plan({ scenario: "A", curve: null })).querySelector("[data-scenario-curve]")).toBeNull();
+  });
+
   it("draws a recorded decision to its instant, then its review, and no row of others when there is none", () => {
     const svg = drawn(plan({ decisions: [decision()] }));
     const [decided] = bars(svg, "decided");

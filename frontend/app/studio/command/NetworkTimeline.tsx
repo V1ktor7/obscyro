@@ -162,6 +162,7 @@ export default function NetworkTimeline({
             events: investigation?.compared ?? [],
             forecast,
             past: behind ? laneSteps(behind) : null,
+            scenario: plan?.curve ?? null,
           })
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
@@ -340,6 +341,14 @@ export default function NetworkTimeline({
                       </title>
                     </polyline>
                   </g>
+                ) : null}
+                {/* A scenario counted on that forecast: teal, the colour of the copy, over the purple it is held against. */}
+                {forecast && lane?.scenario ? (
+                  <polyline data-scenario-curve="true" points={lane.scenario} fill="none" className="stroke-teal" strokeWidth="1.6" strokeLinejoin="round">
+                    <title>
+                      Scenario {plan?.scenario}: the forecast of {forecast.modelLabel} with the actions of the scenario counted from the hour each is ready. Expected, not a measurement.
+                    </title>
+                  </polyline>
                 ) : null}
                 {lane?.marks.map((m) => (
                   <g key={m.ref} className={MARK[m.pairing]}>

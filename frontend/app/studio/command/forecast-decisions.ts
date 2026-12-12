@@ -138,6 +138,8 @@ export interface TimelinePlan {
   decisions: readonly ForecastDecision[];
   /** In Scenario mode, the letter of the scenario on screen: `others` are then its actions, and nothing is picked. */
   scenario?: string | null;
+  /** In Scenario mode, the measure with the actions of that scenario counted, step by step. Null when it counts none. */
+  curve?: { stepMs: number; points: { at: number; value: number }[] } | null;
 }
 
 /**
@@ -160,7 +162,7 @@ export function timelinePlan(a: {
   /** The decisions recorded on that measure. */
   decisions: readonly ForecastDecision[];
   /** In Scenario mode: the scenario on screen, by its letter and the keys of its actions. */
-  scenario?: { letter: string; actions: readonly string[] } | null;
+  scenario?: { letter: string; actions: readonly string[]; counted?: { of: readonly string[]; steps: readonly { at: string; after: { value: number } }[] } | null } | null;
   now: number;
 }): TimelinePlan {
   const peak = a.forecast ? peakAhead(a.forecast, a.rule, a.now) : null;
@@ -177,6 +179,11 @@ export function timelinePlan(a: {
       others: chosen.map(bar),
       decisions: a.decisions,
       scenario: a.scenario.letter,
+      // Only a scenario that counts an action has a line of its own: an empty one is the forecast itself.
+      curve:
+        a.forecast && a.scenario.counted && a.scenario.counted.of.length > 0
+          ? { stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000, points: a.scenario.counted.steps.map((s) => ({ at: Date.parse(s.at), value: s.after.value })) }
+          : null,
     };
   }
   return {

@@ -137,6 +137,24 @@ describe("a forecast on the timeline", () => {
     expect([l.low, l.high]).toEqual([90, 120]);
   });
 
+  it("draws a scenario counted on the forecast as a staircase of its own, on the same scale", () => {
+    const scenario = { stepMs: DAY, points: [{ at: END, value: 110 }, { at: END + DAY, value: 100 }] };
+    // Each value holds for its step: an action counts from the step it is ready at, not between two.
+    expect(ahead({ scenario }).scenario).toBe("100.0,30.0 110.0,30.0 110.0,40.0 120.0,40.0");
+    // A scenario under everything drawn widens the scale, and the forecast moves with it.
+    const low = ahead({ scenario: { stepMs: DAY, points: [{ at: END, value: 80 }] } });
+    expect(low.scenario).toBe("100.0,50.0 110.0,50.0");
+    expect(low.forecast!.likely.startsWith("100.0,25.0")).toBe(true);
+    // What is said to have been read stays what was read.
+    expect([low.low, low.high]).toEqual([90, 120]);
+  });
+
+  it("draws no scenario without one, nor without a forecast to hold it against", () => {
+    expect(ahead().scenario).toBeNull();
+    expect(lane().scenario).toBeNull();
+    expect(ahead({ forecast: null, scenario: { stepMs: DAY, points: [{ at: END, value: 110 }] } }).scenario).toBeNull();
+  });
+
   it("starts at now when the first step of the forecast began before it", () => {
     const running = { stepMs: DAY, points: [{ at: END - DAY / 2, low: 90, likely: 110, high: 130 }, { at: END + DAY / 2, low: 90, likely: 110, high: 130 }] };
     expect(ahead({ forecast: running }).forecast!.likely.startsWith("100.0,")).toBe(true);

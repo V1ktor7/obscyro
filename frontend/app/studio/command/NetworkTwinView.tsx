@@ -2069,7 +2069,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
         decisions: decisionsOf(unitDecisions, badgeMetric),
         // In Scenario mode the lane under the forecast holds the actions of the scenario on screen.
-        scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions } : null,
+        scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions, counted: scenarioShown } : null,
         now: Date.now(),
       })
     : null;

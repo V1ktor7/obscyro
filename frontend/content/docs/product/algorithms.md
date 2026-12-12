@@ -3,7 +3,7 @@
 title: "Obscyro's algorithms"
 description: "Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it."
 source: "docs/algorithms.md"
-translatedFrom: "c2b987e985b6d235"
+translatedFrom: "2502ff10c63c2df2"
 ---
 
 Every algorithm of the product has its section here: what it is for, its diagram, its rules, where it lives in the code and which tests hold it.
@@ -2205,7 +2205,7 @@ flowchart TD
     S3 --> S4["The page names the sets of actions.<br/>The server counts them (A18)"]
     S4 --> S5["On the left: the actions of the scenario, what is not offered,<br/>and the comparison at the hour of the peak"]
     S4 --> S6["On the right: the forecast and the scenario, step by step,<br/>what the figures rest on, what is not counted"]
-    S4 --> S7["On the timeline: the lane “IN A”"]
+    S4 --> S7["On the timeline: the lane “IN A”, and the line of the scenario<br/>in teal over the forecast, when it counts an action"]
     S6 --> S8{"“Apply · record the decision”?"}
     S8 -->|"yes"| S9["Each counted action is recorded<br/>as a decision, counted again alone (A17)"]
     S8 -->|"“Discard”"| S10["The scenario is removed"]
@@ -2308,7 +2308,7 @@ flowchart TD
 - **Several scenarios are compared.** “+ New” makes one that starts from the one on screen, six at most, named A, B, C and by their actions. “Compare” gives, at the hour of the peak, the forecast with nothing done and then each scenario: the forecast measure and what follows from it. Nothing is ranked.
 - **The scenario on screen, against the forecast.** The right panel draws two lines, from the step in progress to the end of the forecast: the forecast in `scenario`, dashed, and the scenario in `teal`, with a mark where an action starts to count, and the threshold. Below: the two values at the hour of the peak, the range, what follows without and with the scenario, what the figures rest on, and what is not counted. No figure is computed in the page (A18).
 - **Applying records decisions.** “Apply · record the decision” records each counted action as a decision (A17), one after the other: the server counts each again, alone, and keeps its own figures. A refusal is said with the server's reason, and the other actions are still recorded; if the model has forecast again, the recording stops and the page reads the forecast again. “Discard” removes the scenario.
-- **The timeline carries the scenario.** In Scenario mode, the second lane is called “IN A”: the actions of the scenario on screen are bars in `teal`, from the hour each would be ready to the end of the axis. Nothing there is “picked”: a scenario is not a decision. The decisions already taken stay drawn.
+- **The timeline carries the scenario.** In Scenario mode, the second lane is called “IN A”: the actions of the scenario on screen are bars in `teal`, from the hour each would be ready to the end of the axis. Nothing there is “picked”: a scenario is not a decision. The decisions already taken stay drawn. Above it, in the lane of the series, the scenario has its line, in `teal` too, on the same scale as the forecast: the measure as the server counts it with the actions of the scenario, step by step (A18). It is a staircase, since an action counts from the hour it would be ready and not between two hours: the line follows the forecast until then, and leaves it after. A scenario that counts no action has no line, it is the forecast itself; without a forecast drawn, nothing is traced. Its tooltip says “Expected, not a measurement”.
 - **Held by the page.** Scenarios are kept by unit and by measure while the page is open, and counted again at each change and then every five minutes. Leaving the page erases them.
 - **An alert opens in the explorer.** Opened, an alert takes the place of the list, in a slightly wider panel: its message, since when it is open and by which rule, its severity, an arrow to go back to the list, and a link to its situation card. It stays open as long as its site is the one selected: selecting another site goes back to the list. Four folds open, in the order they are read; folded, two of them say the gist on their heading.
 - **“Now · measured”.** The alert's measure as the twin reads it, beside the threshold of its rule; under it, the age of the reading and what it is counted over (“Counted over 53, “Civières fonctionnelles””). Open on arrival.
