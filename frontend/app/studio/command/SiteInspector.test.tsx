@@ -1326,6 +1326,8 @@ describe("what the model said in the past, held against what was measured", () =
     const figure = (label: string) => h.getByText(label).nextElementSibling!.textContent;
     expect(figure("Measured inside the range")).toBe("118 of 160 hours · 74%");
     expect(figure("Above the range")).toBe("30 hours");
+    // Under the figures, the same days read as crossings of the threshold.
+    expect(h.getByText("Seen coming")).toBeTruthy();
     expect(figure("Below the range")).toBe("12 hours");
     expect(figure("Mean gap")).toBe("14.2 points · 11% of what was measured");
     expect(figure("Widest gap")).toBe(`41 points (31%), ${whenText("2026-12-05T19:00:00.000Z")}: 92% forecast, 133% measured`);

@@ -3,7 +3,7 @@ import { errorText } from "../lab/imported-models";
 import { formatMetricValue } from "../twin-ui";
 import type { LanePastSteps } from "./series-lane";
 import { STEP_MS, whenText } from "./site-forecast";
-import type { BandRule } from "./site-metric";
+import { wouldFire, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
 // What a model said in the past, held against what was measured since.
@@ -551,4 +551,86 @@ export function pastHow(past: Pick<ForecastPast, "step" | "leadSteps" | "everyHo
   // What was measured is read the way the model's score reads it: a reading stays in force for a while.
   const holds = past.holdHours !== null && past.holdHours !== undefined ? ` A reading holds until the next one, for ${past.holdHours} h at most.` : " A reading holds until the next one.";
   return `${rule}${made}${holds} ${word === "hour" ? "An hour" : "A day"} with no forecast, or with no reading in force, is left out, never filled in.`;
+}
+
+// --- the replay: would the threshold's crossings have been seen coming? --------------------
+
+/**
+ * The past, read as a question a person in charge asks: each time the measure
+ * passed the alert threshold, had the forecast frozen the lead before said so?
+ *
+ * This is the one tally the page makes itself, and only because the threshold
+ * is the page's: the rule of the measure, which the server's comparison does
+ * not read. It counts over the server's arrays and invents nothing. A step
+ * with no reading, or no forecast kept, is never guessed.
+ */
+export interface Replay {
+  /** Times the measure passed the threshold, read just before on the other side of it. */
+  crossings: number;
+  /** Of those, how many the forecast kept for that very step had past the threshold too. */
+  announced: number;
+  /** Of those, how many had no forecast kept for the step: neither announced nor missed. */
+  unforecast: number;
+  /** Times the forecast passed the threshold at a step the measure, read, did not. */
+  notHappened: number;
+  /** True when every step read is past the threshold: there was nothing to see coming. */
+  alwaysPast: boolean;
+  /** How many steps have a reading. */
+  read: number;
+}
+
+type Replayed = Pick<ForecastPast, "measured" | "likely">;
+
+export function replayOf(past: Replayed, rule: BandRule): Replay {
+  const fires = (v: number | null | undefined): boolean | null => (v === null || v === undefined ? null : wouldFire(v, rule));
+  const r: Replay = { crossings: 0, announced: 0, unforecast: 0, notHappened: 0, alwaysPast: false, read: 0 };
+  let pastAll = true;
+  for (let i = 0; i < past.measured.length; i += 1) {
+    const now = fires(past.measured[i]);
+    const said = fires(past.likely[i]);
+    if (now !== null) {
+      r.read += 1;
+      if (!now) pastAll = false;
+    }
+    if (i === 0) continue;
+    // A crossing needs both sides read: a hole before it could hide when it began.
+    if (now === true && fires(past.measured[i - 1]) === false) {
+      r.crossings += 1;
+      if (said === null) r.unforecast += 1;
+      else if (said) r.announced += 1;
+    }
+    // The same on the forecast's side: it said the threshold would be passed, and the reading says it was not.
+    if (said === true && fires(past.likely[i - 1]) === false && now === false) r.notHappened += 1;
+  }
+  r.alwaysPast = r.read > 0 && pastAll;
+  return r;
+}
+
+export interface ReplayLines {
+  /** The figures, in the order they are read. Empty when one sentence says it all. */
+  rows: { label: string; value: string }[];
+  /** Said instead of rows: the threshold was never passed, or the measure never left the far side of it. */
+  nothing: string | null;
+  /** How the tally is made, for the fold. */
+  how: string;
+}
+
+const times = (n: number): string => (n === 1 ? "once" : `${n.toLocaleString("en-CA")} times`);
+
+/** The replay in words. `limit` is the threshold as the page writes it: "100%". */
+export function replayLines(past: Replayed & Pick<ForecastPast, "from" | "to" | "step" | "leadSteps">, rule: BandRule, limit: string): ReplayLines {
+  const r = replayOf(past, rule);
+  const lead = leadText(past);
+  const how = `A crossing is ${past.step === "hour" ? "an hour" : "a day"} read past ${limit} right after one read on the other side of it. It is announced when the forecast frozen at least ${lead} before had the likely value past ${limit} for that very ${stepWord(past)}. A crossing with no forecast kept is set apart, never counted as missed.`;
+  if (r.read === 0) return { rows: [], nothing: null, how };
+  if (r.crossings === 0) {
+    const nothing = r.alwaysPast ? `Past ${limit} at every ${stepWord(past)} read over ${windowText(past)}: no crossing to see coming.` : `Never passed ${limit} over ${windowText(past)}.`;
+    return { rows: r.notHappened > 0 ? [{ label: "Announced, did not happen", value: times(r.notHappened) }] : [], nothing, how };
+  }
+  const judged = r.crossings - r.unforecast;
+  const rows = [{ label: `Passed ${limit}`, value: times(r.crossings) }];
+  if (judged > 0) rows.push({ label: `Announced ${lead} before`, value: `${r.announced} of ${judged}` });
+  if (r.unforecast > 0) rows.push({ label: "No forecast kept for it", value: times(r.unforecast) });
+  rows.push({ label: "Announced, did not happen", value: r.notHappened === 0 ? "never" : times(r.notHappened) });
+  return { rows, nothing: null, how };
 }

@@ -17,7 +17,7 @@ import { CHART, chartScale, chartText, forecastChart } from "./forecast-chart";
 import { BESIDE_NOT_SUBTRACTED, DECISIONS_SHOWN, NOT_ITS_EFFECT, decidedFor, decisionSaid, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
 import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
-import { NOTHING_YET, PAST, PAST_KEY, gapLimits, gapScale, gapsHow, gapsText, leadPicked, leadsOf, pastChart, pastHow, pastKey, pastLines, pastMissed, pastOver, pastText, type PastHeld } from "./forecast-past";
+import { NOTHING_YET, PAST, PAST_KEY, gapLimits, gapScale, gapsHow, gapsText, leadPicked, leadsOf, pastChart, pastHow, pastKey, pastLines, pastMissed, pastOver, pastText, replayLines, type PastHeld } from "./forecast-past";
 import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
 import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
@@ -824,6 +824,8 @@ function HeldAgainst({
   const chart = past ? pastChart(past, rule) : null;
   const says = past && chart ? pastText(past, format, rule) : null;
   const figures = past ? pastLines(past) : null;
+  // The same days, read as crossings of the alert threshold: which were announced the lead before.
+  const replay = past && rule ? replayLines(past, rule, format(rule.threshold)) : null;
   // Limits of the drawing, each only when it applies: bars cut at the edge, steps with no bar, a run missed.
   const limits = past ? [...(chart?.gaps ? gapLimits(past, chart.gaps) : []), pastMissed(past)].filter((l): l is string => l !== null) : [];
   const scale = chart?.gaps ? gapScale(chart.gaps.most) : null;
@@ -970,12 +972,25 @@ function HeldAgainst({
         </div>
       ) : null}
       {figures?.bias ? <p className="m-0 text-[10.5px] leading-snug text-ink-body">{figures.bias}</p> : null}
+      {replay && (replay.rows.length > 0 || replay.nothing) ? (
+        <div data-past-replay="true" className="mt-1.5 border-t border-line-faint pt-1">
+          <p className="m-0 text-[10px] font-medium uppercase tracking-wide text-ink-faint">Seen coming</p>
+          {replay.nothing ? <p className="m-0 text-[10.5px] leading-snug text-ink-body">{replay.nothing}</p> : null}
+          {replay.rows.map((r) => (
+            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+              <span className="shrink-0 text-ink-muted">{r.label}</span>
+              <span className="min-w-0 text-right tabular-nums text-ink">{r.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {past ? (
         <HowToRead about="the comparison with what was measured" className="mt-1">
           {says ? <p>{says}</p> : null}
           {chart?.gaps ? <p>{gapsHow(past)}</p> : null}
           {figures?.nothing ? <p>{figures.nothing}</p> : null}
           <p>{pastHow(past)}</p>
+          {replay ? <p>{replay.how}</p> : null}
         </HowToRead>
       ) : null}
     </div>

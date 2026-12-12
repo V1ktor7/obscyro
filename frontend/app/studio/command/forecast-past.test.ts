@@ -29,6 +29,8 @@ import {
   pastMissed,
   pastOver,
   pastText,
+  replayLines,
+  replayOf,
 } from "./forecast-past";
 
 const HOUR = 3_600_000;
@@ -567,4 +569,46 @@ describe("the comparison on the timeline, in words", () => {
     expect(laneFigures(past({ summary: empty }))).toEqual({ made: "Forecast of Chronos-2 made 24 h before", figures: ["nothing to compare yet"] });
   });
 
+});
+
+describe("the replay of the threshold's crossings", () => {
+  const over100 = { op: ">" as const, threshold: 100 };
+  // Three crossings: one announced, one the forecast had under the threshold, one with no forecast kept.
+  // The reading after a hole is not a crossing: nothing says when it began.
+  const measured = [90, 110, 120, 95, 105, null, 130, 90, 101];
+  const likely = [null, 105, 115, 99, 98, 120, 125, 110, null];
+
+  it("counts each crossing once, and tells announced from missed from never forecast", () => {
+    expect(replayOf({ measured, likely }, over100)).toEqual({ crossings: 3, announced: 1, unforecast: 1, notHappened: 0, alwaysPast: false, read: 8 });
+  });
+
+  it("writes the figures against the lead that was asked for", () => {
+    const lines = replayLines(past({ measured, likely }), over100, "100%");
+    expect(lines.nothing).toBeNull();
+    expect(lines.rows).toEqual([
+      { label: "Passed 100%", value: "3 times" },
+      { label: "Announced 24 h before", value: "1 of 2" },
+      { label: "No forecast kept for it", value: "once" },
+      { label: "Announced, did not happen", value: "never" },
+    ]);
+    expect(lines.how).toContain("frozen at least 24 h before");
+    expect(lines.how).toContain("never counted as missed");
+  });
+
+  it("counts what the forecast announced and the reading denies", () => {
+    const p = past({ measured: [90, 95, 96], likely: [80, 105, 110] });
+    expect(replayOf(p, over100)).toMatchObject({ crossings: 0, notHappened: 1, alwaysPast: false });
+    expect(replayLines(p, over100, "100%")).toMatchObject({ nothing: "Never passed 100% over the last day.", rows: [{ label: "Announced, did not happen", value: "once" }] });
+  });
+
+  it("says so when the measure never left the far side of the threshold", () => {
+    const p = past({ measured: [150, 160, null, 170], likely: [null, 150, 150, 150] });
+    expect(replayOf(p, over100).alwaysPast).toBe(true);
+    expect(replayLines(p, over100, "100%")).toMatchObject({ rows: [], nothing: "Past 100% at every hour read over the last day: no crossing to see coming." });
+  });
+
+  it("says nothing when no step was read, and reads a threshold from under as well", () => {
+    expect(replayLines(past({ measured: [null, null], likely: [50, 150] }), over100, "100%")).toMatchObject({ rows: [], nothing: null });
+    expect(replayOf({ measured: [12, 8], likely: [null, 9] }, { op: "<", threshold: 10 })).toMatchObject({ crossings: 1, announced: 1 });
+  });
 });
