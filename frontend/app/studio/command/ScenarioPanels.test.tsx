@@ -168,6 +168,42 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
   });
 });
 
+describe("the scenarios kept on the server, in the what-if panel", () => {
+  const KEPT = [
+    { id: "k1", title: "Divert ambulances + Open overflow stretchers", when: "Kept at 09:15 by A person", shown: true },
+    { id: "k2", title: "Open overflow stretchers", when: "Kept Tue 09:15", shown: false },
+  ];
+
+  it("draws no section when nothing is kept", () => {
+    panel();
+    expect(screen.queryByRole("button", { name: /^Kept/ })).toBeNull();
+  });
+
+  it("lists each by its actions, marks the one on screen, opens another and says it carries no figure", () => {
+    const opened: string[] = [];
+    panel({ kept: KEPT, onOpenKept: (id) => opened.push(id) });
+    expect(screen.getByRole("button", { name: /^Kept/ }).textContent).toContain("2");
+    const on = within(screen.getByRole("group", { name: "Kept scenario: Divert ambulances + Open overflow stretchers" }));
+    expect(on.getByText("Kept at 09:15 by A person")).toBeTruthy();
+    expect((on.getByRole("button", { name: "On screen" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(screen.getByRole("group", { name: "Kept scenario: Open overflow stretchers" })).getByRole("button", { name: "Open" }));
+    expect(opened).toEqual(["k2"]);
+    expect(screen.getByText(/A kept scenario is a list of actions, with no figure/)).toBeTruthy();
+  });
+
+  it("removes one only once a person confirmed, and has the list read again", async () => {
+    const removed: string[] = [];
+    let changed = 0;
+    panel({ kept: KEPT, onRemoveKept: async (id) => void removed.push(id), onKeptChanged: () => (changed += 1) });
+    fireEvent.click(screen.getByRole("button", { name: "Delete kept scenario Open overflow stretchers" }));
+    expect(removed).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    await screen.findByRole("button", { name: "Delete kept scenario Open overflow stretchers" }).catch(() => null);
+    expect(removed).toEqual(["k2"]);
+    expect(changed).toBe(1);
+  });
+});
+
 function result(over: Partial<ComponentProps<typeof ScenarioResult>> = {}) {
   const calls = { applied: 0, discarded: 0 };
   render(
@@ -217,7 +253,7 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByText("Not counted, Call in staff for the next shift: It needs 12 h once it is decided: too late for that instant.")).toBeTruthy();
     expect(screen.getByText(/Staff, stocks and ward beds: the twin holds none of them\..*not a run of the engine\./)).toBeTruthy();
     expect(screen.getByText(/Expected figures stay apart: they are never written as measures, and nothing is triggered/)).toBeTruthy();
-    expect(screen.getByText(/A scenario is held by this page: it is gone when the page is left\./)).toBeTruthy();
+    expect(screen.getByText(/A scenario is held by this page and is gone when the page is left, unless it is kept/)).toBeTruthy();
   });
 
   it("applies only a scenario that counts something, and says what was recorded", () => {
@@ -237,6 +273,25 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByText(/No action yet: scenario A is the forecast, 246% at 14:00\./)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Apply · record the decision" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("keeps the scenario on screen on a click, says when it is kept, and the server's words when it refuses", () => {
+    let kept = 0;
+    result({ keep: { state: "no", says: null, onKeep: () => (kept += 1) } });
+    fireEvent.click(screen.getByRole("button", { name: "Keep scenario A" }));
+    expect(kept).toBe(1);
+    expect(screen.getByText(/unless it is kept: what is kept is its list of actions, not its figures/)).toBeTruthy();
+    cleanup();
+    result({ keep: { state: "yes", says: null, onKeep: () => (kept += 1) } });
+    expect((screen.getByRole("button", { name: "Scenario A is kept" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    // A scenario with no action is the forecast: there is nothing to keep.
+    result({ counted: EMPTY, keep: { state: "no", says: "“x” is not one of this project's action types.", onKeep: null } });
+    expect((screen.getByRole("button", { name: "Keep scenario A" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toBe("“x” is not one of this project's action types.");
+    cleanup();
+    result();
+    expect(screen.queryByRole("button", { name: /Keep scenario/ })).toBeNull();
   });
 
   it("gives no figure while the scenario is being counted, and the server's words when it refuses", () => {

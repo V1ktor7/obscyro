@@ -300,3 +300,46 @@ export function appliedText(a: Applied, nameOf: (key: string) => string): string
   if (a.again) parts.push("The model has forecast since: the page is reading it again, and the rest was not recorded.");
   return parts.join(" ");
 }
+
+// --- kept scenarios ----------------------------------------------------------------------------
+
+/** What the page reads of a scenario kept on the server. */
+type Kept = { id: string; actions: { key: string; name: string }[]; keptBy: string | null; keptAt: string };
+
+/**
+ * Opens a kept scenario: in the scenario on screen when it is still empty, in a
+ * new one otherwise, so that what the person was building is not lost. When the
+ * page already holds as many as the server counts, the one on screen takes it.
+ */
+export function openKept(w: WhatIf, keys: readonly string[]): WhatIf {
+  const shown = shownDraft(w);
+  if (shown.actions.length === 0 || w.drafts.length >= SCENARIOS_MOST) return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, actions: [...keys] } : d)) };
+  const id = nextId(w);
+  return { drafts: [...w.drafts, { id, actions: [...keys] }], shown: id };
+}
+
+/** The kept scenario that holds exactly the actions of a scenario, in their order. Null when none does. */
+export function keptAs<K extends Pick<Kept, "actions">>(draft: ScenarioDraft, kept: readonly K[]): K | null {
+  return kept.find((k) => k.actions.length === draft.actions.length && k.actions.every((a, i) => a.key === draft.actions[i])) ?? null;
+}
+
+export interface KeptRow {
+  id: string;
+  /** Its actions, by the name each had when it was kept. */
+  title: string;
+  /** "Kept at 09:15 by A person". */
+  when: string;
+  /** True when the scenario on screen holds exactly these actions. */
+  shown: boolean;
+}
+
+/** The kept scenarios as the panel lists them. None carries a figure: a kept scenario is a list of actions. */
+export function keptRows(kept: readonly Kept[], draft: ScenarioDraft, now: number, timeZone?: string): KeptRow[] {
+  const on = keptAs(draft, kept);
+  return kept.map((k) => ({
+    id: k.id,
+    title: k.actions.map((a) => a.name).join(" + "),
+    when: `Kept ${clockText(Date.parse(k.keptAt), now, timeZone)}${k.keptBy ? ` by ${k.keptBy}` : ""}`,
+    shown: k === on,
+  }));
+}

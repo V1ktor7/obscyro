@@ -12,6 +12,7 @@ import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
 import { PAST_DAYS, PAST_DAYS_MAX, REPLAY_UNITS_MAX, forecastPast, networkReplay } from "../services/forecast-past.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
+import { KEPT_SCENARIOS_LISTED, draftKeptScenario, keepScenario, listKeptScenarios, removeKeptScenario, type KeptScenario } from "../services/kept-scenarios.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
 import { BACKTEST_DAYS, BACKTEST_DAYS_MAX, backtestModel, getModel, importModel, listModels, modelDraft, modelOffer, removeModel, verifyModel } from "../services/forecast-models.js";
@@ -823,6 +824,111 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { decisions: await listForecastDecisions(req.db, env.id, req.query.unit) };
+    },
+  );
+
+  const keptScenario = z.custom<KeptScenario>((v) => typeof v === "object" && v !== null);
+
+  app.post(
+    "/ontology/:env/forecasts/scenarios",
+    {
+      schema: {
+        summary: "Keep a scenario: the actions a person set against a forecast peak, to find them again",
+        description:
+          "Keeps, for a unit and a measure, the list of action types a person built in Scenario mode. The body " +
+          "names the unit, the measure and the action types by their key, in the order they were added. What is " +
+          "kept is that list, with the names of the day, and no figure: a kept scenario is not a result. Opening " +
+          "it has it counted again on the forecast of the moment (`GET /forecasts/options` with `sets`). It is " +
+          "not a decision (`/forecasts/decisions`): nothing was retained. The same actions kept again for the " +
+          "same unit and measure give back the scenario already kept, with 200 in place of 201. Refused when the " +
+          "list is empty (a scenario with no action is the forecast itself), holds more than " +
+          SCENARIO_ACTIONS_MOST +
+          " actions, or names a key that is not an action type of the project (400), and when the unit is not in " +
+          "the project (404). Aggregated data only.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        body: z.object({
+          unit: z.string().uuid(),
+          metric: z.string().min(1).max(200),
+          actions: z.array(z.string().min(1).max(200)).min(1).max(SCENARIO_ACTIONS_MOST * 2),
+        }),
+        response: { 200: keptScenario, 201: keptScenario, 400: errorEnvelope, 404: errorEnvelope },
+      },
+    },
+    async (req, reply) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const [tree, types, defs] = await Promise.all([getUnitTree(req.db, env.id), listActionTypes(req.db, env.id), listTwinMetrics(req.db, env.organizationId)]);
+      const node = tree.nodes.find((n) => n.id === req.body.unit);
+      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const actions = draftKeptScenario(req.body.actions, types);
+      const { scenario, created } = await keepScenario(req.db, {
+        projectId: env.id,
+        userId,
+        unit: { id: node.id, name: node.name },
+        metric: { key: req.body.metric, label: defs.find((d) => d.key === req.body.metric)?.label ?? req.body.metric },
+        actions,
+      });
+      if (created) {
+        await recordAudit(req.db, {
+          actorUserId: userId,
+          projectId: env.id,
+          action: "forecast_scenario.keep",
+          resourceType: "forecast_scenario",
+          resourceId: scenario.id,
+          metadata: { unit: node.id, metric: req.body.metric, actions: actions.map((a) => a.key) },
+        });
+      }
+      return reply.code(created ? 201 : 200).send(scenario);
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/scenarios",
+    {
+      schema: {
+        summary: "The scenarios kept for a unit on a measure, most recent first",
+        description:
+          "Each kept scenario carries the unit, the measure, its actions in the order they were added, with the " +
+          "name each had when it was kept, who kept it and when. It carries no figure: the page that opens one " +
+          "asks for it to be counted on the forecast of the moment. An action type removed or renamed since stays " +
+          "listed under the name it had. The latest " +
+          KEPT_SCENARIOS_LISTED +
+          " are listed.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ unit: z.string().uuid(), metric: z.string().min(1).max(200) }),
+        response: { 200: z.object({ scenarios: z.array(keptScenario) }), 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      return { scenarios: await listKeptScenarios(req.db, env.id, req.query.unit, req.query.metric) };
+    },
+  );
+
+  app.delete(
+    "/ontology/:env/forecasts/scenarios/:id",
+    {
+      schema: {
+        summary: "Remove a kept scenario",
+        description:
+          "Removes one kept scenario of the project. Nothing else goes with it: a kept scenario is a list of " +
+          "actions, and the decisions recorded by applying it are separate records that stay. 404 when the " +
+          "project keeps no scenario by that identifier.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
+        response: { 204: z.null(), 404: errorEnvelope },
+      },
+    },
+    async (req, reply) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const was = await removeKeptScenario(req.db, env.id, req.params.id);
+      if (!was) throw NotFound("SCENARIO_NOT_FOUND", "This project keeps no scenario by that identifier.");
+      await recordAudit(req.db, { actorUserId: userId, projectId: env.id, action: "forecast_scenario.remove", resourceType: "forecast_scenario", resourceId: req.params.id, metadata: { unit: was.unitId, metric: was.metric } });
+      return reply.code(204).send(null);
     },
   );
 };

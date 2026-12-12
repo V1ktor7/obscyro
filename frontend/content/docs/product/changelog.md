@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "e63a31787880b152"
+translatedFrom: "78336a7e4aca0524"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 12 December 2026
 
+- **New feature · Network.** Keep a scenario. In Scenario mode, “Keep scenario A” keeps the scenario on screen for the site and the measure; “Kept”, in the What if panel, lists the kept scenarios, opens them again and removes them. What is kept is the list of actions, with no figure: opened again, the scenario is counted on the forecast of the moment.
 - **Change · Models.** The models in one list. The Models section opens on the list of every model of the project: what each forecasts, where it runs, where it stands and its mean error, with the two reference rules over the same steps. “Imported models” is now called “Models”; the pages where one trains and tries by hand (Train, Forecast, Notebook) are grouped under “Workbench”. No address changes.
 - **Change · Ontology.** An object type also says where it comes from and what acts on it. In “What rests on this type”, “Fed by” names the pipelines that write its objects, then the datasets that feed it and the sync that refreshes each, or says that none does; “Acted on by” names the action types counted in one of its measures, with their delay.
 - **Change · Network.** In Scenario mode, the map shows the outcome. As soon as an action is counted in the scenario, the site's dot changes colour from the value expected at its peak and is outlined in teal; its label writes “in A”, the value and the hour. It is a count on the forecast, not a measurement, and one site only is repainted: the scenario's.

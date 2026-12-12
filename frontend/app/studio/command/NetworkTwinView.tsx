@@ -119,7 +119,7 @@ import TimelineRow from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, appliedText, applyScenario, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, appliedText, applyScenario, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -138,6 +138,10 @@ import {
   type ForecastOptions,
   type ShownForecast,
   type UnitForecast,
+  fetchKeptScenarios,
+  keepScenario,
+  removeKeptScenario,
+  type KeptScenario,
 } from "../forecast-models-api";
 import { decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
 import { laneAsk, laneReader } from "./forecast-past";
@@ -364,6 +368,7 @@ const FORECASTS_EVERY_MS = 5 * 60_000;
 // How long a count of the options is shared between the two panels that ask for it.
 const OPTIONS_SHARED_MS = 30_000;
 /** Where a what-if starts at a unit nobody built a scenario for yet: one empty scenario. */
+const NO_KEPT_SCENARIOS: KeptScenario[] = [];
 const NO_WHAT_IF = startWhatIf();
 
 export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }) {
@@ -1950,14 +1955,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   );
   // Scenario mode (A18, D10): the same map and the same forecast, with a few
   // declared actions set on it. The scenarios are held here, by unit and
-  // measure, and are gone when the page is left. The server counts them: the
-  // page names the actions and computes no figure.
+  // measure, and are gone when the page is left, unless one is kept: the
+  // server then holds its list of actions, and no figure. The server counts
+  // them: the page names the actions and computes no figure.
   const [world, setWorld] = useState<World>("live");
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
   const [applied, setApplied] = useState<{ key: string; applying: Applying } | null>(null);
   const [whatIfOpen, setWhatIfOpen] = useState(true);
   const [resultOpen, setResultOpen] = useState(true);
+  const [keptHeld, setKeptHeld] = useState<{ key: string; list: KeptScenario[] } | null>(null);
+  const [keptRead, setKeptRead] = useState(0);
+  const [keeping, setKeeping] = useState<{ key: string; says: string | null } | null>(null);
   const inScenario = world === "scenario";
   const scenarioNow = Date.now();
   const scenarioForecast = inScenario ? (unitForecasts.find((f) => f.metric === badgeMetric) ?? null) : null;
@@ -1990,6 +1999,19 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       clearInterval(again);
     };
   }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, setsKey, selectedSiteId]);
+  // The scenarios kept on the server for this unit and measure: read on entering the mode, and again after one is kept or removed.
+  useEffect(() => {
+    if (!inScenario || !env || !readUnitId || !whatIfKey) return;
+    let cancelled = false;
+    fetchKeptScenarios(env, readUnitId, badgeMetric)
+      .then((list) => !cancelled && setKeptHeld({ key: whatIfKey, list }))
+      // A list that cannot be read lists nothing: building and counting a scenario go on without it.
+      .catch(() => !cancelled && setKeptHeld({ key: whatIfKey, list: [] }));
+    return () => {
+      cancelled = true;
+    };
+  }, [inScenario, env, readUnitId, badgeMetric, whatIfKey, keptRead]);
+  const keptHere = keptHeld && keptHeld.key === whatIfKey ? keptHeld.list : NO_KEPT_SCENARIOS;
   // Kept with the unit, the measure and the instant it was counted for.
   const scenarioHere = scenarioKey && scenarioHeld && scenarioHeld.key.startsWith(scenarioKey) ? scenarioHeld : null;
   const scenarioExact = !!scenarioHere && scenarioHere.key === `${scenarioKey}${setsKey}`;
@@ -1997,6 +2019,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioCounted: ForecastOptions | null = scenarioHere?.counted ? (scenarioExact ? scenarioHere.counted : { ...scenarioHere.counted, scenarios: [] }) : null;
   const scenarioFailed = scenarioExact && scenarioHere?.counted === null;
   const draftShown = shownDraft(whatIf);
+  // Keeping is said of the scenario as it stands: another set of actions is another scenario.
+  const keepKey = whatIfKey ? `${whatIfKey}|${JSON.stringify(draftShown.actions)}` : null;
+  const keepingHere = keeping && keeping.key === keepKey ? keeping : null;
+  const keepShown = () => {
+    if (!env || !readUnitId || !keepKey || draftShown.actions.length === 0) return;
+    setKeeping({ key: keepKey, says: null });
+    keepScenario(env, { unit: readUnitId, metric: badgeMetric, actions: draftShown.actions }).then(
+      () => {
+        setKeeping(null);
+        setKeptRead((n) => n + 1);
+      },
+      (err: unknown) => setKeeping({ key: keepKey, says: err instanceof Error && err.message ? err.message : "This scenario could not be kept." }),
+    );
+  };
   const draftIndex = Math.max(0, whatIf.drafts.indexOf(draftShown));
   const scenarioShown = scenarioCounted?.scenarios?.[draftIndex] ?? null;
   // The map repaints the site from the scenario shown, once an action is counted in it.
@@ -2486,6 +2522,13 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               now={scenarioNow}
               onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
               eventsHref={worldHref("scenario", env)}
+              kept={keptRows(keptHere, draftShown, scenarioNow)}
+              onOpenKept={(id) => {
+                const one = keptHere.find((k) => k.id === id);
+                if (one) changeWhatIf((w) => openKept(w, one.actions.map((a) => a.key)));
+              }}
+              onRemoveKept={(id) => (env ? removeKeptScenario(env, id) : Promise.reject(new Error("No project is open.")))}
+              onKeptChanged={() => setKeptRead((n) => n + 1)}
             />
           ) : null}
           {!railOpen && !inScenario ? (
@@ -3059,6 +3102,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             applying={appliedHere}
             onApply={applyShown}
             onDiscard={() => changeWhatIf((w) => discardScenario(w, draftShown.id))}
+            keep={{
+              state: keptAs(draftShown, keptHere) ? "yes" : keepingHere && keepingHere.says === null ? "keeping" : "no",
+              says: keepingHere?.says ?? null,
+              onKeep: draftShown.actions.length > 0 ? keepShown : null,
+            }}
           />
         ) : null}
         {selected && !inScenario ? (

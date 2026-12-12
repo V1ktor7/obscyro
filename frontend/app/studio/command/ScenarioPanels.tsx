@@ -21,6 +21,7 @@ import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import { DeleteControl } from "../DeleteControl";
 import { OverlayPanel } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
 import {
@@ -35,6 +36,7 @@ import {
   type Basis,
   type ScenarioChart,
   type WhatIf,
+  type KeptRow,
 } from "./forecast-scenario";
 
 type Unit = Parameters<typeof formatMetricValue>[1];
@@ -99,6 +101,10 @@ export function WhatIfPanel({
   onToggleAction,
   eventsHref,
   timeZone,
+  kept = NO_KEPT,
+  onOpenKept,
+  onRemoveKept,
+  onKeptChanged,
 }: {
   className?: string;
   open: boolean;
@@ -121,8 +127,14 @@ export function WhatIfPanel({
   /** The Scenarios page, where an event is run through the engine. */
   eventsHref: string;
   timeZone?: string;
+  /** The scenarios kept on the server for this unit and measure. The section is not drawn when there is none. */
+  kept?: readonly KeptRow[];
+  onOpenKept?: (id: string) => void;
+  onRemoveKept?: (id: string) => Promise<unknown>;
+  /** A kept scenario was removed: the list is to be read again. */
+  onKeptChanged?: () => void;
 }) {
-  const [show, setShow] = useState({ actions: true, events: false, compare: true });
+  const [show, setShow] = useState({ actions: true, events: false, compare: true, kept: true });
   const [adding, setAdding] = useState(false);
   const draft = shownDraft(whatIf);
   const letter = letterOf(Math.max(0, whatIf.drafts.indexOf(draft)));
@@ -259,12 +271,45 @@ export function WhatIfPanel({
                 ))}
                 <p className="text-[11px] leading-snug text-ink-muted">Counted on the forecast, not measured. No scenario is ranked.</p>
               </Section>
+              {kept.length > 0 ? (
+                <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
+                  {kept.map((row) => (
+                    <div key={row.id} role="group" aria-label={`Kept scenario: ${row.title}`} data-shown={row.shown || undefined} className={cn("flex flex-col gap-1 rounded border bg-canvas px-2 py-1.5", row.shown ? "border-2 border-teal" : "border-line")}>
+                      <span className="text-[12px] leading-snug text-ink">{row.title}</span>
+                      <span className="text-[11px] text-ink-muted">{row.when}</span>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={row.shown || !onOpenKept}
+                          onClick={() => onOpenKept?.(row.id)}
+                          className="rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
+                        >
+                          {row.shown ? "On screen" : "Open"}
+                        </button>
+                        {onRemoveKept ? (
+                          <DeleteControl what="kept scenario" name={row.title} goes="The decisions recorded from it stay." onDelete={() => onRemoveKept(row.id)} onDeleted={() => onKeptChanged?.()} />
+                        ) : null}
+                      </span>
+                    </div>
+                  ))}
+                  <p className="text-[11px] leading-snug text-ink-muted">A kept scenario is a list of actions, with no figure: opened, it is counted on the forecast of the moment.</p>
+                </Section>
+              ) : null}
             </>
           )}
         </>
       )}
     </OverlayPanel>
   );
+}
+
+const NO_KEPT: readonly KeptRow[] = [];
+
+/** Keeping the scenario on screen: where it stands, what the server said when it refused, and the gesture. Null: nothing to keep. */
+export interface Keep {
+  state: "no" | "keeping" | "yes";
+  says: string | null;
+  onKeep: (() => void) | null;
 }
 
 /** Where applying a scenario stands. */
@@ -289,6 +334,7 @@ export function ScenarioResult({
   applying,
   onApply,
   onDiscard,
+  keep,
 }: {
   className?: string;
   open: boolean;
@@ -310,6 +356,8 @@ export function ScenarioResult({
   applying: Applying;
   onApply?: () => void;
   onDiscard: () => void;
+  /** Left out: the panel offers no way to keep a scenario. */
+  keep?: Keep;
 }) {
   const fmt = (v: number) => formatMetricValue(v, unit);
   const rests = counted ? restsOn(counted, options) : [];
@@ -422,16 +470,31 @@ export function ScenarioResult({
             {applying.says}
           </p>
         ) : null}
+        {keep?.says ? (
+          <p role="alert" className="text-[12px] leading-snug text-danger-ink">
+            {keep.says}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] flex-[1_1_100%] rounded bg-brand px-3 text-[12px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
             {applying.state === "applying" ? "Recording…" : "Apply · record the decision"}
           </button>
+          {keep ? (
+            <button
+              type="button"
+              disabled={keep.state !== "no" || keep.onKeep === null}
+              onClick={() => keep.onKeep?.()}
+              className="min-h-[32px] flex-1 rounded border border-line px-3 text-[12px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
+            >
+              {keep.state === "yes" ? `Scenario ${letter} is kept` : keep.state === "keeping" ? "Keeping…" : `Keep scenario ${letter}`}
+            </button>
+          ) : null}
           <button type="button" onClick={onDiscard} className="min-h-[32px] flex-1 rounded border border-line px-3 text-[12px] text-ink hover:border-brand">
             Discard scenario {letter}
           </button>
         </div>
         <p className="text-[11px] leading-snug text-ink-muted">
-          Applying records each counted action as a decision, with what the server counts for it alone at that moment. Expected figures stay apart: they are never written as measures, and nothing is triggered in the establishment&apos;s systems. A scenario is held by this page: it is gone when the page is left.
+          Applying records each counted action as a decision, with what the server counts for it alone at that moment. Expected figures stay apart: they are never written as measures, and nothing is triggered in the establishment&apos;s systems. A scenario is held by this page and is gone when the page is left, unless it is kept: what is kept is its list of actions, not its figures.
         </p>
       </div>
     </OverlayPanel>

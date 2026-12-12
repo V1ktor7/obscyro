@@ -559,3 +559,34 @@ export async function fetchNetworkReplay(env: string, metric: string, leadHours:
 export async function fetchForecastPast(env: string, unitId: string, model: string, leadHours: number, days?: number): Promise<{ past: ForecastPast | null }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/past?unit=${enc(unitId)}&model=${enc(model)}&lead=${enc(String(leadHours))}${days ? `&days=${enc(String(days))}` : ""}`);
 }
+
+/**
+ * A scenario kept on the server: the actions a person chose in Scenario mode,
+ * with the name each had that day. It carries no figure: opening it has it
+ * counted again on the forecast of the moment.
+ */
+export interface KeptScenario {
+  id: string;
+  unit: { id: string; name: string };
+  metric: { key: string; label: string };
+  /** In the order the person added them. */
+  actions: { key: string; name: string }[];
+  keptBy: string | null;
+  keptAt: string;
+}
+
+/** The scenarios kept for a unit on a measure, most recent first. */
+export async function fetchKeptScenarios(env: string, unitId: string, metric: string): Promise<KeptScenario[]> {
+  const out = await apiFetch<{ scenarios: KeptScenario[] }>(`/v1/ontology/${enc(env)}/forecasts/scenarios?unit=${enc(unitId)}&metric=${enc(metric)}`);
+  return out.scenarios;
+}
+
+/** Keeps the actions of a scenario, by their key. The same actions kept again give back the scenario already kept. */
+export async function keepScenario(env: string, body: { unit: string; metric: string; actions: readonly string[] }): Promise<KeptScenario> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/scenarios`, { method: "POST", body });
+}
+
+/** Removes a kept scenario. The decisions recorded by applying it stay. */
+export async function removeKeptScenario(env: string, id: string): Promise<void> {
+  await apiFetch(`/v1/ontology/${enc(env)}/forecasts/scenarios/${enc(id)}`, { method: "DELETE" });
+}

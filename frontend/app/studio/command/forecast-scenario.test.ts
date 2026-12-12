@@ -10,8 +10,11 @@ import {
   basisOf,
   compareRows,
   discardScenario,
+  keptAs,
+  keptRows,
   notOffered,
   offered,
+  openKept,
   restsOn,
   scenarioActions,
   scenarioChart,
@@ -268,5 +271,47 @@ describe("applying a scenario", () => {
     expect(asked).toEqual(["divert-ambulances", "open-overflow-stretchers"]);
     expect([out.recorded, out.again]).toEqual([["divert-ambulances"], true]);
     expect(appliedText(out, (k) => k)).toMatch(/^Recorded as a decision: divert-ambulances\. .* the rest was not recorded\.$/);
+  });
+});
+
+describe("a scenario kept on the server", () => {
+  const kept = (id: string, keys: string[], more: { keptBy?: string | null; keptAt?: string } = {}) => ({
+    id,
+    actions: keys.map((key) => ({ key, name: `Name of ${key}` })),
+    keptBy: more.keptBy ?? null,
+    keptAt: more.keptAt ?? "2026-12-03T14:15:00.000Z",
+  });
+
+  it("opens in the scenario on screen while that one is still empty", () => {
+    expect(openKept(startWhatIf(), ["a", "b"])).toEqual({ drafts: [{ id: "s1", actions: ["a", "b"] }], shown: "s1" });
+  });
+
+  it("opens in a new scenario when the one on screen holds something, and shows it", () => {
+    const w = toggleAction(startWhatIf(), "x");
+    expect(openKept(w, ["a"])).toEqual({ drafts: [{ id: "s1", actions: ["x"] }, { id: "s2", actions: ["a"] }], shown: "s2" });
+  });
+
+  it("takes the place of the one on screen when the page holds as many as the server counts", () => {
+    let w = toggleAction(startWhatIf(), "x");
+    for (let i = 1; i < SCENARIOS_MOST; i += 1) w = addScenario(w);
+    const opened = openKept(w, ["a"]);
+    expect(opened.drafts).toHaveLength(SCENARIOS_MOST);
+    expect(shownDraft(opened).actions).toEqual(["a"]);
+  });
+
+  it("is the scenario on screen only when it holds the same actions in the same order", () => {
+    const list = [kept("k1", ["a", "b"]), kept("k2", ["b"])];
+    expect(keptAs({ id: "s1", actions: ["a", "b"] }, list)?.id).toBe("k1");
+    expect(keptAs({ id: "s1", actions: ["b", "a"] }, list)).toBeNull();
+    expect(keptAs({ id: "s1", actions: [] }, list)).toBeNull();
+  });
+
+  it("is listed by the names its actions had, with when it was kept and by whom, and no figure", () => {
+    const now = Date.parse("2026-12-03T16:00:00.000Z");
+    const rows = keptRows([kept("k1", ["a", "b"], { keptBy: "A person" }), kept("k2", ["b"], { keptAt: "2026-12-01T14:15:00.000Z" })], { id: "s1", actions: ["b"] }, now, "America/Toronto");
+    expect(rows).toEqual([
+      { id: "k1", title: "Name of a + Name of b", when: "Kept at 09:15 by A person", shown: false },
+      { id: "k2", title: "Name of b", when: "Kept Tue 09:15", shown: true },
+    ]);
   });
 });
