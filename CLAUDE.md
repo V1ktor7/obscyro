@@ -20,6 +20,7 @@ La pièce en construction est la **boucle d'aide à la décision** : signal, sit
 | `backend/scripts/migrations/` | Migrations SQL numérotées | appliquées au démarrage de l'API |
 | `docs/` | Documentation du fonctionnement | — |
 | `design/` | Notes et maquettes de conception | — |
+| `archives/` | Données retirées de la production et gardées, lues par aucun service | — |
 
 ## Vérifier avant de pousser
 
