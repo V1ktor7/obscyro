@@ -1,4 +1,4 @@
-import type { ForecastPast, ShownForecast } from "../forecast-models-api";
+import type { ForecastPast, NetworkReplay, ShownForecast } from "../forecast-models-api";
 import { errorText } from "../lab/imported-models";
 import { formatMetricValue } from "../twin-ui";
 import type { LanePastSteps } from "./series-lane";
@@ -633,4 +633,41 @@ export function replayLines(past: Replayed & Pick<ForecastPast, "from" | "to" | 
   if (r.unforecast > 0) rows.push({ label: "No forecast kept for it", value: times(r.unforecast) });
   rows.push({ label: "Announced, did not happen", value: r.notHappened === 0 ? "never" : times(r.notHappened) });
   return { rows, nothing: null, how };
+}
+
+export interface NetworkReplayLines {
+  /** What the tally covers: "107 units, the last 7 days". */
+  over: string;
+  rows: { label: string; value: string }[];
+  nothing: string | null;
+  how: string;
+}
+
+const unitsText = (n: number): string => `${n.toLocaleString("en-CA")} ${n === 1 ? "unit" : "units"}`;
+
+/**
+ * The network's replay in words: the server's counts, written. The one figure
+ * made here is the share announced, of the crossings a forecast was kept for.
+ */
+export function networkReplayLines(r: NetworkReplay, limit: string): NetworkReplayLines {
+  const lead = leadText(r);
+  const step = stepWord(r);
+  const over = `${unitsText(r.units)}, ${windowText(r)}`;
+  const how =
+    `Each unit the model forecasts is replayed as on a site's card, and the counts are added. A crossing is ${step === "hour" ? "an hour" : "a day"} read past ${limit} right after one read on the other side of it. ` +
+    `It is announced when the forecast frozen at least ${lead} before had the likely value past ${limit} for that very ${step}. A unit with no forecast is not counted. ` +
+    `This says what was seen coming over a past window, not what will be.` +
+    (r.capped ? ` More units had forecasts than one tally reads: these figures cover ${unitsText(r.units)} only.` : "");
+  const always = r.unitsAlwaysPast > 0 ? [{ label: `Past ${limit} throughout`, value: unitsText(r.unitsAlwaysPast) }] : [];
+  if (r.unitsRead === 0) return { over, rows: [], nothing: `No unit the model forecasts was read over ${windowText(r)}.`, how };
+  if (r.crossings === 0) {
+    const rows = [...(r.notHappened > 0 ? [{ label: "Announced, did not happen", value: times(r.notHappened) }] : []), ...always];
+    return { over, rows, nothing: `No unit passed ${limit} after being under it.`, how };
+  }
+  const judged = r.crossings - r.unforecast;
+  const rows = [{ label: `Passed ${limit}`, value: `${times(r.crossings)} · ${unitsText(r.unitsCrossed)}` }];
+  if (judged > 0) rows.push({ label: `Announced ${lead} before`, value: `${r.announced.toLocaleString("en-CA")} of ${judged.toLocaleString("en-CA")} · ${Math.round((100 * r.announced) / judged)}%` });
+  if (r.unforecast > 0) rows.push({ label: "No forecast kept for it", value: times(r.unforecast) });
+  rows.push({ label: "Announced, did not happen", value: r.notHappened === 0 ? "never" : times(r.notHappened) });
+  return { over, rows: [...rows, ...always], nothing: null, how };
 }

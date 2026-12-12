@@ -11,7 +11,7 @@ import errorHandler from "../plugins/error-handler.js";
 import forecastModelRoutes from "../routes/forecast-models.js";
 import type { Cell } from "./forecast-contract.js";
 import { modelDraft, type ForecastModel } from "./forecast-models.js";
-import { PAST_DAYS, PAST_DAYS_MAX, forecastPast, pastOf, type PastRow } from "./forecast-past.js";
+import { PAST_DAYS, PAST_DAYS_MAX, forecastPast, networkReplay, pastOf, replayTally, type PastRow } from "./forecast-past.js";
 import { GRID_MAX } from "./series.js";
 
 // ---------------------------------------------------------------------------
@@ -217,6 +217,7 @@ function twinDb(horizon = 72, readEvery = 1) {
           }
           return out;
         }
+        if (/^SELECT DISTINCT unit_instance_id AS unit FROM app\.forecast_issued WHERE model_id = \$1 AND origin > \$2 AND origin <= \$3 ORDER BY 1 LIMIT \$4$/.test(sql)) return [{ unit: U1 }, { unit: U2 }];
         if (/FROM app\.twin_metric/.test(sql)) return [{ id: "m1", organization_id: "o1", key: "occupancy", label: "Stretcher occupancy", object_type: "OrgUnit", unit: "percent", numerator: {}, denominator: null, qualified_by: null, active: true }];
         if (/FROM app\.ontology_object_instances oi/.test(sql)) return [[U1, "Room One"], [U2, "Room Two"]].map(([id, name]) => ({ id, object_type_id: "t", type_name: "OrgUnit", properties: { name }, provenance: {}, property_schema: [], sim_role: null, created_at: NOW, updated_at: NOW }));
         if (/FROM app\.ontology_link_instances li/.test(sql)) return [];
@@ -452,4 +453,49 @@ test("the route asks for a unit, a model and a lead, and bounds the window", asy
   assert.equal((await past(`${UNIT}&model=chronos_2&lead=24`)).statusCode, 401);
   assert.equal((await past(`${UNIT}&model=chronos_2&lead=8064&days=${PAST_DAYS_MAX}`)).statusCode, 401);
   await app.close();
+});
+
+test("a replay counts a crossing only with both sides read, and judges it on the forecast kept for that very step", () => {
+  const rule = { op: ">" as const, threshold: 100 };
+  // Crossings at step 2 (announced) and step 5 (no forecast kept for it). Step 8 follows a hole: what came before
+  // is not known, so it is no crossing. At step 6 the forecast passes 100 after a step it had no value for: no false alarm.
+  const measured = [90, 95, 105, 110, 98, 101, 99, null, 104, 96];
+  const likely = [null, 92, 102, 108, 97, null, 103, 99, 99, 95];
+  assert.deepEqual(replayTally(measured, likely, rule), { crossings: 2, announced: 1, unforecast: 1, notHappened: 0, read: 9, alwaysPast: false });
+  // The opposite error: the forecast passed 100 right after a step where it had not, and the reading did not.
+  assert.equal(replayTally([90, 95, 96], [90, 101, 99], rule).notHappened, 1);
+  // Past the threshold at every step read: nothing to see coming.
+  assert.deepEqual(replayTally([101, null, 120], [null, null, null], rule), { crossings: 0, announced: 0, unforecast: 0, notHappened: 0, read: 2, alwaysPast: true });
+  // The rule's own operator is the one used: 100 does not pass "above 100", and passes "100 or more".
+  assert.equal(replayTally([99, 100], [99, 100], rule).crossings, 0);
+  assert.equal(replayTally([99, 100], [99, 100], { op: ">=", threshold: 100 }).announced, 1);
+});
+
+test("the network's replay is the sum of each unit's own, over the units the model froze a forecast for", async () => {
+  // The room is read at 100 plus the hour of the day, and forecast 5 above: it passes 110 at 11:00 every day, announced;
+  // the forecast passes 110 at 06:00, five hours early, when the room is read at 106.
+  const { db, calls } = twinDb();
+  const replay = await networkReplay(db, PROJECT, model(), { op: ">", threshold: 110 }, { leadHours: 24, now: NOW });
+  assert.ok(replay);
+  assert.deepEqual(
+    { units: replay.units, unitsRead: replay.unitsRead, unitsCrossed: replay.unitsCrossed, unitsAlwaysPast: replay.unitsAlwaysPast, capped: replay.capped },
+    { units: 2, unitsRead: 1, unitsCrossed: 1, unitsAlwaysPast: 0, capped: false },
+  );
+  assert.deepEqual({ crossings: replay.crossings, announced: replay.announced, unforecast: replay.unforecast, notHappened: replay.notHappened }, { crossings: 7, announced: 7, unforecast: 0, notHappened: 7 });
+  // The same figures as the unit's own past, replayed: no second rule.
+  const one = await forecastPast(twinDb().db, PROJECT, model(), U1, { leadHours: 24, now: NOW });
+  assert.equal(replayTally(one!.measured, one!.likely, { op: ">", threshold: 110 }).crossings, replay.crossings);
+  assert.deepEqual({ from: replay.from, to: replay.to, leadSteps: replay.leadSteps, step: replay.step }, { from: one!.from, to: one!.to, leadSteps: one!.leadSteps, step: one!.step });
+  // The units are those with a forecast the window can draw on, and one more than the cap is asked for, to say when it is reached.
+  const listed = calls.find((c) => c.sql.startsWith("SELECT DISTINCT unit_instance_id"))!;
+  assert.deepEqual([listed.params[1], listed.params[2]], [new Date(Date.parse(one!.from) - 72 * HOUR).toISOString(), new Date(Date.parse(one!.to) - 24 * HOUR).toISOString()]);
+  assert.equal(listed.params[3], 401);
+  assert.ok(calls.every((c) => /^SELECT/.test(c.sql)));
+});
+
+test("the network's replay gives nothing for a model the display rule does not show, and refuses a lead the model cannot have", async () => {
+  const { db, calls } = twinDb();
+  assert.equal(await networkReplay(db, PROJECT, model({ standing: { shown: false } }), { op: ">", threshold: 110 }, { leadHours: 24, now: NOW }), null);
+  assert.equal(calls.length, 0);
+  await assert.rejects(() => networkReplay(db, PROJECT, model(), { op: ">", threshold: 110 }, { leadHours: 72, now: NOW }), /PAST_REFUSED|forecasts 72 hours ahead/);
 });

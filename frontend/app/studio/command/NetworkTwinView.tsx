@@ -109,6 +109,7 @@ import AlertDetail from "./AlertDetail";
 import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
+import NetworkSeenComing from "./NetworkSeenComing";
 import NetworkAnalyst from "./NetworkAnalyst";
 import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
@@ -2577,7 +2578,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               onBack={() => setAlertOpen(null)}
             />
           ) : panelTab === "alerts" ? (
-            <AlertsList alerts={alerts} ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
+            <>
+              {/* Before the alerts open now: how often the same threshold was passed, and how many crossings were seen coming. */}
+              <NetworkSeenComing env={env} metric={badgeMetric} rule={badgeRule} limit={badgeRule ? formatMetricValue(badgeRule.threshold, badgeUnit ?? "number") : ""} />
+              <AlertsList alerts={alerts} ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
+            </>
           ) : null}
 
           {/* Named for the two tabs it holds rather than hidden from the one it

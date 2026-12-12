@@ -10,7 +10,7 @@ import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecisio
 import { followsOf } from "../services/forecast-follows.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
-import { PAST_DAYS, PAST_DAYS_MAX, forecastPast } from "../services/forecast-past.js";
+import { PAST_DAYS, PAST_DAYS_MAX, REPLAY_UNITS_MAX, forecastPast, networkReplay } from "../services/forecast-past.js";
 import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
@@ -432,6 +432,57 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const model = await getModel(req.db, env.id, req.query.model);
       const past = await forecastPast(req.db, env, model, req.query.unit, { leadHours: req.query.lead, days: req.query.days });
       return { past: past ? asRecord(past) : null };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/replay",
+    {
+      schema: {
+        summary: "What a shown model saw coming across the network: the crossings of a threshold, and how many it had announced",
+        description:
+          "The replay a site's card makes for one unit, summed over every unit the model forecasts. `metric` names " +
+          "the measure; the model is the first one the display rule shows for it (the rule of `/forecasts`). `op` and " +
+          "`threshold` are the threshold replayed: the page gives the ones of the project's alert rule on that " +
+          "measure. Each unit is read exactly as `/forecasts/past` reads it (same `lead`, in hours, same window of " +
+          `\`days\` days, ${PAST_DAYS} by default, ${PAST_DAYS_MAX} at most), then replayed step by step. A crossing is a step read ` +
+          "past the threshold right after a step read on the other side of it: it needs both sides read. It is " +
+          "`announced` when the forecast kept for that very step had its likely value past the threshold; " +
+          "`unforecast` counts the crossings no forecast was kept for, which are not judged (so `announced` is out " +
+          "of `crossings` minus `unforecast`). `notHappened` is the opposite error: the forecast kept passed the " +
+          "threshold right after a step where it had not, and the reading for that step did not. `replay` names " +
+          "the `model`, the `metric`, the `step`, the lead in steps (`leadSteps`), the window (`from`, `to`), the " +
+          "`rule` replayed, and counts: `units`, the units the model froze a forecast for that the window can " +
+          "draw on (a unit with no forecast is not in the tally: nothing could have been announced there); " +
+          "`unitsRead`, those with a reading; `unitsCrossed`, those that passed the threshold at least once; " +
+          "`unitsAlwaysPast`, those past it at every step read, which have no crossing to see coming; then the " +
+          `four sums. One tally reads ${REPLAY_UNITS_MAX} units at most: \`capped\` says when more had forecasts, and the figures ` +
+          "then cover the first of them only. `replay` is null when no model is shown for the measure. A lead " +
+          "that is not a whole number of steps, or that reaches the model's horizon, is refused (`PAST_REFUSED`). " +
+          "Every figure is counted from frozen forecasts and the twin's readings, none by a language model. It " +
+          "says what was seen coming over a past window, not what will be. Nothing is written. Aggregate values " +
+          "about units, never about a person.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({
+          metric: z.string().min(1).max(120),
+          lead: z.coerce.number().int().min(1).max(8064),
+          days: z.coerce.number().int().min(1).max(PAST_DAYS_MAX).optional(),
+          op: z.enum(["<", ">", ">=", "<=", "=="]),
+          threshold: z.coerce.number().finite(),
+        }),
+        response: { 200: z.object({ replay: record.nullable() }), 400: errorEnvelope, 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const model = (await listModels(req.db, env.id)).find(
+        (m) => m.metric === req.query.metric && m.state === "on_trial" && m.source !== "reference" && (m.standing as { shown?: unknown } | null)?.shown === true,
+      );
+      if (!model) return { replay: null };
+      const replay = await networkReplay(req.db, env, model, { op: req.query.op, threshold: req.query.threshold }, { leadHours: req.query.lead, days: req.query.days });
+      return { replay: replay ? asRecord(replay) : null };
     },
   );
 

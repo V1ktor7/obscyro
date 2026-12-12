@@ -521,6 +521,41 @@ export interface ForecastPast {
  * measured. `past` is null when the display rule does not let the model
  * through: such a model gives nothing to a screen. Counted on the server.
  */
+/**
+ * The replay of a threshold over every unit a shown model forecasts: what a
+ * site's card counts for one unit, summed by the server. A unit the model froze
+ * no forecast for is not in it.
+ */
+export interface NetworkReplay {
+  model: { key: string; label: string };
+  metric: string;
+  step: ForecastStep;
+  leadSteps: number;
+  from: string;
+  to: string;
+  rule: { op: string; threshold: number };
+  /** The units the tally read: those with a forecast the window can draw on. */
+  units: number;
+  unitsRead: number;
+  /** The units that passed the threshold at least once. */
+  unitsCrossed: number;
+  /** The units past the threshold at every step read: no crossing to see coming. */
+  unitsAlwaysPast: number;
+  crossings: number;
+  announced: number;
+  /** Crossings no forecast was kept for: they are not judged. */
+  unforecast: number;
+  notHappened: number;
+  /** More units had forecasts than one tally reads. */
+  capped: boolean;
+}
+
+export async function fetchNetworkReplay(env: string, metric: string, leadHours: number, rule: { op: string; threshold: number }, days?: number): Promise<{ replay: NetworkReplay | null }> {
+  return apiFetch(
+    `/v1/ontology/${enc(env)}/forecasts/replay?metric=${enc(metric)}&lead=${enc(String(leadHours))}&op=${enc(rule.op)}&threshold=${enc(String(rule.threshold))}${days ? `&days=${enc(String(days))}` : ""}`,
+  );
+}
+
 export async function fetchForecastPast(env: string, unitId: string, model: string, leadHours: number, days?: number): Promise<{ past: ForecastPast | null }> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/past?unit=${enc(unitId)}&model=${enc(model)}&lead=${enc(String(leadHours))}${days ? `&days=${enc(String(days))}` : ""}`);
 }

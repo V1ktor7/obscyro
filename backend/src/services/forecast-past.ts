@@ -3,6 +3,7 @@ import { BadRequest } from "../lib/errors.js";
 import { STEP_MS, type Cell, type ForecastStep } from "./forecast-contract.js";
 import { floorTo, gridFor, unitOf, type ForecastModel } from "./forecast-models.js";
 import { TWIN_PREFIX } from "./series.js";
+import { compareOp, type TwinAlertOp } from "./twin.js";
 
 // ---------------------------------------------------------------------------
 // A past forecast held against what was measured: the lookback.
@@ -253,6 +254,31 @@ const rhythmOf = (model: Pick<ForecastModel, "step" | "trialEveryHours">): numbe
  * The window ends at the start of the step running now, which has not been
  * measured whole, and goes back `days` days. Nothing is written.
  */
+/**
+ * The lead asked for, in steps of the model. Refused when it is not a whole
+ * number of steps, or when no forecast of the model was made that far ahead.
+ */
+function leadStepsOf(model: ForecastModel, leadHours: number): number {
+  const stepMs = STEP_MS[model.step];
+  if (!Number.isInteger(leadHours) || leadHours < 1) {
+    throw refused("A lead is a whole number of hours, 1 at least: how long before a step the forecast held against it was made.");
+  }
+  if ((leadHours * HOUR_MS) % stepMs !== 0) {
+    throw refused("This model forecasts by the day: a lead is a whole number of days, given in hours (24, 48, 72).");
+  }
+  const leadSteps = (leadHours * HOUR_MS) / stepMs;
+  if (leadSteps >= model.horizonSteps) {
+    const most = model.horizonSteps - 1;
+    throw refused(
+      `This model forecasts ${stepsOf(model.horizonSteps, model.step)} ahead: none of its forecasts was made ${stepsOf(leadSteps, model.step)} before the ${model.step} it is about. ` +
+        (most >= 1
+          ? `Ask for a lead of ${stepsOf(most, model.step)} at most${model.step === "day" ? ` (${most * 24} hours)` : ""}.`
+          : `It has no forecast made a whole ${model.step} ahead to look back on.`),
+    );
+  }
+  return leadSteps;
+}
+
 export async function forecastPast(
   db: DbClient,
   project: Project,
@@ -266,22 +292,7 @@ export async function forecastPast(
   if (model.state !== "on_trial" || !standing || standing.shown !== true || model.source === "reference") return null;
 
   const stepMs = STEP_MS[model.step];
-  if (!Number.isInteger(opts.leadHours) || opts.leadHours < 1) {
-    throw refused("A lead is a whole number of hours, 1 at least: how long before a step the forecast held against it was made.");
-  }
-  if ((opts.leadHours * HOUR_MS) % stepMs !== 0) {
-    throw refused("This model forecasts by the day: a lead is a whole number of days, given in hours (24, 48, 72).");
-  }
-  const leadSteps = (opts.leadHours * HOUR_MS) / stepMs;
-  if (leadSteps >= model.horizonSteps) {
-    const most = model.horizonSteps - 1;
-    throw refused(
-      `This model forecasts ${stepsOf(model.horizonSteps, model.step)} ahead: none of its forecasts was made ${stepsOf(leadSteps, model.step)} before the ${model.step} it is about. ` +
-        (most >= 1
-          ? `Ask for a lead of ${stepsOf(most, model.step)} at most${model.step === "day" ? ` (${most * 24} hours)` : ""}.`
-          : `It has no forecast made a whole ${model.step} ahead to look back on.`),
-    );
-  }
+  const leadSteps = leadStepsOf(model, opts.leadHours);
 
   const asked = opts.days;
   const days = Math.min(PAST_DAYS_MAX, Math.max(1, Math.round(asked !== undefined && Number.isFinite(asked) ? asked : PAST_DAYS)));
@@ -325,4 +336,151 @@ export async function forecastPast(
     measured,
     ...pastOf(rows, measured, from.getTime(), stepMs, leadSteps),
   };
+}
+
+/** A threshold, as an alert rule holds one. */
+export interface ReplayRule {
+  op: TwinAlertOp;
+  threshold: number;
+}
+
+export interface ReplayTally {
+  /** Steps read past the threshold right after a step read on the other side of it. */
+  crossings: number;
+  /** Among them, those the forecast kept had past the threshold for that very step. */
+  announced: number;
+  /** Among them, those no forecast was kept for: they are not judged. */
+  unforecast: number;
+  /** Steps where the forecast kept passed the threshold, and the reading did not. */
+  notHappened: number;
+  /** Steps with a reading. */
+  read: number;
+  /** Every step read was past the threshold: there was no crossing to see coming. */
+  alwaysPast: boolean;
+}
+
+/**
+ * What a threshold would have said of a past, step by step.
+ *
+ * A crossing needs both sides read: a hole before it could hide when it began.
+ * The forecast's own false alarm is counted the same way on its side: it passed
+ * the threshold right after a step where it had not, and the reading did not.
+ */
+export function replayTally(measured: readonly Cell[], likely: readonly Cell[], rule: ReplayRule): ReplayTally {
+  const fires = (v: Cell | undefined): boolean | null => (isNumber(v) ? compareOp(rule.op, v, rule.threshold) : null);
+  const t: ReplayTally = { crossings: 0, announced: 0, unforecast: 0, notHappened: 0, read: 0, alwaysPast: false };
+  let pastAll = true;
+  for (let i = 0; i < measured.length; i += 1) {
+    const now = fires(measured[i]);
+    const said = fires(likely[i]);
+    if (now !== null) {
+      t.read += 1;
+      if (!now) pastAll = false;
+    }
+    if (i === 0) continue;
+    if (now === true && fires(measured[i - 1]) === false) {
+      t.crossings += 1;
+      if (said === null) t.unforecast += 1;
+      else if (said) t.announced += 1;
+    }
+    if (said === true && fires(likely[i - 1]) === false && now === false) t.notHappened += 1;
+  }
+  t.alwaysPast = t.read > 0 && pastAll;
+  return t;
+}
+
+/** How many units one tally reads at most. Past it the tally says it is capped, rather than read for minutes. */
+export const REPLAY_UNITS_MAX = 400;
+
+export interface NetworkReplay {
+  model: { key: string; label: string };
+  metric: string;
+  step: ForecastStep;
+  leadSteps: number;
+  from: string;
+  to: string;
+  rule: ReplayRule;
+  /** The units the model froze a forecast for, that the window can draw on: the ones the tally read. */
+  units: number;
+  /** Among them, the units with at least one step read. */
+  unitsRead: number;
+  /** Among them, the units that passed the threshold at least once. */
+  unitsCrossed: number;
+  /** Among them, the units past the threshold at every step read. */
+  unitsAlwaysPast: number;
+  crossings: number;
+  announced: number;
+  unforecast: number;
+  notHappened: number;
+  /** More units had forecasts than one tally reads: these figures cover the first `units` only. */
+  capped: boolean;
+}
+
+/**
+ * The replay of a threshold over every unit a shown model forecasts.
+ *
+ * Each unit is read by `forecastPast`, the read behind a site's own figures,
+ * so the network's tally is the sum of what each site's card says, and no
+ * other rule. A unit the model froze no forecast for is not in it: nothing
+ * could have been announced there. Null when the display rule does not let the
+ * model through.
+ */
+export async function networkReplay(
+  db: DbClient,
+  project: Project,
+  model: ForecastModel,
+  rule: ReplayRule,
+  opts: { leadHours: number; days?: number; now?: Date },
+): Promise<NetworkReplay | null> {
+  const standing = model.standing as { shown?: unknown } | null;
+  if (model.state !== "on_trial" || !standing || standing.shown !== true || model.source === "reference") return null;
+  const stepMs = STEP_MS[model.step];
+  const leadSteps = leadStepsOf(model, opts.leadHours);
+  const now = opts.now ?? new Date();
+  const days = Math.min(PAST_DAYS_MAX, Math.max(1, Math.round(opts.days !== undefined && Number.isFinite(opts.days) ? opts.days : PAST_DAYS)));
+  const to = floorTo(now, model.step);
+  const from = new Date(to.getTime() - days * DAY_MS);
+  const { rows } = await db.query<{ unit: string }>(
+    `SELECT DISTINCT unit_instance_id AS unit
+       FROM app.forecast_issued
+      WHERE model_id = $1 AND origin > $2 AND origin <= $3
+      ORDER BY 1
+      LIMIT $4`,
+    [model.id, new Date(from.getTime() - model.horizonSteps * stepMs).toISOString(), new Date(to.getTime() - leadSteps * stepMs).toISOString(), REPLAY_UNITS_MAX + 1],
+  );
+  const units = rows.slice(0, REPLAY_UNITS_MAX).map((r) => String(r.unit).toLowerCase());
+  const out: NetworkReplay = {
+    model: { key: model.key, label: model.label },
+    metric: model.metric,
+    step: model.step,
+    leadSteps,
+    from: from.toISOString(),
+    to: to.toISOString(),
+    rule,
+    units: units.length,
+    unitsRead: 0,
+    unitsCrossed: 0,
+    unitsAlwaysPast: 0,
+    crossings: 0,
+    announced: 0,
+    unforecast: 0,
+    notHappened: 0,
+    capped: rows.length > REPLAY_UNITS_MAX,
+  };
+  // A few units at a time: the read of one unit is three statements, and the network is a hundred units.
+  for (let i = 0; i < units.length; i += 8) {
+    const pasts = await Promise.all(units.slice(i, i + 8).map((u) => forecastPast(db, project, model, u, { leadHours: opts.leadHours, days, now })));
+    for (const past of pasts) {
+      if (!past) continue;
+      const t = replayTally(past.measured, past.likely, rule);
+      if (t.read > 0) out.unitsRead += 1;
+      if (t.crossings > 0) out.unitsCrossed += 1;
+      if (t.alwaysPast) out.unitsAlwaysPast += 1;
+      out.crossings += t.crossings;
+      out.announced += t.announced;
+      out.unforecast += t.unforecast;
+      out.notHappened += t.notHappened;
+    }
+  }
+  return out;
 }
