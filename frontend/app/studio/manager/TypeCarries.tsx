@@ -1,0 +1,170 @@
+"use client";
+
+/**
+ * Under the list of object types, for the type that is open: one table of what
+ * it carries (its properties and the measures read on it, with where each
+ * value comes from), and what rests on it (the models, rules and functions
+ * that would be touched by changing it).
+ *
+ * The four lists are read once per project. A list that cannot be read is
+ * named as unread: an empty line must mean "none", never "unknown".
+ */
+import { useEffect, useMemo, useState } from "react";
+import { listTwinAlertRules, listTwinMetrics, type EnvObjectType, type TwinAlertRule, type TwinMetric } from "@/lib/platform-api";
+import { cn } from "@/lib/cn";
+import { fetchFunctionTypes, type FunctionType } from "../analyst-api";
+import { fetchForecastModels, type ForecastModel } from "../forecast-models-api";
+import { carriedBy, restsOn, type Origin } from "./type-rests";
+
+const ORIGIN: Record<Origin, { label: string; tone: string }> = {
+  stored: { label: "Property", tone: "border-line bg-surface text-ink-muted" },
+  measured: { label: "Measured", tone: "border-ok-line bg-ok-soft text-ok-ink" },
+  computed: { label: "Computed", tone: "border-line-strong bg-line-faint text-ink-body" },
+};
+
+const TH = "border-b border-line px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+const TD = "border-b border-line-soft px-3 py-2 align-top";
+
+interface Lists {
+  metrics: TwinMetric[];
+  rules: TwinAlertRule[];
+  models: ForecastModel[];
+  functions: FunctionType[];
+  unread: string[];
+}
+
+export function TypeCarries({ env, type }: { env: string; type: EnvObjectType }) {
+  const [lists, setLists] = useState<Lists | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setLists(null);
+    void Promise.allSettled([listTwinMetrics(env), listTwinAlertRules(env), fetchForecastModels(env), fetchFunctionTypes(env)]).then(
+      ([metrics, rules, models, functions]) => {
+        if (!alive) return;
+        const unread: string[] = [];
+        if (metrics.status === "rejected") unread.push("measures");
+        if (rules.status === "rejected") unread.push("rules");
+        if (models.status === "rejected") unread.push("models");
+        if (functions.status === "rejected") unread.push("functions");
+        setLists({
+          metrics: metrics.status === "fulfilled" ? metrics.value.metrics : [],
+          rules: rules.status === "fulfilled" ? rules.value.rules : [],
+          models: models.status === "fulfilled" ? models.value.models : [],
+          functions: functions.status === "fulfilled" ? functions.value.types : [],
+          unread,
+        });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [env]);
+
+  const rows = useMemo(() => (lists ? carriedBy(type, lists.metrics, lists.models) : []), [lists, type]);
+  const rests = useMemo(
+    () => (lists ? restsOn(type.name, lists.metrics, lists.rules, lists.models, lists.functions) : null),
+    [lists, type.name],
+  );
+
+  if (!lists || !rests) {
+    return <p className="mt-4 text-[11px] text-ink-faint">Reading what {type.name} carries…</p>;
+  }
+  const unread = (what: string) => lists.unread.includes(what);
+
+  return (
+    <section data-type-carries aria-label={`What ${type.name} carries`} className="mt-4 flex flex-wrap items-start gap-4">
+      <div className="min-w-0 flex-[1_1_520px]">
+        <h3 className="mb-2 text-[13px] font-semibold text-ink">What {type.name} carries</h3>
+        <div className="overflow-hidden rounded-md border border-line bg-surface">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr>
+                <th className={TH}>Property or measure</th>
+                <th className={TH}>Where its value comes from</th>
+                <th className={TH}>Unit</th>
+                <th className={TH}>Ahead</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key} className="text-ink-body">
+                  <td className={cn(TD, "font-medium text-ink")}>{r.name}</td>
+                  <td className={TD}>
+                    <span className={cn("mr-1.5 inline-block rounded border px-1.5 text-[10px] font-medium", ORIGIN[r.origin].tone)}>
+                      {ORIGIN[r.origin].label}
+                    </span>
+                    <span className="text-ink-muted">{r.from}</span>
+                  </td>
+                  <td className={cn(TD, "text-ink-muted")}>{r.unit ?? "—"}</td>
+                  <td className={TD}>
+                    {r.ahead.length === 0 ? (
+                      <span className="text-ink-faint">—</span>
+                    ) : (
+                      r.ahead.map((a) => (
+                        <span key={a.model} className={cn("mr-2 inline-block", a.shown ? "text-scenario" : "text-ink-muted")}>
+                          {a.model} · {a.said}
+                        </span>
+                      ))
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 ? (
+                <tr>
+                  <td className={cn(TD, "text-ink-faint")} colSpan={4}>
+                    This type declares no property, and no measure is read on it.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        {unread("measures") || unread("models") ? (
+          <p data-unread className="mt-2 text-[11px] text-warn-ink">
+            Could not be read, so not listed above: {[unread("measures") ? "the measures" : null, unread("models") ? "the forecast models" : null].filter(Boolean).join(" and ")}.
+          </p>
+        ) : null}
+      </div>
+
+      <aside aria-label="What rests on this type" className="flex-[0_1_300px] rounded-md border border-line bg-surface p-3">
+        <h3 className="text-[13px] font-semibold text-ink">What rests on this type</h3>
+        <Rests title="Forecast by" unread={unread("models") || unread("measures")}>
+          {rests.forecastBy.map((f) => (
+            <li key={`${f.model}:${f.measure}`}>
+              <span className={f.shown ? "text-scenario" : "text-ink-body"}>
+                {f.model} · {f.said}
+              </span>
+              <span className="block text-ink-muted">{f.measure}</span>
+            </li>
+          ))}
+        </Rests>
+        <Rests title="Watched by" unread={unread("rules") || unread("measures")}>
+          {rests.watchedBy.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </Rests>
+        <Rests title="Read by" unread={unread("functions") || unread("measures")}>
+          {rests.readBy.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </Rests>
+      </aside>
+    </section>
+  );
+}
+
+function Rests({ title, unread, children }: { title: string; unread: boolean; children: React.ReactNode[] }) {
+  return (
+    <div className="border-b border-line-soft py-2 last:border-b-0">
+      <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">{title}</p>
+      {unread ? (
+        <p className="text-[11.5px] text-warn-ink">Could not be read.</p>
+      ) : children.length === 0 ? (
+        <p className="text-[11.5px] text-ink-faint">Nothing.</p>
+      ) : (
+        <ul className="flex flex-col gap-1 text-[11.5px] text-ink-body">{children}</ul>
+      )}
+    </div>
+  );
+}

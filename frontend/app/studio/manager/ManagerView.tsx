@@ -108,6 +108,7 @@ import { FunctionTypesPage } from "./FunctionTypes";
 import { PriceListPage, TypePrices } from "./PriceList";
 import { forgetPriceLists } from "./price-list";
 import SchemaGraphCanvas from "./SchemaGraphCanvas";
+import { TypeCarries } from "./TypeCarries";
 import { useStudio } from "../StudioShell";
 
 const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","typeGroups","valueSets","functions","rules","proposals","history","health","cleanup","config"] as const;
@@ -803,6 +804,7 @@ export default function ManagerView() {
           <ResourcePages
             view={view}
             env={env}
+            openType={selectedTypeDef}
             envInfo={envInfo}
             environments={environments}
             summary={summary}
@@ -1338,6 +1340,7 @@ const RESOURCE_TD = "border-b border-line-soft px-3 py-2";
 function ResourcePages({
   view,
   env,
+  openType,
   envInfo,
   environments,
   summary,
@@ -1357,6 +1360,8 @@ function ResourcePages({
 }: {
   view: View;
   env: string | null;
+  /** The type that is open: the Object types page says what it carries. */
+  openType: EnvObjectType | null;
   envInfo: { name: string; slug: string; type: string; organizationName: string } | null;
   environments: { id: string; name: string; slug: string; organizationName: string }[];
   summary: OntologySummary | null;
@@ -1417,7 +1422,11 @@ function ResourcePages({
                   <tr
                     key={s.id}
                     onClick={() => onOpenType(s.name)}
-                    className="cursor-pointer text-ink-body hover:bg-surface-hover"
+                    aria-selected={openType?.name === s.name}
+                    className={cn(
+                      "cursor-pointer text-ink-body hover:bg-surface-hover",
+                      openType?.name === s.name && "bg-surface-hover",
+                    )}
                   >
                     <td className={cn(RESOURCE_TD, "font-medium text-ink")}>
                       <span className="flex items-center gap-2">
@@ -1452,6 +1461,7 @@ function ResourcePages({
             </tbody>
           </table>
         </div>
+        {env && openType ? <TypeCarries env={env} type={openType} /> : null}
       </PageShell>
     );
   }

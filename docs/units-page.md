@@ -88,6 +88,20 @@ Les règles qui lèvent une alerte ne se règlent plus dans une fenêtre de la p
 
 Une règle se supprime depuis sa carte, après confirmation : les alertes mesurées qu'elle a ouvertes restent, celles qu'elle a levées d'avance partent avec elle.
 
+## Ce qu'un type d'objet porte, sous Ontology › Object types
+
+Deux pages disaient chacune la moitié d'un type : Ontology › Properties listait ses propriétés, et les mesures lues sur lui se réglaient depuis la page Units. Sous la liste des types (`/studio/manager?view=objectTypes`), le type ouvert a maintenant les deux au même endroit. La ligne du type ouvert est marquée dans la liste ; le premier type est ouvert à l'arrivée.
+
+- **Un seul tableau, « What Installation carries ».** D'abord les propriétés du type, puis les mesures lues sur lui ; une mesure retirée n'y figure pas. Quatre colonnes : le nom ; d'où vient la valeur ; l'unité ; ce qui la prévoit.
+- **D'où vient la valeur**, par une étiquette et une phrase. « Property » : gardée sur chaque objet, avec son type. « Measured » : une mesure qui lit une seule propriété, telle quelle (« property civieres_occupees »). « Computed » : une mesure divisée, sommée, comptée ou moyennée (« property civieres_occupees ÷ property civieres_fonctionnelles »). La phrase est écrite d'après la définition de la mesure, rien n'y est deviné.
+- **Ce qui la prévoit**, colonne « Ahead » : chaque modèle de prévision importé sur cette mesure, avec son état tel que la page Models le dit (« Chronos-2 · shown », « on trial, not shown », « tried on the past »). Un modèle montré est écrit dans la couleur de ce qui sort d'un modèle.
+- **À côté, « What rests on this type »** : ce qu'on toucherait en changeant le type. « Forecast by », les modèles et la mesure que chacun prévoit. « Watched by », les règles d'alerte posées sur une de ses mesures, avec ce qu'elles regardent (« as measured only », « 6 hours ahead on a shown forecast ») et le genre d'unité quand la règle en nomme un. « Read by », les fonctions qui lisent le type ou une de ses mesures, celles qui sont éteintes marquées « (off) ».
+- **Une liste qui n'a pas pu être lue est nommée.** « Could not be read. » à la place de la ligne, et une phrase sous le tableau quand ce sont les mesures ou les modèles : une ligne vide veut dire « rien », jamais « on ne sait pas ».
+
+Ce que cette vue ne dit pas encore : quelle synchronisation alimente une propriété, et quels types d'action valent pour le type. Ni l'un ni l'autre ne se lit aujourd'hui depuis la définition d'un type.
+
+**Code.** `frontend/app/studio/manager/type-rests.ts` (`carriedBy`, `restsOn`, `originOf`, `selectorText`, `modelSaid`), `TypeCarries.tsx`, `ManagerView.tsx` (vue `objectTypes`). **Tests.** `type-rests.test.ts`, `TypeCarries.test.tsx`.
+
 ## Limites
 
 - Le classement porte sur une mesure à la fois.

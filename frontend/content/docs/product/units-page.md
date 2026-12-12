@@ -3,7 +3,7 @@
 title: "The Units page"
 description: "Every unit of the twin, live, ranked on one measure: the ones in alert first, and the sheet of the unit you pick beside the list."
 source: "docs/units-page.md"
-translatedFrom: "0c93c52e5d4818b7"
+translatedFrom: "6ef47776a48a9e59"
 ---
 
 Every unit of the twin, live, ranked on one measure. The page answers one question: which unit to read first. The ones in alert come first, the ones that report nothing for the measure chosen are folded away, and the sheet of the unit you pick stays beside the list.
@@ -93,6 +93,20 @@ The rules that raise an alert are no longer set in a dialog of the Units page. T
 - **On the right, the form** of the rule picked, or of a new rule, in four parts. “When”: the measure, the comparison in words (“over”, “at or over”, “under”, “at or under”, “equal to”), the threshold, and the kind of unit. “Looked at”: the measure as read, a shown model's forecast with a notice in hours, from 1 to 336, or both; a rule looks at one of the two at least. “Then”: the severity of the alert, its message and its recommendation. “The actions to list”: every action type that applies at the site (“Every action that applies at the site”), or only those ticked among the project's action types (“Only these actions”), one at least and 24 at most. A type switched off is marked as not listed; a key that names nothing any more stays ticked, so that it can be removed. The form says it again: the rule lists, it applies nothing, and the figure of an action is the same whether or not it is listed. On the Network page, the detail of the alert then lists only those actions, and says so ([Algorithms](/docs/product/algorithms), D5 and D10). Below, the wiring of a measured alert to a signal type is read and fixed on the spot.
 
 A rule is deleted from its card, after a confirmation: the measured alerts it opened stay, those it raised ahead go with it.
+
+## What an object type carries, under Ontology › Object types
+
+Two pages each said half of a type: Ontology › Properties listed its properties, and the measures read on it were set from the Units page. Under the list of types (`/studio/manager?view=objectTypes`), the open type now has both in one place. The row of the open type is marked in the list; the first type is open on arrival.
+
+- **One table, “What Installation carries”.** First the properties of the type, then the measures read on it, retired ones left out. Four columns: the name; where the value comes from; the unit; what forecasts it.
+- **Where the value comes from**, by a tag and a sentence. “Property”: kept on each object, with its type. “Measured”: a measure that reads one property alone, as is (“property civieres_occupees”). “Computed”: a measure that is divided, summed, counted or averaged (“property civieres_occupees ÷ property civieres_fonctionnelles”). The sentence is written from the definition of the measure; nothing in it is guessed.
+- **What forecasts it**, in the “Ahead” column: every forecast model imported on that measure, with its state as the Models page says it (“Chronos-2 · shown”, “on trial, not shown”, “tried on the past”). A shown model is written in the colour of what comes out of a model.
+- **Beside it, “What rests on this type”**: what changing the type would touch. “Forecast by”, the models and the measure each one forecasts. “Watched by”, the alert rules set on one of its measures, with what they look at (“as measured only”, “6 hours ahead on a shown forecast”) and the kind of unit when the rule names one. “Read by”, the functions that read the type or one of its measures, those that are switched off marked “(off)”.
+- **A list that could not be read is named.** “Could not be read.” in place of the line, and a sentence under the table when it is the measures or the models: an empty line means “nothing”, never “unknown”.
+
+What this view does not say yet: which sync feeds a property, and which action types apply to the type. Neither can be read today from the definition of a type.
+
+**Code.** `frontend/app/studio/manager/type-rests.ts` (`carriedBy`, `restsOn`, `originOf`, `selectorText`, `modelSaid`), `TypeCarries.tsx`, `ManagerView.tsx` (the `objectTypes` view). **Tests.** `type-rests.test.ts`, `TypeCarries.test.tsx`.
 
 ## Limits
 
