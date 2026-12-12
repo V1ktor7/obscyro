@@ -20,10 +20,17 @@ describe("the lab's tabs", () => {
     }
   });
 
-  it("open on Models when the address names no tab, or one that does not exist", () => {
-    expect(labTabFrom(null)).toBe("models");
-    expect(labTabFrom("")).toBe("models");
-    expect(labTabFrom("nope")).toBe("models");
+  it("open on the list of models when the address names no tab, or one that does not exist", () => {
+    expect(labTabFrom(null)).toBe("imported");
+    expect(labTabFrom("")).toBe("imported");
+    expect(labTabFrom("nope")).toBe("imported");
+  });
+
+  it("list the models first, and set the three tabs where one works by hand apart, as the Workbench", () => {
+    expect(models.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
+      [null, ["Models", "Live forecasts"]],
+      ["Workbench", ["Train", "Forecast", "Notebook"]],
+    ]);
   });
 });
 
@@ -36,7 +43,7 @@ describe("the four pages that needed data channels", () => {
   const removed = ["causality", "train", "compare", "feed"];
 
   it("are no longer tabs of the lab", () => {
-    expect(LAB_TABS).toEqual(["models", "imported", "notebook", "forecast", "live"]);
+    expect(LAB_TABS).toEqual(["imported", "live", "models", "forecast", "notebook"]);
   });
 
   it("are listed nowhere in the Studio's navigation, the Data section included", () => {
@@ -50,7 +57,7 @@ describe("the four pages that needed data channels", () => {
     }
   });
 
-  it("open Models from an address kept from before, rather than a blank page", () => {
-    for (const tab of removed) expect(labTabFrom(tab)).toBe("models");
+  it("open the list of models from an address kept from before, rather than a blank page", () => {
+    for (const tab of removed) expect(labTabFrom(tab)).toBe("imported");
   });
 });

@@ -38,16 +38,16 @@ describe("the model lab", () => {
     }
   });
 
-  it("opens Models when the address names no tab", () => {
+  it("opens the list of models when the address names no tab", () => {
     render(<LabView />);
-    expect(screen.getByText("models tab · mtl")).toBeTruthy();
+    expect(screen.getByText("imported tab")).toBeTruthy();
   });
 
-  it("opens Models from the address of a page that was removed, not a blank page", () => {
+  it("opens the list of models from the address of a page that was removed, not a blank page", () => {
     for (const tab of ["causality", "train", "compare", "feed"]) {
       where.search = `tab=${tab}`;
       render(<LabView />);
-      expect(screen.getByText("models tab · mtl")).toBeTruthy();
+      expect(screen.getByText("imported tab")).toBeTruthy();
       cleanup();
     }
   });

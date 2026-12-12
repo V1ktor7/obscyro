@@ -209,12 +209,20 @@ export const NAV_SECTIONS: NavSection[] = [
         // One entry per tab the lab has, in the lab's own order: the page
         // has no row of tabs of its own, so an entry missing here is a tab
         // nothing leads to (`lab/lab-tabs.test.ts` holds the two together).
+        // First what forecasts for the project: the one list of its models,
+        // then the record of its forecast loops.
         items: [
-          { label: "Models", href: "/studio/lab?tab=models" },
-          { label: "Imported models", href: "/studio/lab?tab=imported" },
-          { label: "Notebook", href: "/studio/lab?tab=notebook" },
-          { label: "Forecast", href: "/studio/lab?tab=forecast" },
+          { label: "Models", href: "/studio/lab?tab=imported" },
           { label: "Live forecasts", href: "/studio/lab?tab=live" },
+        ],
+      },
+      {
+        // Where something is trained or tried by hand.
+        title: "Workbench",
+        items: [
+          { label: "Train", href: "/studio/lab?tab=models" },
+          { label: "Forecast", href: "/studio/lab?tab=forecast" },
+          { label: "Notebook", href: "/studio/lab?tab=notebook" },
         ],
       },
     ],

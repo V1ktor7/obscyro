@@ -312,3 +312,81 @@ export function draftOfModel(f: ModelForm, offer: Pick<ModelOffer, "keyPrefix" |
     problems,
   };
 }
+
+// --- the one list, at the head of the page ------------------------------------------------
+
+/** One line of the list of models: what it is, what it forecasts, where it runs, where it stands, its record. */
+export interface ModelRow {
+  /** The model's key, or the rule's name for a rule no one imported. */
+  key: string;
+  label: string;
+  origin: string;
+  forecasts: string;
+  runs: string;
+  state: "Shown" | "On trial" | "Tried on the past" | "Verified" | "Imported" | "Reference";
+  record: string;
+  /** False for a rule listed only as the line a model is scored against: it has no card below. */
+  imported: boolean;
+}
+
+function hostOf(url: string | null | undefined): string {
+  try {
+    return new URL(url ?? "").host;
+  } catch {
+    // An address that cannot be read is never shown whole: it could hold a key.
+    return "an address";
+  }
+}
+
+function stateOf(m: Pick<ForecastModel, "state" | "standing" | "source">): ModelRow["state"] {
+  if (m.state === "on_trial") return m.standing?.shown ? "Shown" : "On trial";
+  if (m.state === "tried") return "Tried on the past";
+  return m.state === "verified" ? "Verified" : "Imported";
+}
+
+const steps = (n: number): string => `${n.toLocaleString("en-CA")} measured step${n === 1 ? "" : "s"}`;
+
+/**
+ * Every model of the project in one list, whatever its origin, then the two
+ * rules a model is scored against, with the error each made over the same
+ * steps. A rule that was itself imported has its own line and is not said twice.
+ * A model with no frozen forecast scored yet has no record, and says so.
+ */
+export function modelRows(models: readonly ForecastModel[], offer: Pick<ModelOffer, "measures">): ModelRow[] {
+  const measure = (key: string) => offer.measures.find((m) => m.key === key)?.label ?? key;
+  const rows: ModelRow[] = models.map((m) => {
+    const where = m.source === "reference" ? "The platform" : m.source === "service" ? "Model service" : hostOf(m.endpointUrl);
+    const overall = m.standing?.overall ?? null;
+    return {
+      key: m.key,
+      label: m.label,
+      origin: m.source === "reference" ? "Reference rule · built in" : m.source === "service" ? "Imported · open model, used as it is" : "Imported · hosted elsewhere",
+      forecasts: measure(m.metric),
+      runs: m.state === "on_trial" ? `${where} · every ${m.trialEveryHours === 1 ? "hour" : `${m.trialEveryHours} hours`}` : `${where} · not on trial`,
+      state: stateOf(m),
+      record: overall && overall.model !== null ? `${errorText(overall.model, m.standing!.unit)} over ${steps(overall.n)}` : "No record yet",
+      imported: true,
+    };
+  });
+  // The rules, once per measure, read from the record of the model that is shown, or else of the first that has one.
+  const metrics = models.map((m) => m.metric).filter((key, i, all) => all.indexOf(key) === i);
+  for (const metric of metrics) {
+    const scored = models.filter((m) => m.metric === metric && m.source !== "reference" && m.standing);
+    const beside = scored.find((m) => m.standing!.shown) ?? scored[0];
+    if (!beside) continue;
+    const { overall, unit } = beside.standing!;
+    const rule = (name: string, error: number | null): ModelRow => ({
+      key: `rule:${metric}:${name}`,
+      label: name.charAt(0).toUpperCase() + name.slice(1),
+      origin: "Reference rule · built in",
+      forecasts: measure(metric),
+      runs: "The platform",
+      state: "Reference",
+      record: error === null ? "No record yet" : `${errorText(error, unit)} over the same steps as ${beside.label}`,
+      imported: false,
+    });
+    rows.push(rule(RULE_HELD, overall.held));
+    if (!models.some((m) => m.metric === metric && m.source === "reference")) rows.push(rule(RULE_WEEK, overall.reference));
+  }
+  return rows;
+}

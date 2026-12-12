@@ -28,7 +28,7 @@ Une demande refusée répond `{"detail": "<la raison>"}` : 400 pour une requête
 
 Trois cas, du plus simple au plus long.
 
-1. **Le modèle est hébergé ailleurs et parle le contrat.** Rien à faire ici : il s'importe depuis le Studio (Models › Imported models) comme « un modèle hébergé à une adresse ».
+1. **Le modèle est hébergé ailleurs et parle le contrat.** Rien à faire ici : il s'importe depuis le Studio (Models › Models, « Import a model ») comme « un modèle hébergé à une adresse ».
 2. **Le modèle est de la même famille qu'un adaptateur existant** (aujourd'hui : Chronos-2). Une entrée de plus dans `models.json`, puis un déploiement du service.
 3. **Le modèle est d'une autre famille.** Un fichier dans `app/adapters/`, qui fait ce que `chronos2.py` fait pour Chronos-2 : traduire une requête du contrat vers ce que le modèle prend, et sa réponse vers le contrat. Son nom s'ajoute à `ADAPTERS` (`app/catalog.py`) et à `adapter_for` (`app/adapters/__init__.py`), puis une entrée dans `models.json`, les dépendances dans `requirements.txt`, et un déploiement.
 

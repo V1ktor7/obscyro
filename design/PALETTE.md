@@ -274,7 +274,8 @@ action serait prête est sur `ok-soft` quand c'est maintenant, sur `warn-soft`
 sinon.
 
 Une page ne répète pas ces onglets. Quand ils désignent des vues d'une même
-page, comme les huit de Models, la page lit la vue dans l'adresse (`?tab=…`) et
+page, comme les cinq de Models (« Models » et « Live forecasts », puis le
+groupe « Workbench » : Train, Forecast, Notebook), la page lit la vue dans l'adresse (`?tab=…`) et
 n'a pas de rangée à elle : deux rangées qui disent la même chose font chercher
 une différence qui n'existe pas. Un test tient la liste de la page et celle de
 la navigation ensemble (`frontend/app/studio/lab/lab-tabs.test.ts`).

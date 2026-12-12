@@ -142,6 +142,31 @@ describe("what is imported", () => {
     expect((c.getByRole("button", { name: "Replay on the last 14 days" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("lists every model at the head of the page, then the two rules it is scored against", async () => {
+    const standing: Standing = { computedAt: "", windowDays: 14, forecasts: 5992, origins: 56, overall: score(), byHorizon: [], shown: true, why: "", unit: "percent" };
+    await page([model({ state: "on_trial", standing })]);
+    const list = within(screen.getByRole("region", { name: "Every model of the project" }));
+    const rows = list.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("Chronos-2");
+    expect(rows[0]).toContain("Stretcher occupancy");
+    expect(rows[0]).toContain("Shown");
+    expect(rows[0]).toContain("6.2 points over 100,152 measured steps");
+    expect(rows[1]).toContain("The last value holds");
+    expect(rows[1]).toContain("8.3 points over the same steps as Chronos-2");
+    expect(rows[2]).toContain("The same hour a week before");
+    expect(rows[2]).toContain("29.4 points");
+    // A model's name leads to its card, below; a rule nobody imported has none.
+    expect(list.getByRole("link", { name: "Chronos-2" }).getAttribute("href")).toMatch(/^#model-/);
+    expect(list.queryByRole("link", { name: "The last value holds" })).toBeNull();
+    expect(list.getByText(/A model trained in the Workbench is not listed here/)).toBeTruthy();
+  });
+
+  it("draws no list when no model is imported", async () => {
+    await page([]);
+    expect(screen.queryByRole("region", { name: "Every model of the project" })).toBeNull();
+  });
+
   it("says when the list could not be read, and asks for an environment", async () => {
     api.fetchForecastModels.mockRejectedValue(new ApiError(500, "INTERNAL", "The database did not answer."));
     const a = render(<ImportedModelsTab env="mtl" />);

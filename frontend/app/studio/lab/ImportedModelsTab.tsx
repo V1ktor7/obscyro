@@ -36,6 +36,8 @@ import {
   type Verification,
 } from "../forecast-models-api";
 import {
+  modelRows,
+  type ModelRow,
   NOT_IN_THE_TWIN,
   backtestText,
   blankModelForm,
@@ -143,7 +145,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-[15px] font-medium text-ink">
-            Imported models <span className="ml-1 rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{models.length}</span>
+            Models <span className="ml-1 rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{models.length}</span>
           </h1>
           <p className="mt-1 max-w-[75ch] text-xs leading-relaxed text-ink-muted">
             A forecasting model that is already trained, plugged in. It is shown the history the platform keeps and gives back a forecast. Nothing is
@@ -189,13 +191,15 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
         </p>
       ) : null}
 
+      {models.length > 0 ? <ModelList rows={modelRows(models, offer)} /> : null}
+
       <ul className="flex flex-col gap-3">
         {models.map((model) => {
           const measure = measureOf(model.metric);
           const result = results[model.key] ?? {};
           const on = (what: string) => busy === `${what}:${model.key}`;
           return (
-            <li key={model.key} aria-label={model.label} className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3 text-xs text-ink-body">
+            <li key={model.key} id={`model-${model.key}`} aria-label={model.label} className="flex scroll-mt-4 flex-col gap-2 rounded-md border border-line bg-surface p-3 text-xs text-ink-body">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-semibold text-ink">{model.label}</span>
                 <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted">{model.key}</code>
@@ -263,6 +267,61 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
         })}
       </ul>
     </div>
+  );
+}
+
+const STATE_TONE: Record<ModelRow["state"], string> = {
+  Shown: "border-scenario-line bg-scenario-soft text-scenario",
+  "On trial": "border-line-strong bg-line-faint text-ink-body",
+  "Tried on the past": "border-line bg-surface text-ink-muted",
+  Verified: "border-line bg-surface text-ink-muted",
+  Imported: "border-line bg-surface text-ink-muted",
+  Reference: "border-line bg-canvas text-ink-muted",
+};
+
+/** Every model of the project in one table, whatever its origin: the detail of each is its card, below. */
+function ModelList({ rows }: { rows: ModelRow[] }) {
+  const TH = "border-b border-line px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+  const TD = "border-b border-line-soft px-3 py-2 align-top";
+  return (
+    <section aria-label="Every model of the project" className="flex flex-col gap-1.5">
+      <div className="overflow-x-auto rounded-md border border-line bg-surface">
+        <table className="w-full border-collapse text-xs">
+          <thead>
+            <tr>
+              <th scope="col" className={TH}>Model</th>
+              <th scope="col" className={TH}>What it forecasts</th>
+              <th scope="col" className={TH}>Where it runs</th>
+              <th scope="col" className={TH}>State</th>
+              <th scope="col" className={TH}>Record · mean error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="text-ink-body">
+                <th scope="row" className={cn(TD, "text-left font-normal")}>
+                  {r.imported ? (
+                    <a href={`#model-${r.key}`} className="font-semibold text-ink hover:underline">
+                      {r.label}
+                    </a>
+                  ) : (
+                    <span className="font-semibold text-ink">{r.label}</span>
+                  )}
+                  <span className="block text-[11px] text-ink-muted">{r.origin}</span>
+                </th>
+                <td className={TD}>{r.forecasts}</td>
+                <td className={TD}>{r.runs}</td>
+                <td className={TD}>
+                  <span className={cn("inline-block whitespace-nowrap rounded border px-1.5 text-[10px] font-medium uppercase", STATE_TONE[r.state])}>{r.state}</span>
+                </td>
+                <td className={cn(TD, "tabular-nums")}>{r.record}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-ink-faint">A model trained in the Workbench is not listed here: it cannot be bound to a measure of the twin yet.</p>
+    </section>
   );
 }
 

@@ -9,17 +9,22 @@
  *
  * Kept apart from the page so it can be read and tested without it.
  *
+ * The list of models comes first, and the page opens on it: it is what the
+ * section is named for. The record of the forecast loops follows. The three
+ * tabs where something is trained or tried by hand are the Workbench, a group
+ * of its own in the navigation.
+ *
  * Four tabs were removed: Causality, Signal model (ARX), Simulate vs reality
  * and Feed simulator. All four worked on data channels, and a project fed by
  * sources and syncs has none: they showed empty tables whatever was done. An
- * address that still names one of them opens Models, like any unknown tab.
+ * address that still names one of them opens the list of models, like any unknown tab.
  */
 
 export type LabTab = "models" | "imported" | "notebook" | "forecast" | "live";
 
-export const LAB_TABS: readonly LabTab[] = ["models", "imported", "notebook", "forecast", "live"];
+export const LAB_TABS: readonly LabTab[] = ["imported", "live", "models", "forecast", "notebook"];
 
-/** The tab an address names. Models when it names none, or one that does not exist. */
+/** The tab an address names. The list of models when it names none, or one that does not exist. */
 export function labTabFrom(value: string | null): LabTab {
-  return value && (LAB_TABS as readonly string[]).includes(value) ? (value as LabTab) : "models";
+  return value && (LAB_TABS as readonly string[]).includes(value) ? (value as LabTab) : "imported";
 }

@@ -3,10 +3,11 @@
 /**
  * The model lab: the page behind the Models section.
  *
- * Five tabs, each a screen of its own: fit a model on a table, plug in a model
- * trained elsewhere, run a cell of Python, forecast a series, and follow a
- * daily forecast against what happened. This file only shows the one the
- * address names.
+ * Five tabs, each a screen of its own: the list of the project's models (where
+ * one trained elsewhere is plugged in), the record of a daily forecast against
+ * what happened, then the Workbench: fit a model on a table, forecast a
+ * series, run a cell of Python. This file only shows the one the address
+ * names, and the list when it names none.
  *
  * It used to open on a bar that asked for an entity and for data fluxes, above
  * every tab. Only three tabs read that context (Causality, Signal model (ARX),
@@ -63,8 +64,8 @@ export default function LabView() {
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {tab === "imported" ? (
-          <ImportedModelsTab env={env} />
+        {tab === "models" ? (
+          <ModelsTab env={env} onError={setError} />
         ) : tab === "notebook" ? (
           <NotebookTab env={env} onError={setError} />
         ) : tab === "forecast" ? (
@@ -72,7 +73,7 @@ export default function LabView() {
         ) : tab === "live" ? (
           <LiveForecastTab env={env} onError={setError} />
         ) : (
-          <ModelsTab env={env} onError={setError} />
+          <ImportedModelsTab env={env} />
         )}
       </div>
     </div>

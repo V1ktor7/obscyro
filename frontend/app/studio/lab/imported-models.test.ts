@@ -12,6 +12,7 @@ import {
   horizonPicks,
   horizonRows,
   leavesText,
+  modelRows,
   roadOf,
   sentText,
   servedText,
@@ -267,5 +268,62 @@ describe("what the model service serves", () => {
     expect(servedText({ ...CHRONOS, state: "failed", why: "RuntimeError: its weights are incomplete." })).toMatch(/It could not be loaded: RuntimeError: its weights are incomplete\.$/);
     // What the service did not say is left out, never made up.
     expect(servedText({ ...CHRONOS, source: null, revision: null, licence: null, range: null })).toBe("Used as it is: nothing is trained here.");
+  });
+});
+
+describe("the one list of models", () => {
+  const standing = (over: Partial<Standing> = {}): Standing => ({ computedAt: "", windowDays: 14, forecasts: 5992, origins: 56, overall: score({ n: 34632, model: 20.9, held: 24.3, reference: 28.7 }), byHorizon: [], shown: true, why: "", unit: "percent", ...over });
+  const model = (over: Partial<ForecastModel>): ForecastModel =>
+    ({ key: "chronos", label: "Chronos-2", source: "service", serviceModel: "chronos-2", endpointUrl: null, metric: "occupancy", state: "on_trial", trialEveryHours: 6, standing: standing(), ...over }) as ForecastModel;
+
+  it("says of each model what it is, what it forecasts, where it runs, where it stands and its record", () => {
+    expect(modelRows([model({})], OFFER)[0]).toEqual({
+      key: "chronos",
+      label: "Chronos-2",
+      origin: "Imported · open model, used as it is",
+      forecasts: "Stretcher occupancy",
+      runs: "Model service · every 6 hours",
+      state: "Shown",
+      record: "20.9 points over 34,632 measured steps",
+      imported: true,
+    });
+  });
+
+  it("lists after it the two rules it is scored against, with the error each made over the same steps", () => {
+    const rows = modelRows([model({})], OFFER).slice(1);
+    expect(rows.map((r) => [r.label, r.state, r.runs, r.record, r.imported])).toEqual([
+      ["The last value holds", "Reference", "The platform", "24.3 points over the same steps as Chronos-2", false],
+      ["The same hour a week before", "Reference", "The platform", "28.7 points over the same steps as Chronos-2", false],
+    ]);
+  });
+
+  it("does not say twice a rule that was itself imported", () => {
+    const week = model({ key: "ref", label: "Reference rule", source: "reference", serviceModel: null, standing: standing({ shown: false, overall: score({ n: 34632, model: 28.7 }) }) });
+    const rows = modelRows([week, model({})], OFFER);
+    expect(rows.map((r) => r.label)).toEqual(["Reference rule", "Chronos-2", "The last value holds"]);
+    expect(rows[0]).toMatchObject({ origin: "Reference rule · built in", runs: "The platform · every 6 hours", state: "On trial", record: "28.7 points over 34,632 measured steps" });
+  });
+
+  it("says where a model stands before any trial, and that it has no record yet", () => {
+    const rows = modelRows(
+      [
+        model({ key: "a", state: "imported", standing: null }),
+        model({ key: "b", state: "verified", standing: null }),
+        model({ key: "c", state: "tried", standing: null }),
+        model({ key: "d", state: "on_trial", trialEveryHours: 1, standing: standing({ shown: false, overall: score({ n: 0, model: null, held: null, reference: null }) }) }),
+      ],
+      OFFER,
+    );
+    expect(rows.filter((r) => r.imported).map((r) => [r.state, r.runs, r.record])).toEqual([
+      ["Imported", "Model service · not on trial", "No record yet"],
+      ["Verified", "Model service · not on trial", "No record yet"],
+      ["Tried on the past", "Model service · not on trial", "No record yet"],
+      ["On trial", "Model service · every hour", "No record yet"],
+    ]);
+  });
+
+  it("names the host of a model hosted elsewhere, never its whole address, and the measure by its key when the twin no longer offers it", () => {
+    const row = modelRows([model({ source: "endpoint" as never, serviceModel: null, endpointUrl: "https://models.example.org/v1/forecast?key=secret", metric: "gone", standing: null, state: "verified" })], OFFER)[0];
+    expect(row).toMatchObject({ origin: "Imported · hosted elsewhere", runs: "models.example.org · not on trial", forecasts: "gone" });
   });
 });
