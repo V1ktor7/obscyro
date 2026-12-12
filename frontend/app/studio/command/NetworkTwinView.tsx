@@ -122,7 +122,7 @@ import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } fr
 import { SCENARIOS_MOST, addScenario, appliedText, applyScenario, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
-import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, type Moment } from "./map-moment";
+import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
 import { keepSelected, quietLabel, quietSiteIds } from "./quiet-sites";
 import { SITE_ID, nameSelected, tagAround } from "./site-label";
 import {
@@ -1224,6 +1224,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
   const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
   const paintedSites = useMemo(() => paintedAhead(forecastOfSite, momentShown, mapClock), [forecastOfSite, momentShown, mapClock]);
+  // The site a scenario is counted for, repainted from it (D10). Held here because
+  // the markers are built above the code that counts a scenario; set further down.
+  const [scenarioDot, setScenarioDot] = useState<ScenarioOnMap | null>(null);
   // A site with no reading, no forecast, no alert and no flow says nothing:
   // it is left off the map by default, and the Layers tab draws it again.
   const quietAll = useMemo(() => {
@@ -1407,19 +1410,23 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         // of a model: the alert ring is about now and is not drawn then. A site
         // no shown model forecasts keeps its last reading and is dimmed: it is
         // not forecast to stay as it is.
-        const paint = dotPaint(shown, paintedSites.get(site.id) ?? null, momentShown);
+        // In Scenario mode, the one site a scenario is counted for is filled by what
+        // the scenario comes to at its peak, and outlined in the colour of the copy.
+        const inPlan = scenarioDot && scenarioDot.siteId === site.id ? scenarioDot : null;
+        const paint = scenarioPaint(dotPaint(shown, paintedSites.get(site.id) ?? null, momentShown), inPlan);
         const fill = bandColour(bandFor(paint.value, badgeRule));
         const alerted = site.openAlertCount > 0;
-        const outline = paint.from === "forecast" ? "2px solid #be95ff" : alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)";
+        const outline = paint.from === "scenario" ? "2px solid #3ddbd9" : paint.from === "forecast" ? "2px solid #be95ff" : alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)";
         const opacity = paint.dimmed ? ".3" : ".85";
         // After the reading, what the forecast says: its value at the moment
         // picked, or its peak while the map shows readings and a shortage is forecast.
         const aheadText = aheadLabel(forecastOfSite.get(site.id), badgeRule, momentShown, mapClock, badgeUnit ?? "number");
+        const planText = inPlan ? scenarioLabel(inPlan, forecastOfSite.get(site.id)?.step ?? "hour", mapClock, badgeUnit ?? "number") : null;
         el.style.cursor = "pointer";
         el.innerHTML = `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
             <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:${opacity};border:${outline};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
-            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}</div>
+            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}${planText ? ` · <span style="color:#3ddbd9">${planText}</span>` : ""}</div>
             <div class="site-tag" style="display:none;position:absolute;top:${size + 3}px;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;background:rgba(22,22,22,.94);padding:0 5px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);"></div>
           </div>`;
         el.dataset[SITE_ID] = site.id;
@@ -1464,7 +1471,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     return () => {
       mounted = false;
     };
-  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock]);
+  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock, scenarioDot]);
 
   // Flow arcs: update sources when flows or toggles change.
   useEffect(() => {
@@ -1992,6 +1999,13 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const draftShown = shownDraft(whatIf);
   const draftIndex = Math.max(0, whatIf.drafts.indexOf(draftShown));
   const scenarioShown = scenarioCounted?.scenarios?.[draftIndex] ?? null;
+  // The map repaints the site from the scenario shown, once an action is counted in it.
+  const dotSite = inScenario && scenarioShown?.after && scenarioShown.of.length > 0 ? selectedSiteId : null;
+  const dotValue = scenarioShown?.after?.value ?? null;
+  const dotLetter = letterOf(draftIndex);
+  useEffect(() => {
+    setScenarioDot(dotSite && dotValue !== null && scenarioAt ? { siteId: dotSite, letter: dotLetter, value: dotValue, at: Date.parse(scenarioAt) } : null);
+  }, [dotSite, dotValue, dotLetter, scenarioAt]);
   // What stands between the person and a scenario, said rather than left as an empty panel.
   const scenarioBlocked = !inScenario
     ? null

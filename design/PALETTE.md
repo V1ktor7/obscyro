@@ -265,7 +265,8 @@ l'on est y est marqué et « Live » est un lien vers Network, sur le même proj
 `teal` de trois pixels, la barre et les deux panneaux (« What if », « Scenario
 A, against the forecast ») ont un bord `teal`, et tout ce qui dit « scénario »
 est écrit en `teal` : son onglet, sa ligne dans la comparaison, sa courbe, ses
-barres sur la frise (couloir « IN A »). La prévision y reste en `scenario`,
+barres sur la frise (couloir « IN A »), et sur la carte le cerne du site que le
+scénario repeint (`#3ddbd9`, en valeur littérale comme tout ce que la carte dessine). La prévision y reste en `scenario`,
 pointillée : la couleur dit toujours lequel des deux on lit. Sous une action,
 une étiquette dit d'où vient sa taille : sur `scenario-soft` quand une fonction
 du projet l'a calculée, sur `warn-soft` quand elle est supposée. L'heure où une

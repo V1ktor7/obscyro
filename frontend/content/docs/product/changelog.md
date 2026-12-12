@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "ba80c65698e166d5"
+translatedFrom: "90e133e71139183c"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 12 December 2026
 
+- **Change · Network.** In Scenario mode, the map shows the outcome. As soon as an action is counted in the scenario, the site's dot changes colour from the value expected at its peak and is outlined in teal; its label writes “in A”, the value and the hour. It is a count on the forecast, not a measurement, and one site only is repainted: the scenario's.
 - **New feature · Data and Scenarios.** Deleting what is no longer used. A scenario (Scenarios page), a dataset (Datasets page) and a source (Sources page) now have a “Delete” button, which asks for confirmation. The server refuses while something still reads what is being deleted (a sync, a pipeline, a forecast loop, a lab model) and names what. The Sources page also shows, folded, the sources that belong to no project, so that they can be seen and deleted.
 - **New feature · Network.** The replay of the past for the whole network. At the head of the Alerts tab, “Seen coming” says how many times the alert threshold was passed over the last seven days, by how many units, and how many of those crossings the forecast of a day before had announced. It is the sum of what each site's card says.
 - **Change · Network.** In Scenario mode, the timeline traces the line of the scenario over the forecast. It follows the forecast until the hour the first action would be ready, then leaves it: what the scenario changes is seen at a glance, hour by hour. A scenario with no action counted has no line.

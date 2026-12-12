@@ -70,7 +70,7 @@ export interface DotPaint {
   /** The value the fill is judged on, against the alert threshold. Null paints "no reading". */
   value: number | null;
   /** A dot painted from a forecast is outlined as one: its fill is not a measurement. */
-  from: "reading" | "forecast";
+  from: "reading" | "forecast" | "scenario";
   /** A site the map could not paint ahead: it keeps its last reading, and steps back. */
   dimmed: boolean;
 }
@@ -85,6 +85,34 @@ export interface DotPaint {
 export function dotPaint(shown: number | null, ahead: ForecastPoint | null, moment: Moment): DotPaint {
   if (moment > 0 && ahead) return { value: ahead.likely, from: "forecast", dimmed: false };
   return { value: shown, from: "reading", dimmed: moment > 0 };
+}
+
+/** What a scenario says of the one site it is counted for: the measure at its peak, with the scenario's actions on it. */
+export interface ScenarioOnMap {
+  siteId: string;
+  /** The scenario's letter, as its tab names it. */
+  letter: string;
+  /** The measure with the actions counted: a count on a forecast, not a reading. */
+  value: number;
+  /** The instant it is counted at: the peak the scenario answers. */
+  at: number;
+}
+
+/**
+ * In Scenario mode, the site a scenario is counted for is painted from it.
+ *
+ * Its fill is the band the counted value falls in, under the same threshold as
+ * a reading, and the paint says "scenario": the outline is then the colour of
+ * the copy, not of a forecast nor of an alert. Every other site, and this one
+ * while its scenario holds no counted action, keeps the paint it had.
+ */
+export function scenarioPaint(base: DotPaint, on: ScenarioOnMap | null): DotPaint {
+  return on ? { value: on.value, from: "scenario", dimmed: false } : base;
+}
+
+/** What that site's label adds, after its reading and its forecast: "in A 69% Tue 12:00". */
+export function scenarioLabel(on: ScenarioOnMap, step: UnitForecast["step"], now: number, unit: Unit, timeZone?: string): string {
+  return `in ${on.letter} ${formatMetricValue(on.value, unit)} ${atText(on.at, step, now, timeZone)}`;
 }
 
 /** An instant ahead, as a label says it: "at 15:00", "Fri 16:00", or a date for a daily step. */

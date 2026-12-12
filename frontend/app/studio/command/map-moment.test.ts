@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { UnitForecast } from "../forecast-models-api";
-import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, pointAt } from "./map-moment";
+import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, pointAt, scenarioLabel, scenarioPaint } from "./map-moment";
 
 const HOUR = 3_600_000;
 const TZ = "America/Toronto";
@@ -89,6 +89,27 @@ describe("how a site's dot is painted", () => {
   it("keeps its last reading, dimmed, when no forecast reaches the moment: it is not forecast to stay as it is", () => {
     expect(dotPaint(192, null, 24)).toEqual({ value: 192, from: "reading", dimmed: true });
     expect(dotPaint(null, null, 24)).toEqual({ value: null, from: "reading", dimmed: true });
+  });
+});
+
+describe("how a scenario repaints the site it is counted for", () => {
+  const NOW_ = Date.parse("2026-12-12T18:00:00.000Z");
+  const inA = { siteId: "s1", letter: "A", value: 69, at: Date.parse("2026-12-15T17:00:00.000Z") };
+
+  it("fills the dot from the counted value and marks it as a scenario, whatever the map was painting", () => {
+    expect(scenarioPaint({ value: 107, from: "reading", dimmed: false }, inA)).toEqual({ value: 69, from: "scenario", dimmed: false });
+    // Painted ahead, a site the forecast did not reach was dimmed: its scenario is not.
+    expect(scenarioPaint({ value: 107, from: "reading", dimmed: true }, inA)).toEqual({ value: 69, from: "scenario", dimmed: false });
+    expect(scenarioPaint({ value: 115, from: "forecast", dimmed: false }, inA)).toEqual({ value: 69, from: "scenario", dimmed: false });
+  });
+
+  it("leaves every other site, and a scenario with nothing counted, as they were", () => {
+    const reading = { value: 107, from: "reading" as const, dimmed: false };
+    expect(scenarioPaint(reading, null)).toBe(reading);
+  });
+
+  it("names the scenario, its value and the instant it is counted at", () => {
+    expect(scenarioLabel(inA, "hour", NOW_, "percent", "America/Toronto")).toBe("in A 69% Tue 12:00");
   });
 });
 
