@@ -10,6 +10,8 @@ vi.mock("@/lib/platform-api", async (orig) => ({ ...(await orig<typeof import("@
 
 const analyst = vi.hoisted(() => ({ fetchFunctionTypes: vi.fn(), fetchDeclaredActionTypes: vi.fn() }));
 const feeds = vi.hoisted(() => ({ listDatasources: vi.fn(), listSyncs: vi.fn() }));
+const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
+vi.mock("../pipelines-api", async (orig) => ({ ...(await orig<typeof import("../pipelines-api")>()), ...pipes }));
 vi.mock("../connectivity-api", async (orig) => ({ ...(await orig<typeof import("../connectivity-api")>()), ...feeds }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...analyst }));
 
@@ -49,6 +51,9 @@ const occupancy = {
 const occupied = { ...occupancy, id: "m2", key: "occupied", label: "Civières occupées", unit: "number", denominator: null };
 
 function served() {
+  pipes.listPipelines.mockResolvedValue({
+    pipelines: [{ name: "Urgences vers installations", status: "live", nodes: [{ id: "o", kind: "object_output", name: "o", x: 0, y: 0, config: { objectTypeName: "Installation" } }] }],
+  });
   analyst.fetchDeclaredActionTypes.mockResolvedValue([
     { key: "open", name: "Open overflow stretchers", effect: "capacity", bounds: { measure: "occupied" }, leadHours: 3, sizedBy: null, approver: "", active: true },
   ]);
@@ -96,6 +101,8 @@ describe("TypeCarries", () => {
     api.listTwinMetrics.mockResolvedValue({ metrics: [occupancy, occupied] });
     render(<TypeCarries env="demo" type={type} />);
     const rests = await screen.findByRole("complementary", { name: "What rests on this type" });
+    expect(rests.textContent).toContain("Urgences vers installations");
+    expect(rests.textContent).toContain("pipeline · live");
     expect(rests.textContent).toContain("MSSS — Situation horaire");
     expect(rests.textContent).toContain("Urgences, horaire · active · every hour");
     expect(rests.textContent).toContain("Open overflow stretchers · Takes 3 hours");
@@ -130,6 +137,7 @@ describe("TypeCarries", () => {
     analyst.fetchDeclaredActionTypes.mockResolvedValue([]);
     feeds.listDatasources.mockResolvedValue({ datasources: [] });
     feeds.listSyncs.mockResolvedValue({ syncs: [] });
+    pipes.listPipelines.mockResolvedValue({ pipelines: [] });
     render(<TypeCarries env="demo" type={{ ...type, propertySchema: [] }} />);
     expect(await screen.findByText("This type declares no property, and no measure is read on it.")).toBeTruthy();
     expect(screen.getAllByText("Nothing.")).toHaveLength(5);

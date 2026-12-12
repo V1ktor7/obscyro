@@ -3,7 +3,7 @@
 title: "The Units page"
 description: "Every unit of the twin, live, ranked on one measure: the ones in alert first, and the sheet of the unit you pick beside the list."
 source: "docs/units-page.md"
-translatedFrom: "2212cadb1196f708"
+translatedFrom: "5cd140c59629cbef"
 ---
 
 Every unit of the twin, live, ranked on one measure. The page answers one question: which unit to read first. The ones in alert come first, the ones that report nothing for the measure chosen are folded away, and the sheet of the unit you pick stays beside the list.
@@ -101,7 +101,7 @@ Two pages each said half of a type: Ontology › Properties listed its propertie
 - **One table, “What Installation carries”.** First the properties of the type, then the measures read on it, retired ones left out. Four columns: the name; where the value comes from; the unit; what forecasts it.
 - **Where the value comes from**, by a tag and a sentence. “Property”: kept on each object, with its type. “Measured”: a measure that reads one property alone, as is (“property civieres_occupees”). “Computed”: a measure that is divided, summed, counted or averaged (“property civieres_occupees ÷ property civieres_fonctionnelles”). The sentence is written from the definition of the measure; nothing in it is guessed.
 - **What forecasts it**, in the “Ahead” column: every forecast model imported on that measure, with its state as the Models page says it (“Chronos-2 · shown”, “on trial, not shown”, “tried on the past”). A shown model is written in the colour of what comes out of a model.
-- **Beside it, “What rests on this type”**: what changing the type would touch. “Fed by”, the datasets mapped onto the type, each with the sync that refreshes it, its state and its pace (“active · every hour”); with no sync, the line says “No sync refreshes it.”. “Acted on by”, at the bottom, the action types whose size is counted in one of its measures, with their delay, those that are switched off marked “(off)”. “Forecast by”, the models and the measure each one forecasts. “Watched by”, the alert rules set on one of its measures, with what they look at (“as measured only”, “6 hours ahead on a shown forecast”) and the kind of unit when the rule names one. “Read by”, the functions that read the type or one of its measures, those that are switched off marked “(off)”.
+- **Beside it, “What rests on this type”**: what changing the type would touch. “Fed by”, the pipelines that write objects of the type, with their state (“pipeline · live”), then the datasets mapped onto the type, each with the sync that refreshes it, its state and its pace (“active · every hour”); with no sync, the line says “No sync refreshes it.”. “Acted on by”, at the bottom, the action types whose size is counted in one of its measures, with their delay, those that are switched off marked “(off)”. “Forecast by”, the models and the measure each one forecasts. “Watched by”, the alert rules set on one of its measures, with what they look at (“as measured only”, “6 hours ahead on a shown forecast”) and the kind of unit when the rule names one. “Read by”, the functions that read the type or one of its measures, those that are switched off marked “(off)”.
 - **A list that could not be read is named.** “Could not be read.” in place of the line, and a sentence under the table when it is the measures or the models: an empty line means “nothing”, never “unknown”.
 
 What this view does not say yet: which sync feeds a property, and which action types apply to the type. Neither can be read today from the definition of a type.

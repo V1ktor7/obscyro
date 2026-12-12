@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { fetchDeclaredActionTypes, fetchFunctionTypes, type ActionType, type FunctionType } from "../analyst-api";
 import { listDatasources, listSyncs, type Datasource, type Sync } from "../connectivity-api";
 import { fetchForecastModels, type ForecastModel } from "../forecast-models-api";
+import { listPipelines, type Pipeline } from "../pipelines-api";
 import { carriedBy, restsOn, type Origin } from "./type-rests";
 
 const ORIGIN: Record<Origin, { label: string; tone: string }> = {
@@ -35,6 +36,7 @@ interface Lists {
   actions: ActionType[];
   datasources: Datasource[];
   syncs: Sync[];
+  pipelines: Pipeline[];
   unread: string[];
 }
 
@@ -52,8 +54,9 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
       fetchDeclaredActionTypes(env),
       listDatasources(env),
       listSyncs(env),
+      listPipelines(env),
     ]).then(
-      ([metrics, rules, models, functions, actions, datasources, syncs]) => {
+      ([metrics, rules, models, functions, actions, datasources, syncs, pipelines]) => {
         if (!alive) return;
         const unread: string[] = [];
         if (metrics.status === "rejected") unread.push("measures");
@@ -63,6 +66,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
         if (actions.status === "rejected") unread.push("actions");
         if (datasources.status === "rejected") unread.push("sources");
         if (syncs.status === "rejected") unread.push("syncs");
+        if (pipelines.status === "rejected") unread.push("pipelines");
         setLists({
           metrics: metrics.status === "fulfilled" ? metrics.value.metrics : [],
           rules: rules.status === "fulfilled" ? rules.value.rules : [],
@@ -71,6 +75,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
           actions: actions.status === "fulfilled" ? actions.value : [],
           datasources: datasources.status === "fulfilled" ? datasources.value.datasources : [],
           syncs: syncs.status === "fulfilled" ? syncs.value.syncs : [],
+          pipelines: pipelines.status === "fulfilled" ? pipelines.value.pipelines : [],
           unread,
         });
       },
@@ -82,7 +87,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
 
   const rows = useMemo(() => (lists ? carriedBy(type, lists.metrics, lists.models) : []), [lists, type]);
   const rests = useMemo(
-    () => (lists ? restsOn(type.name, lists.metrics, lists.rules, lists.models, lists.functions, { actions: lists.actions, datasources: lists.datasources, syncs: lists.syncs }) : null),
+    () => (lists ? restsOn(type.name, lists.metrics, lists.rules, lists.models, lists.functions, { actions: lists.actions, datasources: lists.datasources, syncs: lists.syncs, pipelines: lists.pipelines }) : null),
     [lists, type.name],
   );
 
@@ -148,15 +153,23 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
 
       <aside aria-label="What rests on this type" className="flex-[0_1_300px] rounded-md border border-line bg-surface p-3">
         <h3 className="text-[13px] font-semibold text-ink">What rests on this type</h3>
-        <Rests title="Fed by" unread={unread("sources")}>
-          {rests.fedBy.map((f) => (
+        <Rests title="Fed by" unread={unread("sources") || unread("pipelines")}>
+          {[
+            ...rests.builtBy.map((b) => (
+            <li key={`pipeline:${b.pipeline}`}>
+              {b.pipeline}
+              <span className="block text-ink-muted">pipeline · {b.status}</span>
+            </li>
+            )),
+            ...rests.fedBy.map((f) => (
             <li key={f.dataset}>
               {f.dataset}
               <span className="block text-ink-muted">
                 {unread("syncs") ? "Its syncs could not be read." : f.syncs.length ? f.syncs.join("; ") : "No sync refreshes it."}
               </span>
             </li>
-          ))}
+            )),
+          ]}
         </Rests>
         <Rests title="Forecast by" unread={unread("models") || unread("measures")}>
           {rests.forecastBy.map((f) => (

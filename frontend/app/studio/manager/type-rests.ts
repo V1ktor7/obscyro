@@ -17,6 +17,7 @@ import type { TwinAlertRule, TwinMetric, TwinMetricSelector } from "@/lib/platfo
 import type { PropertyDefinition } from "@/lib/property-schema";
 import type { ActionType, FunctionType } from "../analyst-api";
 import type { Datasource, Sync } from "../connectivity-api";
+import type { Pipeline } from "../pipelines-api";
 import type { ForecastModel } from "../forecast-models-api";
 import { delayLabel } from "./action-types";
 import { lookedAt, ruleTitle } from "./alert-rules";
@@ -121,11 +122,14 @@ export interface TypeRestsMore {
   actions?: readonly ActionType[];
   datasources?: readonly Pick<Datasource, "objectTypeName" | "datasetId" | "datasetName">[];
   syncs?: readonly Pick<Sync, "datasetId" | "name" | "status" | "intervalSeconds">[];
+  pipelines?: readonly Pick<Pipeline, "name" | "status" | "nodes">[];
 }
 
 export interface TypeRests {
   /** One line per dataset mapped onto the type, with the syncs that refresh that dataset. None: nothing refreshes it. */
   fedBy: { dataset: string; syncs: string[] }[];
+  /** One line per pipeline that has an output writing objects of the type, with its state: draft, live or paused. */
+  builtBy: { pipeline: string; status: string }[];
   /** One line per action type whose size is counted in a measure of the type. */
   actedOnBy: { key: string; action: string; measure: string; delay: string | null; on: boolean }[];
   /** One line per model that forecasts a measure of the type. */
@@ -170,6 +174,9 @@ export function restsOn(
           .filter((s) => s.datasetId === d.datasetId)
           .map((s) => `${s.name} · ${s.status}${s.intervalSeconds ? ` · ${everyText(s.intervalSeconds)}` : ""}`),
       })),
+    builtBy: (more.pipelines ?? [])
+      .filter((p) => p.nodes.some((n) => n.kind === "object_output" && n.config.objectTypeName === type))
+      .map((p) => ({ pipeline: p.name, status: p.status })),
     actedOnBy: (more.actions ?? [])
       .filter((a) => label.has(countedIn(a) ?? ""))
       .map((a) => ({ key: a.key, action: a.name, measure: label.get(countedIn(a)!)!, delay: delayLabel(a), on: a.active })),

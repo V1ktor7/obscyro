@@ -128,6 +128,8 @@ describe("restsOn", () => {
   });
 });
 
+const node = (kind: string, config: Record<string, unknown>) => ({ id: kind, kind, name: kind, x: 0, y: 0, config }) as never;
+
 describe("what feeds a type, and what acts on it", () => {
   const action = (over: Record<string, unknown>): ActionType =>
     ({ key: "open", name: "Open overflow stretchers", effect: "capacity", bounds: { measure: "occupied" }, leadHours: 3, sizedBy: null, approver: "", active: true, ...over }) as unknown as ActionType;
@@ -148,6 +150,12 @@ describe("what feeds a type, and what acts on it", () => {
       { datasetId: "d1", name: "Urgences, horaire", status: "active", intervalSeconds: 3600 },
       { datasetId: "d3", name: "Air", status: "active", intervalSeconds: 900 },
     ],
+    pipelines: [
+      { name: "Urgences vers installations", status: "live" as const, nodes: [node("dataset_input", {}), node("object_output", { objectTypeName: "Installation" })] },
+      // It writes another type, or a dataset: it does not build this one.
+      { name: "Air vers stations", status: "live" as const, nodes: [node("object_output", { objectTypeName: "Station" })] },
+      { name: "Copie", status: "draft" as const, nodes: [node("dataset_output", { objectTypeName: "Installation" })] },
+    ],
   };
   const rests = restsOn("Installation", [occupied, occupancy, elsewhere], [], [], [], more);
 
@@ -156,6 +164,10 @@ describe("what feeds a type, and what acts on it", () => {
       { dataset: "MSSS — Situation horaire", syncs: ["Urgences, horaire · active · every hour"] },
       { dataset: "MSSS — M02 installations", syncs: [] },
     ]);
+  });
+
+  it("names the pipelines that write objects of the type, with their state", () => {
+    expect(rests.builtBy).toEqual([{ pipeline: "Urgences vers installations", status: "live" }]);
   });
 
   it("names the action types counted in a measure of the type, with their delay and whether they are on", () => {
@@ -168,6 +180,7 @@ describe("what feeds a type, and what acts on it", () => {
   it("lists nothing of either when the lists are not given", () => {
     const bare = restsOn("Installation", [occupied], [], [], []);
     expect(bare.fedBy).toEqual([]);
+    expect(bare.builtBy).toEqual([]);
     expect(bare.actedOnBy).toEqual([]);
   });
 
