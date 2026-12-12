@@ -3,7 +3,7 @@
 title: "The Units page"
 description: "Every unit of the twin, live, ranked on one measure: the ones in alert first, and the sheet of the unit you pick beside the list."
 source: "docs/units-page.md"
-translatedFrom: "6ef47776a48a9e59"
+translatedFrom: "22c63189e9869446"
 ---
 
 Every unit of the twin, live, ranked on one measure. The page answers one question: which unit to read first. The ones in alert come first, the ones that report nothing for the measure chosen are folded away, and the sheet of the unit you pick stays beside the list.
@@ -96,7 +96,7 @@ A rule is deleted from its card, after a confirmation: the measured alerts it op
 
 ## What an object type carries, under Ontology › Object types
 
-Two pages each said half of a type: Ontology › Properties listed its properties, and the measures read on it were set from the Units page. Under the list of types (`/studio/manager?view=objectTypes`), the open type now has both in one place. The row of the open type is marked in the list; the first type is open on arrival.
+Two pages each said half of a type: Ontology › Properties listed its properties, and the measures read on it were set from the Units page. Under the list of types (`/studio/manager?view=objectTypes`), the open type now has both in one place. A click on a row opens the type under the list, without leaving the page, and the row of the open type is marked; the first type is open on arrival. The number of objects of a type, in its row, leads to the list of its objects.
 
 - **One table, “What Installation carries”.** First the properties of the type, then the measures read on it, retired ones left out. Four columns: the name; where the value comes from; the unit; what forecasts it.
 - **Where the value comes from**, by a tag and a sentence. “Property”: kept on each object, with its type. “Measured”: a measure that reads one property alone, as is (“property civieres_occupees”). “Computed”: a measure that is divided, summed, counted or averaged (“property civieres_occupees ÷ property civieres_fonctionnelles”). The sentence is written from the definition of the measure; nothing in it is guessed.

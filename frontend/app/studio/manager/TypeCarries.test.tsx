@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvObjectType } from "@/lib/platform-api";
@@ -14,6 +14,7 @@ vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../an
 const models = vi.hoisted(() => ({ fetchForecastModels: vi.fn() }));
 vi.mock("../forecast-models-api", async (orig) => ({ ...(await orig<typeof import("../forecast-models-api")>()), ...models }));
 
+import { ResourcePages } from "./ManagerView";
 import { TypeCarries } from "./TypeCarries";
 
 afterEach(() => {
@@ -98,5 +99,61 @@ describe("TypeCarries", () => {
     render(<TypeCarries env="demo" type={{ ...type, propertySchema: [] }} />);
     expect(await screen.findByText("This type declares no property, and no measure is read on it.")).toBeTruthy();
     expect(screen.getAllByText("Nothing.")).toHaveLength(3);
+  });
+});
+
+describe("the Object types page", () => {
+  function page(onOpenType: (name: string, target?: string) => void) {
+    served();
+    const noop = () => {};
+    const summary = {
+      types: [
+        { id: "t0", name: "Region", description: null, propertyCount: 1, instanceCount: 18, dependents: 0, createdAt: "" },
+        { id: "t1", name: "Installation", description: null, propertyCount: 1, instanceCount: 1590, dependents: 2, createdAt: "" },
+      ],
+    };
+    render(
+      <ResourcePages
+        view="objectTypes"
+        env="demo"
+        openType={type}
+        envInfo={null}
+        environments={[]}
+        summary={summary as never}
+        types={[type]}
+        linkTypes={[]}
+        typeGroups={[]}
+        healthFlags={[]}
+        recentObjects={[]}
+        onOpenType={onOpenType as never}
+        onOpenInstance={noop}
+        onNewLinkType={noop}
+        onDeleteLinkType={async () => {}}
+        onLinkTypeChanged={noop}
+        onEnvCreated={async () => {}}
+        onImported={noop}
+        onError={noop}
+      />,
+    );
+  }
+
+  it("opens a type under the list when its row is clicked, and marks the open one", async () => {
+    const onOpenType = vi.fn();
+    page(onOpenType);
+    const row = screen.getByText("Region").closest("tr")!;
+    fireEvent.click(row);
+    expect(onOpenType).toHaveBeenCalledWith("Region", "objectTypes");
+    expect(screen.getByText("Installation").closest("tr")!.getAttribute("aria-selected")).toBe("true");
+    expect(row.getAttribute("aria-selected")).toBe("false");
+    expect(await screen.findByRole("heading", { name: "What Installation carries" })).toBeTruthy();
+  });
+
+  it("goes to the objects of a type from its count, without opening the type twice", async () => {
+    const onOpenType = vi.fn();
+    page(onOpenType);
+    fireEvent.click(screen.getByRole("button", { name: "1,590" }));
+    expect(onOpenType).toHaveBeenCalledTimes(1);
+    expect(onOpenType).toHaveBeenCalledWith("Installation");
+    await screen.findByRole("heading", { name: "What Installation carries" });
   });
 });

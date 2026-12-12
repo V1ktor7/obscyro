@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "8cdf194e5d96e326"
+translatedFrom: "cd3c2e74a637fb48"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,7 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 12 December 2026
 
-- **New feature · Ontology.** An object type says what it carries and what rests on it. Under Ontology › Object types, the open type has one table, “What Installation carries”: its properties and the measures read on it, with where each value comes from (“Property”, “Measured”, “Computed”, and the formula of a computed measure), its unit, and the model that forecasts it with its state (“Chronos-2 · shown”). Beside it, “What rests on this type” names the models that forecast its measures, the alert rules that watch them and the functions that read them. A list that could not be read is said to be so, never shown as empty.
+- **New feature · Ontology.** An object type says what it carries and what rests on it. Under Ontology › Object types, the open type has one table, “What Installation carries”: its properties and the measures read on it, with where each value comes from (“Property”, “Measured”, “Computed”, and the formula of a computed measure), its unit, and the model that forecasts it with its state (“Chronos-2 · shown”). Beside it, “What rests on this type” names the models that forecast its measures, the alert rules that watch them and the functions that read them. A list that could not be read is said to be so, never shown as empty. A click on a row of the list opens the type on the page; its objects are reached from their number, in the row.
 
 ## 11 December 2026
 

@@ -1337,7 +1337,7 @@ const RESOURCE_TH =
   "border-b border-line px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-ink-faint";
 const RESOURCE_TD = "border-b border-line-soft px-3 py-2";
 
-function ResourcePages({
+export function ResourcePages({
   view,
   env,
   openType,
@@ -1421,7 +1421,9 @@ function ResourcePages({
                 return (
                   <tr
                     key={s.id}
-                    onClick={() => onOpenType(s.name)}
+                    // A row opens the type here, under the list; its objects
+                    // are one click further, on the count.
+                    onClick={() => onOpenType(s.name, "objectTypes")}
                     aria-selected={openType?.name === s.name}
                     className={cn(
                       "cursor-pointer text-ink-body hover:bg-surface-hover",
@@ -1446,7 +1448,19 @@ function ResourcePages({
                       {s.description ?? "—"}
                     </td>
                     <td className={RESOURCE_TD}>{s.propertyCount}</td>
-                    <td className={RESOURCE_TD}>{s.instanceCount.toLocaleString()}</td>
+                    <td className={RESOURCE_TD}>
+                      <button
+                        type="button"
+                        title={`See the objects of ${s.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenType(s.name);
+                        }}
+                        className="rounded underline decoration-line-strong underline-offset-2 hover:text-ink"
+                      >
+                        {s.instanceCount.toLocaleString()}
+                      </button>
+                    </td>
                     <td className={RESOURCE_TD}>{s.dependents}</td>
                   </tr>
                 );

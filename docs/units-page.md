@@ -90,7 +90,7 @@ Une règle se supprime depuis sa carte, après confirmation : les alertes mesur�
 
 ## Ce qu'un type d'objet porte, sous Ontology › Object types
 
-Deux pages disaient chacune la moitié d'un type : Ontology › Properties listait ses propriétés, et les mesures lues sur lui se réglaient depuis la page Units. Sous la liste des types (`/studio/manager?view=objectTypes`), le type ouvert a maintenant les deux au même endroit. La ligne du type ouvert est marquée dans la liste ; le premier type est ouvert à l'arrivée.
+Deux pages disaient chacune la moitié d'un type : Ontology › Properties listait ses propriétés, et les mesures lues sur lui se réglaient depuis la page Units. Sous la liste des types (`/studio/manager?view=objectTypes`), le type ouvert a maintenant les deux au même endroit. Un clic sur une ligne ouvre le type sous la liste, sans quitter la page, et la ligne du type ouvert est marquée ; le premier type est ouvert à l'arrivée. Le nombre d'objets d'un type, dans sa ligne, mène à la liste de ses objets.
 
 - **Un seul tableau, « What Installation carries ».** D'abord les propriétés du type, puis les mesures lues sur lui ; une mesure retirée n'y figure pas. Quatre colonnes : le nom ; d'où vient la valeur ; l'unité ; ce qui la prévoit.
 - **D'où vient la valeur**, par une étiquette et une phrase. « Property » : gardée sur chaque objet, avec son type. « Measured » : une mesure qui lit une seule propriété, telle quelle (« property civieres_occupees »). « Computed » : une mesure divisée, sommée, comptée ou moyennée (« property civieres_occupees ÷ property civieres_fonctionnelles »). La phrase est écrite d'après la définition de la mesure, rien n'y est deviné.
