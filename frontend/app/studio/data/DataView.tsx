@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/cn";
 
 import { parseCsvRows } from "../csv-parse";
-import {
+import { deleteDataset,
   createDataset,
   getDataset,
   listDatasets,
@@ -32,6 +32,7 @@ import {
   type Dataset,
   type ReferenceEdge,
 } from "../datasets-api";
+import { DeleteControl } from "../DeleteControl";
 import { useStudio } from "../StudioShell";
 
 /** Load in chunks so a large CSV doesn't exceed the request body cap. */
@@ -304,6 +305,17 @@ export default function DataView() {
                   {detail.references.downstream.map((r) => `${r.type} ${r.id}`).join(", ")}
                 </p>
               ) : null}
+
+              <div className="mt-2">
+                <DeleteControl
+                  key={detail.dataset.id}
+                  what="dataset"
+                  name={detail.dataset.name}
+                  goes={`Its ${detail.dataset.rowCount.toLocaleString()} rows go with it.`}
+                  onDelete={() => deleteDataset(detail.dataset.id)}
+                  onDeleted={() => void loadDatasets()}
+                />
+              </div>
 
               <p className="mt-3.5 text-[10px] font-medium uppercase tracking-wide text-ink-faint">
                 Schema

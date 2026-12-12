@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "b7ed8cd5cf50a322"
+translatedFrom: "ba80c65698e166d5"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,6 +15,7 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 12 December 2026
 
+- **New feature · Data and Scenarios.** Deleting what is no longer used. A scenario (Scenarios page), a dataset (Datasets page) and a source (Sources page) now have a “Delete” button, which asks for confirmation. The server refuses while something still reads what is being deleted (a sync, a pipeline, a forecast loop, a lab model) and names what. The Sources page also shows, folded, the sources that belong to no project, so that they can be seen and deleted.
 - **New feature · Network.** The replay of the past for the whole network. At the head of the Alerts tab, “Seen coming” says how many times the alert threshold was passed over the last seven days, by how many units, and how many of those crossings the forecast of a day before had announced. It is the sum of what each site's card says.
 - **Change · Network.** In Scenario mode, the timeline traces the line of the scenario over the forecast. It follows the forecast until the hour the first action would be ready, then leaves it: what the scenario changes is seen at a glance, hour by hour. A scenario with no action counted has no line.
 - **New feature · Network.** The replay of the past, in the sheet of a site. Under “Held against what was measured”, “Seen coming” counts the times the measure passed the alert threshold over the last days, and how many the forecast made 6, 24 or 48 hours before had announced (“Announced 24 h before · 7 of 9”). The opposite error is written beside it: the times the forecast announced a crossing that did not happen. A crossing with no forecast kept is set apart, never counted as missed.

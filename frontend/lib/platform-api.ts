@@ -295,6 +295,24 @@ export async function testWebhook(
   });
 }
 
+/** A source the caller created that belongs to no project. */
+export interface UnattachedSource {
+  id: string;
+  name: string;
+  type: string;
+  projectId: string | null;
+  createdAt: string;
+}
+
+export async function listUnattachedSources(): Promise<{ sources: UnattachedSource[] }> {
+  return apiFetch("/v1/ingest/sources/unattached");
+}
+
+/** Refused with a 409 while a sync, a channel or a dataset still reads the source: the message names what. */
+export async function deleteIngestSource(id: string): Promise<{ deleted: true; name: string; events: number }> {
+  return apiFetch(`/v1/ingest/sources/${id}`, { method: "DELETE" });
+}
+
 export async function listIngestSources(): Promise<{ sources: IngestSource[] }> {
   return apiFetch("/v1/ingest/sources");
 }

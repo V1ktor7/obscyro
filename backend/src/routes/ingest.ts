@@ -17,6 +17,7 @@ import {
 import { ingestPush } from "../services/connectivity.js";
 import { enqueueChannelJobs } from "../services/channel-jobs.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
+import { deleteIngestSource, unattachedSources } from "../services/resource-delete.js";
 
 const errorEnvelope = z.object({
   error: z.object({
@@ -403,6 +404,51 @@ const ingestRoutes: FastifyPluginAsync = async (fastify) => {
           createdAt: r.created_at.toISOString(),
         })),
       };
+    },
+  );
+
+  app.get(
+    "/ingest/sources/unattached",
+    {
+      schema: {
+        summary: "The caller's ingest sources that belong to no project",
+        description:
+          "A source created before projects existed, or by a test, belongs to no project: no project page lists " +
+          "it. This lists the ones the caller created, oldest first, so that they can be seen and deleted.",
+        tags: ["ingest"],
+        response: {
+          200: z.object({ sources: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), projectId: z.string().nullable(), createdAt: z.string() })) }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await resolveUserIdForApiKey(req.db, req.apiKey!.id);
+      if (!userId) throw NotFound("USER_NOT_FOUND", "User not found for API key.");
+      return { sources: await unattachedSources(req.db, userId) };
+    },
+  );
+
+  app.delete(
+    "/ingest/sources/:id",
+    {
+      schema: {
+        summary: "Delete an ingest source nothing reads any more",
+        description:
+          "Removes a source the caller created. It is refused with a 409 (`SOURCE_IN_USE`) while a sync, a " +
+          "channel or a dataset still reads it, and the message names each one: the database would otherwise " +
+          "take the sync away with the source without a word. The events received from the source are kept " +
+          "and no longer name a source; `events` says how many. A source somebody else created is not found. " +
+          "It cannot be undone.",
+        tags: ["ingest"],
+        params: z.object({ id: z.string().uuid() }),
+        response: { 200: z.object({ deleted: z.literal(true), name: z.string(), events: z.number() }), 404: errorEnvelope, 409: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await resolveUserIdForApiKey(req.db, req.apiKey!.id);
+      if (!userId) throw NotFound("USER_NOT_FOUND", "User not found for API key.");
+      return deleteIngestSource(req.db, userId, req.params.id);
     },
   );
 

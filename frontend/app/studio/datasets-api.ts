@@ -81,3 +81,8 @@ export async function loadRows(
     body: { rows, ...(note ? { note } : {}) },
   });
 }
+
+/** Refused with a 409 while something still reads the dataset: the message names what. */
+export async function deleteDataset(id: string): Promise<{ deleted: true; name: string; rows: number }> {
+  return apiFetch(`/v1/datasets/${id}`, { method: "DELETE" });
+}

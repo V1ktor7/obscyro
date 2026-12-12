@@ -45,7 +45,11 @@ import {
   type SyncMode,
   type SyncRun,
 } from "../connectivity-api";
+import { deleteIngestSource } from "@/lib/platform-api";
+
 import { listDatasets, type Dataset } from "../datasets-api";
+import { DeleteControl } from "../DeleteControl";
+import UnattachedSources from "./UnattachedSources";
 import { useStudio } from "../StudioShell";
 
 function ago(iso: string | null): string {
@@ -185,6 +189,7 @@ export default function SourcesView() {
       ) : null}
 
       <div className="px-5 py-3">
+        {view === "sources" ? <UnattachedSources /> : null}
         {view === "sources" ? (
           sources.length === 0 ? (
             <Empty
@@ -216,6 +221,9 @@ export default function SourcesView() {
                     <span className="text-[11px] text-ink-faint">
                       {s.syncCount} sync{s.syncCount === 1 ? "" : "s"}
                     </span>
+                    {s.syncCount === 0 ? (
+                      <DeleteControl className="ml-auto" what="source" name={s.name} goes="The events it received are kept." onDelete={() => deleteIngestSource(s.id)} onDeleted={() => void load()} />
+                    ) : null}
                   </div>
                   {s.webhookUrl ? (
                     <div className="mt-2 flex items-center gap-2">

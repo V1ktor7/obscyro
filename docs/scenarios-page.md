@@ -43,6 +43,8 @@ Un panneau replié est sa barre de titre, et la garde entière. Quand une colonn
 
 Ce que fait un run, et comment se lisent ses résultats : [algorithms.md](algorithms.md), sections A4 à A7.
 
+**Supprimer un scénario.** Dans la barre du scénario, à côté de « Rename », « Delete » ne supprime rien au premier clic : il nomme le scénario, dit que ses modifications et ses événements partent avec lui et que le geste ne se rattrape pas, puis attend « Delete it » ou « Cancel ». Le serveur refuse tant qu'un autre scénario est bâti sur celui-ci, et la page écrit son refus tel quel. La suppression est notée au journal d'audit. Le même geste, avec la même question, supprime un jeu de données (page Datasets) ou une source (page Sources) : le serveur refuse tant que quelque chose les lit encore, et nomme quoi.
+
 ## L'apparence
 
 La page suit le thème sombre du Studio ([../design/PALETTE.md](../design/PALETTE.md)). Trois choses lui sont propres :

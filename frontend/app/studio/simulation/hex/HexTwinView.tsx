@@ -15,12 +15,14 @@ import { listHealthEvents, removeHealthEvent, type HealthEvent } from "../../ana
 import {
   addScenarioOverride,
   createOverlayScenario,
+  deleteOverlayScenario,
   deleteScenarioOverride,
   listOverlayScenarios,
   listScenarioOverrides,
   updateOverlayScenario,
   type OverlayScenario,
 } from "../../scenarios-api";
+import { DeleteControl } from "../../DeleteControl";
 import AddDataPanel from "./AddDataPanel";
 import { writeOption } from "./option-write";
 import AnalystPanel from "./AnalystPanel";
@@ -994,6 +996,16 @@ export default function HexTwinView() {
               <button type="button" onClick={() => setRenaming(scenario.name)} className="rounded px-2 py-1 text-[12px] text-ink-muted hover:bg-surface-hover">
                 Rename
               </button>
+            ) : null}
+            {scenario ? (
+              <DeleteControl
+                key={scenario.id}
+                what="scenario"
+                name={scenario.name}
+                goes="Its edits and its events go with it."
+                onDelete={() => deleteOverlayScenario(scenario.id)}
+                onDeleted={() => void loadScenarios()}
+              />
             ) : null}
             <button
               type="button"

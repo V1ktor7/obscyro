@@ -3,7 +3,7 @@
 title: "The Scenarios page"
 description: "The map is the page. Everything else floats over it in panels that fold away."
 source: "docs/scenarios-page.md"
-translatedFrom: "c2b581677e89f4a5"
+translatedFrom: "2f7a995dc937d145"
 ---
 
 The map is the page. Everything else floats over it in panels that fold away (`OverlayPanel`, `frontend/app/studio/map-overlay.tsx`): never a side panel, and on arrival everything is folded except the guide on a first visit.
@@ -48,6 +48,8 @@ flowchart TD
 A folded panel is its title bar, and keeps it whole. When a column runs out of room, for example when an answer from the analyst is long, only the open panels give way: they scroll inside themselves. The rule lives in `OverlayPanel` and holds for any page that lays panels over a map. **Test.** `frontend/app/studio/map-overlay.test.tsx`.
 
 What a run does, and how its results are read: [Algorithms](/docs/product/algorithms), sections A4 to A7.
+
+**Deleting a scenario.** In the scenario bar, beside “Rename”, “Delete” deletes nothing on the first click: it names the scenario, says that its edits and its events go with it and that it cannot be undone, then waits for “Delete it” or “Cancel”. The server refuses while another scenario is built on this one, and the page writes its refusal as it stands. The deletion is written to the audit log. The same gesture, with the same question, deletes a dataset (Datasets page) or a source (Sources page): the server refuses while something still reads them, and names what.
 
 ## How it looks
 

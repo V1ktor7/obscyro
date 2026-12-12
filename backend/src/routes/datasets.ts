@@ -6,6 +6,7 @@ import { FILE_BODY_LIMIT } from "../lib/body-limit.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
+import { deleteDataset } from "../services/resource-delete.js";
 import {
   addReference,
   appendToStream,
@@ -231,6 +232,41 @@ const datasetRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // --- Reference graph ------------------------------------------------------
+  app.delete(
+    "/datasets/:id",
+    {
+      schema: {
+        summary: "Delete a dataset nothing reads any more, with its rows",
+        description:
+          "Removes the dataset, its rows and its versions. It is refused with a 409 (`DATASET_IN_USE`) while " +
+          "something still reads the dataset, and the message names each one: a sync that writes into it, a " +
+          "forecast loop, a kept series, a series catch-up, the source of an object type, a lab model trained " +
+          "on it, a pipeline whose graph names it, or any other resource recorded as reading it. The database " +
+          "would otherwise take a sync or a kept series away with the dataset without a word: that is why the " +
+          "question is asked first, and nothing but the dataset's own rows goes. Delete or repoint what reads " +
+          "it, then ask again. The answer gives the `name` and how many `rows` went with it. It cannot be " +
+          "undone; the deletion is written to the audit log.",
+        tags: ["projects"],
+        params: z.object({ id: z.string().uuid() }),
+        response: { 200: z.object({ deleted: z.literal(true), name: z.string(), rows: z.number() }), 404: errorEnvelope, 409: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const dataset = await getDataset(req.db, req.params.id);
+      const result = await deleteDataset(req.db, dataset);
+      await recordAudit(req.db, {
+        projectId: dataset.projectId,
+        actorUserId: userId,
+        action: "dataset.delete",
+        resourceType: "dataset",
+        resourceId: dataset.id,
+        metadata: { name: dataset.name, rows: dataset.rowCount },
+      });
+      return result;
+    },
+  );
+
   app.get(
     "/references/:type/:id",
     {
