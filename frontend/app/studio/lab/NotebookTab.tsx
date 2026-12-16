@@ -178,7 +178,7 @@ export default function NotebookTab({
           know exactly what that does and does not touch. */}
       <div className="flex items-start gap-2 rounded border border-warn-line bg-warn-soft px-3 py-2 text-[12px] leading-relaxed text-warn-ink">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <Hint label="Where the cell runs">
+        <Hint label="The cell shares the network and the files: run only code you have read">
           The cell runs in a separate process whose environment is rebuilt from nothing:
           it cannot read the database credentials. It does share the container&apos;s
           network and filesystem. Treat it as trusted-operator ground — do not paste code

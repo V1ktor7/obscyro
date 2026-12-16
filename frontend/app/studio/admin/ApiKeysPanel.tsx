@@ -201,7 +201,7 @@ export default function ApiKeysPanel() {
               I have copied it
             </button>
           </div>
-          <p className="text-[12px] text-warn-ink">Copy it now: it cannot be shown again.</p>
+          <p className="text-[12px] text-warn-ink">Copy it now: once this box is closed, only a browser that uses it can show it.</p>
         </section>
       ) : null}
 

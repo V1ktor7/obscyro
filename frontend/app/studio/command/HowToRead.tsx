@@ -47,7 +47,7 @@ export function HowToRead({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="group flex items-center gap-1 text-left text-[12px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
+        className="group relative flex items-center gap-1 text-left text-[12px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
       >
         <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
         {label}

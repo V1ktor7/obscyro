@@ -1265,7 +1265,7 @@ function DiscoverView({
         {allTypes.length === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-ghost bg-surface p-6">
             <p className="text-sm font-medium text-ink">Start your ontology</p>
-            <p className="text-xs text-ink-muted">Define your first object type, then link them in the graph.</p>
+            <p className="text-xs text-ink-muted">Define your first object types, then link them in the graph.</p>
             <button
               type="button"
               onClick={onNewType}

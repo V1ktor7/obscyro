@@ -80,7 +80,7 @@ const caption = (container: Element) => container.querySelector("[data-caption]"
 describe("the timeline under the network map", () => {
   it("is folded to its counts until it is opened, and its window is the page's", () => {
     const { props } = timeline({ open: false });
-    expect(screen.getByText("1 alert · 0 deliveries")).toBeTruthy();
+    expect(screen.getByText("1 alert · 0 feed events")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Event timeline/ }));
     expect(props.onOpen).toHaveBeenCalledWith(true);
@@ -93,7 +93,7 @@ describe("the timeline under the network map", () => {
   it("asks for a site when none is selected, and draws the two lanes it always had", () => {
     timeline();
     expect(screen.getByRole("img", { name: "Timeline lanes for alerts and feed events" })).toBeTruthy();
-    expect(screen.getByText("Select a site to see its series here.")).toBeTruthy();
+    expect(screen.getByText("Select a site that counts one unit to see its series here.")).toBeTruthy();
     expect(screen.getByText("CHUM over capacity")).toBeTruthy();
   });
 
@@ -396,6 +396,25 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     cleanup();
     // A scenario that counts nothing is the forecast itself.
     expect(drawn(plan({ scenario: "A", curve: null })).querySelector("[data-scenario-curve]")).toBeNull();
+  });
+
+  it("redraws that line when the scenario changes, and takes it off when there is none, with nothing else read again", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const held = series({ forecast });
+    const at2 = (value: number): TimelinePlan => plan({ scenario: "A", curve: { stepMs: HOUR, points: [{ at: at(1), value }, { at: at(2), value }] } });
+    const timeline = (p: TimelinePlan | null) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={held} investigation={null} plan={p} />;
+    const { container, rerender } = render(timeline(plan()));
+    const line = () => container.querySelector('[data-scenario-curve="true"]')?.getAttribute("points") ?? null;
+    expect(line()).toBeNull();
+    rerender(timeline(at2(100)));
+    const first = line();
+    expect(first).not.toBeNull();
+    rerender(timeline(at2(80)));
+    expect(line()).not.toBeNull();
+    expect(line()).not.toBe(first);
+    rerender(timeline(plan()));
+    expect(line()).toBeNull();
   });
 
   it("draws a recorded decision to its instant, then its review, and no row of others when there is none", () => {

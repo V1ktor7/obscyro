@@ -3,18 +3,20 @@
 /**
  * The analyst, from every page of the Studio.
  *
- * It used to exist only on the scenario map. An alert arrives on the Units
+ * An alert arrives on the Units
  * page or the Response board, and asking about it meant changing page and
  * finding the context again by hand. The dock is in the shell, so the question
  * is one click away wherever the alert is read, and it goes with what the
  * person has in front of them: the page, and the unit or the signal they have
  * selected (`useAnalystFocus`).
  *
- * Three pages do without it, because they already hold the analyst where the
- * work is: the scenario map, whose panel also has the scenario, the run and
- * the options; the situation card, where it sits under the figures; and the
+ * Two pages do without it, because they already hold the analyst where the
+ * work is: the situation card, where it sits under the figures; and the
  * network map, whose Analyst panel also investigates the series of the unit
  * selected on it.
+ *
+ * Its button sits in the bar at the foot of the Studio: floating over the
+ * page, it covered whatever a page has in its corner, a Delete button included.
  *
  * It only reads. What it is told about the page is ids: the server looks the
  * names up itself.
@@ -122,7 +124,7 @@ export function AnalystDock({ env }: { env: string | null }) {
   ];
 
   return (
-    <div className="pointer-events-none fixed bottom-8 right-4 z-40 flex flex-col items-end gap-2">
+    <div className="pointer-events-none fixed bottom-0 right-4 z-40 flex flex-col items-end gap-1">
       {built ? (
         <div
           role="dialog"
@@ -174,7 +176,7 @@ export function AnalystDock({ env }: { env: string | null }) {
           setOpen((o) => !o);
         }}
         className={cn(
-          "pointer-events-auto flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[12px] font-semibold shadow-sm",
+          "pointer-events-auto flex h-6 items-center gap-1.5 border-x px-3 text-[12px] font-semibold",
           open ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink hover:border-brand hover:bg-brand-soft",
         )}
       >

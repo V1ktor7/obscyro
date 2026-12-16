@@ -179,6 +179,8 @@ export default function NetworkTimeline({
   const feeds = feedEvents.filter((e) => new Date(e.receivedAt).getTime() >= start);
 
   const readings = series?.history?.readings;
+  // Built again at each render by the page: compared by what it holds, so that the lane follows the scenario and nothing else.
+  const curve = JSON.stringify(plan?.curve ?? null);
   // What the model had forecast for the hours behind now, once read. Held against the measure, never in its place.
   const behind = series?.past?.state === "read" ? series.past.past : null;
   const lane = useMemo(
@@ -200,7 +202,7 @@ export default function NetworkTimeline({
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation, forecast, behind, width],
+    [readings, windowHours, series?.threshold, investigation, forecast, behind, curve, width],
   );
   // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
   const behindDrawn = behind && lane?.past ? behind : null;
@@ -278,7 +280,7 @@ export default function NetworkTimeline({
         ))}
         <span className="ml-auto truncate text-[12px] text-ink-muted">
           {series ? `${series.unitName} · ${series.label} · ` : ""}
-          {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} deliver{feeds.length === 1 ? "y" : "ies"}
+          {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} feed event{feeds.length === 1 ? "" : "s"}
           {investigation ? ` · ${investigation.compared.length} event${investigation.compared.length === 1 ? "" : "s"} of the investigation` : ""}
         </span>
       </div>
@@ -443,7 +445,7 @@ export default function NetworkTimeline({
             )}
           </svg>
 
-          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12px] leading-snug">
+          <div className="mt-0.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[12px] leading-snug">
           {/* The comparison drawn behind the series, in one line: the server's figures, written as they came. */}
           {series?.past ? (
             <p data-past-line="true" className="m-0 text-ink-muted">
@@ -473,7 +475,7 @@ export default function NetworkTimeline({
               ) : null}
             </>
           ) : (
-            <p className="m-0 text-ink-muted">Select a site to see its series here.</p>
+            <p className="m-0 text-ink-muted">Select a site that counts one unit to see its series here.</p>
           )}
           </div>
         </div>

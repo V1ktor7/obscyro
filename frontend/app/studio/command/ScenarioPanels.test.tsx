@@ -13,7 +13,7 @@ vi.mock("next/link", () => ({
 }));
 
 import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
-import { ScenarioResult, WhatIfPanel } from "./ScenarioPanels";
+import { ScenarioResult, WhatIfPanel, type Applying } from "./ScenarioPanels";
 import type { DecisionStep } from "./forecast-decisions";
 import { scenarioChart } from "./forecast-scenario";
 
@@ -113,7 +113,7 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
     fireEvent.click(screen.getByRole("button", { name: /Move admitted patients up to a ward/ }));
     expect(calls.toggled).toEqual(["move-up-to-a-ward"]);
     // What cannot be done is counted on screen, and named with its reason on a click.
-    fireEvent.click(screen.getByRole("button", { name: "1 not possible here" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 not offered" }));
     expect(screen.getByText("Call in staff for the next shift.").parentElement!.textContent).toBe("Call in staff for the next shift. Ready at 21:15, too late for this peak.");
   });
 
@@ -163,7 +163,7 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
     cleanup();
     // A project that declared nothing usable is told where that is set.
     panel({ whatIf: { drafts: [{ id: "s1", actions: [] }], shown: "s1" }, counted: counted([EMPTY], { options: [] }) });
-    expect(screen.getByText(/They are set under Ontology, Action types\./)).toBeTruthy();
+    expect(screen.getByText("No action has a figure here and can be ready before the peak. Delays and sizes are set under Ontology, Action types.")).toBeTruthy();
   });
 });
 
@@ -183,7 +183,7 @@ describe("the scenarios kept on the server, in the what-if panel", () => {
     panel({ kept: KEPT, onOpenKept: (id) => opened.push(id) });
     expect(screen.getByRole("button", { name: /^Kept/ }).textContent).toContain("2");
     const on = within(screen.getByRole("group", { name: "Kept scenario: Divert ambulances + Open overflow stretchers" }));
-    expect(on.getByTitle("Kept at 09:15 by A person")).toBeTruthy();
+    expect(on.getByText("Kept at 09:15 by A person")).toBeTruthy();
     expect((on.getByRole("button", { name: "On screen" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(screen.getByRole("group", { name: "Kept scenario: Open overflow stretchers" })).getByRole("button", { name: "Open" }));
     expect(opened).toEqual(["k2"]);
@@ -204,6 +204,10 @@ describe("the scenarios kept on the server, in the what-if panel", () => {
   });
 });
 
+const TO_RECORD: Applying = { busy: false, recorded: [], left: 2, steps: [], refused: [] };
+/** A scenario that counts no action. */
+const NOTHING: Applying = { ...TO_RECORD, left: 0 };
+
 function result(over: Partial<ComponentProps<typeof ScenarioResult>> = {}) {
   const calls = { applied: 0, discarded: 0 };
   render(
@@ -219,7 +223,7 @@ function result(over: Partial<ComponentProps<typeof ScenarioResult>> = {}) {
       options={OPTIONS}
       chart={scenarioChart({ steps: A.steps, at: AT, threshold: 100, now: NOW, timeZone: TZ })}
       thresholdSaid="threshold, 100%"
-      applying={{ state: "idle" }}
+      applying={TO_RECORD}
       onApply={() => (calls.applied += 1)}
       onDiscard={() => (calls.discarded += 1)}
       {...over}
@@ -264,7 +268,7 @@ describe("a scenario against the forecast", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard scenario A" }));
     expect(calls).toEqual({ applied: 1, discarded: 1 });
     cleanup();
-    result({ applying: { state: "applying" } });
+    result({ applying: { ...TO_RECORD, busy: true } });
     expect((screen.getByRole("button", { name: "Recording…" }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
     let live = 0;
@@ -272,34 +276,44 @@ describe("a scenario against the forecast", () => {
       { key: "decided", label: "Decided", value: "at 09:15 by A person", state: "done" },
       { key: "start", label: "Start it with your team", value: "nothing is sent from here", state: "now" },
     ];
-    result({ applying: { state: "done", recorded: 2, steps, refused: ["Not recorded, Move up: already recorded."] }, onSeeLive: () => (live += 1) });
+    result({ applying: { busy: false, recorded: ["Open overflow stretchers", "Move up"], left: 0, steps, refused: [] }, onSeeLive: () => (live += 1) });
     const done = within(screen.getByRole("status"));
     expect(done.getByText("2 decisions recorded")).toBeTruthy();
     expect(within(done.getByRole("list", { name: "What happens next" })).getAllByRole("listitem").map((li) => [li.getAttribute("data-state"), li.textContent])).toEqual([
       ["done", "Decidedat 09:15 by A person"],
       ["now", "Start it with your teamnothing is sent from here"],
     ]);
-    expect(done.getByText("Not recorded, Move up: already recorded.")).toBeTruthy();
+    // Where each step stands is said in words too, not by a dot alone.
+    expect(done.getAllByRole("img").map((d) => d.getAttribute("aria-label"))).toEqual(["Done", "To do now"]);
     // It is recorded: the button that records it is gone, and the next gesture leads to where it is followed.
     expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
     fireEvent.click(done.getByRole("button", { name: "Follow them on the live map" }));
     expect(live).toBe(1);
     cleanup();
     // Everything was refused: nothing is said to be recorded, and it can be tried again.
-    result({ applying: { state: "done", recorded: 0, steps: [], refused: ["Not recorded, Move up: too late."] } });
+    result({ applying: { ...TO_RECORD, refused: ["Not recorded, Move up: too late."] } });
+    expect(screen.getByText("Not recorded, Move up: too late.")).toBeTruthy();
     expect(screen.queryByText(/recorded$/)).toBeNull();
     expect(screen.getByRole("button", { name: /^Decide/ })).toBeTruthy();
     cleanup();
+    // Part of it was refused: what is recorded is named, and the rest can still be recorded.
+    const again = result({ applying: { busy: false, recorded: ["Open overflow stretchers"], left: 1, steps, refused: ["Not recorded, Move up: the server did not answer."] } });
+    expect(screen.getByText("Recorded: Open overflow stretchers")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Decide: record the 1 not recorded" }));
+    expect(again.applied).toBe(1);
+    cleanup();
     // With nothing counted the scenario is the forecast: there is nothing to record, and no chart of a difference.
-    result({ counted: EMPTY, chart: null });
+    result({ counted: EMPTY, chart: null, applying: NOTHING });
     expect(screen.getByText(/No action yet: scenario A is the forecast, 246% at 14:00\./)).toBeTruthy();
-    expect((screen.getByRole("button", { name: /^Decide/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
   });
 
   it("keeps the scenario on screen on a click, says when it is kept, and the server's words when it refuses", () => {
     let kept = 0;
     result({ keep: { state: "no", says: null, onKeep: () => (kept += 1) } });
+    // That it would be lost is said while it can still be kept.
+    expect(screen.getByText("Scenario A is not kept: it is lost when you leave this page.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep scenario A" }));
     expect(kept).toBe(1);
     cleanup();

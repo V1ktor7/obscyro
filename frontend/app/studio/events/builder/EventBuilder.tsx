@@ -272,7 +272,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
             </div>
             <div ref={cards} className="flex flex-col gap-2">
               {items.length === 0 && !picking ? (
-                <div className="rounded-md border border-dashed border-line bg-surface p-4 text-[13px] leading-relaxed text-ink-muted"><b>What happens?</b> Add a first change below, or start from an example.</div>
+                <div className="rounded-md border border-dashed border-line bg-surface p-4 text-[13px] leading-relaxed text-ink-muted"><b>What happens?</b> Add a first change below, or start from a profile.</div>
               ) : null}
               {items.map((it) => (
                 <ChangeCard key={it.key} it={it} items={items} tw={tw} ctx={ctx} targets={targets} colour={colourOf(it.key)}

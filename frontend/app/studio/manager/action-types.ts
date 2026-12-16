@@ -24,7 +24,7 @@ export const EFFECTS: { key: ActionEffect; label: string; says: string; runs: bo
   {
     key: "release",
     label: "Release",
-    says: "Patients leave their place sooner: a discharge brought forward, a move up to a ward. Listed with its delay and who can approve it. A run cannot release patients, so the analyst never tests it and gives no figure of its effect.",
+    says: "Patients leave their place sooner: a discharge brought forward, a move up to a ward. Listed with its delay and who can approve it. The simulation engine cannot run it: it is counted on a forecast only.",
     runs: false,
   },
   {
@@ -108,17 +108,6 @@ export function delayLabel(t: ActionType): string | null {
   const hours = t.leadHours ?? null;
   if (hours === null) return null;
   return hours === 0 ? "Ready at once" : `Takes ${delayText(hours)}`;
-}
-
-/**
- * What a run makes of a delay that is not a whole number of days: it counts in
- * days, so three hours is day 1. Null when there is nothing to add: no delay,
- * whole days, or a type no run applies.
- */
-export function runDayNote(t: ActionType): string | null {
-  const hours = t.leadHours ?? null;
-  if (!effectRuns(t.effect) || hours === null || hours % 24 === 0) return null;
-  return `A run counts in whole days: in a test, it can start on day ${t.firstRunDay ?? Math.ceil(hours / 24)}.`;
 }
 
 /**
@@ -387,9 +376,6 @@ export const COUNTED_SAYS: Record<"capacity" | "transfer" | "release", string> =
   transfer: "Its patients are taken from that measure of the site they leave.",
   release: "Its patients are taken from that measure of the site.",
 };
-
-/** Where a tool is offered, in the words of the screen's tabs. */
-export const WHERE: Record<string, string> = { ask: "Ask", options: "Options", events: "Event finder", investigate: "Investigate" };
 
 // ---------------------------------------------------------------------------
 // What the hours of notice buy.

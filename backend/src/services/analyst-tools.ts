@@ -1268,7 +1268,7 @@ const listEvents: AnalystTool = {
       })),
       events_in_the_calendar: all.length,
       ...(all.length === 0
-        ? { note: "No event has been validated in this project yet. A person can search official sources and validate events in the Event finder tab." }
+        ? { note: "No event has been validated in this project yet. A person can search official sources and validate events in the Investigate tab of the Analyst panel, on the Network page." }
         : {}),
     };
     // The links are for the screen: each event shown under a paragraph carries its own.

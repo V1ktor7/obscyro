@@ -158,7 +158,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
       body.push(
         <Row key="a" label="Fall ill"><NumIn label="Share who fall ill" value={x.attack.ill} min={0} max={100} onChange={(n) => change(() => { x.attack.ill = n ?? 0; })} /> % of the residents of the territories supplied</Row>,
         <Row key="b" label="Come to the ER"><NumIn label="Share who come to the ER" value={x.attack.er} min={0} max={100} onChange={(n) => change(() => { x.attack.er = n ?? 0; })} /> % of those who fall ill</Row>,
-        <Hint label="Where these come from">Both are your assumptions: from the outbreak investigation if there is one, otherwise a range you are willing to defend.</Hint>,
+        <Hint key="where-from" label="Where these come from">Both are your assumptions: from the outbreak investigation if there is one, otherwise a range you are willing to defend.</Hint>,
       );
     } else if (x.where.mode === "each") {
       body.push(<p key="a" className={HELP}>Each territory has its own reading: set them under where.</p>, <RateHint key="b" x={x} c={c} tw={tw} />);
@@ -187,7 +187,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
           <Row key="b" label="Rises by">
             <input className={cn(IN, "w-[260px]")} type="text" aria-label="Rise, one value per step" value={x.rise.series} placeholder="40 90 130 70" onChange={(ev) => change(() => { x.rise.series = ev.target.value; })} /> {c.unit}, one value per {u1(ctx)}
           </Row>,
-          <Hint label="How to enter them">Separate the values with spaces or semicolons; “12,5” is read as 12.5. Daily averages, the way the study measured them.</Hint>,
+          <Hint key="how-to-enter" label="How to enter them">Separate the values with spaces or semicolons; “12,5” is read as 12.5. Daily averages, the way the study measured them.</Hint>,
         );
       }
       if (x.where.mode === "near") body.push(<p key="d" className={HELP}>This is the rise at the source; it fades with distance under where.</p>);
@@ -233,14 +233,14 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
             </label>
           ))}
         </div>,
-        <Hint label="What to enter">The rise in each territory over the episode: from your stations, the one nearest the territory or the mean of those inside it. Blank is no change there.</Hint>,
+        <Hint key="what-to-enter" label="What to enter">The rise in each territory over the episode: from your stations, the one nearest the territory or the mean of those inside it. Blank is no change there.</Hint>,
       );
     }
     if (x.where.mode === "near") {
       body.push(
         <Row key="b" label="From"><PlacePicker tw={tw} at={x.where.at} onPick={(at) => change(() => { x.where.at = at; })} /></Row>,
         <Row key="c" label="Fades to nothing at"><NumIn label="Radius in km" value={x.where.radius} min={1} step={1} onChange={(n) => change(() => { if (n != null && n > 0) x.where.radius = n; })} /> km</Row>,
-        <Hint label="How it fades">The rise you enter is at the source; a territory halfway to the edge gets half of it. That fade is an assumption, not a dispersion model.</Hint>,
+        <Hint key="how-it-fades" label="How it fades">The rise you enter is at the source; a territory halfway to the edge gets half of it. That fade is an assumption, not a dispersion model.</Hint>,
       );
     }
   }

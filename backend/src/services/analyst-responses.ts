@@ -11,7 +11,7 @@ import type { SimExport } from "./twin-export.js";
  * The product had two ways of asking "what if" that did not know each other.
  * The Events page and the replay of the units page run a *response*: rules the
  * engine evaluates at every step (transfer patients when a site is full, add
- * capacity when it runs short, scale a catchment's demand). The Scenarios page
+ * capacity when it runs short, scale a catchment's demand). A scenario
  * runs *stamps*: things that simply happen on a day. The analyst only knew the
  * second, and said a transfer of patients could not be tested while the other
  * engine did exactly that.

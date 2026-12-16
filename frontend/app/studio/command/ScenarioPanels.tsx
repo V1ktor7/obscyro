@@ -264,13 +264,13 @@ export function WhatIfPanel({
                     ) : null}
                   </>
                 ) : rows.length === 0 ? (
-                  <p className="text-[12px] leading-snug text-ink-muted">No action can be ready before the peak. They are set under Ontology, Action types.</p>
+                  <p className="text-[12px] leading-snug text-ink-muted">No action has a figure here and can be ready before the peak. Delays and sizes are set under Ontology, Action types.</p>
                 ) : null}
                 {cannot.length > 0 ? (
                   <>
                     <button type="button" aria-expanded={showCannot} onClick={() => setShowCannot((s) => !s)} className="flex items-center gap-1 text-left text-[12px] text-ink-muted hover:text-ink">
                       <ChevronDown className={cn("h-3 w-3 transition-transform", !showCannot && "-rotate-90")} aria-hidden="true" />
-                      {cannot.length} not possible here
+                      {cannot.length} not offered
                     </button>
                     {showCannot ? (
                       <ul className="flex flex-col gap-1">
@@ -310,9 +310,8 @@ export function WhatIfPanel({
                 <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
                   {kept.map((row) => (
                     <div key={row.id} role="group" aria-label={`Kept scenario: ${row.title}`} data-shown={row.shown || undefined} className={cn("flex flex-col gap-1 rounded border bg-canvas px-2 py-1.5", row.shown ? "border-2 border-teal" : "border-line")}>
-                      <span className="text-[13px] leading-snug text-ink" title={row.when}>
-                        {row.title}
-                      </span>
+                      <span className="text-[13px] leading-snug text-ink">{row.title}</span>
+                      <span className="text-[12px] leading-snug text-ink-muted">{row.when}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
@@ -351,11 +350,17 @@ export interface Keep {
 }
 
 /**
- * Where applying a scenario stands. Once done: how many decisions were
- * recorded and what happens next (`steps`), and, for what was refused, the
- * server's words (`refused`).
+ * Where deciding a scenario stands: which of its actions are recorded as
+ * decisions for this peak, by name, what happens next (`steps`), how many are left to
+ * record, and, for what was refused, the server's words.
  */
-export type Applying = { state: "idle" } | { state: "applying" } | { state: "done"; recorded: number; steps: DecisionStep[]; refused: string[] };
+export interface Applying {
+  busy: boolean;
+  recorded: string[];
+  left: number;
+  steps: DecisionStep[];
+  refused: string[];
+}
 
 /**
  * The right panel: the scenario on screen, against the forecast.
@@ -408,8 +413,9 @@ export function ScenarioResult({
   const rests = counted ? restsOn(counted, options) : [];
   const assumptions = rests.flatMap((r) => r.basis).filter((b) => b.kind === "assumed").length;
   const many = counted?.of.length ?? 0;
-  const canApply = !!onApply && !!counted && many > 0 && counted.problem === null && applying.state !== "applying";
-  const recorded = applying.state === "done" ? applying.recorded : 0;
+  const canApply = !!onApply && !!counted && many > 0 && counted.problem === null && !applying.busy;
+  const { left } = applying;
+  const recorded = applying.recorded.length;
   return (
     <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
       <div className="flex flex-col gap-2.5 px-3 py-2.5">
@@ -521,13 +527,13 @@ export function ScenarioResult({
             </HowToRead>
           </>
         )}
-        {applying.state === "done" ? (
+        {recorded > 0 || applying.refused.length > 0 ? (
           <div role="status" className={cn("flex flex-col gap-2 rounded border p-2.5", recorded > 0 ? "border-ok-line bg-ok-soft" : "border-line bg-canvas")}>
             {recorded > 0 ? (
               <>
                 <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                   <Check className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
-                  {recorded === 1 ? "Decision recorded" : `${recorded} decisions recorded`}
+                  {left > 0 ? `Recorded: ${applying.recorded.join(", ")}` : recorded === 1 ? "Decision recorded" : `${recorded} decisions recorded`}
                 </p>
                 <DecisionSteps steps={applying.steps} />
                 {onSeeLive ? (
@@ -549,15 +555,16 @@ export function ScenarioResult({
             {keep.says}
           </p>
         ) : null}
-        {recorded === 0 ? (
+        {left > 0 ? (
           <>
             <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[13px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
-              {applying.state === "applying" ? "Recording…" : many > 1 ? `Decide: record these ${many} actions` : "Decide: record this action"}
+              {applying.busy ? "Recording…" : recorded > 0 ? `Decide: record the ${left} not recorded` : left > 1 ? `Decide: record these ${left} actions` : "Decide: record this action"}
             </button>
             {/* What the click does and does not do, read before it. */}
             <p className="text-[12px] text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
           </>
         ) : null}
+        {keep && keep.state === "no" && many > 0 ? <p className="text-[12px] text-ink-muted">Scenario {letter} is not kept: it is lost when you leave this page.</p> : null}
         <div className="flex flex-wrap gap-2">
           {keep ? (
             <button

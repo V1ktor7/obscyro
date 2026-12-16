@@ -3,19 +3,19 @@
 /**
  * Action types: what can be done in this project.
  *
- * What an option of the analyst can contain used to be written in the code. It
- * is set here. A person declares an action type in their own words: what it
- * changes, within what bounds, in how many hours, what gives its size, which
- * measure of a site that size is counted in, and who can approve it. The analyst reads the list, proposes only what it holds, and
- * every proposal is still tested by the engine and applied by a person.
+ * A person declares an action type in their own words: what it changes, within
+ * what bounds, in how many hours, what gives its size, which measure of a site
+ * that size is counted in, and who can approve it. The Network page sets the
+ * list against a forecast that passes its threshold, in the panel of a site and
+ * in Scenario mode; a person decides.
  *
- * Four built-in types cover what the analyst could already propose. A project
- * that changes none of them and adds none works exactly as before.
+ * Four built-in types cover what the simulation engine can apply. No screen
+ * runs a scenario through the engine any more: what a type says of a run is
+ * kept for the server, which still tests prepared responses with it.
  *
- * Two kinds of type are listed and never run: a release (patients who leave
- * their place sooner) and something the twin does not hold (staff, stocks).
- * They have a delay and an approver; the second never has a number. The screen
- * says so on each, so nobody reads a listed lever as a tested one.
+ * Something the twin does not hold (staff, stocks) has a delay and an approver,
+ * and never a number. The card says so, so that nobody reads a listed lever as
+ * a counted one.
  *
  * Nothing is typed by name: an activity, a contact layer, a site, a recorded
  * response, the function that gives a size or the measure it is counted in is
@@ -37,6 +37,8 @@ import {
   createActionType,
   fetchActionTypes,
   fetchAnalystTools,
+  tabsOf,
+  toolsOnScreen,
   removeActionType,
   saveActionType,
   switchAnalystTool,
@@ -50,7 +52,6 @@ import {
   EFFECTS,
   NOTICES,
   SIZED,
-  WHERE,
   allOpenText,
   blankForm,
   boundsLines,
@@ -63,7 +64,6 @@ import {
   modesFor,
   noticeBoard,
   noticeCount,
-  runDayNote,
   sizeLabel,
   sizersFor,
   standingOf,
@@ -93,7 +93,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     let stale = false;
     Promise.all([fetchActionTypes(env), fetchAnalystTools(env)]).then(
       ([list, t]) => {
-        if (!stale) setRead({ state: "read", list, tools: t.tools });
+        if (!stale) setRead({ state: "read", list, tools: toolsOnScreen(t.tools) });
       },
       (e: unknown) => {
         if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
@@ -136,7 +136,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
   const remove = (t: ActionType) => {
     const question = t.builtIn
       ? `Reset “${t.name}” to the built-in type? It becomes unbounded and switched on again.`
-      : `Remove the action type “${t.name}”? The analyst will no longer propose under it. Nothing already tested or decided changes.`;
+      : `Remove the action type “${t.name}”? It will no longer be set against a forecast. Nothing already decided changes.`;
     if (!window.confirm(question)) return;
     void act(`remove:${t.key}`, () => removeActionType(env, t.key), "The action type could not be removed. Check the connection and try again.");
   };
@@ -145,7 +145,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     <div className="flex max-w-5xl flex-col gap-5 text-xs text-ink-body">
       <div className="flex items-start gap-3">
         <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
-          {declared ? "This project declared its own: the analyst is told to keep to them." : "This project declared none: the four built-in types stand, and the analyst works as it always did."}
+          {declared ? "This project declared its own. The Network page sets them against a forecast." : "This project declared none: the four built-in types stand."}
         </p>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -237,11 +237,10 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                 </div>
                 {t.description ? <p className="mt-1 leading-relaxed text-ink-muted">{t.description}</p> : null}
                 <TypeLines t={t} offer={list.offer} />
-                <p className="mt-1 text-[12px] text-ink-muted">{t.approver ? `Can be approved by ${t.approver}.` : "No approver declared."}</p>
-                {!t.active ? <p className="mt-1 text-[12px] text-ink-muted">Switched off: the analyst does not propose it.</p> : null}
+                {!t.active ? <p className="mt-1 text-[12px] text-ink-muted">Switched off: it is not set against a forecast.</p> : null}
                 {t.missing ? (
                   <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
-                    {effectRuns(t.effect) ? "Cannot be tested on this twin." : "Points at something this project does not hold."} {t.missing}
+                    {effectRuns(t.effect) ? "The simulation engine cannot run it on this twin." : "Points at something this project does not hold."} {t.missing}
                   </p>
                 ) : null}
               </li>
@@ -251,13 +250,12 @@ export function ActionTypesPage({ env }: { env: string | null }) {
         <HowToRead about="the action types">
           <p>
             An action type is something the establishment can do in this project: what it changes, within what bounds, in how many hours,
-            what gives its size, and who can approve it. The analyst reads this list and proposes only what it holds. Every proposal is
-            still tested by the engine, and applied only by a person.
+            what gives its size, and who can approve it. When a forecast passes its threshold, the Network page sets this list against the
+            peak: what can be in place in time, and what each would change. A person decides.
           </p>
           <p>
-            Capacity, a measure, a transfer and a recorded response are what a run can be made to change: the analyst tests them. A release,
-          and anything the twin does not hold such as staff or stocks, is listed with its delay and who can approve it. No run applies it, so
-          the analyst names it as a limit and gives no figure of its effect. A price and a delay in days come from the twin&apos;s price
+            An action is counted on a forecast when its size and the measure it is counted in are set here. What the twin does not hold, such
+          as staff or stocks, is listed with its delay and who can approve it, and never has a figure. A price and a delay in days come from the twin&apos;s price
           list, where it prices what the type opens.
           </p>
         </HowToRead>
@@ -349,7 +347,6 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
   const bounds = boundsLines(t, offer);
   const delay = delayLabel(t);
   const size = sizeLabel(t, offer);
-  const inRun = runDayNote(t);
   return (
     <>
       {bounds.length ? (
@@ -362,15 +359,14 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
       <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
         {delay ? <span className={CHIP}>{delay}</span> : <span className="text-ink-faint">No delay declared</span>}
         {size ? <span className="text-ink-muted">{size}</span> : null}
+        <span className={t.approver ? "text-ink-muted" : "text-ink-faint"}>{t.approver ? `Can be approved by ${t.approver}` : "No approver declared"}</span>
       </p>
-      {inRun ? <p className="mt-1 text-[12px] text-ink-faint">{inRun}</p> : null}
       {t.effect === "unmodelled" ? (
         <p className="mt-1 text-[12px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
       ) : null}
       {!effectRuns(t.effect) ? (
         <p className="mt-1 text-[12px] text-ink-muted">
-          Listed, not tested: {t.effect === "release" ? "a run cannot release patients" : "no run can say what it does"}, so the analyst names it with its delay
-          and gives no figure of its effect.
+          {t.effect === "release" ? "The simulation engine cannot run it: it is counted on a forecast only." : "Never a figure: nothing in the twin says what it does."}
         </p>
       ) : null}
     </>
@@ -706,7 +702,6 @@ function TypeForm({
             </label>
             <Hint label="What a function gives">
               A function of this project that returns one value, or one value per site: what a person can open before approving.{" "}
-              {runsIt ? "The analyst has to call it before a test, and a change cannot ask for more than it returned. " : ""}
               Without one, the size is the one declared above: an assumption, not a reading.
               {sizers.some((s) => s.note === null) ? "" : " This project has no function that returns a size yet: one is declared under Ontology, Functions."}
             </Hint>
@@ -737,7 +732,7 @@ function TypeForm({
 
       <label className="flex items-center gap-1.5">
         <input type="checkbox" className="accent-brand" checked={f.active} onChange={(e) => set("active", e.target.checked)} />
-        {runsIt ? "On: the analyst may propose it" : "On: the analyst may name it, with its delay"}
+        On: the Network page sets it against a forecast
       </label>
 
       {problems.length ? (
@@ -798,8 +793,8 @@ function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystTo
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-1.5">
                 <code className="text-[12px] font-semibold text-ink">{t.name}</code>
-                {t.where.map((w) => (
-                  <span key={w} className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{WHERE[w] ?? w}</span>
+                {tabsOf(t).map((w) => (
+                  <span key={w} className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{w}</span>
                 ))}
               </p>
               <p className="leading-relaxed text-ink-muted">{t.reads}</p>

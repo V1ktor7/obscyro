@@ -1,7 +1,7 @@
 import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import { duration } from "../alert-feed-state";
-import type { AroundUnit, CountedFigure, CountedFollow, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
+import type { AroundUnit, CountedFigure, ForecastAround, ForecastDecision, ForecastOption, ForecastOptions, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
 import { decidedFor } from "./forecast-decisions";
 import { whenText } from "./site-forecast";
@@ -214,10 +214,13 @@ export function aroundRows(around: Pick<ForecastAround, "units">, unit: Unit, wh
   });
 }
 
-/** A figure counted on the forecast, in one line: "241% at 15:00 · Patients beyond its stretchers 75". */
-function countedText(figure: CountedFigure, follows: readonly CountedFollow[], unit: Unit, when: string): string {
-  const then = follows.filter((f) => f.value !== null).map((f) => `${f.label} ${plain(f.value!)}`);
-  return [`${formatMetricValue(figure.value, unit)} ${when}`, ...then].join(" · ");
+/**
+ * What the forecast becomes: "260% → 241% at 15:00". What follows from it
+ * (patients beyond, staff needed) is read in the site's panel and in Scenario
+ * mode, where each figure has its line.
+ */
+function countedText(before: CountedFigure, after: CountedFigure, unit: Unit, when: string): string {
+  return `${formatMetricValue(before.value, unit)} → ${formatMetricValue(after.value, unit)} ${when}`;
 }
 
 export interface OptionCard {
@@ -227,7 +230,7 @@ export interface OptionCard {
   chip: string;
   /** `ready`: in place at once. `later`: in time, after a delay. `late`: after the peak. */
   tone: "ready" | "later" | "late";
-  /** "Counted on the forecast · 241% at 15:00 · …". Null when there is no figure. */
+  /** "260% → 241% at 15:00": as forecast, then with the action. Null when there is no figure. */
   counted: string | null;
   /** For a transfer with a figure: "5 patients to Hôpital de Verdun · 6 km, the nearest with room". Null otherwise. */
   sent: string | null;
@@ -266,7 +269,7 @@ export function optionCards(a: {
       name: r.name,
       chip: r.inTime ? ready.toUpperCase() : "TOO LATE",
       tone: !r.inTime ? "late" : ready === "Ready now" ? "ready" : "later",
-      counted: figure ? `Counted on the forecast · ${countedText(figure, option!.follows, a.unit, a.when)}` : null,
+      counted: figure ? countedText(before!, figure, a.unit, a.when) : null,
       sent: figure ? sentText(option!) : null,
       says: figure ? null : !r.inTime ? `${ready}: after the peak.` : option ? (option.problem ?? "It has no figure here.") : null,
       canPick: a.canPick && !!figure && !onThisForecast,
@@ -311,7 +314,7 @@ export function togetherSaid(options: ForecastOptions | null, unit: Unit, when: 
   const t = options?.together;
   if (!t || !options?.before) return null;
   const lead = t.of.length === 2 ? "Both together" : `All ${t.of.length} together`;
-  return `${lead}: ${countedText(t.after, t.follows, unit, when)}.`;
+  return `${lead}: ${countedText(options.before, t.after, unit, when)}.`;
 }
 
 /** How far ahead the peak is, for the line under the heading: "in 5 h 45 min". Empty for the step running. */

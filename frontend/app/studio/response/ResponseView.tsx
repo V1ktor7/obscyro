@@ -613,7 +613,7 @@ function CloseClearedDialog({
             Close {what} in {domain}
           </p>
           <><p className="mt-1 text-[11px] leading-snug text-ink-faint">
-            Each was raised by an alert that has since cleared, and nobody has acted on it.</p><Hint label="What cleared means"> They are recorded as
+            Each was raised by an alert that has since cleared, and nobody has acted on it.</p><Hint label="How they are recorded"> They are recorded as
             cleared on their own: not as resolved, and not as false positives. A signal somebody takes up before
             you confirm stays open.
           </Hint></>
@@ -930,8 +930,7 @@ function Detail({
       <div className="border-b border-line-soft px-3 py-2.5">
         <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">Options</p>
         <p className="mt-1 text-[11px] leading-snug text-ink-faint">
-          The responses prepared for this kind of signal are on its situation card, with the figures of their last
-          test, and are engaged there.</p>
+          A response prepared for this kind of signal, if there is one, is on its situation card and is engaged there.</p>
       </div>
 
       {/* journal */}

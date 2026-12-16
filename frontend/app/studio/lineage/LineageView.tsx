@@ -292,7 +292,11 @@ export default function LineageView() {
       {connectFrom ? (
         <p className="flex items-center gap-2 border-b border-brand-line bg-brand-soft px-4 py-1.5 text-[12px] text-brand-deep">
           Click the node to connect to — source → dataset creates a sync, dataset → object type
-          creates the ontology binding.</p>
+          creates the ontology binding.
+          <button type="button" onClick={() => setConnectFrom(null)} className="ml-auto shrink-0 underline">
+            Cancel
+          </button>
+        </p>
       ) : null}
 
       {error ? (

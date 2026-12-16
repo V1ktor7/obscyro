@@ -16,7 +16,6 @@
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
     "gray-matter": "^4.0.3",
-    "h3-js": "^4.1.0",
     "lucide-react": "^0.469.0",
     "mapbox-gl": "^3.26.0",
     "mermaid": "^11.17.2",

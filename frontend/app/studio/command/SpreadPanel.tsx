@@ -288,12 +288,14 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
           </select>
         </div>
         {restState === "" && Object.keys(seeds).length > 0 ? (
-          <Hint label="Why a seed is needed">
-            A unit in no state cannot be reached by anything. Ten sick people in a
-            catchment of 275,000 leaves the other 274,990 nowhere, and the run comes back
-            almost empty — which reads as a wave that fizzled rather than one with nobody
-            to infect.
-          </Hint>
+          <>
+            <p className="text-[12px] leading-snug text-warn">Everyone else starts nowhere: the run will come back almost empty.</p>
+            <Hint label="Why everyone else needs a state">
+              A unit in no state cannot be reached by anything. Ten sick people in a
+              catchment of 275,000 leave the other 274,990 nowhere: the result reads as a wave
+              that fizzled rather than one with nobody to infect.
+            </Hint>
+          </>
         ) : null}
         {Object.entries(resolved).map(([pop, byState]) => (
           <div key={pop} className="flex items-baseline gap-2 text-[11px] text-ink-faint">

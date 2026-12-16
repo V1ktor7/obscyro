@@ -1346,7 +1346,7 @@ function Decisions({ decisions, label, now, apart = false }: { decisions: Foreca
         {shown.map((d) => (
           <li key={d.id} className="border-b border-line-faint py-2 last:border-0">
             <p className="m-0 mb-1 text-[13px] font-semibold text-ink">{d.action.name}</p>
-            <DecisionSteps steps={decisionSteps([d], now)} />
+            <DecisionSteps steps={decisionSteps([d], now, { amongOthers: decisions.some((o) => o.id !== d.id && o.aimedAt === d.aimedAt) })} />
             {d.counted.option.assumed.length > 0 ? (
               <span className="mt-1 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] leading-snug text-warn-ink">Assumed: {d.counted.option.assumed.join("; ")}</span>
             ) : null}
@@ -1361,6 +1361,7 @@ function Decisions({ decisions, label, now, apart = false }: { decisions: Foreca
       </p>
       <HowToRead about="the decisions recorded" className="mt-0.5">
         <p>What a person decided, counted on a forecast and not run. Whether it was started is not known here: no step is marked done but the decision and the measure.</p>
+        <p>Each is counted alone. What several change together is counted in Scenario mode, before deciding.</p>
         {measured ? <p>{BESIDE_NOT_SUBTRACTED}</p> : null}
       </HowToRead>
     </div>

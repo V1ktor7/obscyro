@@ -106,14 +106,14 @@ beforeEach(() => {
 });
 
 describe("the action types of a project", () => {
-  it("shows the four built-in types of a project that declared nothing, and says the analyst works as before", async () => {
+  it("shows the four built-in types of a project that declared nothing, and says so", async () => {
     await page();
-    expect(screen.getByText(/This project declared none: the four built-in types stand, and the analyst works as it always did\./)).toBeTruthy();
+    expect(screen.getByText(/This project declared none: the four built-in types stand\./)).toBeTruthy();
     expect(screen.getAllByRole("listitem").filter((li) => within(li).queryByText("built-in")).length).toBe(4);
     const capacity = card("Add or close capacity");
     expect(within(capacity).getByText("Capacity")).toBeTruthy();
     expect(within(capacity).getByText("On any activity a site provides")).toBeTruthy();
-    expect(within(capacity).getByText("No approver declared.")).toBeTruthy();
+    expect(within(capacity).getByText("No approver declared")).toBeTruthy();
     // Nothing to reset on a built-in type nobody changed.
     expect(within(capacity).queryByRole("button", { name: /Reset|Remove/ })).toBeNull();
     expect(screen.getByText("4 on")).toBeTruthy();
@@ -121,25 +121,24 @@ describe("the action types of a project", () => {
 
   it("shows a type the project declared with its bounds, its delay and who can approve it", async () => {
     await page(list([...BUILT_IN, OVERFLOW]));
-    expect(screen.getByText(/This project declared its own: the analyst is told to keep to them\./)).toBeTruthy();
+    expect(screen.getByText(/This project declared its own\. The Network page sets them against a forecast\./)).toBeTruthy();
     const c = card("Open overflow beds");
     expect(within(c).getByText("this project's")).toBeTruthy();
     expect(within(c).getByText("open-overflow-beds")).toBeTruthy();
     for (const line of ["On lit", "10 to 60 units", "At Lakeshore", "Takes 2 days", "No function: the size is the one declared"]) expect(within(c).getByText(line)).toBeTruthy();
-    expect(within(c).getByText("Can be approved by Director of nursing.")).toBeTruthy();
+    expect(within(c).getByText("Can be approved by Director of nursing")).toBeTruthy();
     expect(within(c).getByRole("button", { name: /Remove/ })).toBeTruthy();
   });
 
-  it("says when a type cannot be tested on this twin, with what is missing", async () => {
+  it("says when the engine cannot run a type on this twin, with what is missing", async () => {
     await page(list([...BUILT_IN, { ...OVERFLOW, missing: 'No site provides "soins_intensifs". The activities of the twin are: civiere, lit.' }]));
-    expect(within(card("Open overflow beds")).getByRole("alert").textContent).toBe('Cannot be tested on this twin. No site provides "soins_intensifs". The activities of the twin are: civiere, lit.');
+    expect(within(card("Open overflow beds")).getByRole("alert").textContent).toBe('The simulation engine cannot run it on this twin. No site provides "soins_intensifs". The activities of the twin are: civiere, lit.');
   });
 
-  it("says a delay under a day in hours, with what a run makes of it, and says when none is declared", async () => {
+  it("says a delay under a day in hours, and says when none is declared", async () => {
     await page(list([...BUILT_IN, { ...OVERFLOW, leadHours: 3, firstRunDay: 1 }, { ...OVERFLOW, key: "divert", name: "Divert ambulances", leadHours: 0, firstRunDay: 0 }]));
     const c = card("Open overflow beds");
     expect(within(c).getByText("Takes 3 hours")).toBeTruthy();
-    expect(within(c).getByText("A run counts in whole days: in a test, it can start on day 1.")).toBeTruthy();
     expect(within(card("Divert ambulances")).getByText("Ready at once")).toBeTruthy();
     // No delay declared is neither a zero nor a silence.
     expect(within(card("Add or close capacity")).getByText("No delay declared")).toBeTruthy();
@@ -156,10 +155,8 @@ describe("the action types of a project", () => {
     await page(list([...BUILT_IN, MOVE_UP]));
     const c = card("Move admitted patients up to a ward");
     expect(within(c).getByText("Release")).toBeTruthy();
-    for (const line of ["On civiere", "20 patients at most", "Takes 2 hours", "Sized by “Patients who can move up”", "Can be approved by Bed manager."]) expect(within(c).getByText(line)).toBeTruthy();
-    expect(within(c).getByText(/Listed, not tested: a run cannot release patients, so the analyst names it with its delay\s+and gives no figure of its effect\./)).toBeTruthy();
-    // A run has no say on it: no day of a run is given.
-    expect(within(c).queryByText(/A run counts in whole days/)).toBeNull();
+    for (const line of ["On civiere", "20 patients at most", "Takes 2 hours", "Sized by “Patients who can move up”", "Can be approved by Bed manager"]) expect(within(c).getByText(line)).toBeTruthy();
+    expect(within(c).getByText(/The simulation engine cannot run it: it is counted on a forecast only\./)).toBeTruthy();
   });
 
   it("lists what the twin does not hold with its delay and without a number, and says what the twin lacks", async () => {
@@ -169,7 +166,7 @@ describe("the action types of a project", () => {
     expect(within(c).getByText("Takes 12 hours")).toBeTruthy();
     expect(within(c).getByText("Listed with its delay, never with a number")).toBeTruthy();
     expect(within(c).getByText("Cannot be sized on this twin. It holds no roster by shift.")).toBeTruthy();
-    expect(within(c).getByText(/Listed, not tested: no run can say what it does/)).toBeTruthy();
+    expect(within(c).getByText(/Never a figure: nothing in the twin says what it does\./)).toBeTruthy();
     // Nothing reads as a failure: a listed lever is not a broken one.
     expect(within(c).queryByRole("alert")).toBeNull();
   });
@@ -231,7 +228,7 @@ describe("the action types of a project", () => {
   it("says that a type switched off is not proposed", async () => {
     await page(list([...BUILT_IN.slice(0, 3), { ...BUILT_IN[3]!, active: false, declared: true }]));
     const c = card("Follow a recorded response");
-    expect(within(c).getByText(/Switched off: the analyst does not propose it\./)).toBeTruthy();
+    expect(within(c).getByText(/Switched off: it is not set against a forecast\./)).toBeTruthy();
     expect(within(c).getByText("built-in, changed here")).toBeTruthy();
     expect(within(c).getByRole("button", { name: /Reset/ })).toBeTruthy();
     expect(screen.getByText("3 on")).toBeTruthy();
@@ -241,7 +238,7 @@ describe("the action types of a project", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await page(list([...BUILT_IN, OVERFLOW]));
     fireEvent.click(within(card("Open overflow beds")).getByRole("button", { name: /Remove/ }));
-    expect(confirm.mock.calls[0]![0]).toMatch(/Remove the action type “Open overflow beds”\?.*Nothing already tested or decided changes\./);
+    expect(confirm.mock.calls[0]![0]).toMatch(/Remove the action type “Open overflow beds”\?.*Nothing already decided changes\./);
     expect(api.removeActionType).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
     fireEvent.click(within(card("Open overflow beds")).getByRole("button", { name: /Remove/ }));
@@ -362,7 +359,6 @@ describe("declaring an action type", () => {
     const sizedBy = within(form).getByLabelText("Sized by") as HTMLSelectElement;
     // A function that returns a list is not offered; one that is switched off says so.
     expect(Array.from(sizedBy.options).map((o) => o.textContent)).toEqual(["No function: the size declared above", "Room at the receiving site", "Patients who can move up (switched off)"]);
-    expect(within(form).getByText(/The analyst has to call it before a test, and a change cannot ask for more than it returned\./)).toBeTruthy();
     fireEvent.change(sizedBy, { target: { value: "room_at_site" } });
     fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Open overflow beds" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -424,7 +420,7 @@ describe("declaring an action type", () => {
   it("declares a release: an activity, the patients at most, the sites, and the function that gives its size", async () => {
     const form = await open();
     fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "release" } });
-    expect(within(form).getByText(/A run cannot release patients, so the analyst never tests it and gives no figure of its effect\./)).toBeTruthy();
+    expect(within(form).getByText(/The simulation engine cannot run it: it is counted on a forecast only\./)).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Move admitted patients up to a ward" } });
     fireEvent.change(within(form).getByLabelText("Activity"), { target: { value: "civiere" } });
     fireEvent.change(within(form).getByLabelText("Patients, at most"), { target: { value: "20" } });
@@ -432,8 +428,7 @@ describe("declaring an action type", () => {
     fireEvent.change(within(form).getByLabelText("Sized by"), { target: { value: "room_at_site" } });
     // No run applies it: nothing is said of a run's days, nor of a test.
     expect(within(form).queryByText(/A run counts in whole days/)).toBeNull();
-    expect(within(form).queryByText(/The analyst has to call it before a test/)).toBeNull();
-    expect(within(form).getByLabelText("On: the analyst may name it, with its delay")).toBeTruthy();
+    expect(within(form).getByLabelText("On: the Network page sets it against a forecast")).toBeTruthy();
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.createActionType).toHaveBeenCalled());
     expect(api.createActionType).toHaveBeenCalledWith("mtl", {
@@ -514,7 +509,7 @@ describe("the analyst's tools", () => {
     expect(screen.getByText("3 of 3 on")).toBeTruthy();
     const search = screen.getByRole("listitem", { name: "web_search" });
     expect(within(search).getByText("A search of the web.")).toBeTruthy();
-    expect(within(search).getByText("Event finder")).toBeTruthy();
+    expect(within(search).getByText("Investigate")).toBeTruthy();
     expect(within(search).getByText("Investigate")).toBeTruthy();
     expect(screen.getByText(/A project can switch one off, and the\s+analyst is then not offered it\. A reading tool of the project.s own is declared under Functions, and switched there\./)).toBeTruthy();
   });

@@ -23,7 +23,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-import { fetchAnalystTools, type AnalystToolLine } from "../analyst-api";
+import { fetchAnalystTools, tabsOf, toolsOnScreen, type AnalystToolLine } from "../analyst-api";
 import { LABEL } from "./analyst-parts";
 import { Hint } from "../Hint";
 
@@ -33,7 +33,6 @@ const DOES: Record<string, { label: string; className: string }> = {
   runs: { label: "Runs the engine", className: "bg-scenario-soft text-scenario" },
   searches: { label: "Searches", className: "bg-brand-soft text-brand-deep" },
 };
-const WHERE: Record<string, string> = { ask: "Ask", options: "Options", events: "Event finder", investigate: "Investigate" };
 
 /** The tools under their headings, in the order the first tool of each heading arrives. */
 export function grouped(tools: readonly AnalystToolLine[]): { group: string; tools: AnalystToolLine[] }[] {
@@ -68,7 +67,7 @@ export default function ToolsTab({
     let live = true;
     setProblem(null);
     fetchAnalystTools(env).then(
-      (r) => live && setTools(r.tools),
+      (r) => live && setTools(toolsOnScreen(r.tools)),
       (e: unknown) => live && setProblem(e instanceof ApiError ? e.message : "The list could not be read. Check the connection and open the tab again."),
     );
     return () => {
@@ -123,7 +122,7 @@ export default function ToolsTab({
                       </span>
                       <span className="block text-[12px] leading-snug text-ink-body">{t.reads}</span>
                       {!here ? (
-                        <span className="block text-[11px] text-ink-faint">Not offered in this panel: it is used in {t.where.map((w) => WHERE[w] ?? w).join(" and ")}.</span>
+                        <span className="block text-[11px] text-ink-faint">Not offered in this panel: it is used in {tabsOf(t).join(" and ")}.</span>
                       ) : null}
                     </span>
                     <ChevronRight className={cn("mt-0.5 h-3 w-3 shrink-0 text-ink-muted transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
@@ -131,7 +130,7 @@ export default function ToolsTab({
                   {isOpen ? (
                     <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[12px]">
                       <p className="text-ink-muted">
-                        Offered in {t.where.map((w) => WHERE[w] ?? w).join(", ")}. {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
+                        Offered in {tabsOf(t).join(", ")}. {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
                       </p>
                       {t.inputs.length ? (
                         <>

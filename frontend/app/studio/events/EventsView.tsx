@@ -536,8 +536,8 @@ export default function EventsView() {
               <p className="mt-1.5 text-[12px] leading-relaxed text-ink-faint">
                 {twinScenarioId === LIVE
                   ? scenarios.length > 0
-                    ? "Pick a scenario instead to test the event against a plan — build the wing first, then flood the district."
-                    : "You have no scenarios yet. One is a set of proposed edits to the twin, built in Twin → Scenarios; testing an event against it answers whether the plan actually holds."
+                    ? "Pick a scenario instead to test the event against a plan."
+                    : "No scenario yet. One is a set of proposed edits to the twin, built on the unit canvas of a site: Network, Open unit canvas, + Scenario."
                   : "Everything below runs against this scenario's version of the network, not today's."}
               </p>
             </Card>
@@ -593,10 +593,7 @@ export default function EventsView() {
               </button>
               {otherWorldEvents.length > 0 ? (
                 <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">
-                  {otherWorldEvents.length} other event
-                  {otherWorldEvents.length === 1 ? " was" : "s were"} written against a
-                  different world and cannot run here — their effects name instances
-                  that only exist there.
+                  {otherWorldEvents.length} other{otherWorldEvents.length === 1 ? "" : "s"} cannot run on this world.
                 </p>
               ) : null}
             </Card>

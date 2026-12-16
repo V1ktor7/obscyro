@@ -277,7 +277,7 @@ test("the same option is not tested twice, and three is the limit", async () => 
 });
 
 test("without a bench the tool says so: the Ask tab reads, it does not run", async () => {
-  await assert.rejects(run(context(null), BEDS), (e: Error) => e instanceof ToolError && /Options tab/.test(e.message));
+  await assert.rejects(run(context(null), BEDS), (e: Error) => e instanceof ToolError && /exchange about options/.test(e.message));
 });
 
 test("the engine's refusal is read by the model; an engine that is down is our fault", async () => {

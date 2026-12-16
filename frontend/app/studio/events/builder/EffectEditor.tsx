@@ -125,7 +125,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
           <Seg label="Resource" value={cur} onChange={(v) => change(() => setSelect(e, "activity", v ? [v] : []))}
             options={[{ v: "", label: "Everything a site has" }, ...tw.activities.map((a) => ({ v: a.id, label: <><code className="font-mono">{a.id}</code> · {fmt(a.total)}</> }))]} />
         </Row>,
-        <Hint label="What capacity is">Capacity is how much of something a site has at all. It is rebuilt from its baseline on every {u1(ctx)}, so a change never compounds.</Hint>,
+        <Hint key="what-capacity" label="What capacity is">Capacity is how much of something a site has at all. It is rebuilt from its baseline on every {u1(ctx)}, so a change never compounds.</Hint>,
       );
     } else if (f === "object" && T) {
       body.push(
@@ -153,9 +153,9 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
       );
       if (some) body.push(<Checks key="b" list={sortByName(tw.pops)} checked={(id) => (e.select.population || []).includes(id)} extra={(p) => fmt(p.size)}
         onToggle={(id, on) => change(() => setSelect(e, "population", toggle(e.select.population || [], id, on)))} />);
-      body.push(<Hint label="Why there is no radius">Arrivals belong to a territory, not to a point on the map: the engine refuses a radius here. Click a territory on the map to tick it.</Hint>);
+      body.push(<Hint key="no-radius" label="Why there is no radius">Arrivals belong to a territory, not to a point on the map: the engine refuses a radius here. Click a territory on the map to tick it.</Hint>);
     } else if (f === "object" && T && !T.placed) {
-      body.push(<Hint label="Why there is no place to pick">The {fmt(T.n)} <code className="font-mono">{T.name}</code> are attached to no site, so a change reaches them wherever it happens. The engine cannot address one of them by name: only all of them, or the first few by id.</Hint>);
+      body.push(<Hint key="no-place" label="Why there is no place to pick">The {fmt(T.n)} <code className="font-mono">{T.name}</code> are attached to no site, so a change reaches them wherever it happens. The engine cannot address one of them by name: only all of them, or the first few by id.</Hint>);
       body.push(<ReachRow key="b" e={e} mem={mem} change={change} />);
     } else {
       const sc = scopeOf(e, mem);
@@ -207,7 +207,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
                 options={[{ v: "none", label: "Not at all" }, { v: "linear", label: "Evenly, to nothing at the edge" }, { v: "steep", label: "Fast, close to the start" }]} />
             </Row>,
           );
-        } else body.push(<Hint label="What distance does">Distance decides whether an object is written and when. It cannot weaken a switch, so there is no fade here.</Hint>);
+        } else body.push(<Hint key="what-distance" label="What distance does">Distance decides whether an object is written and when. It cannot weaken a switch, so there is no fade here.</Hint>);
       }
       if (f === "object") body.push(<ReachRow key="h" e={e} mem={mem} change={change} />);
     }
@@ -224,7 +224,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
           <NumIn label="Amount" value={Number(amountOf(e))} min={0} onChange={(n) => change(() => setAmount(e, mem, modeOf(e, mem), n ?? NaN))} />
           {unitOf(ctx, tw, e)}
         </Row>,
-        <Hint label="Why there is no percentage">{e.target === "demand.incidence" ? <>At full strength across the selected territories that is <b className="text-ink">{sig(Math.abs(Number(e.value)) * k1000)} arrivals a {u1(ctx)}</b>. </> : null}Arrivals only add up: there is no baseline to multiply, which is why a percentage is not offered.</Hint>,
+        <Hint key="no-percentage" label="Why there is no percentage">{e.target === "demand.incidence" ? <>At full strength across the selected territories that is <b className="text-ink">{sig(Math.abs(Number(e.value)) * k1000)} arrivals a {u1(ctx)}</b>. </> : null}Arrivals only add up: there is no baseline to multiply, which is why a percentage is not offered.</Hint>,
       );
     } else if (isText(tw, e) && T) {
       const key = e.property_key ?? "";

@@ -380,7 +380,7 @@ export default function AlertDetail({
                       <span className={cn("shrink-0 rounded-sm border px-1.5 py-px text-[11px] font-semibold", CHIP[c.tone])}>{c.chip}</span>
                     </span>
                     {c.sent ? <span className="block text-[11px] leading-snug tabular-nums text-ink-body">{c.sent}</span> : null}
-                    {c.counted ? <span className="block text-[11px] leading-snug tabular-nums text-ink-muted">{c.counted}</span> : null}
+                    {c.counted ? <span className="block text-[13px] font-medium leading-snug tabular-nums text-ink">{c.counted}</span> : null}
                     {c.says ? <span className="block text-[11px] leading-snug text-ink-faint">{c.says}</span> : null}
                     {c.decided ? <span className="block text-[11px] text-scenario">Already decided for this peak.</span> : null}
                   </>

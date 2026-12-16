@@ -205,7 +205,7 @@ export interface Decision extends DecisionDraft {
   /** Who recorded it, by name; null when the account is gone. */
   decidedBy: string | null;
   decidedAt: string;
-  /** The signal it was taken on, when a prepared response was engaged; null for a decision recorded from the Options tab. */
+  /** The signal it was taken on, when a prepared response was engaged; null for a decision recorded on a tested option. */
   signal: { id: string; title: string } | null;
   preparedResponseId: string | null;
 }

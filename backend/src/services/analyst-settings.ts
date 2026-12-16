@@ -118,7 +118,7 @@ function inputsOf(tool: AnalystTool): ToolInput[] {
 /** Tools an exchange cannot do without, and why. */
 const KEPT: Record<string, string> = {
   calculate: "A figure the analyst derives has to be computed by a tool, or it is taken out of the answer.",
-  test_option: "The Options tab is this tool: an option that was not tested is not an option. To stop a kind of change from being proposed, switch its action type off.",
+  test_option: "An option that was not tested is not an option. To stop a kind of change from being proposed, switch its action type off.",
   list_actions: "It is how the analyst reads what the project lets it propose.",
 };
 

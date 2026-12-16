@@ -970,13 +970,13 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(steps(first!)).toEqual([
         ["done", `Decided${clockText(Date.parse(ahead.decidedAt), NOW)} by ${ahead.decidedBy}`],
         ["now", `Start it with your teamapproval: ${ahead.action.approver}`],
-        ["ahead", `In place${clockText(Date.parse(ahead.readyAt), NOW)}`],
-        ["ahead", `Peak ${clockText(Date.parse(ahead.aimedAt), NOW)}260% → 219% expected`],
+        ["ahead", `Should be in place${clockText(Date.parse(ahead.readyAt), NOW)}`],
+        ["ahead", `Peak ${clockText(Date.parse(ahead.aimedAt), NOW)}260% → 219% expected, 202% to 236%`],
         ["ahead", "Measuredshown here after the peak"],
       ]);
       expect(within(first!).getByText("Assumed: 10 units, the most this type declares")).toBeTruthy();
       // Once measured: set beside what was expected, and no difference is written.
-      expect(steps(second!)[4]).toEqual(["done", "Measured231%"]);
+      expect(steps(second!)[4]).toEqual(["done", `Measured231%, read ${clockText(NOW - 20.3 * HOUR, NOW)}`]);
       // Its hour passed: nothing says the action was started, so nothing says it was done.
       expect(steps(second!).slice(1, 4).map(([state]) => state)).toEqual(["passed", "passed", "passed"]);
       expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);

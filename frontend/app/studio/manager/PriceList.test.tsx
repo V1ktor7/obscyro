@@ -183,6 +183,6 @@ describe("the prices of a type, in its panel", () => {
   it("points a price list type to where its rows are shown", async () => {
     api.fetchTwinPrices.mockResolvedValue(LIST);
     render(<TypePrices env="env" typeName="Tarif" />);
-    expect(await screen.findByText(/This type is a price list: each of its instances is one price row\./)).toBeTruthy();
+    expect(await screen.findByText(/This type is a price list: one instance, one price row\. Rows set aside are listed under Functions\./)).toBeTruthy();
   });
 });

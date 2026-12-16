@@ -2412,44 +2412,6 @@ export async function runSimulation(
   });
 }
 
-/** How far a simulated series sits from an observed one. Read the peak offset first. */
-export interface SeriesFit {
-  /** Steps where both series have a value. */
-  n: number;
-  meanAbsoluteError: number | null;
-  peakSimulated: { step: number; value: number } | null;
-  peakObserved: { step: number; value: number } | null;
-  /** Simulated peak minus observed peak, in steps. */
-  peakOffset: number | null;
-  correlation: number | null;
-}
-
-export interface ObservedSeries {
-  dataset: { id: string; name: string };
-  /** One value per step of the run; null where the file said nothing. */
-  series: Array<number | null>;
-  reported: number;
-  fit: SeriesFit | null;
-}
-
-/** A dataset column, placed on a run's own axis, and compared with the run when one is sent. */
-export async function fetchObservedSeries(
-  env: string,
-  body: {
-    datasetId: string;
-    /** Column holding the date. */
-    when: string;
-    /** Column holding the value. */
-    value: string;
-    /** The date step 0 is, YYYY-MM-DD. */
-    origin: string;
-    horizon: number;
-    simulated?: Array<number | null>;
-  },
-): Promise<ObservedSeries> {
-  return apiFetch(`/v1/ontology/${encEnv(env)}/observed-series`, { method: "POST", body });
-}
-
 /** One step of one catchment, as the spreading model left it. */
 export interface SpreadState {
   tick: number;

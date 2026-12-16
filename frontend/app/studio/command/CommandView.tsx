@@ -20,6 +20,7 @@ import {
 
 import { Search } from "lucide-react";
 
+import { DeleteControl } from "../DeleteControl";
 import NameField from "../NameField";
 
 import { Button } from "@/components/ui/Button";
@@ -38,6 +39,7 @@ import {
 } from "@/lib/platform-api";
 import {
   createOverlayScenario,
+  deleteOverlayScenario,
   listOverlayScenarios,
   type OverlayScenario,
 } from "../scenarios-api";
@@ -471,6 +473,18 @@ export default function CommandView() {
             >
               {showEdits ? "Hide edits" : "Edits"}
             </button>
+            <DeleteControl
+              key={scenarioId}
+              what="scenario"
+              name={scenarios.find((s2) => s2.id === scenarioId)?.name ?? ""}
+              goes="Its edits go with it; the twin is not changed."
+              onDelete={() => deleteOverlayScenario(scenarioId)}
+              onDeleted={() => {
+                setScenarios((cur) => cur.filter((s2) => s2.id !== scenarioId));
+                setScenarioId("");
+                setShowEdits(false);
+              }}
+            />
           </>
         ) : null}
         <span className="relative">

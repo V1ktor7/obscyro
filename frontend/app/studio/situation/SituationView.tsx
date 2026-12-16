@@ -379,7 +379,7 @@ export default function SituationView() {
               </section>
             ) : null}
 
-            {sig && card.responses ? (
+            {sig && card.responses && card.responses.length > 0 ? (
               <PreparedResponses
                 env={selectedEnv}
                 signalId={sig.id}

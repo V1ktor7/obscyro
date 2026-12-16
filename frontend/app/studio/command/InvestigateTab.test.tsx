@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/auth";
 
 import type { AnalystStep, EventCandidate, Investigated, InvestigationEvent, InvestigationLine, InvestigationResult } from "../analyst-api";
 
-const api = vi.hoisted(() => ({ investigate: vi.fn(), listInvestigations: vi.fn(), readInvestigation: vi.fn(), acceptEvent: vi.fn(), askAnalyst: vi.fn(), fetchAnalystTools: vi.fn() }));
+const api = vi.hoisted(() => ({ investigate: vi.fn(), listInvestigations: vi.fn(), readInvestigation: vi.fn(), acceptEvent: vi.fn(), removeHealthEvent: vi.fn(), fetchWebSources: vi.fn(), saveWebSources: vi.fn(), askAnalyst: vi.fn(), fetchAnalystTools: vi.fn() }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
 
 import InvestigateTab from "./InvestigateTab";
@@ -114,6 +114,7 @@ async function investigated1(over: Partial<InvestigationResult> = {}, inv: Parti
 
 beforeEach(() => {
   api.listInvestigations.mockResolvedValue({ investigations: [] });
+  api.fetchWebSources.mockResolvedValue({ domains: ["inspq.qc.ca", "quebec.ca"], isDefault: true, defaults: ["inspq.qc.ca", "quebec.ca"], max: 20 });
 });
 
 describe("before an investigation", () => {
@@ -295,15 +296,73 @@ describe("an investigation at work", () => {
   });
 });
 
+describe("the sources a search is restricted to", () => {
+  it("counts them, lists them on a click, and lets the project change them", async () => {
+    api.saveWebSources.mockResolvedValue({ domains: ["quebec.ca", "montreal.ca"], isDefault: false, defaults: ["inspq.qc.ca", "quebec.ca"], max: 20 });
+    tab();
+    fireEvent.click(await screen.findByRole("button", { name: "Sources searched · 2, the starting list" }));
+    expect(screen.getByText("inspq.qc.ca, quebec.ca")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change the sources" }));
+    fireEvent.change(screen.getByLabelText("One domain a line, at most 20"), { target: { value: "quebec.ca\nmontreal.ca\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("quebec.ca, montreal.ca")).toBeTruthy();
+    expect(api.saveWebSources).toHaveBeenCalledWith("mtl", ["quebec.ca", "montreal.ca"]);
+  });
+
+  it("says in the server's words why a list was refused, and keeps what was typed", async () => {
+    api.saveWebSources.mockRejectedValue(new ApiError(400, "WEB_SOURCE_INVALID", "“*.quebec.ca” is not a domain."));
+    tab();
+    fireEvent.click(await screen.findByRole("button", { name: /^Sources searched/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Change the sources" }));
+    const box2 = screen.getByLabelText("One domain a line, at most 20") as HTMLTextAreaElement;
+    fireEvent.change(box2, { target: { value: "*.quebec.ca" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("“*.quebec.ca” is not a domain.");
+    expect(box2.value).toBe("*.quebec.ca");
+  });
+
+  it("says without a click that the search is off when no source is allowed", async () => {
+    api.fetchWebSources.mockResolvedValue({ domains: [], isDefault: false, defaults: ["quebec.ca"], max: 20 });
+    tab();
+    expect(await screen.findByText("No source is allowed: the search is off for this project.")).toBeTruthy();
+  });
+});
+
 describe("accepting or rejecting what was found", () => {
   it("accepts a candidate from the journalled investigation, on the dates on screen", async () => {
-    api.acceptEvent.mockResolvedValue({ startsOn: "2021-12-31", endsOn: null });
+    api.acceptEvent.mockResolvedValue({ id: "ev9", startsOn: "2021-12-31", endsOn: null });
     await investigated1();
     const row = screen.getByRole("listitem", { name: "Curfew across Québec" });
     fireEvent.click(within(row).getByRole("button", { expanded: false }));
     fireEvent.click(within(row).getByRole("button", { name: /Accept into the calendar/ }));
     await within(row).findByText(/In the calendar: 2021-12-31/);
     expect(api.acceptEvent).toHaveBeenCalledWith("mtl", { exchangeId: "0a1b2c3d-0000-4000-8000-000000000000", candidate: "c1", startsOn: "2021-12-31", endsOn: null });
+  });
+
+  it("takes an accepted event out of the calendar, after a second click, and offers to accept it again", async () => {
+    api.acceptEvent.mockResolvedValue({ id: "ev9", startsOn: "2021-12-31", endsOn: null });
+    api.removeHealthEvent.mockResolvedValue(undefined);
+    await investigated1();
+    const row = screen.getByRole("listitem", { name: "Curfew across Québec" });
+    fireEvent.click(within(row).getByRole("button", { expanded: false }));
+    fireEvent.click(within(row).getByRole("button", { name: /Accept into the calendar/ }));
+    fireEvent.click(await within(row).findByRole("button", { name: "Delete event Curfew across Québec" }));
+    expect(api.removeHealthEvent).not.toHaveBeenCalled();
+    const question = within(within(row).getByRole("group", { name: "Delete event Curfew across Québec?" }));
+    expect(question.getByText(/The analyst stops citing it; what was investigated with it stays in the journal./)).toBeTruthy();
+    fireEvent.click(question.getByRole("button", { name: "Delete it" }));
+    expect(await within(row).findByRole("button", { name: /Accept into the calendar/ })).toBeTruthy();
+    expect(api.removeHealthEvent).toHaveBeenCalledWith("mtl", "ev9");
+  });
+
+  it("takes out an event that was already in the calendar, and says it is gone", async () => {
+    api.removeHealthEvent.mockResolvedValue(undefined);
+    await investigated1();
+    const asked = screen.getAllByRole("button", { name: /^Delete event / });
+    fireEvent.click(asked[0]!);
+    fireEvent.click(within(screen.getByRole("group", { name: /^Delete event / })).getByRole("button", { name: "Delete it" }));
+    expect(await screen.findByText("Taken out of the calendar.")).toBeTruthy();
+    expect(api.removeHealthEvent).toHaveBeenCalledWith("mtl", "ev1");
   });
 
   it("asks for the date a passage did not state before accepting", async () => {
@@ -413,7 +472,7 @@ describe("the analyst on the network map", () => {
     expect(section().className).toContain("min-h-[12rem]");
   });
 
-  it("lists what the analyst can use, and says which tools are used elsewhere than on this map", async () => {
+  it("lists what the analyst can use here, and nothing that no tab offers", async () => {
     const tool = { group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [], switchable: true, why: null, on: true };
     api.fetchAnalystTools.mockResolvedValue({
       tools: [
@@ -425,8 +484,8 @@ describe("the analyst on the network map", () => {
     expect(api.fetchAnalystTools).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("tab", { name: "What it can use" }));
     expect(await screen.findByText("An overview of the twin.")).toBeTruthy();
-    // The network map has no Options tab: the tool is listed, and said to be used there.
-    expect(within(screen.getByRole("listitem", { name: "test_option" })).getByText("Not offered in this panel: it is used in Options.")).toBeTruthy();
+    // No tab asks for options: the tool is not listed, rather than said to be somewhere nobody can open.
+    expect(screen.queryByRole("listitem", { name: "test_option" })).toBeNull();
     expect(within(screen.getByRole("listitem", { name: "describe_twin" })).queryByText(/Not offered in this panel/)).toBeNull();
   });
 

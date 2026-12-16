@@ -10,6 +10,9 @@ const DOT: Record<StepState, string> = {
   passed: "border-ink-faint bg-canvas",
 };
 
+/** The same, in words: read by a screen reader, and shown on hover. */
+const SAID: Record<StepState, string> = { done: "Done", now: "To do now", ahead: "Not yet", passed: "Its hour passed: nothing here says whether it was done" };
+
 /**
  * What happens once a decision is recorded, as a line one reads from top to
  * bottom: decided, to start, in place, the peak, measured. The same drawing
@@ -22,7 +25,7 @@ export function DecisionSteps({ steps }: { steps: readonly DecisionStep[] }) {
       {steps.map((s, i) => (
         <li key={s.key} data-state={s.state} className="relative flex items-baseline gap-2 pb-1.5 text-[12px] leading-snug last:pb-0">
           {i < steps.length - 1 ? <span aria-hidden="true" className="absolute bottom-0 left-[4px] top-3 w-px bg-line" /> : null}
-          <span aria-hidden="true" className={cn("relative top-[1px] h-[9px] w-[9px] shrink-0 rounded-full border", DOT[s.state])} />
+          <span role="img" aria-label={SAID[s.state]} title={SAID[s.state]} className={cn("relative top-[1px] h-[10px] w-[10px] shrink-0 rounded-full border", DOT[s.state])} />
           <span className={cn("min-w-0 flex-1", s.state === "now" ? "font-semibold text-ink" : "text-ink-body")}>{s.label}</span>
           <span className={cn("max-w-[60%] text-right tabular-nums", s.state === "done" ? "text-ink" : "text-ink-muted")}>{s.value}</span>
         </li>

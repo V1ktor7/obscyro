@@ -206,12 +206,6 @@ describe("the prepared responses on a situation card", () => {
     expect((screen.getByRole("button", { name: "Engage" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("says so when none is prepared", () => {
-    render(section({ responses: [] }));
-    expect(screen.getByText(/No response is prepared for this kind of signal\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Engage" })).toBeNull();
-  });
-
   it("writes a run the way the Result panel does", () => {
     expect(runLine({ ...figures(0.4, 0), firstQueueDay: null, peakOccupancy: null, peakDay: null })).toBe(
       "under 1 patient-days waiting · 0 of 34 sites with a queue · no peak reported · nobody waits",

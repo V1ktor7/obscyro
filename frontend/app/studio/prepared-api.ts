@@ -7,10 +7,9 @@ import type { Signal } from "./signals-api";
  * Prepared responses: a tested option kept for a kind of signal, shown on the
  * situation card of a signal of that kind and engaged in one click.
  *
- * Nothing with a figure in it is sent from here. Keeping a response names a
- * journalled test (`exchangeId`, `step`) and a kind of signal; the server
- * copies the figures from its own journal. Engaging names a signal and a
- * response; the server records the decision.
+ * Nothing with a figure in it is sent from here: engaging names a signal and a
+ * response, and the server records the decision. No screen keeps a new one any
+ * more; the server still can.
  */
 
 const enc = encodeURIComponent;
@@ -72,25 +71,6 @@ export interface PreparedResponseCard {
   live: LiveTest;
   keptBy: string | null;
   keptAt: string;
-}
-
-/** A response as the list returns it: with the kind of signal it was kept for. */
-export type KeptResponse = PreparedResponseCard & { signalTypeId: string; signalType: string };
-
-export async function keepPrepared(
-  env: string,
-  body: { exchangeId: string; step: string; signalTypeId: string; label?: string | null; approver?: string | null },
-): Promise<KeptResponse> {
-  return apiFetch(`/v1/ontology/${enc(env)}/prepared-responses`, { method: "POST", body });
-}
-
-export async function listPrepared(env: string, signalTypeId?: string): Promise<{ responses: KeptResponse[] }> {
-  const q = signalTypeId ? `?signalTypeId=${enc(signalTypeId)}` : "";
-  return apiFetch(`/v1/ontology/${enc(env)}/prepared-responses${q}`);
-}
-
-export async function retirePrepared(env: string, id: string): Promise<{ retired: boolean }> {
-  return apiFetch(`/v1/ontology/${enc(env)}/prepared-responses/${enc(id)}`, { method: "DELETE" });
 }
 
 /** What engaging a response recorded. */

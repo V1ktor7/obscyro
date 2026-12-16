@@ -1252,7 +1252,7 @@ function Inspector({
               <option value="drop">discard it</option>
             </select>
             {cfg.onLow === "drop" ? (
-              <p className="mt-1 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">Review keeps it recoverable.</p>
+              <p className="mt-1 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">A discarded finding is gone with no record. Send it to the review queue to keep it.</p>
             ) : null}
             <label className={L}>Treat as duplicate when these match</label>
             <div className="mt-1 max-h-32 space-y-0.5 overflow-y-auto rounded border border-line-soft p-1.5">
@@ -1591,7 +1591,7 @@ function Inspector({
           {(stat.unresolved ?? 0) > 0 ? (
             <p className="mt-1.5 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">
               {stat.unresolved} row{stat.unresolved === 1 ? "" : "s"} named a target that does not
-              exist in the ontology.</p>
+              exist in the ontology: written, but not linked, so the twin does not count {stat.unresolved === 1 ? "it" : "them"}.</p>
           ) : null}
           {/*
             A miss is loud, a collision was silent. Two OrgUnits of the same

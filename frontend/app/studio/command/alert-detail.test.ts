@@ -227,7 +227,7 @@ describe("the response options of an alert", () => {
     const list = cards();
     // An action with no delay is not set against the peak.
     expect(list.map((c) => c.name)).toEqual(["Send ambulances elsewhere", "Open overflow stretchers", "Open a closed ward"]);
-    expect(list[0]).toMatchObject({ chip: "READY NOW", tone: "ready", counted: "Counted on the forecast · 241% at 15:00 · Patients beyond its stretchers 75", says: null, canPick: true });
+    expect(list[0]).toMatchObject({ chip: "READY NOW", tone: "ready", counted: "250% → 241% at 15:00", says: null, canPick: true });
     // A transfer goes somewhere: the unit the server counted it to, and for how many.
     expect(list[0]!.sent).toBe("5 patients to Hôpital de Verdun · 6 km, the nearest with room");
     // Nothing else is sent anywhere.
@@ -264,10 +264,9 @@ describe("the response options of an alert", () => {
   it("gives the count of several at once in one line, when there is one", () => {
     expect(togetherSaid(OPTIONS, "percent", WHEN)).toBeNull();
     const both = { ...OPTIONS, together: { of: ["divert", "overflow"], after: { value: 203, low: 160, high: 240 }, follows: [follow(62)], assumed: [] } };
-    expect(togetherSaid(both, "percent", WHEN)).toBe("Both together: 203% at 15:00 · Patients beyond its stretchers 62.");
+    expect(togetherSaid(both, "percent", WHEN)).toBe("Both together: 250% → 203% at 15:00.");
     const three = { ...both, together: { ...both.together, of: ["divert", "overflow", "ward"], follows: [follow(null)] } };
-    // A formula that returned no number is left out of the line, not written as zero.
-    expect(togetherSaid(three, "percent", WHEN)).toBe("All 3 together: 203% at 15:00.");
+    expect(togetherSaid(three, "percent", WHEN)).toBe("All 3 together: 250% → 203% at 15:00.");
     expect(togetherSaid(null, "percent", WHEN)).toBeNull();
   });
 });

@@ -222,7 +222,7 @@ describe("the rules of a project, under Ontology", () => {
   it("says what a rule that looks ahead sets off, down to a person deciding", async () => {
     await page([rule("r1")]);
 
-    const steps = within(screen.getByRole("group", { name: "What a rule that looks ahead sets off" })).getAllByRole("listitem");
+    const steps = Array.from(screen.getByRole("button", { name: "What a rule that looks ahead sets off" }).parentElement!.querySelectorAll("li"));
     expect(steps).toHaveLength(5);
     expect(steps[1]!.textContent).toBe("An alert opens on the Network page, marked as raised ahead.");
     expect(steps[4]!.textContent).toBe("A person compares them and records a decision. Nothing is applied on its own.");

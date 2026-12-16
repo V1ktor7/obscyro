@@ -238,7 +238,7 @@ export default function DataView() {
               <p className="text-sm font-medium text-ink">
                 {`${selectedEnv} has no datasets yet`}
               </p>
-              <Hint label="What a dataset is" className="mx-auto mt-1">
+              <Hint label="What a dataset is" className="mx-auto mt-1 w-fit max-w-md">
                 Upload a CSV to create a versioned table, or add a stream for a live feed.
                 Datasets sit between a source and the ontology, so what arrives can be
                 previewed and replayed.

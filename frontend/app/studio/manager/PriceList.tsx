@@ -231,7 +231,7 @@ export function TypePrices({ env, typeName }: { env: string; typeName: string })
   if (list.types.includes(typeName)) {
     return (
       <p className="text-[12px] leading-snug text-ink-muted">
-        This type is a price list: each of its instances is one price row.</p>
+        This type is a price list: one instance, one price row. Rows set aside are listed under Functions.</p>
     );
   }
   if (list.types.length === 0) return <p className="text-[12px] leading-snug text-ink-faint">The twin declares no price list, so a unit of this type has no price.</p>;

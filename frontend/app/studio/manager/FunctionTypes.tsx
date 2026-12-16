@@ -244,14 +244,10 @@ export function FunctionTypesPage({ env, onChanged }: { env: string | null; onCh
                       </div>
                       {formula ? <code className="break-words font-mono text-[12px] text-ink">{formula}</code> : null}
                       <p className="leading-relaxed text-ink-muted">{t.description}</p>
-                      <p className="text-[12px] text-ink-body">{saysOf(t)}</p>
-                      {t.inputs.length ? (
-                        <p className="text-[12px] text-ink-muted">
-                          Given: {t.inputs.map((i) => `${i.name} (${inputText(i)})`).join(" · ")}
-                        </p>
-                      ) : (
-                        <p className="text-[12px] text-ink-faint">It is given nothing.</p>
-                      )}
+                      <Hint label="How it is computed">
+                        <p>{saysOf(t)}</p>
+                        <p className="mt-1">{t.inputs.length ? `Given: ${t.inputs.map((i) => `${i.name} (${inputText(i)})`).join(" · ")}` : "It is given nothing."}</p>
+                      </Hint>
                       {usedBy.length > 0 ? (
                         <ul aria-label="What it is used by" className="flex flex-col gap-0.5 border-t border-line-soft pt-1.5 text-[12px] text-ink-muted">
                           {usedBy.map((line) => (

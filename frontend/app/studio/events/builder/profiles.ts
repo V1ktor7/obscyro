@@ -133,7 +133,7 @@ export const BUILT_IN: Profile[] = [
     build: (c, tw, t) => [exposureItem(c, tw, t, "o3-asthma-er", { start: 5, days: 3, rise: same(60), base: example() })] },
   { id: "heat", type: "exposure", tier: "Published × assumption", name: "Heat wave",
     summary: "+0.08 ER arrivals per 1,000 a day for 4 days", source: SRC.heat!.short, reliabilityShort: "published figure; the stretcher share is an assumption",
-    desc: "The hottest days of a Québec summer. The same figure as the Scenarios heat stamp: the INRS–INSPQ hottest-days ER total, half of it needing a stretcher (that half is an assumption).",
+    desc: "The hottest days of a Québec summer. The INRS–INSPQ hottest-days ER total, half of it needing a stretcher (that half is an assumption).",
     open: ["how many days", "the territories", "the day it starts"],
     build: (c, tw, t) => [exposureItem(c, tw, t, "heat-er", { start: 5, days: 4 })] },
   { id: "water", type: "exposure", tier: "Assumption", name: "Contaminated water supply",

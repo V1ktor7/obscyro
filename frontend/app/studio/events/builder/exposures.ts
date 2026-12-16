@@ -23,7 +23,7 @@ export const SRC: Record<string, Source> = {
   zheng: { short: "Zheng 2015", cite: "Zheng et al. 2015, PLoS ONE: meta-analysis of 87 time-series and case-crossover studies of asthma ER visits and admissions", url: "https://europepmc.org/article/PMC/PMC4575194" },
   howard: { short: "Howard 2021, Yellowknife", cite: "Howard et al. 2021, BMJ Open: Yellowknife ER visits and admissions, summers 2012–2015, including the 2014 “Summer of Smoke”", url: "https://europepmc.org/article/PMC/PMC7925857" },
   vancouver: { short: "Vancouver 2023", cite: "Vancouver fire seasons 2009–2019, The Journal of Climate Change and Health, 2023", url: "https://doaj.org/article/92aefd7b61254100b4da028de6358468" },
-  heat: { short: "INRS–INSPQ", cite: "INRS–INSPQ hottest-days ER total for Québec, the figure the Scenarios heat stamp already uses", url: null },
+  heat: { short: "INRS–INSPQ", cite: "INRS–INSPQ hottest-days ER total for Québec", url: null },
   hsieh: { short: "Hsieh 2015", cite: "Hsieh et al. 2015, PLoS ONE: drinking-water turbidity and GI ER visits, New York 2002–2009", url: "https://europepmc.org/article/PMC/PMC4412479" },
   ontario: { short: "Ontario 2006", cite: "The Ontario Asthma Regional Variation Study, Chest 2006", url: "https://pubmed.ncbi.nlm.nih.gov/16608938/" },
   inspq: { short: "INSPQ, 13 regions", cite: "INSPQ archive of daily COVID-19 hospital admissions by region (covid19-hist-archives, January 2023), divided by INSPQ's own population denominators", url: null },
@@ -420,7 +420,7 @@ export function notesOfExposure(x: Exposure, tw: BuilderTwin, ctx: Ctx): Finding
     if (c.base === "asthma") N.push(["base", `The rate it multiplies must be the usual ${c.outcome}, not every ER visit.`]);
   }
   if (x.where.mode === "near") N.push(["where", "The fade with distance is an assumption, not a dispersion model, and each territory is read at the mean position of the sites serving it. A reading per territory, from your stations, is better."]);
-  if (c.kind === "abs") N.push(["what", "The same figure as the Scenarios heat stamp: the INRS–INSPQ hottest-days ER total for Québec. That half of it needs a stretcher is an assumption."]);
+  if (c.kind === "abs") N.push(["what", "The INRS–INSPQ hottest-days ER total for Québec. That half of it needs a stretcher is an assumption."]);
   if (c.kind === "attack") N.push(["rise", "No published figure turns a contamination into arrivals: both shares are yours. For scale, New York (2002–2009) saw about 5 % more diarrhea ER visits per IQR of turbidity, 6 days later, in spring only."]);
   const proto = tw.protocols.find((p) => p.severity === x.sev);
   if (proto && proto.resource) {

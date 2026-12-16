@@ -126,7 +126,7 @@ export default function AdminView() {
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Separation of duties: {conflicts.map(([a, b]) => `${a} + ${b}`).join(", ")} are held by
-            one identity.</span>
+            one identity. The change was saved and recorded in the audit log.</span>
         </p>
       ) : null}
 

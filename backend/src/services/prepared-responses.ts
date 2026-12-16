@@ -12,7 +12,7 @@ import type { ScenarioOverride } from "./scenario-overrides.js";
  * to be engaged when a signal of that kind is raised.
  *
  * In an emergency nobody builds a scenario; they apply what was prepared. So
- * the work is done before: an option the engine really tested (the Options tab)
+ * the work is done before: an option the engine really tested
  * is kept for a kind of signal, with the figures of its test, the date of that
  * test and the state it ran on. The situation card of a signal of that kind
  * shows it, and one click engages it.

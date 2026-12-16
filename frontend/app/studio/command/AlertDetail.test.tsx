@@ -226,7 +226,7 @@ describe("an alert opened beside the network map", () => {
     await detail();
     const divert = screen.getByRole("button", { name: /Send ambulances elsewhere/ });
     expect(divert.textContent).toMatch(/READY NOW/);
-    expect(divert.textContent).toMatch(/Counted on the forecast · 241% at \d\d:00 · Patients beyond its stretchers 75/);
+    expect(divert.textContent).toMatch(/250% → 241% at \d\d:00/);
     expect(divert.getAttribute("aria-pressed")).toBe("false");
     // A transfer names the unit the server counted it to, and the screen says that choice is a person's.
     expect(divert.textContent).toMatch(/5 patients to Hôpital de Verdun · 6 km, the nearest with room/);
@@ -234,7 +234,7 @@ describe("an alert opened beside the network map", () => {
     const overflow = screen.getByRole("button", { name: /Open overflow stretchers/ });
     expect(overflow.textContent).not.toMatch(/patients to/);
     expect(overflow.textContent).toMatch(/READY AT \d\d:15/);
-    expect(screen.getByText(/^Both together: 203% at \d\d:00 · Patients beyond its stretchers 65\. No option is ranked\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Both together: 250% → 203% at \d\d:00\. No option is ranked\.$/)).toBeTruthy();
     expect(screen.getByText("No delay declared: Cancel elective surgery.")).toBeTruthy();
     fireEvent.click(divert);
     expect(pick).toHaveBeenCalledWith("divert");

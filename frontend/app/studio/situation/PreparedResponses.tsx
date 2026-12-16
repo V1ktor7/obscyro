@@ -83,10 +83,6 @@ export default function PreparedResponses({
     <section aria-label="Prepared responses" className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
       <p className={LABEL}>Prepared responses · for “{kind}”</p>
 
-      {responses.length === 0 ? (
-        <p className="text-[12px] text-ink-body">No response is prepared for this kind of signal.</p>
-      ) : null}
-
       {responses.map((r) => {
         const engaged = done?.id === r.id ? done.result : null;
         // The figures on the card: those of the retest once one has finished, the kept test's until then.

@@ -148,8 +148,8 @@ export function situationOf(
       note: !signal
         ? "This card names no signal, so there is no kind of signal to list decisions for."
         : (prepared?.decisions.length ?? 0) > 0
-          ? "Taken on signals of this kind by engaging a prepared response. Each is in the Decisions tab with what was expected of it."
-          : "No decision has been taken on a signal of this kind yet. One is recorded when a prepared response is engaged.",
+          ? "Taken on signals of this kind by engaging a prepared response."
+          : "No decision has been taken on a signal of this kind yet.",
     },
     question: preparedQuestion(unit?.name ?? null, listed !== null),
     checked: lastChecked(live),

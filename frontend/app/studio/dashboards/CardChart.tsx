@@ -196,7 +196,7 @@ function LineCard({ card }: { card: Card }) {
             key={`${c.point.label}-${i}`}
             x={c.x}
             y={PLOT.height - 12}
-            textAnchor="middle"
+            textAnchor={i > 0 && i === coords.length - 1 ? "end" : "middle"}
             fontSize={10}
             fill={AXIS}
           >
@@ -390,7 +390,7 @@ function AxisLabels({ labels }: { labels: string[] }) {
             key={`${label}-${i}`}
             x={PLOT.padLeft + (n === 1 ? w / 2 : (i / (n - 1)) * w)}
             y={PLOT.height - 12}
-            textAnchor="middle"
+            textAnchor={i > 0 && i === n - 1 ? "end" : "middle"}
             fontSize={10}
             fill={AXIS}
           >

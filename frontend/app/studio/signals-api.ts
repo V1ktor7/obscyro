@@ -177,12 +177,6 @@ export async function closeClearedSignals(
   return apiFetch(`/v1/ontology/${enc(env)}/signals/close-cleared`, { method: "POST", body });
 }
 
-/** The kinds of signal this project's organisation defined. */
-export async function listSignalTypes(env: string): Promise<SignalType[]> {
-  const res = await apiFetch<{ signalTypes: SignalType[] }>(`/v1/ontology/${enc(env)}/signal-types`);
-  return res.signalTypes;
-}
-
 export async function seedSignalConfig(
   env: string,
 ): Promise<{ workflows: number; signalTypes: number; note: string }> {

@@ -333,7 +333,7 @@ export function waitingElsewhere(
 const seriesOf = (grid: number[][], index: number): number[] => grid.map((row) => row[index] ?? Number.NaN);
 
 // ---------------------------------------------------------------------------
-// The run as the analyst is given it. Mirrors the page's `run-digest.ts`.
+// The run as the analyst is given it.
 // ---------------------------------------------------------------------------
 
 const finite = (v: number | undefined, digits = 4): number | null => {
@@ -633,10 +633,8 @@ export class ScenarioRunner {
  * its own run.
  *
  * It exists so that a question about "the run on screen" can be asked with no
- * screen: the reference questions are replayed by a script, and until this a
- * person had to press Run in a browser and copy the summary into a file. The
- * agreement with the page is not this function's to prove: it is the parity
- * recording's (`scenario-run.unit.test.ts`, `run-parity.test.ts`).
+ * screen: the reference questions are replayed by a script. That it gives what
+ * the engine gave is held by a recording (`scenario-run.unit.test.ts`).
  *
  * Nothing is stored. An activity no site provides is refused before the
  * engine is asked: a run with nothing to read looks like a calm network.

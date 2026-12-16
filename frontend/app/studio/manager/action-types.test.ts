@@ -14,7 +14,6 @@ import {
   formOf,
   measuresFor,
   modesFor,
-  runDayNote,
   sizeLabel,
   sizersFor,
   standingOf,
@@ -158,16 +157,6 @@ describe("the delay of an action type", () => {
     expect(delayLabel(builtIn)).toBeNull();
   });
 
-  it("says what a run makes of a delay that is not whole days, and nothing where a run has no say", () => {
-    expect(runDayNote({ ...overflow, leadHours: 3, firstRunDay: 1 })).toBe("A run counts in whole days: in a test, it can start on day 1.");
-    expect(runDayNote({ ...overflow, leadHours: 36, firstRunDay: 2 })).toBe("A run counts in whole days: in a test, it can start on day 2.");
-    expect(runDayNote(overflow)).toBeNull();
-    expect(runDayNote({ ...overflow, leadHours: 0, firstRunDay: 0 })).toBeNull();
-    expect(runDayNote(builtIn)).toBeNull();
-    // A type no run applies has no day of a run.
-    expect(runDayNote(release)).toBeNull();
-    expect(runDayNote(staff)).toBeNull();
-  });
 });
 
 describe("the size of an action type", () => {

@@ -143,7 +143,7 @@ import {
   removeKeptScenario,
   type KeptScenario,
 } from "../forecast-models-api";
-import { decisionSteps, decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
+import { decisionSteps, decisionsOf, partDecided, refusalOf, timelinePlan, type Expected } from "./forecast-decisions";
 import { laneAsk, laneReader } from "./forecast-past";
 import { useLanePast } from "./use-lane-past";
 import type { HistoryState } from "../live/unit-history";
@@ -1962,7 +1962,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [world, setWorld] = useState<World>("live");
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
-  const [applied, setApplied] = useState<{ key: string; decisions: ForecastDecision[] | null; expected: { before: string; after: string } | null; refused: string[] } | null>(null);
+  // What was said of recording a scenario, by what was recorded: the unit, the measure, the peak and the actions.
+  const [applied, setApplied] = useState<Record<string, { busy: boolean; expected: Expected | null; refused: string[] }>>({});
   const [whatIfOpen, setWhatIfOpen] = useState(true);
   const [resultOpen, setResultOpen] = useState(true);
   const [keptHeld, setKeptHeld] = useState<{ key: string; list: KeptScenario[] } | null>(null);
@@ -1979,8 +1980,6 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const changeWhatIf = (change: (w: WhatIf) => WhatIf) => {
     if (!whatIfKey) return;
     setWhatIfs((all) => ({ ...all, [whatIfKey]: change(all[whatIfKey] ?? NO_WHAT_IF) }));
-    // What was applied was said of the scenario as it stood: it is not said of another.
-    setApplied(null);
   };
   const setsKey = JSON.stringify(setsOf(whatIf));
   const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|` : null;
@@ -2078,28 +2077,34 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     scenarioForecast && scenarioHere
       ? `Network read ${clockText(scenarioHere.at, scenarioNow)} · forecast made ${clockText(Date.parse(scenarioForecast.issuedAt), scenarioNow)}`
       : null;
-  // What was recorded is said of the actions it was recorded with: change one, and the scenario can be decided again.
-  const appliedKey = `${whatIfKey}|${draftShown.id}|${draftShown.actions.join(",")}`;
-  const appliedHere: Applying =
-    !applied || applied.key !== appliedKey
-      ? { state: "idle" }
-      : !applied.decisions
-        ? { state: "applying" }
-        : { state: "done", recorded: applied.decisions.length, steps: decisionSteps(applied.decisions, scenarioNow, applied.expected), refused: applied.refused };
+  // What was decided of this scenario is read from the decisions of the unit, not remembered from the click: recorded in
+  // two goes, from the site's panel or by someone else, it is the same decision, and its measure comes when it is read.
+  const scenarioOf = scenarioShown?.of ?? [];
+  const { recorded: decidedHere, left: toRecord } = partDecided(scenarioOf, decisionsOf(unitDecisions, badgeMetric), scenarioAt ? Date.parse(scenarioAt) : 0);
+  const appliedKey = `${whatIfKey}|${scenarioAt}|${scenarioOf.join(",")}`;
+  const appliedSaid = applied[appliedKey];
+  const appliedHere: Applying = {
+    busy: appliedSaid?.busy ?? false,
+    recorded: decidedHere.map((d) => d.action.name),
+    left: toRecord.length,
+    // The figure of the whole scenario is said only once the whole of it is recorded.
+    steps: decisionSteps(decidedHere, scenarioNow, { expected: toRecord.length === 0 ? appliedSaid?.expected : null, amongOthers: toRecord.length > 0 }),
+    refused: toRecord.length > 0 ? (appliedSaid?.refused ?? []) : [],
+  };
   // Applying records each counted action as a decision (A17): the server counts each again, alone, and keeps its own figures.
   const applyShown =
-    env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && scenarioShown.of.length > 0
+    env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && toRecord.length > 0
       ? () => {
           const [unit, at, issuedAt, listed] = [readUnitId, scenarioAt, scenarioForecast.issuedAt, scenarioCounted?.options ?? []];
-          const [before, after] = [scenarioCounted?.before?.value ?? null, scenarioShown.after?.value ?? null];
-          const [asked, recorded] = [scenarioShown.of.length, [] as ForecastDecision[]];
+          const [before, after] = [scenarioCounted?.before ?? null, scenarioShown.after ?? null];
           const said = (v: number) => formatMetricValue(v, badgeUnit ?? "number");
-          setApplied({ key: appliedKey, decisions: null, expected: null, refused: [] });
+          const expected = before && after ? { before: said(before.value), after: said(after.value), range: `${said(after.low)} to ${said(after.high)}` } : null;
+          const say = (to: { busy: boolean; refused: string[] }) => setApplied((all) => ({ ...all, [appliedKey]: { ...to, expected } }));
+          say({ busy: true, refused: [] });
           void applyScenario(
-            scenarioShown.of,
+            toRecord,
             async (action) => {
               const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined });
-              recorded.push(kept);
               setDecisionsHeld((held) => ({ unitId: unit, list: [kept, ...(held && held.unitId === unit ? held.list.filter((x) => x.id !== kept.id) : [])] }));
             },
             refusalOf,
@@ -2107,13 +2112,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             // The model has forecast since: read it now. And read the decisions again: someone else may have recorded one.
             if (out.again) setForecastsAsked((n) => n + 1);
             setDecisionsAsked((n) => n + 1);
-            setApplied({
-              key: appliedKey,
-              decisions: recorded,
-              // The figure of the whole scenario is said only when the whole scenario was recorded.
-              expected: before !== null && after !== null && recorded.length === asked ? { before: said(before), after: said(after) } : null,
-              refused: refusedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k),
-            });
+            say({ busy: false, refused: refusedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k) });
           });
         }
       : undefined;
@@ -2584,11 +2583,10 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               panel height instead of a share of it, and the explorer is a tree
               of 241 rows that a 42% slice made unusable. */}
           <div className="flex shrink-0 items-center gap-0.5 border-b border-line-soft px-1 py-1">
-            {/* The tabs scroll and the close button does not. Laid out as one
-                row they shared the rail's 288px, and the fifth tab pushed the
-                button off its edge — a control that leaves the screen when a
-                tab is added is a layout that only worked by arithmetic. */}
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+            {/* The tabs wrap and the close button does not move. On one row
+                they are wider than the rail: scrolled, the last two were out
+                of sight behind a scroll bar. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
             {(
               [
                 // The open alerts first, counted on the tab: an alert is where the work often starts.

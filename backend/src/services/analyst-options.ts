@@ -864,7 +864,7 @@ export const testOption: AnalystTool = {
     const bench = ctx.bench;
     if (!bench) {
       throw new ToolError(
-        "Options are tested from the Options tab, with a scenario open. Here you can only read: say what would have to be placed on the map and run.",
+        "An option is tested in an exchange about options, with a scenario open. Here you can only read: say what was not tested.",
       );
     }
     if (bench.tested.length >= MAX_OPTIONS) {

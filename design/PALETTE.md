@@ -236,7 +236,7 @@ petites capitales. Les groupes sont déclarés dans
   (ce qu'on peut faire, comment un chiffre se lit, et quand une alerte se lève),
   « More » (ce qu'on ouvre pour entretenir l'ontologie).
 - **Twin** : la carte d'où l'on travaille (Network, sans titre), puis
-  « Library », ce qu'on prépare en temps calme (Scenarios, Events, Profiles),
+  « Library », ce qu'on prépare en temps calme (Events, Profiles),
   puis « Dashboards » (Boards), puis « Setup », les deux pages qui listent ce que
   la carte montre déjà (Response, Units). La section s'ouvre sur Network.
 - **Govern** : le journal et la revue (sans titre), puis « Admin ».
@@ -271,13 +271,13 @@ quitter la page : « Live » est marqué en `brand-soft`, « Scenario » en
 `teal` de trois pixels, la barre et les deux panneaux (« What if », « Scenario
 A, against the forecast ») ont un bord `teal`, et tout ce qui dit « scénario »
 est écrit en `teal` : son onglet, sa ligne dans la comparaison, sa courbe, ses
-barres sur la frise (couloir « IN A »), et sur la carte le cerne du site que le
+barres sur la frise (couloir « In A »), et sur la carte le cerne du site que le
 scénario repeint (`#3ddbd9`, en valeur littérale comme tout ce que la carte dessine). La prévision y reste en `scenario`,
 pointillée : la couleur dit toujours lequel des deux on lit. Sous une action,
 une étiquette dit d'où vient sa taille : sur `scenario-soft` quand une fonction
 du projet l'a calculée, sur `warn-soft` quand elle est supposée. L'heure où une
-action serait prête est sur `ok-soft` quand c'est maintenant, sur `warn-soft`
-sinon.
+action serait prête est sur `ok-soft` quand c'est maintenant, neutre sinon
+(`bg-surface`, `border-line`) : l'ambre reste à ce qui est supposé.
 
 Une page ne répète pas ces onglets. Quand ils désignent des vues d'une même
 page, comme les cinq de Models (« Models » et « Live forecasts », puis le

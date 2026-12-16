@@ -31,6 +31,7 @@ import {
 import { apiFetch } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
+import { Hint } from "../Hint";
 import NameField from "../NameField";
 import { useStudio } from "../StudioShell";
 
@@ -416,6 +417,7 @@ export default function HomeView() {
           <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
             <Lock className="h-3.5 w-3.5 text-ok-ink" />
             No shared projects yet.</p>
+          <Hint label="What is shared" className="mt-1">Shared ontology and aggregates only. No patient records cross the organization boundary.</Hint>
         </div>
       )}
 

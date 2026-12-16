@@ -255,16 +255,15 @@ export function AlertRulesPage({ env }: { env: string | null }) {
             rule that looks ahead is evaluated once a minute, against the forecasts a screen may show.
           </Hint>
 
-          <div aria-label="What a rule that looks ahead sets off" role="group" className="rounded-md border border-line-soft bg-canvas-raised p-3">
-            <p className="text-[12px] font-semibold text-ink">What a rule that looks ahead sets off</p>
-            <ol className="mt-1.5 flex list-decimal flex-col gap-1 pl-4 leading-relaxed text-ink-muted">
+          <Hint label="What a rule that looks ahead sets off">
+            <ol className="flex list-decimal flex-col gap-1 pl-4">
               <li>A shown model forecasts that the measure of a unit passes the threshold, with the notice the rule asks for.</li>
               <li>An alert opens on the Network page, marked as raised ahead.</li>
               <li>The action types that apply to the site are read, or only those the rule names. Those that declare a delay are listed, ready in time or too late for the peak.</li>
               <li>Each is counted on the forecast, sized by its function or by its declared maximum, and shown with what its size rests on.</li>
               <li>A person compares them and records a decision. Nothing is applied on its own.</li>
             </ol>
-          </div>
+          </Hint>
         </section>
 
         {editing === null ? (

@@ -118,23 +118,6 @@ export interface RunDigest {
   stranded: { names: string[]; residents: number } | null;
 }
 
-/**
- * Whether the analyst can be asked on this server, and on which model. When it
- * cannot, `reason` names the setting at fault and `why` says it in the
- * server's own words. Both are absent from an older server.
- */
-export interface AnalystStatus {
-  configured: boolean;
-  model: string;
-  models?: string[];
-  reason?: "no_key" | "unknown_model" | null;
-  why?: string | null;
-}
-
-export async function fetchAnalyst(env: string): Promise<AnalystStatus> {
-  return apiFetch(`/v1/ontology/${enc(env)}/analyst`);
-}
-
 /** Whole lines out of what has arrived so far; the rest waits for more. */
 export function parseLines<E = AnalystEvent>(buffer: string): { events: E[]; remainder: string } {
   const lines = buffer.split("\n");
@@ -212,7 +195,7 @@ async function streamExchange<R>(path: string, body: unknown, onEvent: (e: Strea
 }
 
 // ---------------------------------------------------------------------------
-// Options: an objective, up to three options, each tested by the engine.
+// What a tested option is made of, as a decision taken on one carries it.
 // ---------------------------------------------------------------------------
 
 /** How sure anyone can be of something a run rests on. Assigned by the server, never by the model. */
@@ -368,60 +351,6 @@ export interface ProposedOption {
   notTested: string[];
 }
 
-export interface OptionsProposal {
-  objective: string;
-  horizon: number;
-  activity: string;
-  /** The scenario as it stands; null when nothing could be tested. */
-  asItIs: OptionFigures | null;
-  /** What the scenario as it stands cost in its run. */
-  asItIsCost?: OptionCost | null;
-  options: ProposedOption[];
-  /** What every column shares. */
-  basis: Basis[];
-  reading: { text: string; sources: string[] }[];
-  humanChoices: string[];
-  limits: string[];
-  focusSites: string[];
-}
-
-export interface OptionsFinding {
-  where: "reading" | "mechanism" | "not_tested" | "human_choice" | "limit";
-  option: string | null;
-  index: number;
-  figures: string[];
-  /** Set when the figures exist but were written beside the wrong name. */
-  misattributed?: { figure: string; saidOf: string; belongsTo: string[] }[];
-}
-
-export interface OptionsResult {
-  status: "answered" | "declined" | "incomplete";
-  answer: OptionsProposal | null;
-  verified: boolean;
-  struck: OptionsFinding[];
-  steps: AnalystStep[];
-  message: string | null;
-  model: string;
-  usage: { requests: number; inputTokens: number; outputTokens: number };
-}
-
-export type OptionsEvent = StreamEvent<OptionsResult>;
-
-/**
- * State an objective, and hear the options being tested.
- *
- * `horizon` and `activity` are the page's own: a test has to answer what Run
- * would show with the option in the scenario.
- */
-export async function proposeOptions(
-  env: string,
-  body: { objective: string; scenarioId: string; horizon: number; activity: string; run: RunDigest | null },
-  onEvent: (e: OptionsEvent) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  return streamExchange<OptionsResult>(`/v1/ontology/${enc(env)}/analyst/options`, body, onEvent, signal);
-}
-
 // ---------------------------------------------------------------------------
 // Decisions: a tested option a person retained, and what they expected of it.
 // ---------------------------------------------------------------------------
@@ -469,20 +398,6 @@ export interface Decision {
   preparedResponseId?: string | null;
 }
 
-/**
- * Record that a tested option was retained.
- *
- * Only the exchange and the step are sent: the server copies the figures from
- * its own journal of the test.
- */
-export async function recordDecision(env: string, body: { exchangeId: string; step: string; note?: string | null }): Promise<Decision> {
-  return apiFetch(`/v1/ontology/${enc(env)}/decisions`, { method: "POST", body });
-}
-
-export async function listDecisions(env: string): Promise<{ decisions: Decision[] }> {
-  return apiFetch(`/v1/ontology/${enc(env)}/decisions`);
-}
-
 export interface FollowUpFit {
   n: number;
   meanAbsoluteError: number | null;
@@ -507,14 +422,9 @@ export type FollowUp =
       totals: { days: number; expected: number; observed: number; gap: number } | null;
     };
 
-/** A decision's expected arrivals beside the series its scenario is compared with. */
-export async function fetchFollowUp(env: string, decisionId: string): Promise<FollowUp> {
-  return apiFetch(`/v1/ontology/${enc(env)}/decisions/${enc(decisionId)}/follow-up`);
-}
-
 // ---------------------------------------------------------------------------
-// Event finder: official web sources searched for what was happening around
-// the network, and the calendar of the events a person accepted.
+// Events: what a search of the allowed sources proposes, the calendar of those
+// a person accepted, and the sources themselves.
 // ---------------------------------------------------------------------------
 
 /** How an event reaches a health network. */
@@ -571,34 +481,6 @@ export interface EventsFinding {
   candidate: number | null;
   index: number;
   figures: string[];
-}
-
-export interface EventsResult {
-  status: "answered" | "declined" | "incomplete";
-  answer: EventsProposal | null;
-  verified: boolean;
-  struck: EventsFinding[];
-  steps: AnalystStep[];
-  message: string | null;
-  model: string;
-  usage: Usage;
-}
-
-export type EventsEvent = StreamEvent<EventsResult>;
-
-/**
- * Search the allowed sources for events, and hear each search as it lands.
- *
- * Only the request is sent: the search is never handed the twin, the scenario
- * or a run. `scenarioId` is kept in the journal to say where it was asked from.
- */
-export async function findEvents(
-  env: string,
-  body: { request: string; scenarioId: string | null },
-  onEvent: (e: EventsEvent) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  return streamExchange<EventsResult>(`/v1/ontology/${enc(env)}/analyst/events`, body, onEvent, signal);
 }
 
 // ---------------------------------------------------------------------------
@@ -897,6 +779,15 @@ export interface AnalystToolLine {
   why: string | null;
   on: boolean;
 }
+
+/** The tabs of the analyst a person can open. The server also serves exchanges no screen asks for: their tools are not listed. */
+const TABS: Record<string, string> = { ask: "Ask", investigate: "Investigate" };
+
+/** The tabs a tool is offered in, in the words of the screen. Empty for a tool no tab offers. */
+export const tabsOf = (t: Pick<AnalystToolLine, "where">): string[] => t.where.flatMap((w) => TABS[w] ?? []);
+
+/** The tools a person can meet. One the project declared is listed whatever offers it: it is theirs. */
+export const toolsOnScreen = (tools: readonly AnalystToolLine[]): AnalystToolLine[] => tools.filter((t) => t.origin === "project" || tabsOf(t).length > 0);
 export async function fetchAnalystTools(env: string): Promise<{ tools: AnalystToolLine[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/analyst/tools`);
 }
@@ -1082,10 +973,6 @@ export interface HealthEvent {
  */
 export async function acceptEvent(env: string, body: { exchangeId: string; candidate: string; startsOn: string; endsOn: string | null }): Promise<HealthEvent> {
   return apiFetch(`/v1/ontology/${enc(env)}/health-events`, { method: "POST", body });
-}
-
-export async function listHealthEvents(env: string): Promise<{ events: HealthEvent[] }> {
-  return apiFetch(`/v1/ontology/${enc(env)}/health-events`);
 }
 
 export async function removeHealthEvent(env: string, id: string): Promise<void> {

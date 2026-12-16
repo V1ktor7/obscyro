@@ -1005,7 +1005,7 @@ function TwinPanel({
 
       {state === "scenario" &&
         (sources.scenarios.length === 0 ? (
-          <Missing what="No branch carries predicted values. Run a model simulation on a scenario, then come back." />
+          <Missing what="No branch carries predicted values." />
         ) : (
           <>
             <label className="block">
@@ -1100,7 +1100,7 @@ function SimulationPanel({
   if (!sources) return <p className="text-sm text-ink-faint">Reading sources…</p>;
   if (sources.runs.length === 0) {
     return (
-      <Missing what="No completed run in this project. Run a scenario from the command centre, then come back." />
+      <Missing what="No completed run in this project." />
     );
   }
 

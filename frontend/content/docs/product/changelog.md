@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "d74e99ae5666ce5e"
+translatedFrom: "efd4e2e4246555d7"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -15,11 +15,15 @@ An entry is written the day the change ships, in the same commit as the code. Si
 
 ## 16 December 2026
 
-- **New feature · Network.** A decision says what happens next. After “Decide”, the panel shows what follows, step by step: decided, to start with one's team, the hour each action should be in place, the peak as forecast and as expected, then the measure. “Follow them on the live map” leads to the panel of the site, which follows the same steps. Before the click, one line says what it does: the decision is kept and followed here, nothing is sent to the hospital. A decision cannot be undone, nor marked as carried out.
+- **New feature · Network.** A decision says what happens next. After “Decide”, the panel shows what follows, step by step: decided, to start with one's team, the hour each action should be in place, the peak as forecast and as expected, then the measure. “Follow them on the live map” leads to the panel of the site, which follows the same steps. Before the click, one line says what it does: the decision is kept and followed here, nothing is sent to the hospital. If part of it is refused, the panel names what is recorded and offers to record the rest. The measure carries the time it was read. A decision cannot be undone, nor marked as carried out.
 - **Change · Network.** The timeline no longer squeezes the panels. An open panel keeps its whole height and the timeline runs between the open ones; folded, they leave it the whole width. Its words are larger.
 - **Change · Network.** The Scenario mode reads at a glance: two large figures, the forecast and then with the scenario; one bar per scenario in “Compare”; the assumptions counted in a tag. The detail is behind “How it was counted”.
 - **Change · The whole Studio.** Far less small text. On every page, the explanations move behind a short button that says what it explains (“What a rule is”, “How it runs”); the message of an empty list holds in one sentence; the smallest type is larger. The states, the refusals and the limits that change what a person can do stay on screen.
-- **Change · Twin.** The old Scenarios page is removed. A scenario is now built in one place: the Scenario mode of the network map. The old address leads there. What goes with it: running a scenario through the engine on screen, and the Event finder, Options and Decisions tabs of its Analyst panel; the scenarios already saved stay in the database. The analyst keeps its questions and its investigations.
+- **Change · Network.** The line of the scenario, on the timeline, follows the scenario at once, and goes away when one is back in Live. It could show another scenario for half a minute.
+- **Change · Investigate.** An event accepted by mistake is taken out of the calendar, from the candidate or from the list of the events already in the calendar, and the sources the search may use are read and changed on the spot.
+- **Change · Ontology.** The cards of Action types and Functions are shorter: the delay, the size and who approves hold on one line; what a function reads is behind “How it is computed”.
+- **Change · Studio.** The “Analyst” button is in the bar at the foot: it no longer covers anything of the page.
+- **Change · Twin.** The old Scenarios page is removed. Actions are now compared in one place: the Scenario mode of the network map. The old address leads there. What goes with it: running a scenario through the engine on screen and its comparison with an observed series (“Reality check”), adding a file as a layer on the map (“Add data”), and the Event finder, Options and Decisions tabs of its Analyst panel; no page therefore prepares a new response for a kind of signal any more. The scenarios already saved stay in the database; a scenario made of edits to the twin is created and deleted on the unit canvas of a site (“Open unit canvas”). The analyst keeps its questions and its investigations.
 
 ## 12 December 2026
 

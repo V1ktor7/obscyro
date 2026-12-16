@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { ForecastDecision } from "../forecast-models-api";
-import { BESIDE_NOT_SUBTRACTED, OTHER_ROWS, decidedFor, decisionLanes, decisionSteps, decisionsOf, lanesText, moreText, refusalOf, timelinePlan } from "./forecast-decisions";
+import { BESIDE_NOT_SUBTRACTED, OTHER_ROWS, decidedFor, decisionLanes, decisionSteps, decisionsOf, lanesText, moreText, partDecided, refusalOf, timelinePlan } from "./forecast-decisions";
 import type { SiteLevers } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -50,17 +50,17 @@ describe("what happens once a decision is recorded", () => {
   const said = (steps: ReturnType<typeof decisionSteps>) => steps.map((s) => [s.label, s.value, s.state]);
 
   it("says who decided and when, that a person starts it, when it should be in place, and what is expected at the peak", () => {
-    expect(said(decisionSteps([decision()], NOW, null, TZ))).toEqual([
+    expect(said(decisionSteps([decision()], NOW, { timeZone: TZ }))).toEqual([
       ["Decided", "at 09:05 by A person", "done"],
       ["Start it with your team", `approval: ${decision().action.approver}`, "now"],
-      ["In place", "at 12:05", "ahead"],
-      ["Peak at 15:00", "260% → 219% expected", "ahead"],
+      ["Should be in place", "at 12:05", "ahead"],
+      ["Peak at 15:00", "260% → 219% expected, 202% to 236%", "ahead"],
       ["Measured", "shown here after the peak", "ahead"],
     ]);
     // No approver declared: what the page does not do is said instead. An account that is gone leaves no name.
     const alone = decision({ decidedBy: null });
     alone.action = { ...alone.action, approver: "" };
-    expect(said(decisionSteps([alone], NOW, null, TZ)).slice(0, 2)).toEqual([
+    expect(said(decisionSteps([alone], NOW, { timeZone: TZ })).slice(0, 2)).toEqual([
       ["Decided", "at 09:05", "done"],
       ["Start it with your team", "nothing is sent from here", "now"],
     ]);
@@ -68,26 +68,53 @@ describe("what happens once a decision is recorded", () => {
 
   it("marks done only what it knows: past its hour an action is not said to have been started, nor in place", () => {
     const later = Date.parse("2026-12-03T20:30:00.000Z");
-    const steps = decisionSteps([decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, null, TZ);
+    const steps = decisionSteps([decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, { timeZone: TZ });
     expect(steps.map((s) => s.state)).toEqual(["done", "passed", "passed", "passed", "done"]);
+    expect(steps[2]!.label).toBe("Should be in place");
     // What was measured stands beside what was expected, and no difference is written.
-    expect(steps[4]!.value).toBe("231%");
+    expect(steps[4]!.value).toBe("231%, read at 14:42");
     expect(BESIDE_NOT_SUBTRACTED).toBe("What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
     expect(steps.map((s) => s.value).join(" ")).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
     // The instant came and the twin kept nothing, or kept that the measure had no value: said, not filled in.
-    expect(decisionSteps([decision()], later, null, TZ)[4]).toMatchObject({ value: "no reading was kept", state: "passed" });
-    expect(decisionSteps([decision({ measured: { value: null, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, null, TZ)[4]!.value).toBe("no reading was kept");
+    expect(decisionSteps([decision()], later, { timeZone: TZ })[4]).toMatchObject({ value: "no reading was kept", state: "passed" });
+    expect(decisionSteps([decision({ measured: { value: null, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, { timeZone: TZ })[4]!.value).toBe("the measure had no value then");
+    // The peak has just come: the page reads the decisions again within minutes, and says nothing is missing before that.
+    expect(decisionSteps([decision()], Date.parse("2026-12-03T20:02:00.000Z"), { timeZone: TZ })[4]).toMatchObject({ value: "being read", state: "ahead" });
+  });
+
+  it("does not tick a reading older than the decision: the feed had stopped, or the peak was already running", () => {
+    const later = Date.parse("2026-12-03T20:30:00.000Z");
+    const old = decision({ measured: { value: 231.4, recordedAt: "2026-12-03T13:00:00.000Z" } });
+    expect(decisionSteps([old], later, { timeZone: TZ })[4]).toMatchObject({ value: "231%, read at 08:00, before the decision", state: "passed" });
+  });
+
+  it("keeps an action that is ready at once to start until its peak, or for an hour when the peak is running", () => {
+    const atOnce = decision({ readyAt: "2026-12-03T14:05:00.000Z" });
+    const start = (d: ReturnType<typeof decision>, at: string) => decisionSteps([d], Date.parse(at), { timeZone: TZ })[1]!.state;
+    expect([start(atOnce, "2026-12-03T14:06:00.000Z"), start(atOnce, "2026-12-03T19:59:00.000Z"), start(atOnce, "2026-12-03T20:30:00.000Z")]).toEqual(["now", "now", "passed"]);
+    const running = decision({ aimedAt: "2026-12-03T14:00:00.000Z", readyAt: "2026-12-03T14:05:00.000Z" });
+    expect([start(running, "2026-12-03T14:06:00.000Z"), start(running, "2026-12-03T15:06:00.000Z")]).toEqual(["now", "passed"]);
   });
 
   it("follows the decisions of one scenario together, first ready first, and adds up no figure of its own", () => {
     const divert = decision({ id: "d2", readyAt: "2026-12-03T14:05:00.000Z" });
     divert.action = { ...divert.action, key: "divert", name: "Divert ambulances", approver: "" };
-    const both = decisionSteps([decision(), divert], NOW, { before: "260%", after: "199%" }, TZ);
+    const both = decisionSteps([decision(), divert], NOW, { expected: { before: "260%", after: "199%", range: "180% to 214%" }, timeZone: TZ });
     expect(both.map((s) => s.label)).toEqual(["Decided", "Start it with your team", "Divert ambulances", "Open overflow stretchers", "Peak at 15:00", "Measured"]);
-    expect([both[2]!.value, both[4]!.value]).toEqual(["at once", "260% → 199% expected"]);
+    expect([both[2]!.value, both[3]!.value, both[4]!.value]).toEqual(["due at once", "due at 12:05", "260% → 199% expected, 180% to 214%"]);
+    // One of several taken for the same peak says its figure is its own.
+    expect(decisionSteps([decision()], NOW, { amongOthers: true, timeZone: TZ })[3]!.value).toBe("260% → 219% expected with it alone, 202% to 236%");
     // Only part of the scenario was recorded: nothing counted says what that part would give.
-    expect(decisionSteps([decision(), divert], NOW, null, TZ)[4]!.value).toBe("");
-    expect(decisionSteps([], NOW, null, TZ)).toEqual([]);
+    expect(decisionSteps([decision(), divert], NOW, { timeZone: TZ })[4]!.value).toBe("");
+    expect(decisionSteps([], NOW, { timeZone: TZ })).toEqual([]);
+  });
+
+  it("parts the actions of a scenario between what is recorded for its peak and what is left", () => {
+    const at = Date.parse("2026-12-03T20:00:00.000Z");
+    expect(partDecided(["divert", "open-stretchers"], [decision()], at)).toEqual({ recorded: [decision()], left: ["divert"] });
+    // Another peak is another decision: nothing is recorded for it.
+    expect(partDecided(["open-stretchers"], [decision()], at + 2 * HOUR)).toEqual({ recorded: [], left: ["open-stretchers"] });
+    expect(partDecided([], [decision()], at)).toEqual({ recorded: [], left: [] });
   });
 
   it("keeps the decisions of the measure asked for, and of no other", () => {

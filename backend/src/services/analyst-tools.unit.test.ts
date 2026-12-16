@@ -516,5 +516,5 @@ test("an empty calendar is a fact, and says where events are validated", async (
   const out = await call("list_events", {}, ctxOf());
   assert.deepEqual(out.result.events, []);
   assert.equal(out.result.events_in_the_calendar, 0);
-  assert.match(out.result.note, /Event finder tab/);
+  assert.match(out.result.note, /Investigate tab of the Analyst panel, on the Network page/);
 });

@@ -57,6 +57,22 @@ export function decidedFor(decisions: readonly ForecastDecision[], action: strin
   );
 }
 
+/**
+ * The actions of a scenario, parted: those already recorded for the step of
+ * the peak, and those left to record. Read from the decisions of the unit, so
+ * that what was recorded in two goes, or from the site's panel, counts.
+ */
+export function partDecided(actions: readonly string[], decisions: readonly ForecastDecision[], at: number): { recorded: ForecastDecision[]; left: string[] } {
+  const recorded: ForecastDecision[] = [];
+  const left: string[] = [];
+  for (const key of actions) {
+    const d = decidedFor(decisions, key, at);
+    if (d) recorded.push(d);
+    else left.push(key);
+  }
+  return { recorded, left };
+}
+
 /** The decisions taken on one measure, as the list gives them: most recent first. */
 export function decisionsOf(decisions: readonly ForecastDecision[] | null | undefined, metric: string): ForecastDecision[] {
   return (decisions ?? []).filter((d) => d.metric.key === metric);
@@ -91,49 +107,83 @@ export interface DecisionStep {
 
 type Followed = Pick<ForecastDecision, "action" | "aimedAt" | "decidedAt" | "decidedBy" | "readyAt" | "metric" | "measured" | "counted">;
 
+/** What was expected at the peak, already worded: as forecast, then with the actions, and the range of the second. */
+export interface Expected {
+  before: string;
+  after: string;
+  range?: string | null;
+}
+
+/** How long after the peak the page may still be waiting for the reading: it reads the decisions again every five minutes. */
+const READ_AGAIN_MS = 6 * 60_000;
+/** For an action that is ready at once, how long starting it is still said to be the thing to do when its peak is already running. */
+const START_FOR_MS = 60 * 60_000;
+
 /**
  * What a recorded decision sets in motion, and what it does not: it was
  * decided, a person starts it (nothing is sent from here), it should be in
  * place, the peak comes with what was expected of it, and what was measured
- * is set beside that.
+ * is set beside that, with the time it was read.
  *
  * Several decisions taken together are followed together: one line says when
- * each should be in place. What is expected at the peak is then the figure of
- * the whole, as the server counted it (`expected`), and never a sum made here.
+ * each is due. What is expected at the peak is then the figure of the whole,
+ * as the server counted it (`expected`), and never a sum made here. One
+ * decision among others taken for the same peak says its figure is its own
+ * (`amongOthers`): the others are not in it.
  */
-export function decisionSteps(decisions: readonly Followed[], now: number, expected?: { before: string; after: string } | null, timeZone?: string): DecisionStep[] {
+export function decisionSteps(
+  decisions: readonly Followed[],
+  now: number,
+  { expected, amongOthers = false, timeZone }: { expected?: Expected | null; amongOthers?: boolean; timeZone?: string } = {},
+): DecisionStep[] {
   if (decisions.length === 0) return [];
   const clock = (t: number) => clockText(t, now, timeZone);
   const first = decisions[0]!;
   const aimed = Date.parse(first.aimedAt);
   const unit = unitOf(first.metric.unit);
+  const said = (v: number) => formatMetricValue(v, unit);
   const readies = [...decisions].sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
   const lastReady = Date.parse(readies[readies.length - 1]!.readyAt);
   const decidedAt = Math.max(...decisions.map((d) => Date.parse(d.decidedAt)));
   const approvers = Array.from(new Set(decisions.map((d) => d.action.approver).filter(Boolean)));
-  const alone = decisions.length === 1 ? first.counted.option.after : null;
-  const figures = expected ?? (alone ? { before: formatMetricValue(first.counted.before.value, unit), after: formatMetricValue(alone.value, unit) } : null);
-  const measured = first.measured;
+  const own = decisions.length === 1 ? first.counted.option.after : null;
+  const figures: Expected | null = expected ?? (own ? { before: said(first.counted.before.value), after: said(own.value), range: `${said(own.low)} to ${said(own.high)}` } : null);
+  const alone = !expected && amongOthers ? " with it alone" : "";
   return [
     { key: "decided", label: "Decided", value: `${clock(decidedAt)}${first.decidedBy ? ` by ${first.decidedBy}` : ""}`, state: "done" },
     {
       key: "start",
       label: "Start it with your team",
       value: approvers.length > 0 ? `approval: ${approvers.join(", ")}` : "nothing is sent from here",
-      state: now < lastReady ? "now" : "passed",
+      // Until the peak: nothing tells the page whether it was started, so it keeps saying that it is to be.
+      state: now < Math.max(lastReady, aimed, decidedAt + START_FOR_MS) ? "now" : "passed",
     },
     ...readies.map((d): DecisionStep => {
       const ready = Date.parse(d.readyAt);
-      return { key: `ready:${d.action.key}`, label: decisions.length === 1 ? "In place" : d.action.name, value: ready <= decidedAt ? "at once" : clock(ready), state: ready > now ? "ahead" : "passed" };
+      const when = ready <= decidedAt ? "at once" : clock(ready);
+      return { key: `ready:${d.action.key}`, label: decisions.length === 1 ? "Should be in place" : d.action.name, value: decisions.length === 1 ? when : `due ${when}`, state: ready > now ? "ahead" : "passed" };
     }),
-    { key: "peak", label: `Peak ${clock(aimed)}`, value: figures ? `${figures.before} → ${figures.after} expected` : "", state: aimed > now ? "ahead" : "passed" },
     {
-      key: "measured",
-      label: "Measured",
-      value: measured && measured.value !== null ? formatMetricValue(measured.value, unit) : measured || aimed <= now ? "no reading was kept" : "shown here after the peak",
-      state: measured && measured.value !== null ? "done" : aimed > now ? "ahead" : "passed",
+      key: "peak",
+      label: `Peak ${clock(aimed)}`,
+      value: figures ? `${figures.before} → ${figures.after} expected${alone}${figures.range ? `, ${figures.range}` : ""}` : "",
+      state: aimed > now ? "ahead" : "passed",
     },
+    measuredStep(first, { aimed, decidedAt, now, said, clock }),
   ];
+}
+
+/**
+ * The last step. The server gives the last reading made at or before the peak,
+ * however old: its time is written with it, and one read before the decision
+ * was taken is said to be, and is not ticked.
+ */
+function measuredStep(d: Followed, a: { aimed: number; decidedAt: number; now: number; said: (v: number) => string; clock: (t: number) => string }): DecisionStep {
+  const step = (value: string, state: StepState): DecisionStep => ({ key: "measured", label: "Measured", value, state });
+  if (!d.measured) return a.aimed > a.now ? step("shown here after the peak", "ahead") : a.now < a.aimed + READ_AGAIN_MS ? step("being read", "ahead") : step("no reading was kept", "passed");
+  if (d.measured.value === null) return step("the measure had no value then", "passed");
+  const read = Date.parse(d.measured.recordedAt);
+  return read < a.decidedAt ? step(`${a.said(d.measured.value)}, read ${a.clock(read)}, before the decision`, "passed") : step(`${a.said(d.measured.value)}, read ${a.clock(read)}`, "done");
 }
 
 // ---------------------------------------------------------------------------
