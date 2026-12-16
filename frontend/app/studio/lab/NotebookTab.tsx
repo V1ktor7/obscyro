@@ -5,6 +5,7 @@ import { Loader2, Play, ShieldAlert } from "lucide-react";
 
 import { listDatasets, type Dataset } from "../datasets-api";
 import { runCell, type CellResult } from "../lab-models-api";
+import { Hint } from "../Hint";
 
 /**
  * A cell of real Python, against real rows.
@@ -91,7 +92,7 @@ export default function NotebookTab({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3 rounded border border-line bg-surface px-3 py-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-ink-muted">
+          <span className="mb-1 block text-[12px] text-ink-muted">
             Dataset bound to <code className="font-mono">df</code>
           </span>
           <select
@@ -109,7 +110,7 @@ export default function NotebookTab({
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-[11px] text-ink-muted">Timeout (s)</span>
+          <span className="mb-1 block text-[12px] text-ink-muted">Timeout (s)</span>
           <input
             type="number"
             min={1}
@@ -129,7 +130,7 @@ export default function NotebookTab({
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
           {busy ? "Running…" : "Run"}
         </button>
-        <span className="text-[10px] text-ink-faint">Ctrl + Enter</span>
+        <span className="text-[11px] text-ink-faint">Ctrl + Enter</span>
       </div>
 
       <textarea
@@ -144,7 +145,7 @@ export default function NotebookTab({
 
       {out ? (
         <div className="rounded border border-line bg-surface">
-          <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-1.5 text-[12px]">
             <span
               className={
                 out.ok ? "font-medium text-ok-ink" : "font-medium text-danger"
@@ -165,7 +166,7 @@ export default function NotebookTab({
             <Pane label="result" body={JSON.stringify(out.result, null, 2)} />
           ) : null}
           {!out.stdout && !out.stderr && out.result == null ? (
-            <p className="px-3 py-4 text-[11px] text-ink-faint">
+            <p className="px-3 py-4 text-[12px] text-ink-faint">
               The cell ran without printing anything or assigning to{" "}
               <code className="font-mono">result</code>.
             </p>
@@ -175,14 +176,14 @@ export default function NotebookTab({
 
       {/* Not boilerplate: the reader is about to run arbitrary code and should
           know exactly what that does and does not touch. */}
-      <div className="flex items-start gap-2 rounded border border-warn-line bg-warn-soft px-3 py-2 text-[11px] leading-relaxed text-warn-ink">
+      <div className="flex items-start gap-2 rounded border border-warn-line bg-warn-soft px-3 py-2 text-[12px] leading-relaxed text-warn-ink">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>
+        <Hint label="Where the cell runs">
           The cell runs in a separate process whose environment is rebuilt from nothing:
           it cannot read the database credentials. It does share the container&apos;s
           network and filesystem. Treat it as trusted-operator ground — do not paste code
           into it that you have not read.
-        </span>
+        </Hint>
       </div>
     </div>
   );
@@ -199,10 +200,10 @@ function Pane({
 }) {
   return (
     <div className="border-b border-line-faint last:border-b-0">
-      <p className="px-3 pt-2 text-[10px] uppercase tracking-wide text-ink-faint">{label}</p>
+      <p className="px-3 pt-2 text-[11px] uppercase tracking-wide text-ink-faint">{label}</p>
       <pre
         className={
-          "max-h-72 overflow-auto px-3 pb-2 pt-1 font-mono text-[11px] leading-relaxed " +
+          "max-h-72 overflow-auto px-3 pb-2 pt-1 font-mono text-[12px] leading-relaxed " +
           (tone === "error" ? "text-danger" : "text-ink")
         }
       >

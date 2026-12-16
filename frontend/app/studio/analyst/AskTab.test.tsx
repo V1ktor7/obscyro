@@ -72,7 +72,7 @@ describe("asking the analyst", () => {
     expect(screen.getByText("Every figure below was found in the steps its paragraph cites.")).toBeTruthy();
     expect(screen.getByText("Usual occupancy is assumed at 85 %.")).toBeTruthy();
     expect(screen.getByText("The twin holds no staff.")).toBeTruthy();
-    expect(screen.getByText(/Written by claude-opus-5-5 from 2 steps · 9,500 tokens/)).toBeTruthy();
+    expect(screen.getByText(/claude-opus-5-5 · 2 steps · 9,500 tokens/)).toBeTruthy();
 
     // The source chip opens the step it names, with what the tool returned.
     fireEvent.click(screen.getByRole("button", { name: /s1\s*compare catchments/ }));

@@ -32,8 +32,9 @@ import ProfileCatalogue from "./ProfileCatalogue";
 import type { Profile } from "./profiles";
 import Timeline from "./Timeline";
 import { builderTwin } from "./twin";
-import { BTN, BTN_P, HELP, IN, LBL, Rich, TINTS } from "./ui";
+import { BTN, BTN_P, IN, LBL, Rich, TINTS } from "./ui";
 import WhereItLands from "./WhereItLands";
+import { Hint } from "../../Hint";
 
 export interface EventBuilderProps {
   env: string;
@@ -252,14 +253,14 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
           </select>
         </span>
         {fix.length
-          ? <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-medium text-warn-ink"><TriangleAlert className="h-3 w-3" />{fix.length} to fix</span>
-          : <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok-ink"><CircleCheck className="h-3 w-3" />Ready to run{note.length ? ` · ${note.length} to know` : ""}</span>}
+          ? <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-medium text-warn-ink"><TriangleAlert className="h-3 w-3" />{fix.length} to fix</span>
+          : <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[12px] font-medium text-ok-ink"><CircleCheck className="h-3 w-3" />Ready to run{note.length ? ` · ${note.length} to know` : ""}</span>}
         <button type="button" className={BTN_P} disabled={fix.length > 0 || busy} title={fix.length ? "Fix what the checks list first" : undefined} onClick={() => void save()}>
           {busy ? "Saving…" : initial ? "Save event" : "Create event"}
         </button>
         {onDelete ? <button type="button" className={cn(BTN, "hover:border-danger hover:text-danger")} disabled={busy} onClick={() => void del()}>Delete</button> : null}
       </header>
-      {error ? <p className="shrink-0 border-b border-danger/30 bg-danger-soft px-4 py-1.5 text-[11.5px] text-danger">{error}</p> : null}
+      {error ? <p className="shrink-0 border-b border-danger/30 bg-danger-soft px-4 py-1.5 text-[12px] text-danger">{error}</p> : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden">
         {/* ---- left: what happens, and over time ---- */}
@@ -267,15 +268,11 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
           <section>
             <div className="mb-2 flex flex-wrap items-baseline gap-2">
               <h2 className="text-sm font-semibold text-ink">What happens</h2>
-              <span className="text-[11.5px] text-ink-faint">Each line is one change. Click a blue part to edit it.</span>
+              <span className="text-[12px] text-ink-faint">Each line is one change. Click a blue part to edit it.</span>
             </div>
             <div ref={cards} className="flex flex-col gap-2">
               {items.length === 0 && !picking ? (
-                <div className="rounded-md border border-dashed border-line bg-surface p-4 text-[12.5px] leading-relaxed text-ink-muted">
-                  <b className="mb-1 block text-sm text-ink">What happens?</b>
-                  An event is a set of changes to your network, placed in time: more patients arrive, a site loses beds, equipment goes out of service, care takes longer, smoke or heat brings people in.
-                  Add the first one below, or start from a profile.
-                </div>
+                <div className="rounded-md border border-dashed border-line bg-surface p-4 text-[13px] leading-relaxed text-ink-muted"><b>What happens?</b> Add a first change below, or start from an example.</div>
               ) : null}
               {items.map((it) => (
                 <ChangeCard key={it.key} it={it} items={items} tw={tw} ctx={ctx} targets={targets} colour={colourOf(it.key)}
@@ -300,7 +297,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
             <section className="rounded-md border border-line bg-surface p-3">
               <div className="mb-2 flex flex-wrap items-baseline gap-2">
                 <h2 className="text-sm font-semibold text-ink">Over time</h2>
-                <span className="text-[11.5px] text-ink-faint">Drag a bar to move it, its ends to resize it. Drag the ruler to look at another {u1(ctx)}.</span>
+                <span className="text-[12px] text-ink-faint">Drag a bar to move it, its ends to resize it. Drag the ruler to look at another {u1(ctx)}.</span>
               </div>
               <Timeline items={items} tw={tw} ctx={ctx} day={dayIn} selected={sel} colourOf={colourOf}
                 onSelect={(k) => setSel(k)} onDay={setDay} change={change} />
@@ -312,8 +309,8 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
         <aside className="flex min-h-0 flex-col border-t border-line bg-surface lg:overflow-y-auto lg:border-l lg:border-t-0">
           <Panel title="Where it lands" sub={selIt ? `${u1(ctx)} ${dayIn}` : undefined}>
             <WhereItLands tw={tw} picture={picture} colour={fg} onPickSite={pickSite} onPickPop={pickPop} onPickPoint={pickPoint} />
-            {picture.hint ? <p className="mt-1.5 text-[11.5px] font-medium text-brand-deep">{picture.hint}</p> : null}
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+            {picture.hint ? <p className="mt-1.5 text-[12px] font-medium text-brand-deep">{picture.hint}</p> : null}
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-muted">
               {picture.legend.map(([c, l, kind], k) => (
                 <span key={k} className="inline-flex items-center gap-1">
                   <i className="inline-block" style={kind === "ring" ? { width: 12, height: 12, borderRadius: 12, border: `1.5px dashed ${c}` } : { width: 9, height: 9, borderRadius: 9, background: c, opacity: 0.6, border: `1px solid ${c}` }} />{l}
@@ -344,7 +341,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
 function Panel({ title, sub, children, last }: { title: string; sub?: string; children: React.ReactNode; last?: boolean }) {
   return (
     <section className={cn("p-4", !last && "border-b border-line-soft")}>
-      <h3 className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-ink">{title}{sub ? <span className="text-[11px] font-normal text-ink-faint">{sub}</span> : null}</h3>
+      <h3 className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-ink">{title}{sub ? <span className="text-[12px] font-normal text-ink-faint">{sub}</span> : null}</h3>
       {children}
     </section>
   );
@@ -355,7 +352,7 @@ function ChecksList({ fix, note, items, ctx, colourOf, onGoto }: { fix: Check[];
     const it = c.i != null ? items[c.i] : null;
     return (
       <button key={`${kind}-${k}`} type="button" onClick={() => onGoto(c)}
-        className={cn("flex w-full items-start gap-1.5 rounded px-1.5 py-1 text-left text-[11.5px] leading-snug hover:bg-surface-hover", kind === "fix" ? "text-warn-ink" : "text-ink-body")}>
+        className={cn("flex w-full items-start gap-1.5 rounded px-1.5 py-1 text-left text-[12px] leading-snug hover:bg-surface-hover", kind === "fix" ? "text-warn-ink" : "text-ink-body")}>
         <i className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: it ? colourOf(it.key) : "transparent" }} />
         {kind === "fix" ? <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" /> : <Info className="mt-px h-3.5 w-3.5 shrink-0 text-ink-faint" />}
         <span>{c.t}</span>
@@ -366,7 +363,7 @@ function ChecksList({ fix, note, items, ctx, colourOf, onGoto }: { fix: Check[];
     <div className="flex flex-col gap-0.5">
       {fix.length
         ? <><p className={cn(LBL, "mb-0.5")}>To fix before it can run · {fix.length}</p>{fix.map((c, k) => row(c, "fix", k))}</>
-        : <p className="flex items-start gap-1.5 px-1.5 text-[11.5px] text-ok-ink"><CircleCheck className="mt-px h-3.5 w-3.5 shrink-0" />Nothing inert, nothing contradictory, everything inside the {ctx.horizon} {uN(ctx)}.</p>}
+        : <p className="flex items-start gap-1.5 px-1.5 text-[12px] text-ok-ink"><CircleCheck className="mt-px h-3.5 w-3.5 shrink-0" />Nothing inert, nothing contradictory, everything inside the {ctx.horizon} {uN(ctx)}.</p>}
       {note.length ? <><p className={cn(LBL, "mb-0.5 mt-2")}>How the engine will read it · {note.length}</p>{note.map((c, k) => row(c, "note", k))}</> : null}
     </div>
   );
@@ -404,7 +401,7 @@ function ChangeCard({ it, items, tw, ctx, targets, colour, selected, open, eng, 
           <IconBtn label="Remove this change" danger onClick={onRemove}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
         </div>
       </div>
-      <p className={cn("ml-[18px] mt-0.5 text-[11.5px] leading-snug", truth.ok && !bad ? "text-ink-muted" : "text-warn-ink")}><Rich text={truth.text} /></p>
+      <p className={cn("ml-[18px] mt-0.5 text-[12px] leading-snug", truth.ok && !bad ? "text-ink-muted" : "text-warn-ink")}><Rich text={truth.text} /></p>
       {open ? (
         <div className="ml-[18px] mt-2 rounded-md border border-line-soft bg-canvas-raised p-2.5">
           {it.kind === "effect"
@@ -416,12 +413,12 @@ function ChangeCard({ it, items, tw, ctx, targets, colour, selected, open, eng, 
         <div className="ml-[18px] mt-2 flex flex-col gap-1.5 rounded-md border border-line-soft bg-canvas-raised p-2.5">
           <label className="flex flex-wrap items-center gap-2 text-xs">
             <span className={cn(LBL, "w-[92px]")}>Name in the trace</span>
-            <input className={cn(IN, "w-[260px] font-mono text-[11.5px]", dupId && "border-warn")} value={itemId(it)} aria-label="Name in the trace"
+            <input className={cn(IN, "w-[260px] font-mono text-[12px]", dupId && "border-warn")} value={itemId(it)} aria-label="Name in the trace"
               onChange={(ev) => change(() => { const v = ev.target.value.trim(); if (it.kind === "effect") it.e.id = v; else it.x.id = v; })} />
-            <span className="text-[11px] text-ink-faint">what the run reports as the reason something happened</span>
+            <span className="text-[12px] text-ink-faint">what the run reports as the reason something happened</span>
           </label>
-          {it.kind === "exposure" ? <p className={HELP}>Sent as plain arrival changes, recomputed from this helper every time the event is saved. The engine never sees the helper itself.</p> : null}
-          <pre className="max-h-64 overflow-auto rounded border border-line-soft bg-surface p-2 font-mono text-[11px] leading-snug text-ink-body">{json}</pre>
+          {it.kind === "exposure" ? <Hint label="How it is sent">Sent as plain arrival changes, recomputed from this helper every time the event is saved. The engine never sees the helper itself.</Hint> : null}
+          <pre className="max-h-64 overflow-auto rounded border border-line-soft bg-surface p-2 font-mono text-[12px] leading-snug text-ink-body">{json}</pre>
         </div>
       ) : null}
     </div>

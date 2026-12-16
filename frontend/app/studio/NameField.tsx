@@ -48,20 +48,20 @@ export default function NameField({
         }}
         placeholder={placeholder ?? label}
         aria-label={label}
-        className="w-48 rounded border border-brand px-2 py-1 text-[11.5px] focus:outline-none"
+        className="w-48 rounded border border-brand px-2 py-1 text-[12px] focus:outline-none"
       />
       <button
         type="button"
         onClick={() => onSubmit(value)}
         disabled={busy || !value.trim()}
-        className="rounded bg-brand px-2 py-1 text-[11px] text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+        className="rounded bg-brand px-2 py-1 text-[12px] text-white hover:bg-brand-deep disabled:bg-ink-ghost"
       >
         {busy ? "…" : action}
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="rounded px-1.5 py-1 text-[11px] text-ink-faint hover:text-ink"
+        className="rounded px-1.5 py-1 text-[12px] text-ink-faint hover:text-ink"
       >
         Cancel
       </button>

@@ -19,11 +19,11 @@ export default function CommandPage() {
           <button
             type="button"
             onClick={() => setMode("network")}
-            className="text-[11px] text-ink-muted hover:text-brand hover:underline"
+            className="text-[12px] text-ink-muted hover:text-brand hover:underline"
           >
             ← Back to network globe
           </button>
-          <span className="text-[11px] text-ink-faint">Unit command canvas</span>
+          <span className="text-[12px] text-ink-faint">Unit command canvas</span>
         </div>
         <CommandView />
       </div>

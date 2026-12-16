@@ -106,10 +106,7 @@ export default function ReplayPlayer({
 
   if (!table) {
     return (
-      <p className="text-[11px] leading-relaxed text-ink-faint">
-        Tick “one row per step and facility” before running, and the run plays back
-        here.
-      </p>
+      <p className="text-[12px] leading-relaxed text-ink-faint">Tick “one row per step and facility” before running to replay it here.</p>
     );
   }
 
@@ -247,25 +244,25 @@ export default function ReplayPlayer({
           Both leave as they are on screen: a file that quietly renders something
           else than what was read is worse than no export at all. */}
       <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
-        <span className="text-[11px] uppercase tracking-wide text-ink-faint">Download</span>
+        <span className="text-[12px] uppercase tracking-wide text-ink-faint">Download</span>
         <button
           type="button"
           onClick={() => void grab(mapRef, "png", `step-${frame?.step ?? 0}`)}
-          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-body hover:border-ink-ghost"
+          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
         >
           Map, this step (PNG)
         </button>
         <button
           type="button"
           onClick={() => void grab(mapRef, "svg", `step-${frame?.step ?? 0}`)}
-          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-body hover:border-ink-ghost"
+          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
         >
           SVG
         </button>
         <button
           type="button"
           onClick={() => void grab(curveRef, "png", "queue")}
-          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-body hover:border-ink-ghost"
+          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
         >
           Queue curve (PNG)
         </button>
@@ -281,14 +278,14 @@ export default function ReplayPlayer({
               "text/csv",
             )
           }
-          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-body hover:border-ink-ghost"
+          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
         >
           Queue as CSV
         </button>
       </div>
-      {saveError ? <p className="text-[11px] text-danger">{saveError}</p> : null}
+      {saveError ? <p className="text-[12px] text-danger">{saveError}</p> : null}
 
-      <div className="flex flex-wrap gap-3 text-[11px] text-ink-faint">
+      <div className="flex flex-wrap gap-3 text-[12px] text-ink-faint">
         {(["quiet", "busy", "strained", "full"] as const).map((b) => (
           <span key={b} className="flex items-center gap-1.5">
             <span
@@ -308,7 +305,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2">
       <div className="text-lg tabular-nums text-ink">{value.toLocaleString("en-CA")}</div>
-      <div className="text-[11px] text-ink-faint">{label}</div>
+      <div className="text-[12px] text-ink-faint">{label}</div>
     </div>
   );
 }

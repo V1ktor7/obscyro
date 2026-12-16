@@ -345,7 +345,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           >
             <Search className="h-4 w-4" />
             Search or run a command
-            <kbd className="ml-auto border border-line-strong px-1 font-mono text-[11px]">
+            <kbd className="ml-auto border border-line-strong px-1 font-mono text-[12px]">
               ⌘K
             </kbd>
           </button>
@@ -354,7 +354,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             <AlertPill env={selectedEnv} />
             <EnvBadge env={currentEnv} />
             {currentEnv ? (
-              <span className="hidden items-center gap-1.5 text-[11.5px] sm:flex">
+              <span className="hidden items-center gap-1.5 text-[12px] sm:flex">
                 <Link href="/studio/home" className="text-ink-muted hover:text-ink">
                   Home
                 </Link>
@@ -366,7 +366,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
                 />
               </span>
             ) : (
-              <Link href="/studio/home" className="text-[11.5px] text-brand-deep hover:underline">
+              <Link href="/studio/home" className="text-[12px] text-brand-deep hover:underline">
                 Choose a project
               </Link>
             )}
@@ -399,7 +399,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4 text-[11px] text-ink-faint">
+        <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4 text-[12px] text-ink-faint">
           <span>{identity?.email ?? "—"}</span>
           {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}
           <span className="ml-auto">{selectedEnv ?? "no environment"}</span>
@@ -448,7 +448,7 @@ function EnvSwitcher({
         onChange={(e) => onSelect(e.target.value)}
         aria-label="Environment"
         title="Switch environment"
-        className="cursor-pointer appearance-none rounded border border-transparent bg-transparent py-0.5 pl-1 pr-5 text-[11.5px] font-medium text-ink hover:border-line hover:bg-surface-hover focus:border-brand focus:outline-none"
+        className="cursor-pointer appearance-none rounded border border-transparent bg-transparent py-0.5 pl-1 pr-5 text-[12px] font-medium text-ink hover:border-line hover:bg-surface-hover focus:border-brand focus:outline-none"
       >
         {environments.map((e) => (
           <option key={e.slug} value={e.slug}>
@@ -472,7 +472,7 @@ function EnvBadge({ env }: { env: EnvironmentSummary | undefined }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium tracking-[0.04em]",
+        "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium tracking-[0.04em]",
         tone.bg,
         tone.text,
         tone.border,

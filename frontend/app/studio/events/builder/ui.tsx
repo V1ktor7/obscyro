@@ -8,10 +8,10 @@ import { cn } from "@/lib/cn";
 
 export const BTN = "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-xs text-ink-body hover:border-brand hover:text-brand-deep disabled:cursor-not-allowed disabled:opacity-50";
 export const BTN_P = "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand-deep bg-brand px-3 text-xs font-medium text-white hover:bg-brand-deep disabled:cursor-not-allowed disabled:border-ink-ghost disabled:bg-ink-ghost";
-export const BTN_SM = "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-line bg-surface px-2 text-[11.5px] text-ink-body hover:border-brand hover:text-brand-deep";
+export const BTN_SM = "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-line bg-surface px-2 text-[12px] text-ink-body hover:border-brand hover:text-brand-deep";
 export const IN = "h-[26px] rounded border border-line bg-surface px-2 text-xs text-ink focus:border-brand focus:outline-none";
-export const LBL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
-export const HELP = "text-[11.5px] leading-snug text-ink-muted";
+export const LBL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+export const HELP = "text-[12px] leading-snug text-ink-muted";
 
 /** Sentences carry `code` for the ontology's own names and **bold** for a number worth reading first. */
 export function Rich({ text }: { text: string }) {
@@ -106,12 +106,12 @@ export function MiniChart({ series, horizon, day, label, zero = true, height = 1
         return (
           <g key={fr}>
             <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#2c2c2c" />
-            <text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="9" fill="#a8a8a8">{Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(2))}</text>
+            <text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="10" fill="#a8a8a8">{Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(2))}</text>
           </g>
         );
       })}
       {Array.from({ length: Math.ceil(horizon / every) }, (_, k) => k * every).map((t) => (
-        <text key={t} x={X(t + 0.5)} y={Hh - 5} textAnchor="middle" fontSize="9" fill="#a8a8a8">{t}</text>
+        <text key={t} x={X(t + 0.5)} y={Hh - 5} textAnchor="middle" fontSize="10" fill="#a8a8a8">{t}</text>
       ))}
       {series.map((s, k) => {
         if (s.band) {
@@ -136,7 +136,7 @@ export function MiniChart({ series, horizon, day, label, zero = true, height = 1
 
 export function Key({ items }: { items: [string, string, ("dash" | "dots" | "band" | "line")?][] }) {
   return (
-    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-muted">
       {items.map(([c, l, kind], k) => (
         <span key={k} className="inline-flex items-center gap-1">
           <i

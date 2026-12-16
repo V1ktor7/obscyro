@@ -157,6 +157,8 @@ export interface CompareRow {
   label: string;
   /** The forecast measure at the instant. */
   value: string;
+  /** The same, as a number: what the bar of the line is drawn from. Null when the scenario has no figure. */
+  amount: number | null;
   /** Each formula that follows the forecast, with its figure. */
   follows: { label: string; value: string }[];
   /** Said when the scenario has no figure of its own. */
@@ -172,17 +174,17 @@ const followsSaid = (follows: readonly CountedFollow[]): { label: string; value:
  */
 export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit): CompareRow[] {
   if (!counted.before) return [];
-  const before: CompareRow = { id: null, label: "As forecast, nothing done", value: formatMetricValue(counted.before.value, unit), follows: followsSaid(counted.before.follows), note: null };
+  const before: CompareRow = { id: null, label: "Nothing done", value: formatMetricValue(counted.before.value, unit), amount: counted.before.value, follows: followsSaid(counted.before.follows), note: null };
   return [
     before,
     ...w.drafts.map((d, i): CompareRow => {
       const s = counted.scenarios?.[i] ?? null;
       const label = scenarioTitle(i, d, counted.options);
-      if (!s) return { id: d.id, label, value: "", follows: [], note: "Being counted." };
-      if (s.problem) return { id: d.id, label, value: "", follows: [], note: s.problem };
+      if (!s) return { id: d.id, label, value: "", amount: null, follows: [], note: "Being counted." };
+      if (s.problem) return { id: d.id, label, value: "", amount: null, follows: [], note: s.problem };
       // With nothing counted, the scenario is the forecast itself.
-      if (!s.after) return { id: d.id, label, value: before.value, follows: before.follows, note: d.actions.length === 0 ? "No action yet: it is the forecast." : "None of its actions is counted: it is the forecast." };
-      return { id: d.id, label, value: formatMetricValue(s.after.value, unit), follows: followsSaid(s.follows), note: s.left.length > 0 ? `${s.left.length} of its actions ${s.left.length === 1 ? "is" : "are"} not counted.` : null };
+      if (!s.after) return { id: d.id, label, value: before.value, amount: before.amount, follows: before.follows, note: d.actions.length === 0 ? "No action yet: it is the forecast." : "None of its actions is counted: it is the forecast." };
+      return { id: d.id, label, value: formatMetricValue(s.after.value, unit), amount: s.after.value, follows: followsSaid(s.follows), note: s.left.length > 0 ? `${s.left.length} of its actions ${s.left.length === 1 ? "is" : "are"} not counted.` : null };
     }),
   ];
 }
@@ -291,14 +293,10 @@ export async function applyScenario(keys: readonly string[], record: (key: strin
   return out;
 }
 
-/** What the panel says once a scenario was applied. */
-export function appliedText(a: Applied, nameOf: (key: string) => string): string {
-  const names = (keys: readonly string[]) => keys.map(nameOf).join(", ");
-  const parts: string[] = [];
-  if (a.recorded.length > 0) parts.push(`Recorded as ${a.recorded.length === 1 ? "a decision" : `${a.recorded.length} decisions`}: ${names(a.recorded)}.`);
-  for (const r of a.refused) parts.push(`Not recorded, ${nameOf(r.key)}: ${r.says}`);
-  if (a.again) parts.push("The model has forecast since: the page is reading it again, and the rest was not recorded.");
-  return parts.join(" ");
+/** What was not recorded when a scenario was applied, one line each, with the server's words. Empty when everything was. */
+export function refusedText(a: Applied, nameOf: (key: string) => string): string[] {
+  const lines = a.refused.map((r) => `Not recorded, ${nameOf(r.key)}: ${r.says}`);
+  return a.again ? [...lines, "The model has forecast since: the rest was not recorded. The page is reading it again."] : lines;
 }
 
 // --- kept scenarios ----------------------------------------------------------------------------

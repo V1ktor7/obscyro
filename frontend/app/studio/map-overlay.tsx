@@ -66,7 +66,7 @@ export function OverlayPanel({
         className="flex w-full shrink-0 items-center gap-2 px-3 py-2 text-left hover:bg-surface-hover"
       >
         <span className="shrink-0 text-[12px] font-semibold text-ink">{title}</span>
-        {meta ? <span className="min-w-0 truncate text-[11px] text-ink-muted">{meta}</span> : null}
+        {meta ? <span className="min-w-0 truncate text-[12px] text-ink-muted">{meta}</span> : null}
         <ChevronDown
           className={cn("ml-auto h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform", open && "rotate-180")}
           aria-hidden="true"

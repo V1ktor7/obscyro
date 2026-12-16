@@ -271,11 +271,11 @@ export default function DataHealthView() {
           <HeartPulse className="h-3.5 w-3.5" />
         </span>
         <span className="text-[13px] font-semibold text-ink">Data health</span>
-        <span className="hidden rounded border border-line px-2 py-0.5 text-[11px] text-ink-body sm:inline">
+        <span className="hidden rounded border border-line px-2 py-0.5 text-[12px] text-ink-body sm:inline">
           {env ?? "no environment"}
         </span>
         <span className="flex-1" />
-        {scanInfo ? <span className="text-[11px] text-ink-faint">{scanInfo}</span> : null}
+        {scanInfo ? <span className="text-[12px] text-ink-faint">{scanInfo}</span> : null}
         <button
           type="button"
           disabled={!env || scanning}
@@ -292,7 +292,7 @@ export default function DataHealthView() {
       </div>
 
       {error ? (
-        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[11px] text-danger-ink">
+        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[12px] text-danger-ink">
           <span className="min-w-0 flex-1 truncate">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
             <X className="h-3 w-3" />
@@ -303,12 +303,12 @@ export default function DataHealthView() {
       <div className="flex min-h-0 flex-1">
         {/* Feed rail */}
         <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface">
-          <div className="px-3 pb-1 pt-2.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+          <div className="px-3 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             Feeds · {feeds.length}
           </div>
           <div className="flex flex-col gap-0.5 px-2 pb-2">
             {feeds.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-ink-faint">
+              <p className="px-2 py-1 text-[12px] text-ink-faint">
                 {env
                   ? "No feeds yet — create channels in Ontology Parser."
                   : "Select an environment."}
@@ -339,7 +339,7 @@ export default function DataHealthView() {
                     </span>
                     <span
                       className={cn(
-                        "ml-3 block truncate text-[10px]",
+                        "ml-3 block truncate text-[11px]",
                         f.status === "stalled"
                           ? "text-danger"
                           : active
@@ -374,24 +374,21 @@ export default function DataHealthView() {
           <section>
             <SectionHead icon={Waves} tone="text-brand" title={`Live flow${feed ? ` · ${feed.name}` : ""}`}>
               {flags.length > 0 ? (
-                <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+                <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-medium text-warn-ink">
                   {flags.length} open flag{flags.length === 1 ? "" : "s"}
                 </span>
               ) : null}
             </SectionHead>
             <div className="rounded-md border border-line bg-surface p-3">
               <FlowDiagram feed={feed} openFlags={flags.length} savedToday={totals.savedToday} />
-              <p className="mt-1 text-[10.5px] text-ink-faint">
-                select a feed in the rail to trace its flow · only quality-passed records reach
-                the ontology
-              </p>
+              <p className="mt-1 text-[11px] text-ink-faint">Select a feed in the rail to trace its flow.</p>
             </div>
           </section>
 
           {/* Quality layers */}
           <section>
             <SectionHead icon={ShieldCheck} tone="text-warn-ink" title="Quality layers">
-              <span className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-faint">
+              <span className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-faint">
                 open flags by layer
               </span>
             </SectionHead>
@@ -400,7 +397,7 @@ export default function DataHealthView() {
                 const count = byLayer.get(l.layer) ?? 0;
                 return (
                   <div key={l.layer} className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
                       L{l.layer} {l.label.split(" ")[0]}
                     </p>
                     <p
@@ -420,7 +417,7 @@ export default function DataHealthView() {
           {/* Findings */}
           <section>
             <SectionHead icon={Inbox} tone="text-danger" title="Findings">
-              <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-medium text-danger-ink">
+              <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[12px] font-medium text-danger-ink">
                 {totals.openFindings} open
               </span>
               <span className="ml-auto flex gap-1">
@@ -437,7 +434,7 @@ export default function DataHealthView() {
                     type="button"
                     onClick={() => setFilter(key)}
                     className={cn(
-                      "rounded px-2 py-0.5 text-[11px]",
+                      "rounded px-2 py-0.5 text-[12px]",
                       filter === key
                         ? "bg-brand-soft font-medium text-brand-deep"
                         : "border border-line text-ink-faint hover:text-ink-body",
@@ -475,9 +472,7 @@ export default function DataHealthView() {
                 />
               ))}
               {shownDetections.length === 0 && shownFlags.length === 0 ? (
-                <p className="rounded-md border border-dashed border-line-strong bg-surface px-4 py-5 text-center text-xs text-ink-faint">
-                  No open findings — feeds are flowing and the last scan came back clean.
-                </p>
+                <p className="rounded-md border border-dashed border-line-strong bg-surface px-4 py-5 text-center text-xs text-ink-faint">No open findings.</p>
               ) : null}
             </div>
           </section>
@@ -496,7 +491,7 @@ function StatCard({ label, value, warn }: { label: string; value: string; warn?:
     <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
       <p
         className={cn(
-          "text-[10px] font-medium uppercase tracking-wide",
+          "text-[11px] font-medium uppercase tracking-wide",
           warn ? "text-warn-ink" : "text-ink-faint",
         )}
       >
@@ -559,25 +554,25 @@ function FlowDiagram({
       <text x="60" y="45" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8389" : "#78a9ff"}>
         {feed ? (feed.name.length > 16 ? `${feed.name.slice(0, 15)}…` : feed.name) : "feed"}
       </text>
-      <text x="60" y="58" textAnchor="middle" fontSize="8.5" fill={stalled ? "#ff8389" : "#78a9ff"}>
+      <text x="60" y="58" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8389" : "#78a9ff"}>
         {feed ? (stalled ? "stalled" : feed.detail.length > 22 ? `${feed.detail.slice(0, 21)}…` : feed.detail) : ""}
       </text>
       <rect x="208" y="28" width="130" height="40" rx="7" fill="#33290a" />
       <text x="273" y="45" textAnchor="middle" fontSize="10" fill="#fddc69">
         quality gate · L1–L6
       </text>
-      <text x="273" y="58" textAnchor="middle" fontSize="8.5" fill="#fddc69">
+      <text x="273" y="58" textAnchor="middle" fontSize="10" fill="#fddc69">
         {openFlags} held back
       </text>
       <rect x="448" y="28" width="130" height="40" rx="7" fill="#2a1f45" />
       <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#be95ff">
         ontology
       </text>
-      <text x="513" y="58" textAnchor="middle" fontSize="8.5" fill="#be95ff">
+      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#be95ff">
         {savedToday.toLocaleString()} saved today
       </text>
       <rect x="388" y="2" width="118" height="17" rx="5" fill="#33290a" />
-      <text x="447" y="14" textAnchor="middle" fontSize="8.5" fill="#fddc69">
+      <text x="447" y="14" textAnchor="middle" fontSize="10" fill="#fddc69">
         flags → findings inbox
       </text>
     </svg>
@@ -623,21 +618,21 @@ function FindingCard({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium text-ink">{title}</span>
-          <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", tones.chip)}>
+          <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-medium", tones.chip)}>
             {severity}
           </span>
-          <span className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-faint">
+          <span className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-faint">
             {origin}
           </span>
         </span>
-        <span className="mt-0.5 block truncate text-[11px] text-ink-faint">{detail}</span>
+        <span className="mt-0.5 block truncate text-[12px] text-ink-faint">{detail}</span>
       </span>
       {onReview ? (
         <button
           type="button"
           disabled={busy}
           onClick={onReview}
-          className="shrink-0 rounded border border-line px-2.5 py-1 text-[11px] text-ink-body hover:border-ok hover:text-ok-ink disabled:opacity-50"
+          className="shrink-0 rounded border border-line px-2.5 py-1 text-[12px] text-ink-body hover:border-ok hover:text-ok-ink disabled:opacity-50"
         >
           review
         </button>
@@ -647,7 +642,7 @@ function FindingCard({
           type="button"
           disabled={busy}
           onClick={onDismiss}
-          className="shrink-0 px-1.5 py-1 text-[11px] text-ink-faint hover:text-ink-body disabled:opacity-50"
+          className="shrink-0 px-1.5 py-1 text-[12px] text-ink-faint hover:text-ink-body disabled:opacity-50"
         >
           dismiss
         </button>

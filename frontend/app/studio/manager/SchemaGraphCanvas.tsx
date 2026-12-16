@@ -214,7 +214,7 @@ export default function SchemaGraphCanvas({
                     y={(a.y + b.y) / 2 - 6}
                     textAnchor="middle"
                     className="fill-ink-muted"
-                    fontSize={9.5}
+                    fontSize={11}
                     stroke="#161616"
                     strokeWidth={3}
                     paintOrder="stroke"

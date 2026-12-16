@@ -21,6 +21,7 @@ import {
 import { fetchDeclaredActionTypes, type ActionType } from "../analyst-api";
 import { getCommandBoard, setSignalTypeAlertMetric, signalTypeForMetric, type SignalType } from "../signals-api";
 import { aheadTag, blankRule, draftOfRule, listedNames, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
+import { Hint } from "../Hint";
 
 // ---------------------------------------------------------------------------
 // Ontology › Rules: when the twin raises an alert.
@@ -64,12 +65,12 @@ const SEVERITY_CHIP: Record<string, string> = {
 /** Unit kinds a rule can be limited to. Empty means every unit. */
 const KINDS = ["", "hospital", "ward", "lab", "pharmacy", "clinic", "org", "department"];
 
-const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "w-full rounded border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
-const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-body hover:border-brand disabled:opacity-50";
-const CHIP = "rounded-sm border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide";
+const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
+const CHIP = "rounded-sm border px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide";
 /** The heading of one part of the form. */
-const PART = "border-t border-line-soft pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted";
+const PART = "border-t border-line-soft pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError || e instanceof Error ? e.message : fallback);
 
 type Read =
@@ -141,11 +142,11 @@ export function AlertRulesPage({ env }: { env: string | null }) {
   return (
     <div className="flex flex-col gap-4 text-xs text-ink-body">
       <div className="flex items-start gap-3">
-        <p className="min-w-0 max-w-4xl flex-1 leading-relaxed text-ink-muted">
+        <Hint label="What a rule is" className="min-w-0 flex-1">
           A rule says when the twin raises an alert: a measure, a threshold, and what the rule looks at. It can look at the measure as it is read, at
           what a shown model forecasts of it, or at both. These are the rules that used to be set from the Units page: a rule declares something about
           what the twin measures, so it sits here, with the rest of what the establishment declares.
-        </p>
+        </Hint>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
           Read again
@@ -162,7 +163,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
         <section aria-label="Rules" className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
           <div className="flex items-center gap-2">
             <h3 className="text-[13px] font-semibold text-ink">When to raise an alert</h3>
-            <span className="rounded bg-line-faint px-1.5 text-[10px] text-ink-muted">{rules.length}</span>
+            <span className="rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{rules.length}</span>
             <button type="button" disabled={editing !== null || metrics.length === 0} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
               <Plus className="h-3 w-3" aria-hidden="true" />
               Add a rule
@@ -170,7 +171,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
           </div>
 
           {metrics.length === 0 ? (
-            <p className="rounded bg-warn-soft px-2 py-1.5 text-warn-ink">This project defines no measure yet, so there is nothing a rule could watch. Measures are defined from the Units page.</p>
+            <p className="rounded bg-warn-soft px-2 py-1.5 text-warn-ink">This project defines no measure yet, so there is nothing a rule could watch.</p>
           ) : null}
           {rules.length === 0 ? <p className="leading-relaxed text-ink-muted">No rule yet: nothing the twin measures can raise an alert.</p> : null}
 
@@ -193,7 +194,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
                     {tag ? <span className={cn(CHIP, "border-scenario-line bg-scenario-soft text-scenario")}>{tag}</span> : null}
                     <span className="ml-auto flex items-center gap-1.5">
                       {editing === r.id ? (
-                        <span className="text-[10.5px] text-brand">Being edited</span>
+                        <span className="text-[11px] text-brand">Being edited</span>
                       ) : (
                         <>
                           <button type="button" disabled={editing !== null || busy} onClick={() => setEditing(r.id)} className={BUTTON}>
@@ -211,22 +212,22 @@ export function AlertRulesPage({ env }: { env: string | null }) {
                   <p className="text-ink-muted">{ruleScope(r, measure?.objectType ?? null)}</p>
                   {r.actionKeys ? <ListedLine keys={r.actionKeys} types={actionTypes} /> : null}
                   {measured && reaches ? (
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="text-[12px] text-ink-muted">
                       Measured, its alert reaches Response as “{reaches.name}”, in {reaches.domain}.
                     </p>
                   ) : null}
                   {measured && !reaches ? (
-                    <p role="alert" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
+                    <p role="alert" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
                       <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                       Its alerts reach nobody: no signal type claims this measure. Edit the rule to wire it.
                     </p>
                   ) : null}
-                  {tag ? <p className="text-[11px] text-ink-muted">Raised ahead, an alert is read on the Network page. It is never counted as measured and raises no signal.</p> : null}
+                  {tag ? <Hint label="Where it is read">Raised ahead, an alert is read on the Network page. It is never counted as measured and raises no signal.</Hint> : null}
                   {outcomes.length > 0 ? (
                     <div role="group" aria-label="What became of its signals" className="mt-1 border-t border-line-soft pt-1.5">
                       <p className={LABEL}>What became of its signals</p>
                       {outcomes.map((line) => (
-                        <p key={line} className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+                        <p key={line} className="mt-0.5 text-[12px] leading-snug text-ink-muted">
                           {line}
                         </p>
                       ))}
@@ -238,7 +239,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
                         What became of its alerts raised ahead <span className="normal-case tracking-normal text-scenario">· forecasts, counted apart</span>
                       </p>
                       {raisedAhead.map((line) => (
-                        <p key={line} className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+                        <p key={line} className="mt-0.5 text-[12px] leading-snug text-ink-muted">
                           {line}
                         </p>
                       ))}
@@ -249,13 +250,13 @@ export function AlertRulesPage({ env }: { env: string | null }) {
             })}
           </ul>
 
-          <p className="leading-relaxed text-ink-faint">
+          <Hint label="When a rule is evaluated">
             A rule that looks at the measure is evaluated every few seconds: it opens one alert per unit, and closes it when the condition clears. A
             rule that looks ahead is evaluated once a minute, against the forecasts a screen may show.
-          </p>
+          </Hint>
 
           <div aria-label="What a rule that looks ahead sets off" role="group" className="rounded-md border border-line-soft bg-canvas-raised p-3">
-            <p className="text-[11.5px] font-semibold text-ink">What a rule that looks ahead sets off</p>
+            <p className="text-[12px] font-semibold text-ink">What a rule that looks ahead sets off</p>
             <ol className="mt-1.5 flex list-decimal flex-col gap-1 pl-4 leading-relaxed text-ink-muted">
               <li>A shown model forecasts that the measure of a unit passes the threshold, with the notice the rule asks for.</li>
               <li>An alert opens on the Network page, marked as raised ahead.</li>
@@ -297,7 +298,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
 function ListedLine({ keys, types }: { keys: readonly string[]; types: ActionType[] | null }) {
   const { names, gone } = listedNames(keys, types);
   return (
-    <p className="text-[11px] text-ink-muted">
+    <p className="text-[12px] text-ink-muted">
       {names.length > 0 ? `Listed when it raises an alert: ${names.join(", ")}.` : "None of the actions it names is declared any more: its alerts list nothing to do."}
       {gone.length > 0 && names.length > 0 ? ` No longer declared: ${gone.join(", ")}.` : ""}
     </p>
@@ -430,7 +431,7 @@ function RuleForm({
           </select>
         </label>
       </div>
-      <p className="text-[10.5px] text-ink-faint">
+      <p className="text-[11px] text-ink-faint">
         {measure ? `Read on ${measure.objectType}. ` : ""}Key <code className="rounded bg-canvas px-1 text-ink-muted">{d.metric || "none"}</code>: a rule names a measure by its key, not
         its label.
       </p>
@@ -456,10 +457,10 @@ function RuleForm({
             hours before
           </span>
         </label>
-        <p className="text-[10.5px] leading-snug text-ink-faint">
+        <Hint label="What raising ahead means">
           Raised ahead, it says so everywhere. It is never counted as measured, it raises no signal, and it stops as soon as the model is no longer
           shown. It is read on the Network page, where a person decides.
-        </p>
+        </Hint>
       </div>
 
       <p className={PART}>Then</p>
@@ -479,7 +480,7 @@ function RuleForm({
           <input value={d.message} onChange={(e) => set("message", e.target.value)} placeholder="{unit} — {value}" className={FIELD} />
         </label>
       </div>
-      <p className="text-[10.5px] text-ink-faint">
+      <Hint label="How to write it">
         {["{unit}", "{value}", "{threshold}"].map((p, i) => (
           <span key={p}>
             {i > 0 ? " · " : ""}
@@ -498,7 +499,7 @@ function RuleForm({
             </span>
           </span>
         ) : null}
-      </p>
+      </Hint>
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Recommendation, optional</span>
         <input value={d.recommendation} onChange={(e) => set("recommendation", e.target.value)} placeholder="Consider diverting admissions" className={FIELD} />
@@ -515,12 +516,10 @@ function RuleForm({
           <span>Only these actions</span>
         </label>
         {!d.listOnly ? null : actionTypes === null ? (
-          <p className="ml-5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
-            The action types of this project could not be read, so the list cannot be changed here.
-            {d.actionKeys.length > 0 ? ` The rule keeps the ${d.actionKeys.length} it names.` : ""}
-          </p>
+          <p className="ml-5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">The action types could not be read: the list cannot be changed here.
+            {d.actionKeys.length > 0 ? ` The rule keeps the ${d.actionKeys.length} it names.` : ""}</p>
         ) : actionTypes.length === 0 && gone.length === 0 ? (
-          <p className="ml-5 text-[11px] text-ink-muted">This project declares no action type. They are set under Ontology, Action types.</p>
+          <p className="ml-5 text-[12px] text-ink-muted">This project declares no action type. They are set under Ontology, Action types.</p>
         ) : (
           <ul aria-label="Action types" className="ml-5 flex flex-col gap-1">
             {actionTypes.map((t) => (
@@ -546,14 +545,14 @@ function RuleForm({
             ))}
           </ul>
         )}
-        <p className="text-[10.5px] leading-snug text-ink-faint">
+        <Hint label="What the list does">
           The rule lists. It applies nothing: a person decides, on the Network page. The figure of an action is the same whether or not it is listed.
-        </p>
+        </Hint>
       </div>
 
       {/* The wiring, which is otherwise invisible. It is the wiring of a measured alert: a rule that only looks ahead raises no signal. */}
       {!d.asMeasured ? null : claimedBy ? (
-        <div className="rounded border border-ok/40 bg-ok-soft px-2 py-1.5 text-[11px] leading-snug text-ok-ink">
+        <div className="rounded border border-ok/40 bg-ok-soft px-2 py-1.5 text-[12px] leading-snug text-ok-ink">
           <p>
             Reaches Response as <b className="font-semibold">{claimedBy.name}</b> in <b className="font-semibold">{claimedBy.domain}</b>.
           </p>
@@ -564,7 +563,7 @@ function RuleForm({
                 value={wireTo}
                 onChange={(e) => setWireTo(e.target.value)}
                 aria-label="Raise it as"
-                className="min-w-0 flex-1 rounded border border-ok/40 bg-surface px-1.5 py-1 text-[11px] text-ink focus:border-brand focus:outline-none"
+                className="min-w-0 flex-1 rounded border border-ok/40 bg-surface px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
               >
                 <option value="">raise it as…</option>
                 {active.map((st) => (
@@ -573,7 +572,7 @@ function RuleForm({
                   </option>
                 ))}
               </select>
-              <button type="button" disabled={!wireTo || busy} onClick={() => void wire()} className="shrink-0 rounded border border-ok/40 bg-surface px-2 py-1 text-[11px] font-medium text-ok-ink disabled:opacity-40">
+              <button type="button" disabled={!wireTo || busy} onClick={() => void wire()} className="shrink-0 rounded border border-ok/40 bg-surface px-2 py-1 text-[12px] font-medium text-ok-ink disabled:opacity-40">
                 Rewire
               </button>
             </div>
@@ -584,7 +583,7 @@ function RuleForm({
           )}
         </div>
       ) : (
-        <div className="rounded border border-warn-line bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">
+        <div className="rounded border border-warn-line bg-warn-soft px-2 py-1.5 text-[12px] leading-snug text-warn-ink">
           <p>
             <b className="font-semibold">This alert will reach nobody.</b> No signal type claims <span className="font-medium">{d.metric || "this measure"}</span>, so the alert opens
             on the unit and the response board stays empty, silently.
@@ -596,7 +595,7 @@ function RuleForm({
                 value={wireTo}
                 onChange={(e) => setWireTo(e.target.value)}
                 aria-label="Raise it as"
-                className="min-w-0 flex-1 rounded border border-warn-line bg-surface px-1.5 py-1 text-[11px] text-ink focus:border-brand focus:outline-none"
+                className="min-w-0 flex-1 rounded border border-warn-line bg-surface px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
               >
                 <option value="">raise it as…</option>
                 {active.map((st) => (
@@ -606,7 +605,7 @@ function RuleForm({
                   </option>
                 ))}
               </select>
-              <button type="button" disabled={!wireTo || busy} onClick={() => void wire()} className="shrink-0 rounded border border-warn-line bg-surface px-2 py-1 text-[11px] font-medium text-warn-ink disabled:opacity-40">
+              <button type="button" disabled={!wireTo || busy} onClick={() => void wire()} className="shrink-0 rounded border border-warn-line bg-surface px-2 py-1 text-[12px] font-medium text-warn-ink disabled:opacity-40">
                 Wire it
               </button>
             </div>
@@ -615,17 +614,17 @@ function RuleForm({
       )}
 
       {error ? (
-        <p role="alert" className="rounded border border-danger/40 bg-danger-soft px-2 py-1.5 text-[11px] text-danger-ink">
+        <p role="alert" className="rounded border border-danger/40 bg-danger-soft px-2 py-1.5 text-[12px] text-danger-ink">
           {error}
         </p>
       ) : null}
 
       <div className="flex gap-2 border-t border-line-soft pt-2.5">
-        <button type="submit" disabled={busy || metrics.length === 0} className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-40">
+        <button type="submit" disabled={busy || metrics.length === 0} className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">
           {busy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
           Save
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-[11px] text-ink-body">
+        <button type="button" onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-[12px] text-ink-body">
           Cancel
         </button>
       </div>

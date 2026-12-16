@@ -341,9 +341,7 @@ export default function UnitsView() {
             </p>
           ) : (
             <p className="mt-3 text-xs text-ink-muted">
-              No operations environment exists yet. Seed a demo skeleton here, or change this
-              environment&apos;s type in Ontology Manager.
-            </p>
+              No operations environment exists yet.</p>
           )}
           <Button className="mt-4" onClick={() => void handleSeedDemo()} disabled={seeding}>
             {seeding ? "Seeding…" : "Seed CHUM demo"}

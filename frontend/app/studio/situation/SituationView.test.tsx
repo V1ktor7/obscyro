@@ -206,7 +206,7 @@ describe("the situation card", () => {
     render(<SituationView />);
 
     const ask = await screen.findByRole("region", { name: "Ask the analyst" });
-    expect(within(ask).getByText(/The analyst is not switched on for this server\. Everything above is read without it/)).toBeTruthy();
+    expect(within(ask).getByText(/The analyst is off on this server/)).toBeTruthy();
     expect(within(ask).queryByLabelText("Question for the analyst")).toBeNull();
     // Nothing else is missing.
     expect(within(screen.getByRole("region", { name: "Live figures" })).getByText("132%")).toBeTruthy();

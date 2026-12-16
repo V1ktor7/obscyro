@@ -69,10 +69,11 @@ import {
   type CatchupPick,
   type SeriesForm,
 } from "./kept-series";
+import { Hint } from "../Hint";
 
-const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
-const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-body hover:border-brand disabled:opacity-50";
+const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
 /** How many entities a look draws before it says how many more there are. */
@@ -152,8 +153,8 @@ export default function KeptSeriesView() {
           <li key={line.key} aria-label={line.label} className="rounded-md border border-line bg-surface p-3 text-xs text-ink-body">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13px] font-semibold text-ink">{line.label}</span>
-              <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted" title="The name a read asks for">{line.key}</code>
-              {line.unit ? <span className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted">{line.unit}</span> : null}
+              <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted" title="The name a read asks for">{line.key}</code>
+              {line.unit ? <span className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{line.unit}</span> : null}
               <span className="ml-auto flex items-center gap-1.5">
                 <button type="button" disabled={line.points === 0} aria-expanded={looking === line.key} onClick={() => setLooking(looking === line.key ? null : line.key)} className={BUTTON}>
                   <Eye className="h-3 w-3" aria-hidden="true" />
@@ -189,7 +190,7 @@ export default function KeptSeriesView() {
                 </p>
               ))}
             {line.note ? (
-              <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
+              <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
                 The last write was not read whole. {line.note}
               </p>
             ) : null}
@@ -209,12 +210,12 @@ export default function KeptSeriesView() {
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-[15px] font-medium text-ink">
-            Kept series <span className="ml-1 rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{list.series.length}</span>
+            Kept series <span className="ml-1 rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{list.series.length}</span>
           </h1>
-          <p className="mt-1 max-w-[70ch] text-xs leading-relaxed text-ink-muted">
+          <Hint label="What a series is" className="mt-1">
             A series is a value followed over time, for one or several places. It is what a model can be shown of the past, and nothing else: where a
             series starts, a model knows nothing of what came before.
-          </p>
+          </Hint>
         </div>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -293,7 +294,7 @@ function LookPanel({ env, line }: { env: string; line: SeriesLine }) {
               type="button"
               aria-pressed={step === s}
               onClick={() => setStep(s)}
-              className={cn("border px-2 py-0.5 text-[11px]", step === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body")}
+              className={cn("border px-2 py-0.5 text-[12px]", step === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body")}
             >
               {s === "hour" ? "Last 48 hours, by the hour" : "Last 30 days, by the day"}
             </button>
@@ -310,7 +311,7 @@ function LookPanel({ env, line }: { env: string; line: SeriesLine }) {
             {answer.series.slice(0, LOOK_ENTITIES).map((s) => {
               const last = lastKnown(s.values);
               return (
-                <li key={s.entity} aria-label={s.label} className="grid grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)] items-center gap-3 text-[11.5px]">
+                <li key={s.entity} aria-label={s.label} className="grid grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)] items-center gap-3 text-[12px]">
                   <span className="truncate text-ink" title={s.label}>{s.label}</span>
                   <svg viewBox="0 0 160 24" className="h-6 w-[160px]" role="img" aria-label={`${s.values.length - s.emptySteps} of ${s.values.length} steps have a value`}>
                     {sparkPaths(s.values, 160, 22).map((d) => (
@@ -325,8 +326,8 @@ function LookPanel({ env, line }: { env: string; line: SeriesLine }) {
               );
             })}
           </ul>
-          {answer.series.length > LOOK_ENTITIES ? <p className="text-[11px] text-ink-faint">And {answer.series.length - LOOK_ENTITIES} more, read the same way.</p> : null}
-          <p className="text-[11px] leading-snug text-ink-faint">{answer.howToRead}</p>
+          {answer.series.length > LOOK_ENTITIES ? <p className="text-[12px] text-ink-faint">And {answer.series.length - LOOK_ENTITIES} more, read the same way.</p> : null}
+          <p className="text-[12px] leading-snug text-ink-faint">{answer.howToRead}</p>
         </>
       ) : null}
     </div>
@@ -416,10 +417,10 @@ function SeriesFormPanel({ env, offer, onCancel, onDeclared }: { env: string; of
           <span className={LABEL}>Time zone of the file</span>
           <input value={f.timeZone} onChange={(e) => set("timeZone", e.target.value)} placeholder="America/Toronto" className={cn(FIELD, "max-w-xs")} />
         </label>
-        <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">
+        <Hint label="When to set it" className="sm:col-span-2">
           Needed when the time carries no zone, as in 2026-11-27T12:50 or 2026-11-27: the file does not say which city&apos;s clock it is written on, and a
           guess would move every point by hours. Left empty, such a time is not placed, and the series says so.
-        </p>
+        </Hint>
         <fieldset className="flex flex-col gap-1 sm:col-span-2">
           <legend className={LABEL}>Columns that name what the value is about</legend>
           {columns.length === 0 ? <span className="text-ink-faint">Pick the dataset first.</span> : null}
@@ -437,10 +438,10 @@ function SeriesFormPanel({ env, offer, onCancel, onDeclared }: { env: string; of
               </label>
             ))}
           </div>
-          <span className="text-[10.5px] leading-snug text-ink-faint">
+          <Hint label="When to set it">
             A region, a site, a virus. With none, the dataset is read as one series. When two rows share these columns and a time and disagree, a column is
             missing here: they are left out, and the series says how many.
-          </span>
+          </Hint>
         </fieldset>
       </div>
 
@@ -452,10 +453,10 @@ function SeriesFormPanel({ env, offer, onCancel, onDeclared }: { env: string; of
         </ul>
       ) : null}
 
-      <p className="text-[10.5px] leading-snug text-ink-faint">
+      <Hint label="What is read">
         The dataset&apos;s latest copy is read at once, and every write after it. Its older copies are read when you ask for them: “Catch up”, on the
         series.
-      </p>
+      </Hint>
 
       <div className="flex gap-2">
         <button type="submit" disabled={saving} className="flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-60">
@@ -579,7 +580,7 @@ function CatchupPanel({ env, line, onChanged }: { env: string; line: SeriesLine;
       {!offer && !problem ? <p className="text-xs text-ink-muted">Reading what was kept…</p> : null}
 
       {offer?.begun.map((c) => (
-        <div key={c.datasetId} className="flex flex-wrap items-start gap-2 text-[11.5px]">
+        <div key={c.datasetId} className="flex flex-wrap items-start gap-2 text-[12px]">
           <p className={cn("min-w-0 flex-1", c.done ? "text-ink-body" : "text-warn-ink")}>{[catchupText(c), ...leftOutText(c)].join(" ")}</p>
           {!c.done ? (
             <button
@@ -660,7 +661,7 @@ function CatchupPanel({ env, line, onChanged }: { env: string; line: SeriesLine;
           </div>
 
           {plan ? (
-            <ul className="flex flex-col gap-0.5 text-[11.5px] leading-snug text-ink-body">
+            <ul className="flex flex-col gap-0.5 text-[12px] leading-snug text-ink-body">
               {plan.said.map((s) => (
                 <li key={s}>{s}</li>
               ))}

@@ -58,10 +58,10 @@ export default function FluxCanvas({
               stroke="#4a4fb0"
               strokeWidth={1}
             />
-            <text x={sourceX + 8} y={y + 12} fontSize={9} fill="#e0e0e0" fontWeight={600}>
+            <text x={sourceX + 8} y={y + 12} fontSize={10} fill="#e0e0e0" fontWeight={600}>
               {s.name.slice(0, 14)}
             </text>
-            <text x={sourceX + 8} y={y + 22} fontSize={7} fill="#a8a8a8">
+            <text x={sourceX + 8} y={y + 22} fontSize={9} fill="#a8a8a8">
               {s.type}/{s.method}
             </text>
             <line
@@ -100,7 +100,7 @@ export default function FluxCanvas({
               stroke="#393939"
               strokeWidth={1}
             />
-            <text x={x + 44} y={y + 24} fontSize={9} fill="#a8a8a8" textAnchor="middle">
+            <text x={x + 44} y={y + 24} fontSize={10} fill="#a8a8a8" textAnchor="middle">
               {label}
             </text>
             {i < STAGES.length - 1 && (
@@ -124,7 +124,7 @@ export default function FluxCanvas({
         stroke="#393939"
         strokeWidth={1}
       />
-      <text x={twinX + 85} y={32} fontSize={9} fill="#818cf8" textAnchor="middle" fontWeight={600}>
+      <text x={twinX + 85} y={32} fontSize={10} fill="#818cf8" textAnchor="middle" fontWeight={600}>
         Digital Twin
       </text>
       {types.slice(0, 8).map((t, i) => {
@@ -140,17 +140,17 @@ export default function FluxCanvas({
         return (
           <g key={t.typeName}>
             <circle cx={twinX + 12} cy={y - 3} r={3} fill={fresh} />
-            <text x={twinX + 20} y={y} fontSize={8} fill="#c6c6c6">
+            <text x={twinX + 20} y={y} fontSize={10} fill="#c6c6c6">
               {t.typeName} ({t.count})
             </text>
-            <text x={twinX + 155} y={y} fontSize={7} fill="#a8a8a8" textAnchor="end">
+            <text x={twinX + 155} y={y} fontSize={9} fill="#a8a8a8" textAnchor="end">
               {t.fetchedAgeSeconds != null ? `${t.fetchedAgeSeconds}s` : "—"}
             </text>
           </g>
         );
       })}
       {!types.length && (
-        <text x={twinX + 85} y={h / 2} fontSize={9} fill="#a8a8a8" textAnchor="middle">
+        <text x={twinX + 85} y={h / 2} fontSize={10} fill="#a8a8a8" textAnchor="middle">
           No metrics yet
         </text>
       )}

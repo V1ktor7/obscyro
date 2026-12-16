@@ -12,7 +12,7 @@
  */
 export function MapKey({ areas }: { areas: boolean }) {
   return (
-    <ul aria-label="Map key" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 px-2 pb-2 pt-1 text-[10px] text-ink-muted">
+    <ul aria-label="Map key" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 px-2 pb-2 pt-1 text-[11px] text-ink-muted">
       <li className="flex items-center gap-1">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-ok" />
         site

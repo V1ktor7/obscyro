@@ -130,7 +130,7 @@ export default function WhereItLands({ tw, picture, colour, onPickSite, onPickPo
   }, [ready, picture, colour]);
 
   if (!MAPBOX_TOKEN) {
-    return <p className="rounded-md border border-line-soft bg-canvas p-3 text-[11.5px] text-ink-muted">The map needs NEXT_PUBLIC_MAPBOX_TOKEN. The changes still work without it.</p>;
+    return <p className="rounded-md border border-line-soft bg-canvas p-3 text-[12px] text-ink-muted">The map needs NEXT_PUBLIC_MAPBOX_TOKEN. The changes still work without it.</p>;
   }
   return (
     <div className="relative overflow-hidden rounded-md border border-line-soft">

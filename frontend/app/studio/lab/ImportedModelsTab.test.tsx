@@ -112,7 +112,7 @@ describe("what is imported", () => {
     await page();
     expect(screen.getByRole("note").textContent).toMatch(/The model service is not configured.*Everything works with the built-in reference/);
     expect(screen.getByText(/Ward beds, staff and calls to 811 are not in the twin\. No model can be shown them/)).toBeTruthy();
-    expect(screen.getByText(/No model is imported yet\. The reference rule can be imported with nothing else to set up/)).toBeTruthy();
+    expect(screen.getByText(/No model is imported yet\. Start with the reference rule/)).toBeTruthy();
     // With the service answering and its model ready, nothing needs saying.
     cleanup();
     await page([], { ...OFFER, service: SERVING });
@@ -353,7 +353,7 @@ describe("the steps of a model", () => {
     fireEvent.click(c.getByRole("button", { name: "Put on trial" }));
     const panel = within(await screen.findByRole("region", { name: "Trial" }));
     expect(api.setForecastTrial).toHaveBeenCalledWith("mtl", "chronos_2", true, 3);
-    expect(panel.getByText(/It runs every 3 hours, 25 minutes after the hour\. Each forecast is written once and cannot be changed afterwards\./)).toBeTruthy();
+    expect(panel.getByText(/It runs every 3 hours, 25 minutes after the hour\./)).toBeTruthy();
     // The origin that was due is too old: nothing is made late, and the screen says when the next one comes.
     expect(panel.getByText("The origin of 2026-11-27 12:00 UTC is too old to be forecast honestly: no forecast is made late. Next run: 2026-11-27 15:25 UTC.")).toBeTruthy();
     expect(panel.getByText("Not shown. No forecast has been frozen yet: the trial has just begun.")).toBeTruthy();

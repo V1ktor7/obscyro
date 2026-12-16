@@ -194,16 +194,16 @@ export default function TreeExplorer({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter…"
           aria-label="Filter the tree"
-          className="w-full rounded border border-line px-2 py-1 text-[11px] text-ink focus:border-brand focus:outline-none"
+          className="w-full rounded border border-line px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
         />
-        <p className="mt-1 text-[10px] text-ink-faint">
+        <p className="mt-1 text-[11px] text-ink-faint">
           {filtering ? `${matches.size} matching` : `${items.length} roots · ${total} nodes`}
         </p>
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1">
         {items.length === 0 ? (
-          <p className="px-3 py-2 text-[11px] leading-snug text-ink-faint">{emptyLabel}</p>
+          <p className="px-3 py-2 text-[12px] leading-snug text-ink-faint">{emptyLabel}</p>
         ) : (
           items.map((item) => (
             <Row
@@ -229,7 +229,7 @@ export default function TreeExplorer({
         <button
           type="button"
           onClick={() => onToggleHidden(Array.from(hidden), false)}
-          className="shrink-0 border-t border-line px-3 py-1.5 text-left text-[10px] text-ink-muted hover:text-brand"
+          className="shrink-0 border-t border-line px-3 py-1.5 text-left text-[11px] text-ink-muted hover:text-brand"
         >
           {hidden.size} hidden — show everything
         </button>
@@ -295,7 +295,7 @@ function Row({
             }}
             aria-expanded={isOpen}
             aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.label}`}
-            className="w-3 shrink-0 text-[9px] text-ink-faint hover:text-ink"
+            className="w-3 shrink-0 text-[11px] text-ink-faint hover:text-ink"
           >
             {isOpen ? "▾" : "▸"}
           </button>
@@ -329,12 +329,12 @@ function Row({
           ) : (
             <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-line" />
           )}
-          <span className="min-w-0 flex-1 truncate text-[11px] text-ink">{item.label}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{item.label}</span>
           {item.count != null ? (
-            <span className="shrink-0 text-[10px] tabular-nums text-ink-faint">{item.count}</span>
+            <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">{item.count}</span>
           ) : null}
           {item.value ? (
-            <span className="w-10 shrink-0 text-right text-[10px] tabular-nums text-ink-muted">
+            <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-ink-muted">
               {item.value}
             </span>
           ) : null}
@@ -350,7 +350,7 @@ function Row({
             onClick={() => onSolo(ids)}
             aria-label={`Show only ${item.label}`}
             title="Show only this"
-            className="shrink-0 rounded px-1 text-[9px] uppercase tracking-wide text-ink-faint opacity-0 hover:text-brand focus:opacity-100 group-hover:opacity-100"
+            className="shrink-0 rounded px-1 text-[11px] uppercase tracking-wide text-ink-faint opacity-0 hover:text-brand focus:opacity-100 group-hover:opacity-100"
           >
             only
           </button>
@@ -359,7 +359,7 @@ function Row({
 
       {item.hint && selected ? (
         <p
-          className="pb-1 pr-2 text-[10px] leading-snug text-ink-faint"
+          className="pb-1 pr-2 text-[11px] leading-snug text-ink-faint"
           style={{ paddingLeft: 20 + depth * 12 }}
         >
           {item.hint}

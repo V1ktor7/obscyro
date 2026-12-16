@@ -56,10 +56,11 @@ import {
   standingText,
   type ModelForm,
 } from "./imported-models";
+import { Hint } from "../Hint";
 
-const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
-const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-body hover:border-brand disabled:opacity-50";
+const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
 const PRIMARY = "flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-60";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 const RHYTHMS = [1, 3, 6, 12, 24];
@@ -145,12 +146,12 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-[15px] font-medium text-ink">
-            Models <span className="ml-1 rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{models.length}</span>
+            Models <span className="ml-1 rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{models.length}</span>
           </h1>
-          <p className="mt-1 max-w-[75ch] text-xs leading-relaxed text-ink-muted">
+          <Hint label="What an imported model is" className="mt-1">
             A forecasting model that is already trained, plugged in. It is shown the history the platform keeps and gives back a forecast. Nothing is
             trained here. A model is shown on the network only while its frozen forecasts do better than two simple rules.
-          </p>
+          </Hint>
         </div>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -187,8 +188,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
 
       {models.length === 0 && !adding ? (
         <p className="rounded-md border border-line-soft bg-surface px-3 py-2 text-xs text-ink-muted">
-          No model is imported yet. The reference rule can be imported with nothing else to set up: it shows the whole road, and gives the error a model has to beat.
-        </p>
+          No model is imported yet. Start with the reference rule: it needs nothing else.</p>
       ) : null}
 
       {models.length > 0 ? <ModelList rows={modelRows(models, offer)} /> : null}
@@ -202,7 +202,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
             <li key={model.key} id={`model-${model.key}`} aria-label={model.label} className="flex scroll-mt-4 flex-col gap-2 rounded-md border border-line bg-surface p-3 text-xs text-ink-body">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-semibold text-ink">{model.label}</span>
-                <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted">{model.key}</code>
+                <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{model.key}</code>
                 <button type="button" disabled={busy !== null} onClick={() => void remove(model)} className={cn(BUTTON, "ml-auto")}>
                   {on("remove") ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Trash2 className="h-3 w-3" aria-hidden="true" />}
                   Remove
@@ -214,7 +214,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
                   <li
                     key={step.id}
                     aria-current={step.done ? "step" : undefined}
-                    className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px]", step.done ? "bg-brand-soft text-brand-deep" : "bg-canvas text-ink-faint")}
+                    className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]", step.done ? "bg-brand-soft text-brand-deep" : "bg-canvas text-ink-faint")}
                   >
                     {step.done ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
                     {step.label}
@@ -226,7 +226,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
               <p className="text-ink">{shapeText(model, measure?.label ?? null)}</p>
               {model.companions.length ? <p className="text-ink-muted">Shown beside it: {model.companions.map((c) => c.name).join(", ")}.</p> : null}
               {model.lastError ? (
-                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[11px] text-warn-ink">
+                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
                   {model.lastError}
                 </p>
               ) : null}
@@ -281,7 +281,7 @@ const STATE_TONE: Record<ModelRow["state"], string> = {
 
 /** Every model of the project in one table, whatever its origin: the detail of each is its card, below. */
 function ModelList({ rows }: { rows: ModelRow[] }) {
-  const TH = "border-b border-line px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+  const TH = "border-b border-line px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-ink-faint";
   const TD = "border-b border-line-soft px-3 py-2 align-top";
   return (
     <section aria-label="Every model of the project" className="flex flex-col gap-1.5">
@@ -307,12 +307,12 @@ function ModelList({ rows }: { rows: ModelRow[] }) {
                   ) : (
                     <span className="font-semibold text-ink">{r.label}</span>
                   )}
-                  <span className="block text-[11px] text-ink-muted">{r.origin}</span>
+                  <span className="block text-[12px] text-ink-muted">{r.origin}</span>
                 </th>
                 <td className={TD}>{r.forecasts}</td>
                 <td className={TD}>{r.runs}</td>
                 <td className={TD}>
-                  <span className={cn("inline-block whitespace-nowrap rounded border px-1.5 text-[10px] font-medium uppercase", STATE_TONE[r.state])}>{r.state}</span>
+                  <span className={cn("inline-block whitespace-nowrap rounded border px-1.5 text-[11px] font-medium uppercase", STATE_TONE[r.state])}>{r.state}</span>
                 </td>
                 <td className={cn(TD, "tabular-nums")}>{r.record}</td>
               </tr>
@@ -320,7 +320,7 @@ function ModelList({ rows }: { rows: ModelRow[] }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-ink-faint">A model trained in the Workbench is not listed here: it cannot be bound to a measure of the twin yet.</p>
+      <Hint label="Where are the trained models?">A model trained in the Workbench is not listed here: it cannot be bound to a measure of the twin yet.</Hint>
     </section>
   );
 }
@@ -335,7 +335,7 @@ function Errors({ score, unit, label }: { score: Score; unit: string | null; lab
         <li key={l.who} className={cn("flex items-baseline gap-1.5", l.best ? "text-ink" : "text-ink-muted")}>
           <span className={cn("text-[13px] font-semibold tabular-nums", l.best && "text-brand-deep")}>{l.value}</span>
           <span>{l.who}</span>
-          {l.best ? <span className="rounded bg-brand-soft px-1 text-[10px] text-brand-deep">lowest</span> : null}
+          {l.best ? <span className="rounded bg-brand-soft px-1 text-[11px] text-brand-deep">lowest</span> : null}
         </li>
       ))}
     </ul>
@@ -377,7 +377,7 @@ function BacktestPanel({ model }: { model: ForecastModel }) {
       ))}
       <Errors score={b.overall} unit={b.unit} label={model.label} />
       {b.overall.n > 0 ? (
-        <table className="mt-1 w-full max-w-xl text-left text-[11px]">
+        <table className="mt-1 w-full max-w-xl text-left text-[12px]">
           <caption className="sr-only">Mean error by how far ahead the forecast looks</caption>
           <thead className="text-ink-faint">
             <tr>
@@ -416,7 +416,7 @@ function TrialControl({ model, disabled, busy, onSet }: { model: ForecastModel; 
   const ready = model.state === "tried";
   return (
     <span className="flex items-center gap-1.5">
-      <label className="flex items-center gap-1 text-[11px] text-ink-muted">
+      <label className="flex items-center gap-1 text-[12px] text-ink-muted">
         every
         <select aria-label="Trial rhythm" value={every} disabled={disabled || !ready} onChange={(e) => setEvery(Number(e.target.value))} className={FIELD}>
           {RHYTHMS.map((h) => (
@@ -442,9 +442,8 @@ function TrialPanel({ model, run, nextRunAt }: { model: ForecastModel; run: Tria
       <span className={LABEL}>On trial · every forecast is frozen</span>
       {model.state === "on_trial" ? (
         <p className="text-ink-body">
-          It runs every {model.trialEveryHours} hour{model.trialEveryHours === 1 ? "" : "s"}, 25 minutes after the hour. Each forecast is written once and cannot be changed afterwards.
-          {model.lastRunAt ? ` Last run: ${at(model.lastRunAt)}.` : ""}
-        </p>
+          It runs every {model.trialEveryHours} hour{model.trialEveryHours === 1 ? "" : "s"}, 25 minutes after the hour.
+              {model.lastRunAt ? ` Last run: ${at(model.lastRunAt)}.` : ""}</p>
       ) : (
         <p className="text-ink-muted">It is off trial: what it forecast stays frozen, and it makes no more.</p>
       )}
@@ -552,7 +551,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
             ) : (
               <input value={f.serviceModel} onChange={(e) => set("serviceModel", e.target.value)} className={cn(FIELD, "max-w-xs")} />
             )}
-            <span className="text-[10.5px] leading-snug text-ink-faint">
+            <span className="text-[11px] leading-snug text-ink-faint">
               {served
                 ? servedText(served)
                 : offer.service.models.length
@@ -571,13 +570,13 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
               <span className={LABEL}>Name of the variable that holds its key</span>
               <input value={f.endpointKeyEnv} onChange={(e) => set("endpointKeyEnv", e.target.value)} placeholder={`${offer.keyPrefix}ACME`} className={FIELD} />
             </label>
-            <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-2">
+            <Hint label="How a key is set" className="sm:col-span-2">
               Never type a key here. An administrator sets it on the API as an environment variable whose name starts with {offer.keyPrefix}; this field takes that
               name, and the key is never shown. Leave it empty for an address that asks for none.
-            </p>
+            </Hint>
           </div>
         ) : null}
-        <p role="note" className="rounded bg-canvas px-2 py-1 text-[11px] text-ink-body">
+        <p role="note" className="rounded bg-canvas px-2 py-1 text-[12px] text-ink-body">
           {leavesText(f, offer)}
         </p>
       </fieldset>
@@ -626,10 +625,10 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
           <span className={LABEL}>A value holds for, in hours</span>
           <input inputMode="decimal" value={f.holdHours} onChange={(e) => set("holdHours", e.target.value)} className={FIELD} />
         </label>
-        <p className="text-[10.5px] leading-snug text-ink-faint sm:col-span-3">
+        <Hint label="Units with too little history" className="sm:col-span-3">
           A unit with less history than asked is left out, with the reason, rather than sent with a history padded out. When a source goes quiet for longer than a
           value holds, the model is shown a gap, not a flat line.
-        </p>
+        </Hint>
         <div className="flex flex-col gap-1 sm:col-span-3">
           <span className={LABEL}>Companion series</span>
           {f.companions.length === 0 ? <span className="text-ink-faint">None: the model is shown the history of the measure alone.</span> : null}
@@ -638,7 +637,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
               const choice = choices.find((x) => x.value === c.series);
               return (
                 <li key={c.name} aria-label={c.name} className="flex flex-wrap items-center gap-2">
-                  <code className="rounded bg-canvas px-1 text-[10.5px] text-ink-muted">{c.name}</code>
+                  <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{c.name}</code>
                   <span>{choice?.label ?? c.series}</span>
                   {choice && choice.entities.length ? (
                     <select
@@ -688,7 +687,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
         </ul>
       ) : null}
 
-      <p className="text-[10.5px] leading-snug text-ink-faint">Importing sends nothing anywhere. The first thing to leave is the sample that checks the contract, and you start it.</p>
+      <Hint label="What importing sends">Importing sends nothing anywhere. The first thing to leave is the sample that checks the contract, and you start it.</Hint>
       <div className="flex gap-2">
         <button type="submit" disabled={saving} className={PRIMARY}>
           {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}

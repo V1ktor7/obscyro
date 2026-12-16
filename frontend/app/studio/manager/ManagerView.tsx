@@ -110,6 +110,7 @@ import { forgetPriceLists } from "./price-list";
 import SchemaGraphCanvas from "./SchemaGraphCanvas";
 import { TypeCarries } from "./TypeCarries";
 import { useStudio } from "../StudioShell";
+import { Hint } from "../Hint";
 
 const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","typeGroups","valueSets","functions","rules","proposals","history","health","cleanup","config"] as const;
 
@@ -579,12 +580,12 @@ export default function ManagerView() {
               placeholder="Search object types by name or description…"
               className="w-full bg-transparent text-xs text-ink placeholder:text-ink-faint focus:outline-none"
             />
-            <kbd className="shrink-0 rounded border border-line bg-surface px-1 text-[10px] text-ink-muted">
+            <kbd className="shrink-0 rounded border border-line bg-surface px-1 text-[11px] text-ink-muted">
               ⌘K
             </kbd>
           </div>
         </div>
-        <span className="hidden items-center gap-1.5 rounded border border-line px-2 py-1 text-[11px] text-ink-body md:flex">
+        <span className="hidden items-center gap-1.5 rounded border border-line px-2 py-1 text-[12px] text-ink-body md:flex">
           <GitFork className="h-3 w-3 text-ink-muted" />
           {env ?? "no environment"}
         </span>
@@ -664,7 +665,7 @@ export default function ManagerView() {
                   if (e.key === "Enter") void loadObjects();
                 }}
                 placeholder="where: assertion:affirmed,subject:patient"
-                className="w-72 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[11px] text-ink focus:border-brand focus:outline-none"
+                className="w-72 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none"
               />
               <button
                 type="button"
@@ -684,7 +685,7 @@ export default function ManagerView() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="hidden text-[10px] text-ink-faint lg:inline">
+              <span className="hidden text-[11px] text-ink-faint lg:inline">
                 Drag boxes · drag ports to link · double-click to add type
               </span>
               <button
@@ -714,7 +715,7 @@ export default function ManagerView() {
         ) : null}
 
         {error ? (
-          <div className="border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[11px] text-danger-ink">
+          <div className="border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[12px] text-danger-ink">
             {error}
           </div>
         ) : null}
@@ -762,7 +763,7 @@ export default function ManagerView() {
             ) : (
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line text-[10px] uppercase tracking-wide text-ink-faint">
+                  <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-faint">
                     <th className="px-2 py-1.5 font-medium">Label</th>
                     <th className="px-2 py-1.5 font-medium">Type</th>
                     <th className="px-2 py-1.5 font-medium">Updated</th>
@@ -1002,7 +1003,7 @@ function TypeCard({
           <span className="block truncate text-[13px] font-semibold text-ink">
             {stat.name}
           </span>
-          <span className="block text-[11px] text-ink-muted">
+          <span className="block text-[12px] text-ink-muted">
             {stat.instanceCount.toLocaleString()} object{stat.instanceCount === 1 ? "" : "s"}
           </span>
         </span>
@@ -1031,14 +1032,14 @@ function TypeCard({
           />
         </span>
       </div>
-      <div className="text-[11px] text-ink-muted">
+      <div className="text-[12px] text-ink-muted">
         {stat.dependents} dependent{stat.dependents === 1 ? "" : "s"} · {stat.propertyCount}{" "}
         propert{stat.propertyCount === 1 ? "y" : "ies"}
       </div>
       {group && groupTint ? (
         <span
           className={cn(
-            "inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[10px] font-medium",
+            "inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[11px] font-medium",
             groupTint.bg,
             groupTint.text,
           )}
@@ -1047,7 +1048,7 @@ function TypeCard({
         </span>
       ) : null}
       {stat.description ? (
-        <p className="line-clamp-2 text-[11px] leading-relaxed text-ink-body">
+        <p className="line-clamp-2 text-[12px] leading-relaxed text-ink-body">
           {stat.description}
         </p>
       ) : null}
@@ -1122,12 +1123,12 @@ function DiscoverSection({
     <section>
       <div className="mb-2 flex items-center gap-2">
         <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
-        <span className="rounded bg-line-faint px-1.5 text-[10px] text-ink-muted">{count}</span>
+        <span className="rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{count}</span>
         {onSeeAll ? (
           <button
             type="button"
             onClick={onSeeAll}
-            className="ml-auto flex items-center gap-1 text-[11px] text-brand hover:underline"
+            className="ml-auto flex items-center gap-1 text-[12px] text-brand hover:underline"
           >
             See all
             <ArrowRight className="h-3 w-3" />
@@ -1245,7 +1246,7 @@ function DiscoverView({
                   >
                     <GroupThumb group={g} />
                     <span className="text-xs font-medium text-ink">{g.name}</span>
-                    <span className="text-[10px] text-ink-faint">
+                    <span className="text-[11px] text-ink-faint">
                       {g.members.length} types · {g.links.length} links
                     </span>
                   </button>
@@ -1264,10 +1265,7 @@ function DiscoverView({
         {allTypes.length === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-ghost bg-surface p-6">
             <p className="text-sm font-medium text-ink">Start your ontology</p>
-            <p className="text-xs text-ink-muted">
-              Define your first clinical object type — Patient, Encounter, Medication — then
-              link them in the schema graph.
-            </p>
+            <p className="text-xs text-ink-muted">Define your first object type, then link them in the graph.</p>
             <button
               type="button"
               onClick={onNewType}
@@ -1303,7 +1301,7 @@ function PageShell({
       <div className="mb-3 flex items-center gap-2">
         <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         {count !== undefined ? (
-          <span className="rounded bg-line-faint px-1.5 text-[10px] text-ink-muted">
+          <span className="rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">
             {count.toLocaleString()}
           </span>
         ) : null}
@@ -1334,7 +1332,7 @@ function PlaceholderPage({
 
 const RESOURCE_TABLE = "w-full border-collapse rounded-md text-left text-xs";
 const RESOURCE_TH =
-  "border-b border-line px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+  "border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const RESOURCE_TD = "border-b border-line-soft px-3 py-2";
 
 export function ResourcePages({
@@ -1490,11 +1488,11 @@ export function ResourcePages({
     return (
       <PageShell title="Properties" count={rows.length}>
         {undeclared > 0 ? (
-          <p className="mb-2 text-[11px] leading-snug text-ink-faint">
+          <><p className="mb-2 text-[12px] leading-snug text-ink-faint">
             {undeclared} numeric {undeclared === 1 ? "property has" : "properties have"} no declared
-            behaviour. Values are stored and read as usual, but no event effect can be composed on
+            behaviour.</p><Hint label="What is missing"> Values are stored and read as usual, but no event effect can be composed on
             them until something says whether they rebuild each step or accumulate.
-          </p>
+          </Hint></>
         ) : null}
         <div className="overflow-hidden rounded-md border border-line bg-surface">
           <table className={RESOURCE_TABLE}>
@@ -1519,11 +1517,11 @@ export function ResourcePages({
                       <span className="ml-1.5 font-normal text-ink-faint">({r.def.key})</span>
                     ) : null}
                   </td>
-                  <td className={cn(RESOURCE_TD, "text-[11px]")}>{r.def.type}</td>
+                  <td className={cn(RESOURCE_TD, "text-[12px]")}>{r.def.type}</td>
                   <td
                     className={cn(
                       RESOURCE_TD,
-                      "text-[11px]",
+                      "text-[12px]",
                       propertyBehaviourOf(r.def) === null ? "text-warn-ink" : "text-ink-muted",
                     )}
                   >
@@ -1577,8 +1575,8 @@ export function ResourcePages({
                   <td className={cn(RESOURCE_TD, "font-medium text-ink")}>{lt.name}</td>
                   <td className={RESOURCE_TD}>{lt.fromType}</td>
                   <td className={RESOURCE_TD}>{lt.toType}</td>
-                  <td className={cn(RESOURCE_TD, "text-[11px]")}>{lt.cardinality}</td>
-                  <td className={cn(RESOURCE_TD, "text-[11px]")}>
+                  <td className={cn(RESOURCE_TD, "text-[12px]")}>{lt.cardinality}</td>
+                  <td className={cn(RESOURCE_TD, "text-[12px]")}>
                     <button
                       type="button"
                       onClick={() => setBehaviourOf(lt)}
@@ -1597,7 +1595,7 @@ export function ResourcePages({
                     <button
                       type="button"
                       onClick={() => void onDeleteLinkType(lt.name)}
-                      className="text-[10px] text-ink-faint hover:text-danger"
+                      className="text-[11px] text-ink-faint hover:text-danger"
                     >
                       delete
                     </button>
@@ -1651,7 +1649,7 @@ export function ResourcePages({
                         type="button"
                         onClick={() => onOpenType(m)}
                         className={cn(
-                          "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                          "rounded px-1.5 py-0.5 text-[11px] font-medium",
                           tint.bg,
                           tint.text,
                         )}
@@ -1693,7 +1691,7 @@ export function ResourcePages({
                   <td className={RESOURCE_TD}>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                        "rounded px-1.5 py-0.5 text-[11px] font-medium",
                         f.severity === "error"
                           ? "bg-danger-soft text-danger-ink"
                           : f.severity === "warn"
@@ -1704,7 +1702,7 @@ export function ResourcePages({
                       {f.severity}
                     </span>
                   </td>
-                  <td className={cn(RESOURCE_TD, "text-[11px]")}>{f.code}</td>
+                  <td className={cn(RESOURCE_TD, "text-[12px]")}>{f.code}</td>
                   <td className={cn(RESOURCE_TD, "max-w-sm truncate")}>{f.message}</td>
                   <td className={RESOURCE_TD}>{f.layer}</td>
                   <td className={cn(RESOURCE_TD, "text-ink-faint")}>
@@ -1729,7 +1727,7 @@ export function ResourcePages({
   if (view === "history") {
     return (
       <PageShell title="History" count={recentObjects.length}>
-        <p className="mb-2 text-[11px] text-ink-faint">
+        <p className="mb-2 text-[12px] text-ink-faint">
           Most recently created instances in this environment.
         </p>
         <div className="overflow-hidden rounded-md border border-line bg-surface">
@@ -1787,7 +1785,7 @@ export function ResourcePages({
               Object types without instances ({empty.length})
             </p>
             {empty.length === 0 ? (
-              <p className="text-[11px] text-ink-faint">None — every type has data.</p>
+              <p className="text-[12px] text-ink-faint">None — every type has data.</p>
             ) : (
               <div className="flex flex-wrap gap-1">
                 {empty.map((s) => (
@@ -1795,7 +1793,7 @@ export function ResourcePages({
                     key={s.id}
                     type="button"
                     onClick={() => onOpenType(s.name)}
-                    className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-body hover:border-brand"
+                    className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-body hover:border-brand"
                   >
                     {s.name}
                   </button>
@@ -1808,7 +1806,7 @@ export function ResourcePages({
               Object types missing a description ({undocumented.length})
             </p>
             {undocumented.length === 0 ? (
-              <p className="text-[11px] text-ink-faint">None — everything is documented.</p>
+              <p className="text-[12px] text-ink-faint">None — everything is documented.</p>
             ) : (
               <div className="flex flex-wrap gap-1">
                 {undocumented.map((s) => (
@@ -1816,7 +1814,7 @@ export function ResourcePages({
                     key={s.id}
                     type="button"
                     onClick={() => onOpenType(s.name)}
-                    className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-body hover:border-brand"
+                    className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-body hover:border-brand"
                   >
                     {s.name}
                   </button>
@@ -1844,7 +1842,7 @@ export function ResourcePages({
                   </tr>
                   <tr>
                     <td className="py-0.5 text-ink-faint">Slug</td>
-                    <td className="py-0.5 text-right text-[11px]">{envInfo.slug}</td>
+                    <td className="py-0.5 text-right text-[12px]">{envInfo.slug}</td>
                   </tr>
                   <tr>
                     <td className="py-0.5 text-ink-faint">Type</td>
@@ -1862,11 +1860,11 @@ export function ResourcePages({
             <p className="mb-1 text-xs font-semibold text-ink">
               Import from another environment
             </p>
-            <p className="mb-2 text-[10.5px] leading-relaxed text-ink-faint">
+            <Hint label="What merging does" className="mb-2">
               Copies types, instances, and links into this environment — use it to
               consolidate domain-split environments into one world environment. The source
               is left untouched.
-            </p>
+            </Hint>
             <div className="flex items-center gap-2">
               <select
                 value={importFrom}
@@ -1892,7 +1890,7 @@ export function ResourcePages({
               </button>
             </div>
             {importResult ? (
-              <p className="mt-2 text-[11px] text-ok-ink">{importResult}</p>
+              <p className="mt-2 text-[12px] text-ok-ink">{importResult}</p>
             ) : null}
           </div>
           <div className="rounded-md border border-line bg-surface">
@@ -1992,7 +1990,7 @@ function EnvironmentCreator({
 
   return (
     <div className="border-b border-line-faint p-3">
-      <div className="mb-1.5 text-[10px] uppercase tracking-wide text-ink-faint">
+      <div className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-faint">
         New environment
       </div>
       <div className="flex flex-col gap-1.5">
@@ -2014,7 +2012,7 @@ function EnvironmentCreator({
           <option value="entity">Entity</option>
           <option value="operations">Operations</option>
         </select>
-        <p className="text-[10px] leading-relaxed text-ink-faint">{ENV_TYPE_HELP[type]}</p>
+        <p className="text-[11px] leading-relaxed text-ink-faint">{ENV_TYPE_HELP[type]}</p>
         <button
           type="button"
           onClick={submit}
@@ -2033,7 +2031,7 @@ function EnvironmentCreator({
 // ---------------------------------------------------------------------------
 
 const CELL =
-  "min-w-0 rounded border border-line bg-surface px-1.5 py-1 text-[11px] text-ink focus:border-brand focus:outline-none";
+  "min-w-0 rounded border border-line bg-surface px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none";
 
 /**
  * One property, and everything the simulation needs to know about it.
@@ -2112,7 +2110,7 @@ export function PropertyRowsEditor({
                 onClick={() => setOpen(expanded ? null : i)}
                 aria-expanded={expanded}
                 aria-label={`${expanded ? "Hide" : "Show"} what ${row.key || "this property"} means to the simulation`}
-                className="rounded px-1 text-[11px] text-ink-faint hover:text-brand"
+                className="rounded px-1 text-[12px] text-ink-faint hover:text-brand"
               >
                 {expanded ? "−" : "+"}
               </button>
@@ -2132,7 +2130,7 @@ export function PropertyRowsEditor({
             {!expanded && summary ? (
               <p
                 className={cn(
-                  "px-2 pb-1 text-[10px]",
+                  "px-2 pb-1 text-[11px]",
                   propertyBehaviourOf(row) === null ? "text-warn-ink" : "text-ink-faint",
                 )}
               >
@@ -2142,7 +2140,7 @@ export function PropertyRowsEditor({
 
             {expanded ? (
               <div className="border-t border-line/70 p-2">
-                <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-ink-faint">
+                <label className="mb-0.5 block text-[11px] uppercase tracking-wide text-ink-faint">
                   Behaviour
                 </label>
                 <select
@@ -2165,14 +2163,14 @@ export function PropertyRowsEditor({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[10px] leading-snug text-ink-faint">
+                <p className="mt-1 text-[11px] leading-snug text-ink-faint">
                   {BEHAVIOUR_HINT[propertyBehaviourOf(row) ?? ""]}
                 </p>
 
                 {numeric ? (
                   <div className="mt-2 grid grid-cols-3 gap-1">
                     <div>
-                      <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-ink-faint">
+                      <label className="mb-0.5 block text-[11px] uppercase tracking-wide text-ink-faint">
                         Unit
                       </label>
                       <input
@@ -2184,7 +2182,7 @@ export function PropertyRowsEditor({
                       />
                     </div>
                     <div>
-                      <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-ink-faint">
+                      <label className="mb-0.5 block text-[11px] uppercase tracking-wide text-ink-faint">
                         Min
                       </label>
                       <input
@@ -2197,7 +2195,7 @@ export function PropertyRowsEditor({
                       />
                     </div>
                     <div>
-                      <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-ink-faint">
+                      <label className="mb-0.5 block text-[11px] uppercase tracking-wide text-ink-faint">
                         Max
                       </label>
                       <input
@@ -2214,7 +2212,7 @@ export function PropertyRowsEditor({
 
                 {numeric ? (
                   <>
-                    <label className="mb-0.5 mt-2 block text-[10px] uppercase tracking-wide text-ink-faint">
+                    <label className="mb-0.5 mt-2 block text-[11px] uppercase tracking-wide text-ink-faint">
                       Describes
                     </label>
                     <select
@@ -2231,14 +2229,14 @@ export function PropertyRowsEditor({
                       <option value="">The moment of its reading</option>
                       <option value="previous_day">The day before its reading</option>
                     </select>
-                    <p className="mt-1 text-[10px] leading-snug text-ink-faint">
+                    <Hint label="When to set it" className="mt-1">
                       A daily average republished with every reading is yesterday&apos;s figure. Declared here, it
                       is never shown as minutes old.
-                    </p>
+                    </Hint>
                   </>
                 ) : null}
 
-                <label className="mb-0.5 mt-2 block text-[10px] uppercase tracking-wide text-ink-faint">
+                <label className="mb-0.5 mt-2 block text-[11px] uppercase tracking-wide text-ink-faint">
                   Feeds the engine
                 </label>
                 <select
@@ -2261,13 +2259,13 @@ export function PropertyRowsEditor({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[10px] leading-snug text-ink-faint">
+                <Hint label="What binding does" className="mt-1">
                   Binding these is how the simulation learns your care model instead of
                   assuming one. Nothing is required, and a type that binds none simply
                   does not describe care.
-                </p>
+                </Hint>
 
-                <label className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-body">
+                <label className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-body">
                   <input
                     type="checkbox"
                     checked={row.required ?? false}
@@ -2279,7 +2277,7 @@ export function PropertyRowsEditor({
             ) : null}
 
             {problem ? (
-              <p role="alert" className="px-2 pb-1.5 text-[10px] leading-snug text-warn-ink">
+              <p role="alert" className="px-2 pb-1.5 text-[11px] leading-snug text-warn-ink">
                 {problem}
               </p>
             ) : null}
@@ -2292,7 +2290,7 @@ export function PropertyRowsEditor({
           onChange([...rows, { key: "", type: "string" }]);
           setOpen(rows.length);
         }}
-        className="self-start rounded border border-line px-2 py-1 text-[11px] text-ink-muted hover:border-brand"
+        className="self-start rounded border border-line px-2 py-1 text-[12px] text-ink-muted hover:border-brand"
       >
         + Property
       </button>
@@ -2434,7 +2432,7 @@ function TypeEditorPanel({
             <option value="systems">Systems — records, network, power</option>
             <option value="demand">Demand — patients, cases</option>
           </select>
-          <p className="mt-1.5 text-[11px] leading-snug text-ink-faint">
+          <p className="mt-1.5 text-[12px] leading-snug text-ink-faint">
             {SIM_ROLE_HINT[simRole]}
           </p>
         </Labelled>
@@ -2671,7 +2669,7 @@ function InstanceEditorPanel({
       />
       <div className="flex-1 overflow-y-auto p-4">
         {typeDef.propertySchema.length === 0 ? (
-          <p className="text-[11px] text-ink-faint">
+          <p className="text-[12px] text-ink-faint">
             This type has no properties. Add some in the type editor first.
           </p>
         ) : (
@@ -2781,7 +2779,7 @@ function InstanceDetailPanel({
         <SectionLabel>Properties</SectionLabel>
         <dl className="mb-4 space-y-1">
           {Object.entries(object.properties).map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-2 text-[11px]">
+            <div key={k} className="flex justify-between gap-2 text-[12px]">
               <dt className="text-ink-faint">{k}</dt>
               <dd className="max-w-[60%] truncate text-right font-medium text-ink-body">
                 {v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v)}
@@ -2796,19 +2794,19 @@ function InstanceDetailPanel({
             type="button"
             onClick={() => setLinking(true)}
             disabled={linkTypes.length === 0}
-            className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-brand disabled:text-ink-ghost"
+            className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-muted hover:border-brand disabled:text-ink-ghost"
           >
             + Link
           </button>
         </div>
         {links.length === 0 ? (
-          <p className="text-[11px] text-ink-faint">No links.</p>
+          <p className="text-[12px] text-ink-faint">No links.</p>
         ) : (
           <ul className="space-y-1.5">
             {links.map((l) => (
               <li
                 key={l.id}
-                className="rounded-md border border-line px-2.5 py-1.5 text-[11px]"
+                className="rounded-md border border-line px-2.5 py-1.5 text-[12px]"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-ink">
@@ -2826,12 +2824,12 @@ function InstanceDetailPanel({
                         onError((err as Error).message);
                       }
                     }}
-                    className="text-[10px] text-ink-faint hover:text-danger"
+                    className="text-[11px] text-ink-faint hover:text-danger"
                   >
                     unlink
                   </button>
                 </div>
-                <div className="mt-0.5 text-[10px] uppercase tracking-wide text-ink-faint">
+                <div className="mt-0.5 text-[11px] uppercase tracking-wide text-ink-faint">
                   {l.direction === "out" ? "→" : "←"} {l.linkType} · {l.otherType}
                 </div>
               </li>
@@ -3001,7 +2999,7 @@ function PanelHeader({ title, onClose }: { title: string; onClose: () => void })
 function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="mb-3 block">
-      <span className="mb-1 block text-[9px] uppercase tracking-wide text-ink-faint">
+      <span className="mb-1 block text-[11px] uppercase tracking-wide text-ink-faint">
         {label}
       </span>
       {children}
@@ -3011,7 +3009,7 @@ function Labelled({ label, children }: { label: string; children: React.ReactNod
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="block text-[9px] uppercase tracking-wide text-ink-faint">
+    <span className="block text-[11px] uppercase tracking-wide text-ink-faint">
       {children}
     </span>
   );

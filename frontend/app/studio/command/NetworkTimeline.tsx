@@ -39,11 +39,15 @@
  * fold, "How to read", closed on arrival. The drawing keeps its label for a
  * screen reader either way.
  *
+ * It is drawn at the size it is given: the axis takes the width of the bar and
+ * the lanes keep their height. Scaled like a picture, it grew as tall as the
+ * map was wide, and squeezed the panels above it.
+ *
  * Folded to its counts on arrival, like every panel on the map.
  */
 
 import { ChevronDown } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
@@ -85,15 +89,41 @@ const aheadLabel = (ms: number): string => {
   return hours >= 96 && hours % 24 === 0 ? `${hours / 24} d` : `${hours} h`;
 };
 
-const W = 900;
+/** The width drawn before the bar is measured, and where nothing can be measured. */
+const WIDTH = 900;
+/** Below this the lanes have no room for their names and an axis: the drawing is then shrunk to fit. */
+const NARROWEST = 320;
 const LEFT = 70;
-const RIGHT = W - 10;
-const BOX = { x0: LEFT, x1: RIGHT, y0: 66, y1: 116 };
-const EVENTS_Y = 132;
+const ALERTS_Y = 14;
+const FEEDS_Y = 34;
+/** The lane of the series, between these two heights. */
+const SERIES_Y = { y0: 54, y1: 106 };
+const EVENTS_Y = 122;
 /** The lane of what was picked or decided, and the rows of the other actions under it. */
-const PICK_Y = 144;
-const OTHER_Y = 162;
-const OTHER_ROW = 13;
+const PICK_Y = 134;
+const OTHER_Y = 153;
+const OTHER_ROW = 17;
+const BAR_H = 15;
+/** Under the lanes, the line where the ends of the axis are named. */
+const AXIS_H = 16;
+
+/** The width the drawing is given, in pixels: read once it is on screen, and again when the panels beside it fold. */
+function useWidth(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(WIDTH);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof ResizeObserver === "undefined") return;
+    const read = () => {
+      if (el.clientWidth > 0) setWidth(Math.max(NARROWEST, Math.round(el.clientWidth)));
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [on]);
+  return { ref, width };
+}
 const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number; dash?: string }> = {
   picked: { rect: "fill-scenario stroke-scenario", text: "fill-ink", opacity: 0.22 },
   decided: { rect: "fill-scenario stroke-scenario", text: "fill-ink", opacity: 0.45 },
@@ -130,6 +160,9 @@ export default function NetworkTimeline({
   plan?: TimelinePlan | null;
   className?: string;
 }) {
+  const { ref, width } = useWidth(open);
+  const RIGHT = width - 10;
+  const BOX = { x0: LEFT, x1: RIGHT, ...SERIES_Y };
   const now = Date.now();
   const start = now - windowHours * 3_600_000;
   // With a forecast, the axis runs to the end of what is drawn of it. Without one, it ends at now.
@@ -167,7 +200,7 @@ export default function NetworkTimeline({
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation, forecast, behind],
+    [readings, windowHours, series?.threshold, investigation, forecast, behind, width],
   );
   // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
   const behindDrawn = behind && lane?.past ? behind : null;
@@ -175,7 +208,7 @@ export default function NetworkTimeline({
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   // What was picked and decided stands on the same axis as the series it was decided on.
   const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
-  const height = !series ? 64 : !lanes ? 150 : PICK_Y + 28 + (lanes.others.length > 0 ? 4 + lanes.others.length * OTHER_ROW : 0);
+  const height = AXIS_H + (!series ? FEEDS_Y + 8 : !lanes ? EVENTS_Y + 6 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 3);
   // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
   // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
   const said: string[] = [];
@@ -184,7 +217,7 @@ export default function NetworkTimeline({
     if (series.state === "reading") said.push("Reading the series the twin kept…");
     else if (series.state === "failed") said.push("The series could not be read.");
     else if (lane && lane.low !== null && lane.high !== null) {
-      said.push(`${series.label} at ${series.unitName}: lowest ${format(lane.low)}, highest ${format(lane.high)} over the last ${spanLabel(windowHours)}.`);
+      said.push(`Lowest ${format(lane.low)}, highest ${format(lane.high)} over the last ${spanLabel(windowHours)}.`);
       how.push("Each value holds until the next reading.");
     } else if (series.history?.since) said.push(`No reading of ${series.label} was kept at ${series.unitName} over the last ${spanLabel(windowHours)}.`);
     else said.push(`No reading of ${series.label} has been kept at ${series.unitName} yet.`);
@@ -208,11 +241,11 @@ export default function NetworkTimeline({
       if (more) said.push(more);
     }
   }
-  const laneBar = (b: LaneBar, y: number, h: number) => (
+  const laneBar = (b: LaneBar, y: number) => (
     <g key={b.key} data-lane={b.kind}>
-      <rect x={b.x} y={y} width={b.width} height={h} className={BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} strokeWidth="1" strokeDasharray={BAR[b.kind].dash} />
+      <rect x={b.x} y={y} width={b.width} height={BAR_H} className={BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} strokeWidth="1" strokeDasharray={BAR[b.kind].dash} />
       {b.label ? (
-        <text x={b.x + 4} y={y + h - 3} fontSize="9" className={BAR[b.kind].text}>
+        <text x={b.x + 4} y={y + BAR_H - 4} fontSize="11" className={BAR[b.kind].text}>
           {b.label}
         </text>
       ) : null}
@@ -227,7 +260,7 @@ export default function NetworkTimeline({
           type="button"
           aria-expanded={open}
           onClick={() => onOpen(!open)}
-          className="flex items-center gap-1 text-[11px] font-semibold text-ink hover:text-brand"
+          className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink hover:text-brand"
         >
           Event timeline
           <ChevronDown className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open && "rotate-180")} aria-hidden="true" />
@@ -238,22 +271,24 @@ export default function NetworkTimeline({
             type="button"
             aria-pressed={windowHours === h}
             onClick={() => onWindow(h)}
-            className={cn("rounded px-2 py-0.5 text-[10.5px]", windowHours === h ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-faint")}
+            className={cn("shrink-0 rounded px-2 py-0.5 text-[12px]", windowHours === h ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-muted")}
           >
             {label}
           </button>
         ))}
-        <span className="ml-auto truncate text-[10.5px] text-ink-faint">
+        <span className="ml-auto truncate text-[12px] text-ink-muted">
           {series ? `${series.unitName} · ${series.label} · ` : ""}
-          {alertEvents.length} alerts · {feeds.length} feed events in window
+          {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} deliver{feeds.length === 1 ? "y" : "ies"}
           {investigation ? ` · ${investigation.compared.length} event${investigation.compared.length === 1 ? "" : "s"} of the investigation` : ""}
         </span>
       </div>
       {open ? (
-        <>
+        <div ref={ref}>
           <svg
-            viewBox={`0 0 ${W} ${height}`}
-            className="mt-1 w-full"
+            viewBox={`0 0 ${width} ${height}`}
+            width="100%"
+            height={height}
+            className="mt-1 block"
             role="img"
             aria-label={
               series
@@ -263,19 +298,19 @@ export default function NetworkTimeline({
                 : "Timeline lanes for alerts and feed events"
             }
           >
-            <line x1={LEFT} y1={18} x2={RIGHT} y2={18} stroke="#333333" strokeWidth="1" />
-            <line x1={LEFT} y1={46} x2={RIGHT} y2={46} stroke="#333333" strokeWidth="1" />
-            <text x={4} y={21} fontSize="9" fill="#a8a8a8">
-              ALERTS
+            <line x1={LEFT} y1={ALERTS_Y} x2={RIGHT} y2={ALERTS_Y} stroke="#333333" strokeWidth="1" />
+            <line x1={LEFT} y1={FEEDS_Y} x2={RIGHT} y2={FEEDS_Y} stroke="#333333" strokeWidth="1" />
+            <text x={0} y={ALERTS_Y + 4} fontSize="11" className="fill-ink-muted">
+              Alerts
             </text>
-            <text x={4} y={49} fontSize="9" fill="#a8a8a8">
-              FEEDS
+            <text x={0} y={FEEDS_Y + 4} fontSize="11" className="fill-ink-muted">
+              Feeds
             </text>
             {alertEvents.map((a) => (
               <circle
                 key={a.id}
                 cx={x(a.createdAt!)}
-                cy={18}
+                cy={ALERTS_Y}
                 r={a.severity === "critical" ? 5 : 4}
                 fill={a.severity === "critical" ? "#fa4d56" : a.severity === "warn" ? "#f1c21b" : "#4589ff"}
                 opacity="0.85"
@@ -284,18 +319,18 @@ export default function NetworkTimeline({
               </circle>
             ))}
             {feeds.map((e) => (
-              <rect key={e.id} x={x(e.receivedAt) - 1} y={41} width={2} height={10} fill="#4589ff" opacity="0.6">
+              <rect key={e.id} x={x(e.receivedAt) - 1} y={FEEDS_Y - 5} width={2} height={10} fill="#4589ff" opacity="0.6">
                 <title>ingest event · {new Date(e.receivedAt).toLocaleString()}</title>
               </rect>
             ))}
 
             {series ? (
               <>
-                <text x={4} y={(BOX.y0 + BOX.y1) / 2 + 3} fontSize="9" className="fill-ink-faint">
-                  SERIES
+                <text x={0} y={(BOX.y0 + BOX.y1) / 2 + 4} fontSize="11" className="fill-ink-muted">
+                  Series
                 </text>
-                <text x={4} y={EVENTS_Y + 3} fontSize="9" className="fill-ink-faint">
-                  EVENTS
+                <text x={0} y={EVENTS_Y + 4} fontSize="11" className="fill-ink-muted">
+                  Events
                 </text>
                 <rect x={BOX.x0} y={BOX.y0 - 4} width={BOX.x1 - BOX.x0} height={BOX.y1 - BOX.y0 + 8} className="fill-canvas" opacity="0.5" />
                 <line x1={LEFT} y1={EVENTS_Y} x2={RIGHT} y2={EVENTS_Y} className="stroke-line-soft" strokeWidth="1" />
@@ -365,52 +400,53 @@ export default function NetworkTimeline({
                 ))}
                 {lanes ? (
                   <g data-lanes="true">
-                    <text x={4} y={PICK_Y + 9} fontSize="9" className="fill-ink-faint">
-                      PICKED
+                    <text x={0} y={PICK_Y + 11} fontSize="11" className="fill-ink-muted">
+                      Picked
                     </text>
                     {lanes.others.length > 0 ? (
-                      <text x={4} y={OTHER_Y + 9} fontSize="9" className={lanes.scenario ? "fill-teal" : "fill-ink-faint"}>
-                        {lanes.scenario ? `IN ${lanes.scenario}` : "OTHERS"}
+                      <text x={0} y={OTHER_Y + 11} fontSize="11" className={lanes.scenario ? "fill-teal" : "fill-ink-muted"}>
+                        {lanes.scenario ? `In ${lanes.scenario}` : "Others"}
                       </text>
                     ) : null}
                     {lanes.peakX !== null ? (
-                      <line x1={lanes.peakX} y1={BOX.y0 - 4} x2={lanes.peakX} y2={height - 12} className="stroke-scenario" strokeWidth="1" strokeDasharray="3 3">
+                      <line x1={lanes.peakX} y1={BOX.y0 - 4} x2={lanes.peakX} y2={height - AXIS_H} className="stroke-scenario" strokeWidth="1" strokeDasharray="3 3">
                         <title>The peak of the forecast: what an action has to be ready for.</title>
                       </line>
                     ) : null}
-                    {lanes.picked.map((b) => laneBar(b, PICK_Y, 12))}
-                    {lanes.others.map((b, i) => laneBar(b, OTHER_Y + i * OTHER_ROW, 11))}
+                    {lanes.picked.map((b) => laneBar(b, PICK_Y))}
+                    {lanes.others.map((b, i) => laneBar(b, OTHER_Y + i * OTHER_ROW))}
                   </g>
                 ) : null}
               </>
             ) : null}
 
-            <text x={LEFT} y={height - 2} fontSize="8.5" fill="#a8a8a8">
+            <text x={LEFT} y={height - 3} fontSize="11" className="fill-ink-muted">
               −{spanLabel(windowHours)}
             </text>
             {forecast ? (
               <>
                 {/* Where what was measured stops. Everything to its right is said by a model. */}
-                <line x1={nowX} y1={10} x2={nowX} y2={height - 12} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />
+                <line x1={nowX} y1={6} x2={nowX} y2={height - AXIS_H} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />
                 {/* "now" sits left of its mark, so that it never runs into the label of what is ahead. */}
-                <text x={nowX - 3} y={height - 2} textAnchor="end" fontSize="8.5" fill="#a8a8a8">
+                <text x={nowX - 3} y={height - 3} textAnchor="end" fontSize="11" className="fill-ink-muted">
                   now
                 </text>
-                <text x={RIGHT} y={height - 2} textAnchor="end" fontSize="8.5" className="fill-scenario">
+                <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="11" className="fill-scenario">
                   +{aheadLabel(end - now)}
                   {RIGHT - nowX >= 120 ? " · forecast" : ""}
                 </text>
               </>
             ) : (
-              <text x={RIGHT} y={height - 2} textAnchor="end" fontSize="8.5" fill="#a8a8a8">
+              <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="11" className="fill-ink-muted">
                 now
               </text>
             )}
           </svg>
 
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12px] leading-snug">
           {/* The comparison drawn behind the series, in one line: the server's figures, written as they came. */}
           {series?.past ? (
-            <p data-past-line="true" className="mt-0.5 text-[10.5px] leading-snug text-ink-muted">
+            <p data-past-line="true" className="m-0 text-ink-muted">
               {series.past.state === "reading" ? (
                 "Reading the past forecast…"
               ) : series.past.state === "failed" ? (
@@ -426,20 +462,21 @@ export default function NetworkTimeline({
           {series ? (
             <>
               {/* What stays under the drawing: where the series stands, its figures, and each limit of what is drawn. */}
-              <p data-caption="true" className="mt-0.5 text-[10.5px] leading-snug text-ink-faint">
+              <p data-caption="true" className="m-0 text-ink-muted">
                 {said.join(" ")}
               </p>
               {/* What the lines, the bands and the marks are: one click away, so that the figures are read first. */}
               {how.length > 0 ? (
-                <HowToRead about="the timeline" className="mt-0.5">
-                  <p className="text-[10.5px] leading-snug">{how.join(" ")}</p>
+                <HowToRead about="the timeline">
+                  <p>{how.join(" ")}</p>
                 </HowToRead>
               ) : null}
             </>
           ) : (
-            <p className="mt-0.5 text-[10.5px] text-ink-faint">Select a site that counts one unit to see its series here.</p>
+            <p className="m-0 text-ink-muted">Select a site to see its series here.</p>
           )}
-        </>
+          </div>
+        </div>
       ) : null}
     </div>
   );

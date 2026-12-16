@@ -29,8 +29,9 @@ import { cn } from "@/lib/cn";
 
 import type { OptionFigures } from "../analyst-api";
 import { engageResponse, type Engaged, type PreparedResponseCard } from "../prepared-api";
+import { Hint } from "../Hint";
 
-const LABEL = "text-[10px] font-semibold uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint";
 
 const whole = (n: number): string => (n > 0 && n < 1 ? "under 1" : Math.round(n).toLocaleString("en-CA"));
 
@@ -83,10 +84,7 @@ export default function PreparedResponses({
       <p className={LABEL}>Prepared responses · for “{kind}”</p>
 
       {responses.length === 0 ? (
-        <p className="text-[12px] text-ink-body">
-          No response is prepared for this kind of signal yet. One is kept from a tested option: Scenarios, Analyst panel, Options tab,
-          “Keep as a prepared response for…”.
-        </p>
+        <p className="text-[12px] text-ink-body">No response is prepared for this kind of signal.</p>
       ) : null}
 
       {responses.map((r) => {
@@ -103,10 +101,10 @@ export default function PreparedResponses({
           <article key={r.id} aria-label={r.label} className="flex flex-col gap-1.5 rounded-md border border-line bg-canvas-raised p-2.5">
             <div className="flex flex-wrap items-start gap-2">
               <h2 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{r.label}</h2>
-              {r.approver ? <span className="rounded border border-line px-1.5 py-px text-[10.5px] text-ink-muted">Can be approved by: {r.approver}</span> : null}
+              {r.approver ? <span className="rounded border border-line px-1.5 py-px text-[11px] text-ink-muted">Can be approved by: {r.approver}</span> : null}
             </div>
 
-            <p className="text-[11.5px] text-ink-muted">
+            <p className="text-[12px] text-ink-muted">
               {retest ? "Run" : `Tested ${r.standing.age} ago`} on “{r.scenarioName}” · {r.horizon} days · {r.activity}
               {retest ? ` · first tested ${r.standing.age} ago` : ""}
               {r.keptBy ? ` · kept by ${r.keptBy}` : ""}
@@ -116,7 +114,7 @@ export default function PreparedResponses({
               role="status"
               aria-label={`Test of “${r.label}” on the current state`}
               className={cn(
-                "flex items-start gap-1.5 rounded px-2 py-1.5 text-[11.5px]",
+                "flex items-start gap-1.5 rounded px-2 py-1.5 text-[12px]",
                 r.live.state === "testing" ? "bg-canvas text-ink-body" : retest && r.live.current ? "bg-ok-soft text-ok-ink" : retest || r.live.problem ? "bg-warn-soft text-warn-ink" : "bg-canvas text-ink-muted",
               )}
             >
@@ -135,7 +133,7 @@ export default function PreparedResponses({
             </p>
 
             {!retest && r.standing.stale ? (
-              <div role="note" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1.5 text-[11.5px] text-warn-ink">
+              <div role="note" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1.5 text-[12px] text-warn-ink">
                 <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Read this before engaging it.</p>
@@ -148,14 +146,14 @@ export default function PreparedResponses({
               </div>
             ) : null}
 
-            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11.5px]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[12px]">
               <dt className="font-semibold text-ink">With it</dt>
               <dd className="text-ink-body">{runLine(shown.withIt)}</dd>
               <dt className="text-ink-muted">Without it</dt>
               <dd className="text-ink-muted">{runLine(shown.without)}</dd>
             </dl>
             {retest ? (
-              <p className="text-[11px] text-ink-faint">
+              <p className="text-[12px] text-ink-faint">
                 In the test it was kept from: {whole(r.withIt.waitingDays)} patient-days waiting with it, {whole(r.without.waitingDays)} without.
               </p>
             ) : null}
@@ -163,7 +161,7 @@ export default function PreparedResponses({
             {r.changes.length ? (
               <div>
                 <p className={LABEL}>What it changes</p>
-                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-body">
+                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
                   {r.changes.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
@@ -171,21 +169,21 @@ export default function PreparedResponses({
               </div>
             ) : null}
 
-            {r.mechanism ? <p className="text-[11.5px] text-ink-body">{r.mechanism}</p> : null}
+            {r.mechanism ? <p className="text-[12px] text-ink-body">{r.mechanism}</p> : null}
 
-            <p className="text-[11px] text-ink-muted">
+            <Hint label="What it rests on">
               {retest
                 ? "This test starts from the twin as it was read when the test ran, which is measured. The response, and the events and choices of the scenario, are assumptions. The test it was kept from rested"
                 : "Its run rests"}{" "}
               on {r.evidence.measured} measured, {r.evidence.published} published and {r.evidence.assumption} assumed
               {r.evidence.assumption === 1 ? " element" : " elements"}. A run is the result of a model under the conditions of its test, not a
               forecast.
-            </p>
+            </Hint>
 
             {r.notTested.length ? (
               <div>
                 <p className={LABEL}>What its test does not say</p>
-                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-body">
+                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
                   {r.notTested.map((t) => (
                     <li key={t}>{t}</li>
                   ))}
@@ -194,7 +192,7 @@ export default function PreparedResponses({
             ) : null}
 
             {engaged ? (
-              <p className="flex items-start gap-1.5 rounded bg-ok-soft px-2 py-1.5 text-[11.5px] text-ok-ink">
+              <p className="flex items-start gap-1.5 rounded bg-ok-soft px-2 py-1.5 text-[12px] text-ok-ink">
                 <Check className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   Engaged{engaged.by ? ` by ${engaged.by}` : ""}. The decision is recorded on this signal {recorded}, and the signal moved
@@ -217,7 +215,7 @@ export default function PreparedResponses({
                 >
                   {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null} Engage
                 </button>
-                {!engage.possible && engage.why ? <span className="text-[11px] text-ink-muted">{engage.why}</span> : null}
+                {!engage.possible && engage.why ? <span className="text-[12px] text-ink-muted">{engage.why}</span> : null}
               </div>
             )}
           </article>
@@ -230,10 +228,10 @@ export default function PreparedResponses({
         </p>
       ) : null}
 
-      <p className="text-[10.5px] text-ink-faint">
+      <Hint label="What engaging does">
         Engaging records a decision on this signal and moves it to its next stage. Nothing is triggered in any other system: Obscyro
         records and follows. In the order they were kept; nothing here ranks them.
-      </p>
+      </Hint>
     </section>
   );
 }

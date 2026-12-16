@@ -35,9 +35,9 @@ export const REREAD_MS = 30_000;
 /** While a prepared response is being tested on the current state, the card is read again sooner: that result is what the person is waiting for. */
 export const REREAD_TESTING_MS = 5_000;
 
-const LABEL = "text-[10px] font-semibold uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint";
 const CARD = "rounded-md border border-line bg-surface";
-const LINK = "rounded border border-line bg-surface px-2 py-0.5 text-[11.5px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
+const LINK = "rounded border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
 
 const TONE: Record<TwinAlertSeverity, { chip: string; label: string }> = {
   critical: { chip: "bg-danger-soft text-danger-ink", label: "Critical" },
@@ -60,10 +60,10 @@ function Alert({ a }: { a: AlertReading }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-start gap-2">
-        <span className={cn("rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-wide", tone.chip)}>{tone.label}</span>
-        <p className="min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-snug text-ink">{a.says}</p>
+        <span className={cn("rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", tone.chip)}>{tone.label}</span>
+        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{a.says}</p>
       </div>
-      <p className="text-[11.5px] text-ink-muted">
+      <p className="text-[12px] text-ink-muted">
         {a.measure}: <span className="font-semibold text-ink">{printed(a.value, a.counted_in)}</span> · open for {a.open_for} · <Age age={a.value_age} />
       </p>
     </div>
@@ -109,37 +109,37 @@ function FollowUp({ f }: { f: SignalFollowUp }) {
       )}
 
       <div>
-        <p className="text-[11px] font-semibold text-ink-muted">Measured · {f.measure.label}, as the twin wrote it down</p>
+        <p className="text-[12px] font-semibold text-ink-muted">Measured · {f.measure.label}, as the twin wrote it down</p>
         <dl className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {facts.map((x) => (
             <div key={x.label} className="rounded-md border border-line bg-canvas-raised p-2">
-              <dt className="text-[10.5px] text-ink-muted">{x.label}</dt>
+              <dt className="text-[11px] text-ink-muted">{x.label}</dt>
               <dd className="m-0 mt-0.5 text-[15px] font-semibold tabular-nums text-ink">{x.value}</dd>
             </div>
           ))}
         </dl>
         {f.measured.says.map((s) => (
-          <p key={s} className="mt-1 text-[11.5px] text-ink-body">
+          <p key={s} className="mt-1 text-[12px] text-ink-body">
             {s}
           </p>
         ))}
-        <p className="mt-1 text-[11.5px] text-ink-body">{f.alert.says}</p>
+        <p className="mt-1 text-[12px] text-ink-body">{f.alert.says}</p>
       </div>
 
       {f.expected ? (
         <div>
-          <p className="text-[11px] font-semibold text-ink-muted">Expected · what the tested run gave</p>
+          <p className="text-[12px] font-semibold text-ink-muted">Expected · what the tested run gave</p>
           {f.expected.says.map((s) => (
-            <p key={s} className="mt-1 text-[11.5px] text-ink-body">
+            <p key={s} className="mt-1 text-[12px] text-ink-body">
               {s}
             </p>
           ))}
         </div>
       ) : null}
 
-      {f.gap ? <p className="rounded bg-canvas-raised px-2 py-1.5 text-[11.5px] text-ink-body">{f.gap}</p> : null}
-      {f.closedAs ? <p className="text-[11.5px] text-ink-muted">Closed as: {f.closedAs}</p> : null}
-      <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11px] text-ink-muted">
+      {f.gap ? <p className="rounded bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-body">{f.gap}</p> : null}
+      {f.closedAs ? <p className="text-[12px] text-ink-muted">Closed as: {f.closedAs}</p> : null}
+      <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-muted">
         {f.limits.map((l) => (
           <li key={l}>{l}</li>
         ))}
@@ -200,11 +200,11 @@ export default function SituationView() {
   }, [read, every]);
 
   if (!selectedEnv) {
-    return <p className="p-6 text-[12.5px] text-ink-muted">Choose a project to read a situation.</p>;
+    return <p className="p-6 text-[13px] text-ink-muted">Choose a project to read a situation.</p>;
   }
   if (!unit && !alert && !signal) {
     return (
-      <p className="p-6 text-[12.5px] text-ink-muted">
+      <p className="p-6 text-[13px] text-ink-muted">
         A situation card opens from an alert, a signal or a unit. Use “Situation” on an alert in the list at the top right.
       </p>
     );
@@ -225,7 +225,7 @@ export default function SituationView() {
             <p className={LABEL}>Situation</p>
             <h1 className="break-words text-[18px] font-semibold leading-tight text-ink">{title}</h1>
             {u ? (
-              <p className="text-[11.5px] text-ink-muted">
+              <p className="text-[12px] text-ink-muted">
                 {u.unit.inside ? `Inside ${u.unit.inside}` : "Top of its tree"}
                 {u.unit.sub_units ? ` · ${u.unit.sub_units} sub-unit${u.unit.sub_units === 1 ? "" : "s"}` : ""}
               </p>
@@ -262,7 +262,7 @@ export default function SituationView() {
 
         {card ? (
           <>
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-[12px] text-ink-muted">
               Read at {new Date(card.at).toLocaleTimeString("en-CA", { hour12: false })} on the server&apos;s clock, and again every{" "}
               {every / 1000} s · {card.checked.says}
               {card.alertRules > 0 ? ` · ${card.alertRules} alert rule${card.alertRules === 1 ? "" : "s"} in this project` : ""}
@@ -275,8 +275,7 @@ export default function SituationView() {
                   <Alert a={main} />
                 ) : (
                   <p className="text-[12px] text-ink-body">
-                    This alert is no longer open: it cleared, or the link is old. The figures below are read now.
-                  </p>
+                    This alert is no longer open: it cleared, or the link is old.</p>
                 )}
               </section>
             ) : null}
@@ -287,13 +286,13 @@ export default function SituationView() {
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {u.measures.map((m) => (
                     <div key={m.key} className="rounded-md border border-line bg-canvas-raised p-2">
-                      <p className="text-[10.5px] text-ink-muted">{m.measure}</p>
+                      <p className="text-[11px] text-ink-muted">{m.measure}</p>
                       <p className="mt-0.5 text-[18px] font-semibold tabular-nums text-ink">{printed(m.value, m.counted_in)}</p>
-                      {m.value === null ? <p className="text-[10.5px] text-ink-faint">Nothing here to compute it from.</p> : null}
-                      {m.about?.length ? <p className="text-[10.5px] text-ink-muted">About {m.about.join(", ")}</p> : null}
+                      {m.value === null ? <p className="text-[11px] text-ink-faint">Nothing here to compute it from.</p> : null}
+                      {m.about?.length ? <p className="text-[11px] text-ink-muted">About {m.about.join(", ")}</p> : null}
                       {/* The age of this figure: of what this measure reads. */}
                       {m.value_age ? (
-                        <p className="mt-0.5 text-[10.5px]">
+                        <p className="mt-0.5 text-[11px]">
                           <Age age={m.value_age} />
                         </p>
                       ) : null}
@@ -301,16 +300,16 @@ export default function SituationView() {
                   ))}
                 </div>
                 {/* The unit as a whole answers another question, and is named for it: one figure above can be newer. */}
-                <p className="text-[11.5px]">
+                <p className="text-[12px]">
                   <span className="text-ink-muted">Oldest source under this unit: </span>
                   <Age age={u.value_age} />
                 </p>
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-[12px] text-ink-muted">
                   {u.last_written_here ? `Last written to the twin ${u.last_written_here}: that is when the data arrived, not when it was true. ` : ""}
                   {u.unit.sub_units ? "These figures count everything under this unit, its sub-units included." : ""}
                 </p>
                 {Object.keys(u.under_it_by_type).length ? (
-                  <table className="w-full text-left text-[11.5px]">
+                  <table className="w-full text-left text-[12px]">
                     <caption className={cn(LABEL, "pb-1 text-left")}>Under this unit, by type</caption>
                     <tbody>
                       {Object.entries(u.under_it_by_type)
@@ -326,7 +325,7 @@ export default function SituationView() {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-[11.5px] text-ink-faint">Nothing is linked to this unit.</p>
+                  <p className="text-[12px] text-ink-faint">Nothing is linked to this unit.</p>
                 )}
               </section>
             ) : (
@@ -357,8 +356,8 @@ export default function SituationView() {
             {sig ? (
               <section aria-label="The signal" className={cn(CARD, "flex flex-col gap-2 p-3")}>
                 <p className={LABEL}>The signal</p>
-                <p className="text-[12.5px] font-semibold text-ink">{sig.title}</p>
-                <p className="text-[11.5px] text-ink-muted">
+                <p className="text-[13px] font-semibold text-ink">{sig.title}</p>
+                <p className="text-[12px] text-ink-muted">
                   {sig.type} · {sig.domain} · step {sig.stageNo} of {sig.stages}
                   {sig.closedAt ? " · closed" : ""}
                 </p>
@@ -368,7 +367,7 @@ export default function SituationView() {
                       key={`${s.name}-${i}`}
                       aria-current={s.current ? "step" : undefined}
                       className={cn(
-                        "rounded border px-2 py-0.5 text-[11.5px]",
+                        "rounded border px-2 py-0.5 text-[12px]",
                         s.current ? "border-brand bg-brand-soft font-semibold text-brand-deep" : "border-line bg-canvas-raised text-ink-muted",
                       )}
                     >
@@ -411,16 +410,13 @@ export default function SituationView() {
                   ))}
                 </ul>
               ) : null}
-              <p className="text-[11.5px] text-ink-muted">{card.decisions.note}</p>
+              <p className="text-[12px] text-ink-muted">{card.decisions.note}</p>
             </section>
 
             <section aria-label="Ask the analyst" className={cn(CARD, "flex flex-col")}>
               <p className={cn(LABEL, "px-3 pt-3")}>Ask the analyst</p>
               {analystOff || !card.analyst.configured ? (
-                <p className="p-3 text-[12px] text-ink-body">
-                  The analyst is not switched on for this server. Everything above is read without it; an administrator has to set its key
-                  on the API service to ask it a question.
-                </p>
+                <p className="p-3 text-[12px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
               ) : (
                 <AskTab
                   env={selectedEnv}
@@ -434,7 +430,7 @@ export default function SituationView() {
 
             <section aria-label="What this card cannot say" className="flex flex-col gap-1 px-1">
               <p className={LABEL}>What this card cannot say</p>
-              <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-muted">
+              <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-muted">
                 {card.limits.map((l) => (
                   <li key={l}>{l}</li>
                 ))}

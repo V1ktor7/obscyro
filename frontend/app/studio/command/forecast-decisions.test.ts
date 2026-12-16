@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { ForecastDecision } from "../forecast-models-api";
-import { BESIDE_NOT_SUBTRACTED, OTHER_ROWS, decidedFor, decisionLanes, decisionSaid, decisionsOf, lanesText, moreText, refusalOf, timelinePlan } from "./forecast-decisions";
+import { BESIDE_NOT_SUBTRACTED, OTHER_ROWS, decidedFor, decisionLanes, decisionSteps, decisionsOf, lanesText, moreText, refusalOf, timelinePlan } from "./forecast-decisions";
 import type { SiteLevers } from "./site-levers";
 
 const TZ = "America/Toronto";
@@ -46,40 +46,48 @@ const decision = (more: Partial<ForecastDecision> = {}): ForecastDecision => ({
   ...more,
 });
 
-describe("a decision taken on a forecast, as the inspector words it", () => {
-  it("says who decided and when, when the action is ready, and what was expected with it and without", () => {
-    const said = decisionSaid(decision(), NOW, TZ);
-    expect(said.name).toBe("Open overflow stretchers");
-    expect(said.decided).toBe("Decided at 09:05 by A person · ready at 12:05");
-    expect(said.expected).toBe("Expected at 15:00 with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%.");
-    expect(said.assumed).toBe("Assumed: 10 units, the most this type declares");
-    // An account that is gone leaves no name, and nothing stands in for it.
-    expect(decisionSaid(decision({ decidedBy: null }), NOW, TZ).decided).toBe("Decided at 09:05 · ready at 12:05");
-    const sized = decision();
-    sized.counted.option.assumed = [];
-    expect(decisionSaid(sized, NOW, TZ).assumed).toBeNull();
+describe("what happens once a decision is recorded", () => {
+  const said = (steps: ReturnType<typeof decisionSteps>) => steps.map((s) => [s.label, s.value, s.state]);
+
+  it("says who decided and when, that a person starts it, when it should be in place, and what is expected at the peak", () => {
+    expect(said(decisionSteps([decision()], NOW, null, TZ))).toEqual([
+      ["Decided", "at 09:05 by A person", "done"],
+      ["Start it with your team", `approval: ${decision().action.approver}`, "now"],
+      ["In place", "at 12:05", "ahead"],
+      ["Peak at 15:00", "260% → 219% expected", "ahead"],
+      ["Measured", "shown here after the peak", "ahead"],
+    ]);
+    // No approver declared: what the page does not do is said instead. An account that is gone leaves no name.
+    const alone = decision({ decidedBy: null });
+    alone.action = { ...alone.action, approver: "" };
+    expect(said(decisionSteps([alone], NOW, null, TZ)).slice(0, 2)).toEqual([
+      ["Decided", "at 09:05", "done"],
+      ["Start it with your team", "nothing is sent from here", "now"],
+    ]);
   });
 
-  it("sets what was measured beside what was expected once the instant has come, and never subtracts", () => {
-    const ahead = decisionSaid(decision(), NOW, TZ);
-    expect(ahead.measured).toBe("Not measured yet: that instant has not come.");
-    expect(ahead.wasMeasured).toBe(false);
-
+  it("marks done only what it knows: past its hour an action is not said to have been started, nor in place", () => {
     const later = Date.parse("2026-12-03T20:30:00.000Z");
-    const read = decisionSaid(decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } }), later, TZ);
-    // One short line under the decision: the figure, and when it was read.
-    expect(read.measured).toBe("Measured then: 231%, as read at 14:42.");
-    expect(read.wasMeasured).toBe(true);
-    // Why nothing is subtracted is true of every decision measured: said once for the list, behind its fold.
+    const steps = decisionSteps([decision({ measured: { value: 231.4, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, null, TZ);
+    expect(steps.map((s) => s.state)).toEqual(["done", "passed", "passed", "passed", "done"]);
+    // What was measured stands beside what was expected, and no difference is written.
+    expect(steps[4]!.value).toBe("231%");
     expect(BESIDE_NOT_SUBTRACTED).toBe("What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
-    // No difference is written anywhere.
-    expect(`${read.expected} ${read.measured}`).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
+    expect(steps.map((s) => s.value).join(" ")).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
+    // The instant came and the twin kept nothing, or kept that the measure had no value: said, not filled in.
+    expect(decisionSteps([decision()], later, null, TZ)[4]).toMatchObject({ value: "no reading was kept", state: "passed" });
+    expect(decisionSteps([decision({ measured: { value: null, recordedAt: "2026-12-03T19:42:00.000Z" } })], later, null, TZ)[4]!.value).toBe("no reading was kept");
+  });
 
-    // The instant came and the twin kept nothing, or kept a reading that says the measure had no value: said, not filled in.
-    expect(decisionSaid(decision(), later, TZ).measured).toBe("The twin kept no reading of Stretcher occupancy for that instant.");
-    const blank = decisionSaid(decision({ measured: { value: null, recordedAt: "2026-12-03T19:42:00.000Z" } }), later, TZ);
-    expect(blank.measured).toBe("The twin had no value of Stretcher occupancy when that instant came.");
-    expect(blank.wasMeasured).toBe(false);
+  it("follows the decisions of one scenario together, first ready first, and adds up no figure of its own", () => {
+    const divert = decision({ id: "d2", readyAt: "2026-12-03T14:05:00.000Z" });
+    divert.action = { ...divert.action, key: "divert", name: "Divert ambulances", approver: "" };
+    const both = decisionSteps([decision(), divert], NOW, { before: "260%", after: "199%" }, TZ);
+    expect(both.map((s) => s.label)).toEqual(["Decided", "Start it with your team", "Divert ambulances", "Open overflow stretchers", "Peak at 15:00", "Measured"]);
+    expect([both[2]!.value, both[4]!.value]).toEqual(["at once", "260% → 199% expected"]);
+    // Only part of the scenario was recorded: nothing counted says what that part would give.
+    expect(decisionSteps([decision(), divert], NOW, null, TZ)[4]!.value).toBe("");
+    expect(decisionSteps([], NOW, null, TZ)).toEqual([]);
   });
 
   it("keeps the decisions of the measure asked for, and of no other", () => {
@@ -242,11 +250,11 @@ describe("what was picked and decided, on the timeline's axis", () => {
   });
 
   it("never lets the name of a decision run into its review, nor a label into the bar that starts after it", () => {
-    // Ready at 14:05 for 15:00: 45.8 of bar, room for eight characters.
+    // Ready at 14:05 for 15:00: 45.8 of bar, room for seven characters.
     const short = decision({ readyAt: "2026-12-03T19:05:00.000Z", action: { key: "open-stretchers", name: "Open overflow stretchers", approver: "", leadHours: 5 } });
     const lanes = decisionLanes({ ...AXIS, ...none, decisions: [short] })!;
     const [decided, review] = lanes.picked;
-    expect(decided!.label).toBe("Open ov…");
+    expect(decided!.label).toBe("Open o…");
     expect(decided!.x + 4 + decided!.label.length * 4.9).toBeLessThanOrEqual(review!.x);
     // Nothing starts after the review: its word is whole, and the whole name stays in the title.
     expect(review!.label).toBe("Review");
@@ -303,11 +311,11 @@ describe("what was picked and decided, on the timeline's axis", () => {
 
   it("cuts a label to the room the axis leaves it, and writes none where there is no room", () => {
     const late = decisionLanes({ ...AXIS, ...none, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
-    // 350 of room at 4.9 a character: 70 characters, the whole name fits.
+    // 350 of room at 5.9 a character: 58 characters, the whole name fits.
     expect(late.picked[0]!.label).toBe("Open ten overflow stretchers on the second floor");
     const tight = decisionLanes({ ...AXIS, ...none, x1: 700, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
-    // 229 of room: 46 characters, the last of them the mark that it was cut.
-    expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on the second fl…");
+    // 229 of room: 38 characters, the last of them the mark that it was cut.
+    expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on the s…");
     const none_ = decisionLanes({ ...AXIS, ...none, x1: 420, picked: { key: "a", name: "Open ten overflow stretchers", readyAt: NOW + 11 * HOUR } })!;
     expect(none_.picked[0]!.label).toBe("");
   });

@@ -128,7 +128,7 @@ de la comparaison écrit le délai en `scenario` et les chiffres du serveur en
 `ink-body`.
 
 Dans ce bloc et sous la frise, les phrases qui expliquent sont derrière un
-repli, « How to read », en `ink-faint` : ouvert ou fermé, il ne prend aucune
+repli, « How to read », en `ink-muted` : ouvert ou fermé, il ne prend aucune
 couleur de mesure ni d'alerte.
 
 **La carte peinte à un moment à venir est l'exception, et elle se déclare.**
@@ -183,14 +183,21 @@ panneau    border border-line bg-surface
 sur carte  OverlayPanel (map-overlay.tsx) : bg-surface/95, flou derrière
 en-tête    border-b border-line px-3 py-2
 titre      text-xs font-semibold text-ink
-méta       text-[10px] text-ink-faint
-étiquette  text-[10px] font-semibold uppercase tracking-wide text-ink-faint
+méta       text-[12px] text-ink-muted
+étiquette  text-[11px] font-semibold uppercase tracking-wide text-ink-faint
+explication  Hint (studio/Hint.tsx), ou HowToRead sous un dessin
 sélection  border-brand bg-brand-soft text-brand-deep
 bouton     bg-brand text-white hover:bg-brand-deep
 bouton 2   border border-line-strong bg-surface text-ink hover:bg-surface-hover
 bandeau    bg-ok-soft text-ok-ink · bg-warn-soft text-warn-ink · bg-danger-soft text-danger-ink
 voile      bg-black/60 (derrière une fenêtre)
 ```
+
+**La taille des caractères.** Rien sous 11 px ; une phrase qu'on lit est à 12 px au
+moins, un titre de panneau à 13. Une explication n'est pas écrite à côté du
+champ : elle est derrière un `Hint`, un bouton court qui dit ce qu'il explique
+(« What a rule is »). Restent à l'écran un état, un refus, un chiffre, et une
+limite qui change ce qu'on peut faire.
 
 ## La navigation
 

@@ -10,6 +10,7 @@ import {
   type LinkBehaviour,
   type LinkCardinality,
 } from "@/lib/platform-api";
+import { Hint } from "../Hint";
 
 const CARDINALITIES: { value: LinkCardinality; label: (from: string, to: string) => string }[] = [
   { value: "many_to_one", label: (f, t) => `many ${f} → one ${t}` },
@@ -108,11 +109,11 @@ export default function LinkBehaviourDialog({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <p className="mb-3 text-[11px] text-ink-faint">
+          <p className="mb-3 text-[12px] text-ink-faint">
             {linkType.fromType} → {linkType.toType}
           </p>
 
-          <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             How many on each side
           </p>
           <select
@@ -126,12 +127,12 @@ export default function LinkBehaviourDialog({
               </option>
             ))}
           </select>
-          <p className="mb-4 text-[10px] leading-relaxed text-ink-faint">
+          <Hint label="What this changes" className="mb-4">
             Nothing enforces this yet — it documents the intent. Which is why a wrong
             one is worth fixing before something starts relying on it.
-          </p>
+          </Hint>
 
-          <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             What travels along it
           </p>
           <div className="mb-1 flex gap-1">
@@ -146,7 +147,7 @@ export default function LinkBehaviourDialog({
                 type="button"
                 onClick={() => setAggregates(value)}
                 className={cn(
-                  "flex-1 rounded border px-2 py-1.5 text-[11.5px]",
+                  "flex-1 rounded border px-2 py-1.5 text-[12px]",
                   aggregates === value
                     ? "border-brand bg-brand-soft font-medium text-brand-deep"
                     : "border-line text-ink-body hover:border-brand",
@@ -156,14 +157,14 @@ export default function LinkBehaviourDialog({
               </button>
             ))}
           </div>
-          <p className="mb-4 text-[10px] leading-relaxed text-ink-faint">
+          <Hint label="When to pick nothing" className="mb-4">
             Nothing is the ordinary answer. A transfer between two wards is a real
             relationship, but the beds of one do not become the beds of the other.
-          </p>
+          </Hint>
 
           {aggregates ? (
             <>
-              <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
                 Which end receives
               </p>
               <div className="mb-1 flex gap-1">
@@ -178,7 +179,7 @@ export default function LinkBehaviourDialog({
                     type="button"
                     onClick={() => setToward(value)}
                     className={cn(
-                      "flex-1 truncate rounded border px-2 py-1.5 text-[11.5px]",
+                      "flex-1 truncate rounded border px-2 py-1.5 text-[12px]",
                       toward === value
                         ? "border-brand bg-brand-soft font-medium text-brand-deep"
                         : "border-line text-ink-body hover:border-brand",
@@ -188,10 +189,10 @@ export default function LinkBehaviourDialog({
                   </button>
                 ))}
               </div>
-              <p className="mb-4 text-[10px] leading-relaxed text-ink-faint">
+              <Hint label="Which way it reads" className="mb-4">
                 “A contains B” and “B part of A” describe the same tree with the arrow
                 reversed. This is the only thing that tells them apart.
-              </p>
+              </Hint>
 
               <label
                 className={cn(
@@ -206,9 +207,9 @@ export default function LinkBehaviourDialog({
                   onChange={(e) => setTransitive(e.target.checked)}
                   className="mt-0.5"
                 />
-                <span className="text-[11.5px] text-ink">It chains with itself</span>
+                <span className="text-[12px] text-ink">It chains with itself</span>
               </label>
-              <p className="mb-4 text-[10px] leading-relaxed text-ink-faint">
+              <p className="mb-4 text-[11px] leading-relaxed text-ink-faint">
                 {chainable
                   ? `If A → B and B → C, then A receives from C as well. Without it a roll-up climbs one step and the top reads zero.`
                   : `Not available: this relationship runs ${linkType.fromType} → ${linkType.toType}, so there is no second link of the same shape to follow.`}
@@ -217,10 +218,10 @@ export default function LinkBehaviourDialog({
           ) : null}
 
           <div className="rounded border border-line-soft bg-canvas px-3 py-2">
-            <p className="mb-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+            <p className="mb-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
               In other words
             </p>
-            <p className="text-[11.5px] leading-relaxed text-ink-body">
+            <p className="text-[12px] leading-relaxed text-ink-body">
               {aggregates === null ? (
                 <>
                   A {linkType.name} is recorded and can be queried, but no number moves
@@ -238,7 +239,7 @@ export default function LinkBehaviourDialog({
           </div>
 
           {error ? (
-            <p className="mt-3 rounded border border-danger/20 bg-danger-soft px-2 py-1.5 text-[11px] text-danger">
+            <p className="mt-3 rounded border border-danger/20 bg-danger-soft px-2 py-1.5 text-[12px] text-danger">
               {error}
             </p>
           ) : null}

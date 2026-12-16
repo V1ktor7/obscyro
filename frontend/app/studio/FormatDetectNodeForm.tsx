@@ -1,6 +1,7 @@
 "use client";
 
 import { FORMAT_BRANCHES, type FormatBranch } from "./format-detect";
+import { Hint } from "./Hint";
 
 const labelCls = "mb-1 block text-xs font-medium text-ink-body";
 
@@ -51,11 +52,11 @@ export default function FormatDetectNodeForm({
       <label className={labelCls}>Last detected format</label>
       <div className="mb-3 rounded-md border border-line bg-canvas-raised px-2.5 py-2">
         {lastDetectedFormat ? (
-          <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-warn-ink">
+          <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[12px] font-medium uppercase tracking-wide text-warn-ink">
             {lastDetectedFormat}
           </span>
         ) : (
-          <span className="text-[11px] text-ink-faint">
+          <span className="text-[12px] text-ink-faint">
             Run the graph to detect the latest payload format.
           </span>
         )}
@@ -66,17 +67,17 @@ export default function FormatDetectNodeForm({
         checked={trustContentType}
         onChange={(v) => onChange({ trustContentType: v })}
       />
-      <p className="mb-3 text-[10px] leading-relaxed text-ink-faint">
+      <Hint label="What this does" className="mb-3">
         When enabled, upstream Content-Type is checked before sniffing the body.
         Turn off to always classify from content alone.
-      </p>
+      </Hint>
 
       <label className={labelCls}>Output branches</label>
       <ul className="rounded-md border border-line bg-canvas-raised p-2.5">
         {FORMAT_BRANCHES.map((branch) => (
           <li
             key={branch}
-            className="mb-1.5 flex items-start gap-2 text-[11px] last:mb-0"
+            className="mb-1.5 flex items-start gap-2 text-[12px] last:mb-0"
           >
             <span className="shrink-0 font-medium uppercase text-warn-ink">
               {branch}
@@ -85,10 +86,10 @@ export default function FormatDetectNodeForm({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[10px] leading-relaxed text-ink-faint">
+      <Hint label="How to wire it" className="mt-2">
         Drag from the matching port on the right side of this node to wire each
         downstream parser.
-      </p>
+      </Hint>
     </div>
   );
 }

@@ -193,7 +193,7 @@ export default function CommandTree({
                     style={{ color: isLeaf ? tone.text : "#a8a8a8" }}
                   />
                   <span
-                    className="truncate text-[11.5px] font-medium"
+                    className="truncate text-[12px] font-medium"
                     style={{ color: isLeaf ? tone.text : "#f4f4f4" }}
                     title={n.name}
                   >
@@ -201,7 +201,7 @@ export default function CommandTree({
                   </span>
                 </span>
                 <span className="flex items-center justify-between">
-                  <span className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
                     {n.kind}
                   </span>
                   <span
@@ -214,7 +214,7 @@ export default function CommandTree({
               </button>
               {n.openAlertCount > 0 ? (
                 <span
-                  className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-inverse"
+                  className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-bold text-inverse"
                   style={{
                     background:
                       n.worstAlertSeverity === "critical"
@@ -236,7 +236,7 @@ export default function CommandTree({
                       return next;
                     })
                   }
-                  className="absolute -bottom-2 left-1/2 flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface text-[9px] leading-none text-ink-muted hover:border-brand hover:text-brand"
+                  className="absolute -bottom-2 left-1/2 flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface text-[11px] leading-none text-ink-muted hover:border-brand hover:text-brand"
                   title={isCol ? "Expand" : "Collapse"}
                   aria-label={isCol ? "Expand branch" : "Collapse branch"}
                 >

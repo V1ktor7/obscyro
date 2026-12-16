@@ -56,6 +56,7 @@ import {
   verdictOf,
   type Pairing,
 } from "./investigation";
+import { Hint } from "../Hint";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
@@ -68,7 +69,7 @@ export interface InvestigationOnPage {
   result: InvestigationResult;
 }
 
-const FIELD = "rounded border border-line bg-surface px-1.5 py-1 text-[11.5px] text-ink focus:border-brand focus:outline-none";
+const FIELD = "rounded border border-line bg-surface px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none";
 const DOT: Record<Pairing, string> = { before: "bg-brand", inside: "bg-warn", none: "bg-ink-ghost", unplaced: "bg-ink-ghost" };
 const zoneHere = (): string | null => {
   try {
@@ -286,15 +287,15 @@ export default function InvestigateTab({
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-2 p-3">
-        <p className="text-[11.5px] leading-snug text-ink-muted">
+        <Hint label="What it does">
           Searches official sources for what was going on around a unit, then sets each event beside the series the twin kept there.
-        </p>
+        </Hint>
 
         {blocked ? (
-          <p className="rounded bg-canvas-raised px-2 py-1.5 text-[11.5px] text-ink-body">{blocked}</p>
+          <p className="rounded bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-body">{blocked}</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-body">
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-body">
               <span className="font-semibold text-ink">{unit!.name}</span>
               <span className="text-ink-faint">·</span>
               <span>{metric.label}</span>
@@ -306,7 +307,7 @@ export default function InvestigateTab({
                     disabled={working}
                     aria-pressed={hours === s.hours}
                     onClick={() => onHours(s.hours)}
-                    className={cn("rounded px-1.5 py-0.5 text-[10.5px]", hours === s.hours ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-faint hover:text-ink-body")}
+                    className={cn("rounded px-1.5 py-0.5 text-[11px]", hours === s.hours ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-faint hover:text-ink-body")}
                   >
                     {s.label}
                   </button>
@@ -325,7 +326,7 @@ export default function InvestigateTab({
               onChange={(e) => setDraft(e.target.value)}
               className="min-w-0 resize-none rounded border border-line bg-surface px-2 py-1.5 text-[12px] leading-snug text-ink focus:border-brand focus:outline-none disabled:opacity-70"
             />
-            <p className="text-[10.5px] leading-snug text-ink-faint">It names the unit and the dates. None of its figures is sent.</p>
+            <p className="text-[11px] leading-snug text-ink-faint">It names the unit and the dates. None of its figures is sent.</p>
             <div className="flex">
               {working ? (
                 <button type="button" onClick={stop} className="rounded border border-line px-2.5 py-1.5 text-[12px] text-ink-body hover:bg-surface-hover">
@@ -367,11 +368,11 @@ export default function InvestigateTab({
                         exchangeId === p.id ? "border-brand bg-surface" : "border-line-soft bg-canvas-raised",
                       )}
                     >
-                      <span className="text-[11px] text-ink-body">
+                      <span className="text-[12px] text-ink-body">
                         {new Date(p.askedAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}
                         {p.from && p.to ? ` · ${dayOn(p.from, zone)} to ${dayOn(p.to, zone)}` : ""}
                       </span>
-                      <span className="text-[10.5px] text-ink-faint">
+                      <span className="text-[11px] text-ink-faint">
                         {p.status === "answered"
                           ? `${p.candidates} candidate${p.candidates === 1 ? "" : "s"} · ${p.episodes} episode${p.episodes === 1 ? "" : "s"}`
                           : (p.message ?? "No answer was delivered.")}
@@ -389,7 +390,7 @@ export default function InvestigateTab({
         <div className="flex flex-col gap-2 border-t border-line-soft p-3">
           <p className="text-[12px] font-semibold leading-snug text-ink">{asked.request}</p>
           {reread ? (
-            <p className="text-[10.5px] text-ink-faint">
+            <p className="text-[11px] text-ink-faint">
               Read again from the journal, as it was delivered on {new Date(reread).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}. Nothing
               was recomputed.
             </p>
@@ -409,7 +410,7 @@ export default function InvestigateTab({
                   />
                 ))}
               </ol>
-              <p className="flex justify-between text-[10px] text-ink-faint">
+              <p className="flex justify-between text-[11px] text-ink-faint">
                 <span>{stages.filter((s) => s.state === "done").length} of {stages.length} pieces of work done</span>
                 <span>
                   {stages.find((s) => s.state === "now")?.label ??
@@ -446,9 +447,7 @@ export default function InvestigateTab({
                 Found · {candidates.length} candidate{candidates.length === 1 ? "" : "s"}
               </span>
               {candidates.length === 0 ? (
-                <p className="rounded bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-body">
-                  No candidate event was found in the allowed sources. Nothing was made up in its place.
-                </p>
+                <p className="rounded bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-body">No candidate event was found in the allowed sources.</p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {candidates.map((c) => {
@@ -457,7 +456,7 @@ export default function InvestigateTab({
                     const done = accepted[c.id];
                     if (rejected.includes(c.id)) {
                       return (
-                        <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-canvas-raised px-2 py-1.5 text-[11.5px] text-ink-muted">
+                        <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-muted">
                           <span className="min-w-0 truncate">Rejected, not recorded: {c.title}</span>
                           <button type="button" onClick={() => setRejected((r) => r.filter((id) => id !== c.id))} className="shrink-0 underline hover:text-ink-body">
                             Undo
@@ -479,7 +478,7 @@ export default function InvestigateTab({
                           <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", DOT[cmp ? pairingOf(cmp) : "unplaced"])} aria-hidden="true" />
                           <span className="min-w-0">
                             <span className="block text-[12px] font-semibold leading-snug text-ink"><Text text={c.title} /></span>
-                            <span className="block text-[11px] leading-snug text-ink-muted">
+                            <span className="block text-[12px] leading-snug text-ink-muted">
                               {c.startDate ?? "no date"}
                               {c.endDate && c.endDate !== c.startDate ? ` to ${c.endDate}` : ""} · {cmp ? verdictOf(cmp, inv) : "Not set beside the series."}
                             </span>
@@ -492,13 +491,13 @@ export default function InvestigateTab({
                             <div className="flex flex-col gap-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <EvidenceBadge evidence="published" />
-                                <span title={DOOR_LABEL[c.door].title} className="rounded bg-canvas px-1 py-px text-[9.5px] font-bold uppercase tracking-wide text-ink-body">
+                                <span title={DOOR_LABEL[c.door].title} className="rounded bg-canvas px-1 py-px text-[11px] font-bold uppercase tracking-wide text-ink-body">
                                   {DOOR_LABEL[c.door].label}
                                 </span>
                                 <WebChip url={c.url} title={c.sourceTitle || undefined} />
                               </div>
-                              <p className="text-[11px] text-ink-muted"><Text text={c.place} /></p>
-                              <blockquote className="border-l-2 border-brand-soft pl-2 text-[11.5px] italic text-ink-body">
+                              <p className="text-[12px] text-ink-muted"><Text text={c.place} /></p>
+                              <blockquote className="border-l-2 border-brand-soft pl-2 text-[12px] italic text-ink-body">
                                 “{c.quote}”
                                 <span className="not-italic text-ink-muted">
                                   {" — "}
@@ -512,10 +511,10 @@ export default function InvestigateTab({
                                 </span>
                               </blockquote>
                               {c.quoteReplaced ? (
-                                <p className="text-[11px] text-warn-ink">The analyst’s quotation was not in the passage. These are the passage’s own opening words.</p>
+                                <p className="text-[12px] text-warn-ink">The analyst’s quotation was not in the passage. These are the passage’s own opening words.</p>
                               ) : null}
                               <div className="flex flex-wrap items-center gap-1">
-                                <span className="text-[10.5px] text-ink-faint">Rests on</span>
+                                <span className="text-[11px] text-ink-faint">Rests on</span>
                                 {c.passages.map((p) => (
                                   <button
                                     key={p.step}
@@ -525,7 +524,7 @@ export default function InvestigateTab({
                                       setTraceOpen(true);
                                       setOpenStep(p.step);
                                     }}
-                                    className="rounded border border-line-soft bg-canvas-raised px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-brand-deep hover:border-brand"
+                                    className="rounded border border-line-soft bg-canvas-raised px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-deep hover:border-brand"
                                   >
                                     {p.step}
                                   </button>
@@ -537,9 +536,9 @@ export default function InvestigateTab({
                               <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-1.5">
                                   <EvidenceBadge evidence="measured" />
-                                  <span className="text-[10.5px] text-ink-faint">{metric.label}, read from the twin’s history</span>
+                                  <span className="text-[11px] text-ink-faint">{metric.label}, read from the twin’s history</span>
                                 </div>
-                                <ul className="flex flex-col text-[11.5px] tabular-nums text-ink-body">
+                                <ul className="flex flex-col text-[12px] tabular-nums text-ink-body">
                                   {measured.map((line) => (
                                     <li key={line}>{line}</li>
                                   ))}
@@ -557,7 +556,7 @@ export default function InvestigateTab({
                             {cmp && cmp.doubts.length > 0 ? (
                               <div className="flex flex-col gap-1">
                                 <span className={LABEL}>Reasons to doubt</span>
-                                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-body">
+                                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
                                   {cmp.doubts.map((doubt, i) => (
                                     <li key={i}>{doubtText(doubt, titleOf)}</li>
                                   ))}
@@ -566,7 +565,7 @@ export default function InvestigateTab({
                             ) : null}
 
                             {done ? (
-                              <p className="flex items-center gap-1 text-[11.5px] font-semibold text-ok-ink">
+                              <p className="flex items-center gap-1 text-[12px] font-semibold text-ok-ink">
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                 In the calendar: {done.startsOn}
                                 {done.endsOn && done.endsOn !== done.startsOn ? ` to ${done.endsOn}` : ""}
@@ -584,19 +583,19 @@ export default function InvestigateTab({
                                   </label>
                                 </div>
                                 {c.datesRemoved.length ? (
-                                  <p className="text-[11px] text-warn-ink">
+                                  <p className="text-[12px] text-warn-ink">
                                     The passage does not state the {c.datesRemoved.join(" or the ")} date the analyst gave, so it was taken out. Read the source and enter it.
                                   </p>
                                 ) : !c.startDate ? (
-                                  <p className="text-[11px] text-warn-ink">The passage does not state the day it started. Read the source and enter it.</p>
+                                  <p className="text-[12px] text-warn-ink">The passage does not state the day it started. Read the source and enter it.</p>
                                 ) : null}
-                                {problems[c.id] ? <p role="alert" className="text-[11.5px] text-danger-ink">{problems[c.id]}</p> : null}
+                                {problems[c.id] ? <p role="alert" className="text-[12px] text-danger-ink">{problems[c.id]}</p> : null}
                                 <div className="flex flex-wrap gap-1.5">
                                   <button
                                     type="button"
                                     disabled={acting !== null}
                                     onClick={() => void accept(c)}
-                                    className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[11.5px] font-semibold text-white disabled:opacity-60"
+                                    className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-white disabled:opacity-60"
                                   >
                                     {acting === c.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="h-3 w-3" aria-hidden="true" />}
                                     Accept into the calendar
@@ -605,7 +604,7 @@ export default function InvestigateTab({
                                     type="button"
                                     disabled={acting !== null}
                                     onClick={() => setRejected((r) => [...r, c.id])}
-                                    className="flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[11.5px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60"
+                                    className="flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[12px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" /> Reject
                                   </button>
@@ -634,7 +633,7 @@ export default function InvestigateTab({
               {proposal.notFound.length ? (
                 <div className="flex flex-col gap-1">
                   <span className={LABEL}>Not found in the allowed sources</span>
-                  <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-body">
+                  <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
                     {proposal.notFound.map((t, i) => (
                       <li key={i}><Text text={t} /></li>
                     ))}
@@ -644,7 +643,7 @@ export default function InvestigateTab({
 
               <div className="flex flex-col gap-1">
                 <span className={LABEL}>What this cannot say</span>
-                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] text-ink-body">
+                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
                   {[...inv.limits, ...proposal.limits].map((t, i) => (
                     <li key={i}><Text text={t} /></li>
                   ))}
@@ -659,13 +658,13 @@ export default function InvestigateTab({
         <Trace steps={steps} open={traceOpen} onToggle={() => setTraceOpen((o) => !o)} openStep={openStep} onOpenStep={setOpenStep} done={!working && result !== null} />
       ) : null}
 
-      <p className="border-t border-line-soft px-3 py-2 text-[10.5px] leading-snug text-ink-faint">
+      <Hint label="What accepting does" className="border-t border-line-soft px-3 py-2">
         {result
           ? `${result.steps.length} step${result.steps.length === 1 ? "" : "s"} · ${result.usage.webSearches ?? 0} web search${(result.usage.webSearches ?? 0) === 1 ? "" : "es"} · ${(result.usage.inputTokens + result.usage.outputTokens).toLocaleString("en-CA")} tokens · ${result.model}. `
           : ""}
         {exchangeId ? `Kept in the journal as ${exchangeId.slice(0, 8)}, every step included. ` : ""}
         A candidate enters the calendar when you accept it; a rejected one is recorded nowhere.
-      </p>
+      </Hint>
     </div>
   );
 }
@@ -678,21 +677,21 @@ function SeriesSummary({ inv, format, label }: { inv: NonNullable<InvestigationR
     <div className="flex flex-col gap-0.5 rounded bg-canvas-raised px-2 py-1.5">
       <div className="flex items-center gap-1.5">
         <EvidenceBadge evidence="measured" />
-        <span className="text-[11.5px] text-ink-body">
+        <span className="text-[12px] text-ink-body">
           {label} at {inv.unit.name}
         </span>
       </div>
-      <p className="text-[11.5px] tabular-nums text-ink-body">
+      <p className="text-[12px] tabular-nums text-ink-body">
         {s.valued} reading{s.valued === 1 ? "" : "s"}
         {s.low !== null && s.high !== null ? ` · lowest ${format(s.low)} · highest ${format(s.high)}` : ""}
       </p>
-      <p className="text-[11.5px] tabular-nums text-ink-body">
+      <p className="text-[12px] tabular-nums text-ink-body">
         {inv.line
           ? `${n} episode${n === 1 ? "" : "s"} beyond the alert threshold (${inv.line.op} ${format(inv.line.threshold)})`
           : "No alert threshold on this measure: no episode is marked."}
       </p>
       {inv.neighbours.length > 0 ? (
-        <p className="text-[11px] text-ink-muted">
+        <p className="text-[12px] text-ink-muted">
           Nearest units read: {inv.neighbours.map((nb) => `${nb.name} (${nb.km} km)`).join(", ")}.
         </p>
       ) : null}
@@ -707,7 +706,7 @@ function CalendarRow({ cmp, verdict }: { cmp: Comparison; verdict: string }) {
       <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", DOT[pairingOf(cmp)])} aria-hidden="true" />
       <span className="min-w-0">
         <span className="block text-[12px] font-semibold leading-snug text-ink">{cmp.title}</span>
-        <span className="block text-[11px] leading-snug text-ink-muted">
+        <span className="block text-[12px] leading-snug text-ink-muted">
           {cmp.startsOn}
           {cmp.endsOn && cmp.endsOn !== cmp.startsOn ? ` to ${cmp.endsOn}` : ""} · {verdict}
         </span>

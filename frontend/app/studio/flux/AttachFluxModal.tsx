@@ -5,6 +5,7 @@ import { Copy, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { createIngestSource, type IngestSource } from "@/lib/platform-api";
+import { Hint } from "../Hint";
 
 const inputCls =
   "w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-xs text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line";
@@ -68,7 +69,7 @@ export default function AttachFluxModal({
             </p>
             {created.webhookUrl && (
               <div>
-                <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-muted">
                   Webhook URL
                 </label>
                 <div className="flex gap-1">
@@ -83,13 +84,13 @@ export default function AttachFluxModal({
                 </div>
               </div>
             )}
-            <p className="text-[10px] text-ink-faint">
+            <Hint label="About HTTP polling">
               For HTTP polling workspace nodes, configure outbound polling in{" "}
               <a href="/studio/workspace" className="text-indigo-300 hover:underline">
                 Studio Obscyro
               </a>{" "}
               — polling is not a persisted ingest source.
-            </p>
+            </Hint>
             <Button size="sm" onClick={handleClose}>
               Done
             </Button>

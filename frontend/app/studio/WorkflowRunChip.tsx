@@ -37,7 +37,7 @@ export default function WorkflowRunChip({
         className={cn("h-2 w-2 shrink-0 rounded-full", STATE_DOT[state])}
         title={state}
       />
-      <span className="text-[10px] text-ink-muted">
+      <span className="text-[11px] text-ink-muted">
         Workflow {index + 1}
       </span>
       <button
@@ -47,7 +47,7 @@ export default function WorkflowRunChip({
           e.stopPropagation();
           onRun();
         }}
-        className="rounded bg-indigo-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
+        className="rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
       >
         Run
       </button>

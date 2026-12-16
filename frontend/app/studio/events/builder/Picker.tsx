@@ -65,16 +65,16 @@ export default function Picker({ tw, snapshot, onPick, onClose }: { tw: BuilderT
       <div className="max-h-[360px] overflow-y-auto p-1.5">
         {shown.length ? shown.map(([title, rows]) => (
           <div key={title} className="mb-1.5">
-            <h4 className="px-1.5 pb-0.5 pt-1 text-[10px] font-medium uppercase tracking-wide text-ink-faint">{title}</h4>
+            <h4 className="px-1.5 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">{title}</h4>
             {rows.map((r, k) => r.pick ? (
               <button key={k} type="button" onClick={() => onPick(r.pick!)} className="flex w-full flex-col items-start rounded px-1.5 py-1 text-left hover:bg-brand-soft">
                 <b className="text-xs font-medium text-ink"><Rich text={r.title} /></b>
-                <span className="text-[11px] text-ink-muted">{r.hint}</span>
+                <span className="text-[12px] text-ink-muted">{r.hint}</span>
               </button>
             ) : (
               <div key={k} className="flex w-full flex-col items-start px-1.5 py-1 opacity-60">
                 <b className="text-xs font-medium text-ink-muted"><Rich text={r.title} /></b>
-                <span className="text-[11px] text-ink-faint">{r.hint}</span>
+                <span className="text-[12px] text-ink-faint">{r.hint}</span>
               </div>
             ))}
           </div>

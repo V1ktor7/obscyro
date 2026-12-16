@@ -160,7 +160,7 @@ export default function MapCard({ card }: { card: Card }) {
   return (
     <div>
       <div ref={containerRef} className="h-[260px] w-full" data-testid="map-canvas" />
-      <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[11px] text-ink-faint">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-ink-faint">
         <span className="flex items-center gap-1">
           {RAMP.map((c) => (
             <span key={c} className="h-2 w-4 rounded-sm" style={{ backgroundColor: c }} />

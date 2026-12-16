@@ -88,7 +88,7 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
               )}
             >
               <Icon className="h-5 w-5" strokeWidth={1.75} />
-              <span className="text-[10px] leading-none tracking-[0.02em]">{s.label}</span>
+              <span className="text-[11px] leading-none tracking-[0.02em]">{s.label}</span>
             </Link>
           );
         })}
@@ -126,7 +126,7 @@ export function SectionTabs({ capabilities }: { capabilities: string[] | null })
           {g.title ? (
             <span
               className={cn(
-                "flex items-center pr-2 text-[10px] uppercase tracking-[0.06em] text-ink-faint",
+                "flex items-center pr-2 text-[11px] uppercase tracking-[0.06em] text-ink-faint",
                 i > 0 && "pl-4",
               )}
             >
@@ -175,7 +175,7 @@ function SideList({
       {section.groups.map((g, i) => (
         <div key={g.title ?? i} className="pb-2">
           {g.title ? (
-            <p className="px-4 pb-1 pt-2 text-[10px] uppercase tracking-[0.06em] text-ink-faint">
+            <p className="px-4 pb-1 pt-2 text-[11px] uppercase tracking-[0.06em] text-ink-faint">
               {g.title}
             </p>
           ) : null}
@@ -187,7 +187,7 @@ function SideList({
                 href={item.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "block px-4 py-1.5 text-[12.5px] transition-colors",
+                  "block px-4 py-1.5 text-[13px] transition-colors",
                   on
                     ? cn("bg-surface font-semibold text-ink", HERE_LEFT)
                     : "text-ink-muted hover:bg-surface hover:text-ink",

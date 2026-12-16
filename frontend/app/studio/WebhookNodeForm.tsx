@@ -18,6 +18,7 @@ import {
   type WebhookHeaderKv,
   type WebhookMethod,
 } from "./webhook-schema";
+import { Hint } from "./Hint";
 
 const inputCls =
   "w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-xs text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line";
@@ -49,7 +50,7 @@ function Section({
 }) {
   return (
     <details open={defaultOpen} className="mb-3 rounded-md border border-line">
-      <summary className="cursor-pointer select-none px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+      <summary className="cursor-pointer select-none px-2.5 py-2 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
         {title}
       </summary>
       <div className="border-t border-line-soft p-2.5">{children}</div>
@@ -117,7 +118,7 @@ function HeaderRows({
       <button
         type="button"
         onClick={() => onChange([...rows, { name: "", value: "" }])}
-        className="mt-1 self-start rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[11px] text-ink-muted hover:bg-surface-hover"
+        className="mt-1 self-start rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[12px] text-ink-muted hover:bg-surface-hover"
       >
         + Add header
       </button>
@@ -243,7 +244,7 @@ export default function WebhookNodeForm({
         >
           {busy ? "Creating…" : "Create webhook"}
         </button>
-        {msg && <p className="mt-2 text-[10px] text-ink-muted">{msg}</p>}
+        {msg && <p className="mt-2 text-[11px] text-ink-muted">{msg}</p>}
       </div>
     );
   }
@@ -256,7 +257,7 @@ export default function WebhookNodeForm({
         <input
           readOnly
           value={config.webhookUrl ?? ""}
-          className="min-w-0 flex-1 rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-[10px] text-ink-body"
+          className="min-w-0 flex-1 rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-[11px] text-ink-body"
         />
         <button
           type="button"
@@ -286,10 +287,10 @@ export default function WebhookNodeForm({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-[10px] leading-relaxed text-ink-faint">
+        <Hint label="What another method gets" className="mt-1">
           A request with a different method gets a clear 405 message instead of a
           confusing 404 (e.g. opening the URL in a browser does a GET).
-        </p>
+        </Hint>
       </div>
 
       {/* Authentication */}
@@ -349,19 +350,19 @@ export default function WebhookNodeForm({
             className={inputCls}
           />
         )}
-        <p className="mt-2 text-[10px] leading-relaxed text-ink-faint">
+        <Hint label="Where secrets go" className="mt-2">
           Basic and header secrets are stored as SHA-256 hashes and never returned.
           The JWT secret is stored server-side to verify signatures.
-        </p>
+        </Hint>
       </Section>
 
       {/* Respond */}
       <Section title="Respond" defaultOpen>
-        <p className="mb-2 text-[10px] leading-relaxed text-ink-faint">
+        <Hint label="When it answers" className="mb-2">
           Mode: <span className="font-medium text-ink-muted">Immediately</span>. The
           webhook stores the event and responds at once (store-and-poll). “When last
           node finishes” is not supported.
-        </p>
+        </Hint>
         <div className="mb-2 flex gap-1.5">
           <label className="block w-24 shrink-0">
             <span className={labelCls}>Code</span>
@@ -475,19 +476,19 @@ export default function WebhookNodeForm({
         type="button"
         disabled={busy}
         onClick={() => createSource(true)}
-        className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-[11px] text-ink-muted hover:bg-surface-hover disabled:opacity-40"
+        className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] text-ink-muted hover:bg-surface-hover disabled:opacity-40"
       >
         Regenerate URL
       </button>
 
-      {msg && <p className="mt-2 text-[10px] text-ink-muted">{msg}</p>}
+      {msg && <p className="mt-2 text-[11px] text-ink-muted">{msg}</p>}
 
       {config.lastEventPayload != null && (
         <div className="mt-3">
-          <span className="mb-1 block text-[9px] uppercase tracking-wide text-sky-300">
+          <span className="mb-1 block text-[11px] uppercase tracking-wide text-sky-300">
             Latest received payload
           </span>
-          <pre className="max-h-40 overflow-auto rounded-md border border-line bg-canvas-raised p-2 font-mono text-[10px] leading-snug text-ink-body">
+          <pre className="max-h-40 overflow-auto rounded-md border border-line bg-canvas-raised p-2 font-mono text-[11px] leading-snug text-ink-body">
             {JSON.stringify(config.lastEventPayload, null, 2)}
           </pre>
         </div>

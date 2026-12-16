@@ -25,7 +25,7 @@ export default function WorldSwitch({ world, onPick }: { world: World; onPick: (
   return (
     <span role="group" aria-label="What the map shows" className="flex shrink-0 overflow-hidden rounded border border-line">
       {WORLDS.map((w) => (
-        <button key={w.key} type="button" aria-pressed={w.key === world} title={w.title} onClick={() => onPick(w.key)} className={cn("px-2 py-0.5 text-[11px]", w.key === world ? on(w.key) : off)}>
+        <button key={w.key} type="button" aria-pressed={w.key === world} title={w.title} onClick={() => onPick(w.key)} className={cn("px-2 py-0.5 text-[12px]", w.key === world ? on(w.key) : off)}>
           {w.label}
         </button>
       ))}

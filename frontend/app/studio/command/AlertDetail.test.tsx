@@ -274,7 +274,7 @@ describe("an alert opened beside the network map", () => {
 
   it("says what is missing when no action declares a delay, and counts nothing", async () => {
     await detail({ levers: { state: "read", types: [type({ key: "electives", name: "Cancel elective surgery" })] } });
-    expect(screen.getByText(/No action type of this project declares a delay, so none can be set against the peak/)).toBeTruthy();
+    expect(screen.getByText(/No action type declares a delay\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ontology, Action types" }).getAttribute("href")).toBe("/studio/manager?view=actionTypes");
     expect(readOptions).not.toHaveBeenCalled();
   });

@@ -14,6 +14,7 @@ import {
   type TwinMetricSelector,
   type TwinMetricUnit,
 } from "@/lib/platform-api";
+import { Hint } from "../Hint";
 
 // ---------------------------------------------------------------------------
 // The editor for what the twin displays.
@@ -38,8 +39,8 @@ const UNITS: { value: TwinMetricUnit; label: string; hint: string }[] = [
 const AGGS = ["count", "sum", "mean", "min", "max", "only"] as const;
 
 const FIELD =
-  "w-full rounded border border-line bg-surface px-2 py-1.5 text-[11.5px] text-ink focus:border-brand focus:outline-none";
-const LABEL = "text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+  "w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none";
+const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 
 function emptySelector(): TwinMetricSelector {
   return { ofType: null, where: [], agg: "count", property: null };
@@ -202,17 +203,17 @@ export default function MetricEditor({
                     : "border-l-transparent hover:bg-surface-hover",
                 )}
               >
-                <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-ink">
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink">
                   {m.label}
                 </span>
-                <span className="shrink-0 text-[9.5px] text-ink-faint">{m.unit}</span>
+                <span className="shrink-0 text-[11px] text-ink-faint">{m.unit}</span>
               </button>
             ))}
           </div>
-          <p className="border-t border-line-soft px-3 py-2 text-[10px] leading-snug text-ink-faint">
+          <Hint label="How a metric is counted" className="border-t border-line-soft px-3 py-2">
             A metric is evaluated over a unit and everything under it, so a
             hospital&apos;s number is its wards&apos; totals — not their average.
-          </p>
+          </Hint>
         </aside>
 
         {/* form */}
@@ -241,11 +242,7 @@ export default function MetricEditor({
           </div>
 
           {!editing ? (
-            <p className="p-6 text-center text-[11.5px] leading-relaxed text-ink-faint">
-              Choose a metric to change what it counts,
-              <br />
-              or add one the twin does not display yet.
-            </p>
+            <p className="p-6 text-center text-[12px] leading-relaxed text-ink-faint">Pick a metric to change it, or add one.</p>
           ) : (
             <>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
@@ -275,7 +272,7 @@ export default function MetricEditor({
                   </div>
                 </div>
 
-                <p className="text-[10px] text-ink-faint">
+                <p className="text-[11px] text-ink-faint">
                   key ·{" "}
                   <span className="tabular-nums">
                     {editing === "new" ? slug(key || label) || "…" : key}
@@ -304,24 +301,24 @@ export default function MetricEditor({
                 {/* Not a second measure. An air index of 7 driven by fine
                     particles and one of 14 driven by ozone are comparable as
                     indices, and are not the same thing to act on. */}
-                <label className="mt-3 block text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                <label className="mt-3 block text-[11px] font-medium uppercase tracking-wide text-ink-faint">
                   What the reading is about
                 </label>
                 <input
                   value={qualifiedBy}
                   onChange={(e) => setQualifiedBy(e.target.value)}
                   placeholder="property name — optional"
-                  className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5 text-[11.5px] text-ink focus:border-brand focus:outline-none"
+                  className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none"
                 />
-                <p className="mt-1 text-[10px] leading-relaxed text-ink-faint">
+                <Hint label="When to use it" className="mt-1">
                   A property of the things this measure reads, shown beside the number: the
                   pollutant behind an air index, the target of an assay. Leave it empty when the
                   measure is about exactly one thing.
-                </p>
+                </Hint>
               </div>
 
               {error ? (
-                <p className="mx-3 mb-2 rounded border border-danger/40 bg-danger-soft px-2 py-1.5 text-[11px] text-danger-ink">
+                <p className="mx-3 mb-2 rounded border border-danger/40 bg-danger-soft px-2 py-1.5 text-[12px] text-danger-ink">
                   {error}
                 </p>
               ) : null}
@@ -330,7 +327,7 @@ export default function MetricEditor({
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="rounded border border-line px-3 py-1.5 text-[11px] text-ink-body"
+                  className="rounded border border-line px-3 py-1.5 text-[12px] text-ink-body"
                 >
                   Cancel
                 </button>
@@ -338,7 +335,7 @@ export default function MetricEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => void save()}
-                  className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
                 >
                   {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                   Save
@@ -374,7 +371,7 @@ function SelectorForm({
 
       <div className="flex gap-2">
         <div className="w-[130px] shrink-0">
-          <span className="text-[10px] text-ink-faint">Aggregate</span>
+          <span className="text-[11px] text-ink-faint">Aggregate</span>
           <select
             value={value.agg}
             onChange={(e) =>
@@ -390,7 +387,7 @@ function SelectorForm({
           </select>
         </div>
         <div className="min-w-0 flex-1">
-          <span className="text-[10px] text-ink-faint">Object type</span>
+          <span className="text-[11px] text-ink-faint">Object type</span>
           <select
             value={value.ofType ?? ""}
             onChange={(e) =>
@@ -410,7 +407,7 @@ function SelectorForm({
 
       {value.agg !== "count" ? (
         <div className="mt-2">
-          <span className="text-[10px] text-ink-faint">Numeric property to {value.agg}</span>
+          <span className="text-[11px] text-ink-faint">Numeric property to {value.agg}</span>
           <select
             value={value.property ?? ""}
             onChange={(e) => onChange({ ...value, property: e.target.value || null })}
@@ -424,7 +421,7 @@ function SelectorForm({
             ))}
           </select>
           {chosen && numericProps.length === 0 ? (
-            <p className="mt-1 text-[10px] text-warn-ink">
+            <p className="mt-1 text-[11px] text-warn-ink">
               {chosen.name} has no numeric property — only a count works here.
             </p>
           ) : null}
@@ -432,9 +429,9 @@ function SelectorForm({
       ) : null}
 
       <div className="mt-2">
-        <span className="text-[10px] text-ink-faint">Only where</span>
+        <span className="text-[11px] text-ink-faint">Only where</span>
         {where.length === 0 ? (
-          <p className="mt-1 text-[10.5px] text-ink-faint">no filter — every instance counts</p>
+          <p className="mt-1 text-[11px] text-ink-faint">no filter — every instance counts</p>
         ) : null}
         {where.map((f, i) => (
           <div key={i} className="mt-1 flex items-center gap-1.5">
@@ -454,7 +451,7 @@ function SelectorForm({
                 </option>
               ))}
             </select>
-            <span className="shrink-0 text-[11px] text-ink-faint">=</span>
+            <span className="shrink-0 text-[12px] text-ink-faint">=</span>
             <input
               value={f.equals}
               onChange={(e) => {
@@ -480,7 +477,7 @@ function SelectorForm({
           onClick={() =>
             onChange({ ...value, where: [...where, { property: "", equals: "" }] })
           }
-          className="mt-1.5 text-[11px] text-brand hover:underline"
+          className="mt-1.5 text-[12px] text-brand hover:underline"
         >
           + add a filter
         </button>

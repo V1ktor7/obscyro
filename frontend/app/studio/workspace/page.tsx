@@ -19,11 +19,11 @@ export default function WorkspacePage() {
           <button
             type="button"
             onClick={() => setMode("studio")}
-            className="text-[11px] text-ink-muted hover:text-brand hover:underline"
+            className="text-[12px] text-ink-muted hover:text-brand hover:underline"
           >
             ← Back to Data Studio
           </button>
-          <span className="text-[11px] text-ink-faint">Legacy workspace graph editor</span>
+          <span className="text-[12px] text-ink-faint">Legacy workspace graph editor</span>
         </div>
         <StudioEditor variant="workspace" />
       </div>

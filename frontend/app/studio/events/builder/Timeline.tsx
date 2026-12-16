@@ -104,14 +104,14 @@ export default function Timeline({ items, tw, ctx, day, selected, colourOf, onSe
   const ruler = `${((day + 0.5) / H) * 100}%`;
   return (
     <div className="grid grid-cols-[minmax(110px,170px)_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">{uN(ctx)}</span>
+      <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">{uN(ctx)}</span>
       <div ref={axisRef} onPointerDown={startDay} role="slider" aria-label={`${u1(ctx)} being looked at`} aria-valuemin={0} aria-valuemax={H - 1} aria-valuenow={day} tabIndex={0}
         onKeyDown={(ev) => { if (ev.key === "ArrowRight") onDay(clamp(day + 1, 0, H - 1)); if (ev.key === "ArrowLeft") onDay(clamp(day - 1, 0, H - 1)); }}
-        className="relative h-6 cursor-ew-resize touch-none select-none border-b border-line-soft text-[10px] text-ink-faint focus:outline-none focus-visible:ring-1 focus-visible:ring-brand">
+        className="relative h-6 cursor-ew-resize touch-none select-none border-b border-line-soft text-[11px] text-ink-faint focus:outline-none focus-visible:ring-1 focus-visible:ring-brand">
         {Array.from({ length: Math.ceil(H / every) }, (_, k) => k * every).map((t) => (
           <b key={t} className="absolute top-1 -translate-x-1/2 font-normal tabular-nums" style={{ left: `${((t + 0.5) / H) * 100}%` }}>{t}</b>
         ))}
-        <span className="absolute -top-0.5 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-ink px-1.5 py-0.5 text-[10px] text-inverse" style={{ left: ruler }}>{u1(ctx)} {day}</span>
+        <span className="absolute -top-0.5 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-ink px-1.5 py-0.5 text-[11px] text-inverse" style={{ left: ruler }}>{u1(ctx)} {day}</span>
       </div>
       {items.map((it) => {
         const fg = colourOf(it.key), sel = it.key === selected;
@@ -138,7 +138,7 @@ export default function Timeline({ items, tw, ctx, day, selected, colourOf, onSe
         const label = itemLabel(it, tw);
         return [
           <button key={`n-${it.key}`} type="button" onClick={() => onSelect(it.key)} title={itemId(it)}
-            className={cn("flex min-w-0 items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11.5px]", sel ? "bg-brand-soft text-brand-deep" : "text-ink-body hover:bg-surface-hover")}>
+            className={cn("flex min-w-0 items-center gap-1.5 rounded px-1.5 py-1 text-left text-[12px]", sel ? "bg-brand-soft text-brand-deep" : "text-ink-body hover:bg-surface-hover")}>
             <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: fg }} />
             <span className="truncate">{label}</span>
           </button>,

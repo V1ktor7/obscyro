@@ -2,11 +2,13 @@
 
 import type { ComponentProps } from "react";
 
+import { cn } from "@/lib/cn";
+
 import NetworkTimeline from "./NetworkTimeline";
 
 /**
  * The row at the bottom of the network map: the timeline alone, as wide as
- * the map.
+ * the panels open beside it leave it, and as the map when they are folded.
  *
  * It used to share the row with a key of the map's marks, which took width
  * from the timeline. The key is at the top of the Layers tab now (MapKey).
@@ -26,10 +28,12 @@ import NetworkTimeline from "./NetworkTimeline";
  * above the edge of the map.
  */
 export const MARKS_ROOM = "mb-5";
+/** The same room under a panel that runs down to the last row, on the screens wide enough for it to. */
+export const MARKS_ROOM_WIDE = "xl:mb-5";
 
-export default function TimelineRow(timeline: Omit<ComponentProps<typeof NetworkTimeline>, "className">) {
+export default function TimelineRow({ className, ...timeline }: ComponentProps<typeof NetworkTimeline>) {
   return (
-    <div data-timeline-row="true" className={`${MARKS_ROOM} shrink-0`}>
+    <div data-timeline-row="true" className={cn(MARKS_ROOM, "min-w-0 shrink-0", className)}>
       <NetworkTimeline {...timeline} className="w-full" />
     </div>
   );

@@ -23,12 +23,13 @@ import { useCallback, useEffect, useState } from "react";
 import { getStoredKey, setStoredKey } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { createKey, listKeys, revokeKey, type ApiKeySummary } from "@/lib/platform-api";
+import { Hint } from "../Hint";
 
-const LABEL = "text-[10px] font-semibold uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint";
 const BTN =
-  "flex h-7 items-center gap-1.5 border border-line-strong bg-surface px-2.5 text-[11.5px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60";
+  "flex h-7 items-center gap-1.5 border border-line-strong bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60";
 const BTN_PRIMARY =
-  "flex h-7 items-center gap-1.5 bg-brand px-2.5 text-[11.5px] font-semibold text-white hover:bg-brand-deep disabled:opacity-60";
+  "flex h-7 items-center gap-1.5 bg-brand px-2.5 text-[12px] font-semibold text-white hover:bg-brand-deep disabled:opacity-60";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
@@ -64,7 +65,7 @@ function CopyKey({ value, label = "Copy" }: { value: string; label?: string }) {
         {state === "copied" ? "Copied" : label}
       </button>
       {state === "failed" ? (
-        <span role="alert" className="text-[11px] text-warn-ink">
+        <span role="alert" className="text-[12px] text-warn-ink">
           The browser refused to copy. Show the key, select it and copy it by hand.
         </span>
       ) : null}
@@ -151,13 +152,13 @@ export default function ApiKeysPanel() {
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-brand" aria-hidden="true" />
           <h2 className="text-[13px] font-semibold text-ink">The key this browser uses</h2>
-          {mine ? <span className="text-[11.5px] text-ink-muted">· {mine.name}</span> : null}
+          {mine ? <span className="text-[12px] text-ink-muted">· {mine.name}</span> : null}
         </div>
         {stored ? (
           <>
             <code
               aria-label={shown ? "The key, in full" : "The key, masked"}
-              className="block select-all break-all border border-line bg-canvas px-3 py-2 font-mono text-[12.5px] text-ink"
+              className="block select-all break-all border border-line bg-canvas px-3 py-2 font-mono text-[13px] text-ink"
             >
               {shown ? stored : maskKey(stored)}
             </code>
@@ -168,11 +169,11 @@ export default function ApiKeysPanel() {
               </button>
               <CopyKey value={stored} />
             </div>
-            <p className="text-[11px] text-ink-faint">
+            <Hint label="Where the key is kept">
               This browser keeps the key to sign each request, which is why it can be shown here. It is the only place
               it can be read: the server holds a fingerprint of it, not the key. Anyone who has it can call the API as
               you, so paste it only where it is needed.
-            </p>
+            </Hint>
           </>
         ) : (
           <p className="text-[12px] text-ink-body">
@@ -184,11 +185,11 @@ export default function ApiKeysPanel() {
       {created ? (
         <section aria-label="The key just created" className="flex flex-col gap-2.5 border border-warn-line bg-warn-soft p-4">
           <h2 className="text-[13px] font-semibold text-warn-ink">“{created.name}” was created. This is the only time it is shown.</h2>
-          <code className="block select-all break-all border border-warn-line bg-canvas px-3 py-2 font-mono text-[12.5px] text-ink">{created.rawKey}</code>
+          <code className="block select-all break-all border border-warn-line bg-canvas px-3 py-2 font-mono text-[13px] text-ink">{created.rawKey}</code>
           <div className="flex flex-wrap items-center gap-2">
             <CopyKey value={created.rawKey} label="Copy the new key" />
             {stored === created.rawKey ? (
-              <span className="flex items-center gap-1 text-[11.5px] text-ok-ink">
+              <span className="flex items-center gap-1 text-[12px] text-ok-ink">
                 <Check className="h-3 w-3" aria-hidden="true" /> This browser now uses it
               </span>
             ) : (
@@ -196,13 +197,11 @@ export default function ApiKeysPanel() {
                 Use in this browser
               </button>
             )}
-            <button type="button" onClick={() => setCreated(null)} className="h-7 px-2 text-[11.5px] text-warn-ink hover:underline">
+            <button type="button" onClick={() => setCreated(null)} className="h-7 px-2 text-[12px] text-warn-ink hover:underline">
               I have copied it
             </button>
           </div>
-          <p className="text-[11px] text-warn-ink">
-            Copy it now. Once this box is closed the key cannot be shown again, unless this browser is the one using it.
-          </p>
+          <p className="text-[12px] text-warn-ink">Copy it now: it cannot be shown again.</p>
         </section>
       ) : null}
 
@@ -221,20 +220,20 @@ export default function ApiKeysPanel() {
               return (
                 <li key={k.id} className="flex flex-col gap-1.5 border-b border-line-soft bg-surface px-3 py-2 last:border-b-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="text-[12.5px] font-semibold text-ink">{k.name}</span>
-                    <code className="font-mono text-[11.5px] text-ink-muted">{k.prefix}…</code>
-                    {here ? <span className="bg-brand-soft px-1.5 py-px text-[10px] font-semibold text-brand-deep">used by this browser</span> : null}
-                    <span className="ml-auto text-[11px] text-ink-faint">
+                    <span className="text-[13px] font-semibold text-ink">{k.name}</span>
+                    <code className="font-mono text-[12px] text-ink-muted">{k.prefix}…</code>
+                    {here ? <span className="bg-brand-soft px-1.5 py-px text-[11px] font-semibold text-brand-deep">used by this browser</span> : null}
+                    <span className="ml-auto text-[12px] text-ink-faint">
                       created {day(k.createdAt)} · {k.lastUsedAt ? `last used ${day(k.lastUsedAt)}` : "never used"}
                     </span>
                     {asking === k.id ? null : (
-                      <button type="button" onClick={() => setAsking(k.id)} className="h-6 px-1.5 text-[11.5px] text-danger hover:underline">
+                      <button type="button" onClick={() => setAsking(k.id)} className="h-6 px-1.5 text-[12px] text-danger hover:underline">
                         Revoke
                       </button>
                     )}
                   </div>
                   {asking === k.id ? (
-                    <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-body">
+                    <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-body">
                       <span>
                         Revoke “{k.name}”? Whatever uses it stops working at once, and it cannot be undone.
                         {here ? " It is the key this browser uses: the Studio will stop working here until you sign in again." : ""}
@@ -258,10 +257,10 @@ export default function ApiKeysPanel() {
             })}
           </ul>
         ) : null}
-        <p className="text-[11px] text-ink-faint">
+        <Hint label="Why a key cannot be copied here">
           Only the first characters of a key are kept in the clear, so a key in this list can be recognised but not
           copied. To get one you can paste, create a new key: it is shown once.
-        </p>
+        </Hint>
       </section>
 
       <form onSubmit={create} className="flex flex-col gap-2">
@@ -274,7 +273,7 @@ export default function ApiKeysPanel() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="What it is for: “notebook”, “nightly import”…"
-            className="h-7 min-w-0 flex-1 border border-line-strong bg-surface px-2 text-[12.5px] text-ink focus:border-brand focus:outline-none"
+            className="h-7 min-w-0 flex-1 border border-line-strong bg-surface px-2 text-[13px] text-ink focus:border-brand focus:outline-none"
           />
           <button type="submit" disabled={!name.trim() || creating} className={BTN_PRIMARY}>
             {creating ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}

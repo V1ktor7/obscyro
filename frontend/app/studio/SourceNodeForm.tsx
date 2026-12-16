@@ -13,6 +13,7 @@ import type {
   ResponseFormat,
   SourceRequest,
 } from "./source-schema";
+import { Hint } from "./Hint";
 
 const inputCls =
   "w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-xs text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line";
@@ -47,7 +48,7 @@ function Section({
 }) {
   return (
     <details open={defaultOpen} className="mb-3 rounded-md border border-line">
-      <summary className="cursor-pointer select-none px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+      <summary className="cursor-pointer select-none px-2.5 py-2 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
         {title}
       </summary>
       <div className="border-t border-line-soft p-2.5">{children}</div>
@@ -115,7 +116,7 @@ function KeyValueRows({
       <button
         type="button"
         onClick={() => onChange([...rows, { name: "", value: "" }])}
-        className="mt-1 self-start rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[11px] text-ink-muted hover:bg-surface-hover"
+        className="mt-1 self-start rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[12px] text-ink-muted hover:bg-surface-hover"
       >
         + Add
       </button>
@@ -256,10 +257,10 @@ export default function SourceNodeForm({
             className={inputCls}
           />
         )}
-        <p className="mt-2 text-[10px] leading-relaxed text-ink-faint">
+        <Hint label="Where secrets go" className="mt-2">
           Secrets are sent only at request time to the server-side egress and are
           never persisted in the graph.
-        </p>
+        </Hint>
       </Section>
 
       {/* Query parameters */}
@@ -542,14 +543,14 @@ export default function SourceNodeForm({
         {busy ? "Fetching…" : "Test fetch"}
       </button>
 
-      {error && <p className="mt-2 text-[11px] text-danger">{error}</p>}
+      {error && <p className="mt-2 text-[12px] text-danger">{error}</p>}
       {result && (
         <div className="mt-2">
-          <p className="text-[11px] text-ink-muted">
+          <p className="text-[12px] text-ink-muted">
             {result.status} {result.statusText} · {result.pages} page
             {result.pages === 1 ? "" : "s"}
           </p>
-          <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-line bg-canvas-raised p-2 font-mono text-[10px] text-ink-body">
+          <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-line bg-canvas-raised p-2 font-mono text-[11px] text-ink-body">
             {preview}
           </pre>
         </div>

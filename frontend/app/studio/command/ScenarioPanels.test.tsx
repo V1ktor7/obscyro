@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
 
 import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
 import { ScenarioResult, WhatIfPanel } from "./ScenarioPanels";
+import type { DecisionStep } from "./forecast-decisions";
 import { scenarioChart } from "./forecast-scenario";
 
 afterEach(cleanup);
@@ -70,7 +71,7 @@ function panel(over: Partial<ComponentProps<typeof WhatIfPanel>> = {}) {
       blocked={null}
       candidates={[]}
       onPickSite={(id) => calls.sites.push(id)}
-      head="Starts from the live network as read at 09:15 and the forecast made at 07:29. Only what you change differs."
+      head="Network read at 09:15 · forecast made at 07:29"
       whatIf={WHAT_IF}
       counted={counted([A, EMPTY])}
       failed={false}
@@ -88,14 +89,18 @@ function panel(over: Partial<ComponentProps<typeof WhatIfPanel>> = {}) {
 describe("the what-if panel of the Network page in Scenario mode", () => {
   it("lists the actions of the scenario on screen, each with when it is ready, its size and where the size comes from", () => {
     const calls = panel();
-    expect(screen.getByText(/Starts from the live network as read at 09:15 and the forecast made at 07:29\./)).toBeTruthy();
+    expect(screen.getByText("Network read at 09:15 · forecast made at 07:29")).toBeTruthy();
     const actions = screen.getByRole("button", { name: /Actions in scenario A/ });
     expect(actions.getAttribute("aria-expanded")).toBe("true");
     expect(actions.textContent).toMatch(/2$/);
     expect(screen.getByText("READY NOW")).toBeTruthy();
     expect(screen.getByText("READY AT 12:15")).toBeTruthy();
     expect(screen.getByText("10 units added to “Functional stretchers”")).toBeTruthy();
-    // A declared size is assumed, and says so on the action itself.
+    // A declared size is assumed, and says so on the action itself; from where is one click away.
+    const from = screen.getByRole("button", { name: "Where the size of Open overflow stretchers comes from: assumed" });
+    expect(from.textContent).toBe("Assumed");
+    expect(screen.queryByText("Assumed · 10 units, the most this type declares")).toBeNull();
+    fireEvent.click(from);
     expect(screen.getByText("Assumed · 10 units, the most this type declares")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Take Divert ambulances out of scenario A" }));
     expect(calls.toggled).toEqual(["divert-ambulances"]);
@@ -104,43 +109,46 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
   it("offers what would be ready before the peak, and says why the rest is not offered", () => {
     const calls = panel();
     expect(screen.queryByRole("button", { name: /Move admitted patients up to a ward/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add an action from the list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an action" }));
     fireEvent.click(screen.getByRole("button", { name: /Move admitted patients up to a ward/ }));
     expect(calls.toggled).toEqual(["move-up-to-a-ward"]);
-    expect(screen.getByText("Not offered: Call in staff for the next shift. Ready at 21:15, too late for this peak.")).toBeTruthy();
+    // What cannot be done is counted on screen, and named with its reason on a click.
+    fireEvent.click(screen.getByRole("button", { name: "1 not possible here" }));
+    expect(screen.getByText("Call in staff for the next shift.").parentElement!.textContent).toBe("Call in staff for the next shift. Ready at 21:15, too late for this peak.");
   });
 
   it("compares the forecast with each scenario at the peak, marks the one on screen and ranks none", () => {
     panel();
     const compare = screen.getByRole("button", { name: "Compare, at 14:00" });
     const rows = within(compare.parentElement!);
-    expect(rows.getByText("As forecast, nothing done").parentElement!.textContent).toBe("As forecast, nothing done246%");
+    expect(rows.getByText("Nothing done").parentElement!.textContent).toBe("Nothing done246%");
     const shown = rows.getByText("A · Divert ambulances and Open overflow stretchers");
     expect(shown.parentElement!.textContent).toMatch(/199%$/);
     expect(shown.closest("[data-shown]")).not.toBeNull();
     expect(rows.getByText("B · no action yet").closest("[data-shown]")).toBeNull();
     expect(rows.getByText("No action yet: it is the forecast.")).toBeTruthy();
-    // What follows the forecast is set beside each: 77 patients beyond as forecast, 62 in A.
-    expect(rows.getAllByText("Patients beyond its stretchers").map((e) => e.parentElement!.textContent)).toEqual(["Patients beyond its stretchers77", "Patients beyond its stretchers62", "Patients beyond its stretchers77"]);
-    expect(rows.getByText("Counted on the forecast, not measured. No scenario is ranked.")).toBeTruthy();
+    // One bar each, on one scale: the longest is the highest figure.
+    const bars = Array.from(compare.parentElement!.querySelectorAll<HTMLElement>("[style]")).map((b) => Math.round(parseFloat(b.style.width)));
+    expect(bars).toEqual([100, 81, 100]);
+    expect(rows.getByText("Expected, not measured.")).toBeTruthy();
   });
 
   it("says what stands in the way of a scenario, and lists the sites one can start from", () => {
     const calls = panel({
       siteName: null,
-      blocked: "Select a site on the map, or one below. A scenario is a few declared actions counted on the forecast of one site.",
+      blocked: "Pick a site on the map, or one below.",
       candidates: [
         { siteId: "s-hgj", name: "Hôpital général juif", says: "246% at 14:00" },
         { siteId: "s-chum", name: "CHUM", says: "188% at 16:00" },
       ],
       counted: null,
     });
-    expect(screen.getByText(/Select a site on the map, or one below\./)).toBeTruthy();
+    expect(screen.getByText("Pick a site on the map, or one below.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Actions in scenario/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /CHUM/ }));
     expect(calls.sites).toEqual(["s-chum"]);
     // A list of forecasts, said as such, and not an order of what to do.
-    expect(screen.getByText(/A forecast, not a measurement\. Highest first; no site is ranked for what to do about it\./)).toBeTruthy();
+    expect(screen.getByText("A forecast, not a measurement. Highest first.")).toBeTruthy();
   });
 
   it("shows no figure while the count is not there, nor when it failed, and says the server's refusal as it is", () => {
@@ -148,14 +156,14 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
     expect(screen.getByText("Counting…")).toBeTruthy();
     cleanup();
     panel({ counted: null, failed: true });
-    expect(screen.getByRole("alert").textContent).toMatch(/could not be counted: the server did not answer/);
+    expect(screen.getByRole("alert").textContent).toMatch(/Not counted: the server did not answer/);
     cleanup();
     panel({ counted: counted([], { before: null, options: [], problem: "No model is shown for “Stretcher occupancy” at Hôpital général juif." }) });
     expect(screen.getByText("No model is shown for “Stretcher occupancy” at Hôpital général juif.")).toBeTruthy();
     cleanup();
     // A project that declared nothing usable is told where that is set.
     panel({ whatIf: { drafts: [{ id: "s1", actions: [] }], shown: "s1" }, counted: counted([EMPTY], { options: [] }) });
-    expect(screen.getByText(/A delay, the measure a size is counted in and a size are set under Ontology, Action types\./)).toBeTruthy();
+    expect(screen.getByText(/They are set under Ontology, Action types\./)).toBeTruthy();
   });
 });
 
@@ -175,11 +183,12 @@ describe("the scenarios kept on the server, in the what-if panel", () => {
     panel({ kept: KEPT, onOpenKept: (id) => opened.push(id) });
     expect(screen.getByRole("button", { name: /^Kept/ }).textContent).toContain("2");
     const on = within(screen.getByRole("group", { name: "Kept scenario: Divert ambulances + Open overflow stretchers" }));
-    expect(on.getByText("Kept at 09:15 by A person")).toBeTruthy();
+    expect(on.getByTitle("Kept at 09:15 by A person")).toBeTruthy();
     expect((on.getByRole("button", { name: "On screen" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(screen.getByRole("group", { name: "Kept scenario: Open overflow stretchers" })).getByRole("button", { name: "Open" }));
     expect(opened).toEqual(["k2"]);
-    expect(screen.getByText(/A kept scenario is a list of actions, with no figure/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "What is kept" }));
+    expect(screen.getByText(/The list of actions, with no figure/)).toBeTruthy();
   });
 
   it("removes one only once a person confirmed, and has the list read again", async () => {
@@ -223,9 +232,9 @@ describe("a scenario against the forecast", () => {
   it("sets the scenario beside the forecast, says it is expected and not measured, and draws both lines", () => {
     result();
     expect(screen.getByRole("button", { name: "Scenario A, against the forecast" })).toBeTruthy();
-    expect(screen.getByText("Expected · not a measurement")).toBeTruthy();
-    expect(screen.getByText("246% as forecast")).toBeTruthy();
-    expect(screen.getByText("199% in A")).toBeTruthy();
+    const figures = screen.getByRole("group", { name: "At 14:00: 246% as forecast, 199% in scenario A. Expected, not a measurement." });
+    expect(figures.textContent).toBe("Forecast246%→With A199%expected, not measured");
+    fireEvent.click(screen.getByRole("button", { name: "How it was counted" }));
     expect(screen.getByText(/In A, between 160% and 236%: the count made at both ends of the model's range\./)).toBeTruthy();
     const chart = screen.getByRole("img");
     expect(chart.getAttribute("aria-label")).toMatch(/At 14:00: 246% as forecast, 199% in scenario A\. The line of the threshold, 100% is drawn\.$/);
@@ -239,30 +248,52 @@ describe("a scenario against the forecast", () => {
 
   it("says what the figures rest on and what is not counted", () => {
     result({ counted: { ...A, left: [{ key: "call-in-staff", name: "Call in staff for the next shift", why: "It needs 12 h once it is decided: too late for that instant." }] } });
+    // That something was assumed is read without a click; what, and what is left out, with one.
+    expect(screen.getByText("Rests on 2 assumptions")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "How it was counted" }));
     expect(screen.getByText("Open overflow stretchers: 10 units added to “Functional stretchers”")).toBeTruthy();
     expect(screen.getByText("Assumed · 5 patients, the most this type declares")).toBeTruthy();
     expect(screen.getByText("Not counted, Call in staff for the next shift: It needs 12 h once it is decided: too late for that instant.")).toBeTruthy();
     expect(screen.getByText(/Staff, stocks and ward beds: the twin holds none of them\..*not a run of the engine\./)).toBeTruthy();
-    expect(screen.getByText(/Expected figures stay apart: they are never written as measures, and nothing is triggered/)).toBeTruthy();
-    expect(screen.getByText(/A scenario is held by this page and is gone when the page is left, unless it is kept/)).toBeTruthy();
   });
 
-  it("applies only a scenario that counts something, and says what was recorded", () => {
+  it("records only a scenario that counts something, says before the click what it does not do, and after it what happens next", () => {
     const calls = result();
-    fireEvent.click(screen.getByRole("button", { name: "Apply · record the decision" }));
+    expect(screen.getByText("Kept and followed here. Nothing is sent to the hospital.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Decide: record these 2 actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Discard scenario A" }));
     expect(calls).toEqual({ applied: 1, discarded: 1 });
     cleanup();
     result({ applying: { state: "applying" } });
     expect((screen.getByRole("button", { name: "Recording…" }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
-    result({ applying: { state: "done", says: "Recorded as 2 decisions: Divert ambulances, Open overflow stretchers." } });
-    expect(screen.getByRole("status").textContent).toBe("Recorded as 2 decisions: Divert ambulances, Open overflow stretchers.");
+    let live = 0;
+    const steps: DecisionStep[] = [
+      { key: "decided", label: "Decided", value: "at 09:15 by A person", state: "done" },
+      { key: "start", label: "Start it with your team", value: "nothing is sent from here", state: "now" },
+    ];
+    result({ applying: { state: "done", recorded: 2, steps, refused: ["Not recorded, Move up: already recorded."] }, onSeeLive: () => (live += 1) });
+    const done = within(screen.getByRole("status"));
+    expect(done.getByText("2 decisions recorded")).toBeTruthy();
+    expect(within(done.getByRole("list", { name: "What happens next" })).getAllByRole("listitem").map((li) => [li.getAttribute("data-state"), li.textContent])).toEqual([
+      ["done", "Decidedat 09:15 by A person"],
+      ["now", "Start it with your teamnothing is sent from here"],
+    ]);
+    expect(done.getByText("Not recorded, Move up: already recorded.")).toBeTruthy();
+    // It is recorded: the button that records it is gone, and the next gesture leads to where it is followed.
+    expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
+    fireEvent.click(done.getByRole("button", { name: "Follow them on the live map" }));
+    expect(live).toBe(1);
+    cleanup();
+    // Everything was refused: nothing is said to be recorded, and it can be tried again.
+    result({ applying: { state: "done", recorded: 0, steps: [], refused: ["Not recorded, Move up: too late."] } });
+    expect(screen.queryByText(/recorded$/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Decide/ })).toBeTruthy();
     cleanup();
     // With nothing counted the scenario is the forecast: there is nothing to record, and no chart of a difference.
     result({ counted: EMPTY, chart: null });
     expect(screen.getByText(/No action yet: scenario A is the forecast, 246% at 14:00\./)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Apply · record the decision" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^Decide/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -271,7 +302,6 @@ describe("a scenario against the forecast", () => {
     result({ keep: { state: "no", says: null, onKeep: () => (kept += 1) } });
     fireEvent.click(screen.getByRole("button", { name: "Keep scenario A" }));
     expect(kept).toBe(1);
-    expect(screen.getByText(/unless it is kept: what is kept is its list of actions, not its figures/)).toBeTruthy();
     cleanup();
     result({ keep: { state: "yes", says: null, onKeep: () => (kept += 1) } });
     expect((screen.getByRole("button", { name: "Scenario A is kept" }) as HTMLButtonElement).disabled).toBe(true);
@@ -288,10 +318,10 @@ describe("a scenario against the forecast", () => {
   it("gives no figure while the scenario is being counted, and the server's words when it refuses", () => {
     result({ counted: null, chart: null });
     expect(screen.getByText("Being counted.")).toBeTruthy();
-    expect(screen.queryByText(/as forecast$/)).toBeNull();
+    expect(screen.queryByText("With A")).toBeNull();
     cleanup();
     result({ counted: { ...EMPTY, problem: "It would leave nothing for “Stretcher occupancy” to be counted over at Hôpital général juif." }, chart: null });
     expect(screen.getByText(/It would leave nothing for “Stretcher occupancy” to be counted over/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Apply · record the decision" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^Decide/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

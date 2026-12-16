@@ -231,7 +231,7 @@ describe("the action types of a project", () => {
   it("says that a type switched off is not proposed", async () => {
     await page(list([...BUILT_IN.slice(0, 3), { ...BUILT_IN[3]!, active: false, declared: true }]));
     const c = card("Follow a recorded response");
-    expect(within(c).getByText(/Switched off: the analyst does not propose this kind of change under this type\./)).toBeTruthy();
+    expect(within(c).getByText(/Switched off: the analyst does not propose it\./)).toBeTruthy();
     expect(within(c).getByText("built-in, changed here")).toBeTruthy();
     expect(within(c).getByRole("button", { name: /Reset/ })).toBeTruthy();
     expect(screen.getByText("3 on")).toBeTruthy();

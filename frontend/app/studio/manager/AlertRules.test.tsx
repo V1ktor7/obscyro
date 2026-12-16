@@ -457,7 +457,7 @@ describe("the actions a rule lists", () => {
     // The card names them by key: it is all there is to say.
     expect(card("Occupation des civières over 100").getByText("Listed when it raises an alert: divert-ambulances, open-overflow-stretchers.")).toBeTruthy();
     fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
-    expect(lists().getByText(/could not be read, so the list cannot be changed here\. The rule keeps the 2 it names\./)).toBeTruthy();
+    expect(lists().getByText(/could not be read: the list cannot be changed here\. The rule keeps the 2 it names\./)).toBeTruthy();
     fireEvent.click(form().getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
     expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ actionKeys: ["divert-ambulances", "open-overflow-stretchers"] });

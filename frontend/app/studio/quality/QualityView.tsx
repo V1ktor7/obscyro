@@ -110,7 +110,7 @@ export default function QualityView() {
       <div className="mx-auto max-w-4xl space-y-6">
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex flex-1 items-center gap-2 min-w-[200px]">
-            <span className="shrink-0 text-[10px] uppercase tracking-wide text-ink-faint">
+            <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-faint">
               where
             </span>
             <input
@@ -121,7 +121,7 @@ export default function QualityView() {
             />
           </label>
           <label className="flex items-center gap-2">
-            <span className="shrink-0 text-[10px] uppercase tracking-wide text-ink-faint">
+            <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-faint">
               severity
             </span>
             <select
@@ -147,7 +147,7 @@ export default function QualityView() {
         ) : null}
 
         <section>
-          <h2 className="mb-3 text-[10px] uppercase tracking-wide text-ink-faint">
+          <h2 className="mb-3 text-[11px] uppercase tracking-wide text-ink-faint">
             Quality layers
           </h2>
           <div className="space-y-2">
@@ -165,12 +165,12 @@ export default function QualityView() {
                         : "border-line bg-surface",
                   )}
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] text-white">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] text-white">
                     {layer.layer}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-ink">{layer.label}</p>
-                    <p className="text-[10px] text-ink-faint">{layer.description}</p>
+                    <p className="text-[11px] text-ink-faint">{layer.description}</p>
                   </div>
                   {layer.disabled ? (
                     <StatusChip tone="neutral">disabled</StatusChip>
@@ -182,7 +182,7 @@ export default function QualityView() {
             })}
           </div>
           {summary ? (
-            <p className="mt-2 text-[11px] text-ink-faint">
+            <p className="mt-2 text-[12px] text-ink-faint">
               {summary.flagCount} flag{summary.flagCount !== 1 ? "s" : ""} total
               {summary.bySeverity.error
                 ? ` · ${summary.bySeverity.error} error`
@@ -194,7 +194,7 @@ export default function QualityView() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[10px] uppercase tracking-wide text-ink-faint">
+          <h2 className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
             Open flags
           </h2>
           {loadingFlags ? (
@@ -205,7 +205,7 @@ export default function QualityView() {
             <div className="overflow-x-auto rounded border border-line">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line bg-canvas-raised text-[10px] uppercase tracking-wide text-ink-faint">
+                  <tr className="border-b border-line bg-canvas-raised text-[11px] uppercase tracking-wide text-ink-faint">
                     <th className="px-2 py-1.5 font-medium">Instance</th>
                     <th className="px-2 py-1.5 font-medium">Layer</th>
                     <th className="px-2 py-1.5 font-medium">Severity</th>
@@ -217,7 +217,7 @@ export default function QualityView() {
                 <tbody>
                   {flags.map((f) => (
                     <tr key={f.id} className="border-b border-line-soft hover:bg-surface-hover">
-                      <td className="px-2 py-1.5 text-[10px] text-ink-muted">
+                      <td className="px-2 py-1.5 text-[11px] text-ink-muted">
                         {f.instanceId.slice(0, 8)}…
                       </td>
                       <td className="px-2 py-1.5 text-ink-muted">L{f.layer}</td>
@@ -236,7 +236,7 @@ export default function QualityView() {
                             type="button"
                             disabled={updatingId === f.id}
                             onClick={() => void handleFlagAction(f.id, "reviewed")}
-                            className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-muted hover:border-line-strong disabled:opacity-50"
+                            className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-line-strong disabled:opacity-50"
                           >
                             Review
                           </button>
@@ -244,7 +244,7 @@ export default function QualityView() {
                             type="button"
                             disabled={updatingId === f.id}
                             onClick={() => void handleFlagAction(f.id, "dismissed")}
-                            className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-muted hover:border-line-strong disabled:opacity-50"
+                            className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-line-strong disabled:opacity-50"
                           >
                             Dismiss
                           </button>

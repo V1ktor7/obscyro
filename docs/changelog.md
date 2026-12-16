@@ -9,6 +9,10 @@ Une entrée est écrite le jour où le changement est livré, dans le même comm
 
 ## 16 décembre 2026
 
+- **Nouvelle fonction · Network.** Une décision dit ce qui se passe ensuite. Après « Decide », le panneau montre la suite, étape par étape : décidé, à lancer avec son équipe, l'heure où chaque action devrait être en place, le pic prévu et attendu, puis la mesure. « Follow them on the live map » mène à la fiche du site, qui suit les mêmes étapes. Avant le clic, une ligne dit ce qu'il fait : la décision est gardée et suivie ici, rien n'est envoyé à l'hôpital. Une décision ne s'annule pas et ne se marque pas comme faite.
+- **Modification · Network.** La frise n'écrase plus les panneaux. Un panneau ouvert garde toute sa hauteur et la frise passe entre ceux qui sont ouverts ; repliés, ils lui laissent toute la largeur. Ses textes sont plus grands.
+- **Modification · Network.** Le mode Scenario se lit d'un coup d'œil : deux grands chiffres, la prévision puis avec le scénario ; une barre par scénario dans « Compare » ; les hypothèses comptées dans une étiquette. Le détail est derrière « How it was counted ».
+- **Modification · Tout le Studio.** Beaucoup moins de petit texte. Sur toutes les pages, les explications passent derrière un bouton court qui dit ce qu'il explique (« What a rule is », « How it runs ») ; les messages d'une liste vide tiennent en une phrase ; les plus petits caractères sont agrandis. Les états, les refus et les limites qui changent ce qu'on peut faire restent à l'écran.
 - **Modification · Twin.** L'ancienne page Scenarios est retirée. Un scénario se bâtit maintenant à un seul endroit : le mode Scenario de la carte du réseau. L'ancienne adresse y mène. Partent avec elle le run d'un scénario par le moteur à l'écran, et les onglets Event finder, Options et Decisions de son panneau Analyst ; les scénarios enregistrés restent dans la base. L'analyste garde ses questions et ses enquêtes.
 
 ## 12 décembre 2026

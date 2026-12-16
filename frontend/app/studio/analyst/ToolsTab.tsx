@@ -25,6 +25,7 @@ import { cn } from "@/lib/cn";
 
 import { fetchAnalystTools, type AnalystToolLine } from "../analyst-api";
 import { LABEL } from "./analyst-parts";
+import { Hint } from "../Hint";
 
 const DOES: Record<string, { label: string; className: string }> = {
   reads: { label: "Reads", className: "bg-ok-soft text-ok-ink" },
@@ -89,11 +90,11 @@ export default function ToolsTab({
 
   return (
     <div className={cn("flex flex-col gap-3", wide ? "max-w-5xl text-xs" : "p-3")}>
-      <p className={cn("leading-snug text-ink-muted", wide ? "text-xs" : "text-[11.5px]")}>
+      <Hint label="What its tools are">
         The analyst knows nothing of this network until a tool reads it. These are its tools: {tools.length} in all
         {declared ? `, ${declared} declared in this project` : ""}
         {off ? `, ${off} switched off in this project` : ""}. A figure no tool returned is taken out of its answers.
-      </p>
+      </Hint>
 
       {grouped(tools).map((g) => (
         <section key={g.group} aria-label={g.group} className="flex flex-col gap-1">
@@ -113,22 +114,22 @@ export default function ToolsTab({
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <code className="text-[11.5px] font-semibold text-ink">{t.name}</code>
-                        <span className={cn("rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-wide", does.className)}>{does.label}</span>
+                        <code className="text-[12px] font-semibold text-ink">{t.name}</code>
+                        <span className={cn("rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", does.className)}>{does.label}</span>
                         {t.origin === "project" ? (
-                          <span className="rounded bg-brand-soft px-1 py-px text-[9.5px] font-bold uppercase tracking-wide text-brand-deep">Declared here</span>
+                          <span className="rounded bg-brand-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-brand-deep">Declared here</span>
                         ) : null}
-                        {!t.on ? <span className="rounded bg-warn-soft px-1 py-px text-[9.5px] font-bold uppercase tracking-wide text-warn-ink">Switched off</span> : null}
+                        {!t.on ? <span className="rounded bg-warn-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-warn-ink">Switched off</span> : null}
                       </span>
-                      <span className="block text-[11.5px] leading-snug text-ink-body">{t.reads}</span>
+                      <span className="block text-[12px] leading-snug text-ink-body">{t.reads}</span>
                       {!here ? (
-                        <span className="block text-[10.5px] text-ink-faint">Not offered in this panel: it is used in {t.where.map((w) => WHERE[w] ?? w).join(" and ")}.</span>
+                        <span className="block text-[11px] text-ink-faint">Not offered in this panel: it is used in {t.where.map((w) => WHERE[w] ?? w).join(" and ")}.</span>
                       ) : null}
                     </span>
                     <ChevronRight className={cn("mt-0.5 h-3 w-3 shrink-0 text-ink-muted transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
                   </button>
                   {isOpen ? (
-                    <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[11.5px]">
+                    <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[12px]">
                       <p className="text-ink-muted">
                         Offered in {t.where.map((w) => WHERE[w] ?? w).join(", ")}. {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
                       </p>
@@ -165,17 +166,17 @@ export default function ToolsTab({
 
       <div className="flex flex-col gap-1">
         <span className={LABEL}>What it never does</span>
-        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-ink-body", wide ? "text-xs" : "text-[11.5px]")}>
+        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-ink-body", wide ? "text-xs" : "text-[12px]")}>
           <li>It writes nothing: an option, an event or a decision exists when a person clicks.</li>
           <li>It does not compute in its head: a derived figure comes from the calculation tool.</li>
           <li>It reads counts and capacities, never anything about a person.</li>
         </ul>
       </div>
 
-      <p className={cn("leading-snug text-ink-faint", wide ? "text-[11px]" : "text-[10.5px]")}>
+      <Hint label="Where a tool is switched on or off">
         A tool is switched off for this project under Ontology, Action types. What the analyst may propose is set there too. A reading tool
         of the project&apos;s own is declared under Ontology, Functions.
-      </p>
+      </Hint>
     </div>
   );
 }

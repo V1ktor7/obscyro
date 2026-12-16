@@ -51,6 +51,7 @@ import {
 } from "../dashboards-api";
 import { useStudio } from "../StudioShell";
 import CardChart from "./CardChart";
+import { Hint } from "../Hint";
 
 const KIND_ICON: Record<CardKind, typeof TrendingUp> = {
   line: TrendingUp,
@@ -289,14 +290,14 @@ export default function DashboardsView() {
                 type="button"
                 disabled={busy || !newName.trim()}
                 onClick={() => void onCreateBoard(newName)}
-                className="rounded border border-brand bg-brand px-2 py-1 text-[11px] font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+                className="rounded border border-brand bg-brand px-2 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-40"
               >
                 Create
               </button>
               <button
                 type="button"
                 onClick={() => setNewName(null)}
-                className="rounded border border-line px-2 py-1 text-[11px] text-ink-muted hover:bg-surface-hover"
+                className="rounded border border-line px-2 py-1 text-[12px] text-ink-muted hover:bg-surface-hover"
               >
                 Cancel
               </button>
@@ -307,9 +308,7 @@ export default function DashboardsView() {
         <div className="min-h-0 flex-1 overflow-auto py-1">
           {boards.length === 0 && !loading && newName === null && (
             <p className="px-3 py-6 text-center text-xs text-ink-faint">
-              No dashboards yet. Create one to compose cards from this project&apos;s
-              data.
-            </p>
+              No dashboards yet.</p>
           )}
           {boards.map((b) => (
             <button
@@ -325,7 +324,7 @@ export default function DashboardsView() {
               )}
             >
               <span className="truncate">{b.name}</span>
-              <span className="shrink-0 text-[11px] text-ink-faint">{b.cardCount}</span>
+              <span className="shrink-0 text-[12px] text-ink-faint">{b.cardCount}</span>
             </button>
           ))}
         </div>
@@ -393,10 +392,7 @@ export default function DashboardsView() {
             <div className="mx-auto max-w-md rounded-md border border-dashed border-line bg-surface px-6 py-10 text-center">
               <LayoutGrid className="mx-auto mb-3 h-6 w-6 text-ink-ghost" />
               <p className="text-sm text-ink-body">This dashboard is empty.</p>
-              <p className="mt-1 text-xs text-ink-faint">
-                &ldquo;Add a card&rdquo; reads this project&apos;s data and offers the charts
-                it can carry.
-              </p>
+              
             </div>
           )}
 
@@ -636,7 +632,7 @@ function CardPicker({
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm text-ink">{d.name}</span>
-                      <span className="block text-[11px] text-ink-faint">
+                      <span className="block text-[12px] text-ink-faint">
                         {d.rowCount.toLocaleString("en-CA")} rows · {d.columns.length} columns
                       </span>
                     </span>
@@ -662,7 +658,7 @@ function CardPicker({
                         key={c.name}
                         title={c.reason}
                         className={cn(
-                          "rounded px-1.5 py-0.5 text-[11px]",
+                          "rounded px-1.5 py-0.5 text-[12px]",
                           ROLE_STYLE[c.role] ?? "bg-canvas-raised text-ink-muted",
                         )}
                       >
@@ -695,7 +691,7 @@ function CardPicker({
                           <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
                           <span className="min-w-0">
                             <span className="block text-sm text-ink">{o.label}</span>
-                            <span className="block text-[11px] text-ink-faint">{o.why}</span>
+                            <span className="block text-[12px] text-ink-faint">{o.why}</span>
                           </span>
                         </button>
                       );
@@ -937,7 +933,7 @@ function TwinPanel({
               )}
             >
               <span className="block text-sm text-ink">{label}</span>
-              <span className="block text-[11px] text-ink-faint">{hint}</span>
+              <span className="block text-[12px] text-ink-faint">{hint}</span>
             </button>
           ))}
         </div>
@@ -1148,10 +1144,10 @@ function SimulationPanel({
 
       {against && (
         <>
-          <p className="text-[11px] leading-relaxed text-ink-faint">
+          <Hint label="How the curves are aligned">
             The two curves are aligned on dates: day 0 of the run is the day it was
             started. The card counts the days the two actually share.
-          </p>
+          </Hint>
           <label className="block">
             <span className="mb-1 block text-xs text-ink-muted">Observed dataset</span>
             <select

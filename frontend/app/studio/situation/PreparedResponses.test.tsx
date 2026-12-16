@@ -206,9 +206,9 @@ describe("the prepared responses on a situation card", () => {
     expect((screen.getByRole("button", { name: "Engage" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("says where a response comes from when none is prepared", () => {
+  it("says so when none is prepared", () => {
     render(section({ responses: [] }));
-    expect(screen.getByText(/No response is prepared for this kind of signal yet\. One is kept from a tested option/)).toBeTruthy();
+    expect(screen.getByText(/No response is prepared for this kind of signal\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Engage" })).toBeNull();
   });
 

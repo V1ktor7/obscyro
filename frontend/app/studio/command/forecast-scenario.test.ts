@@ -5,8 +5,8 @@ import { refusalOf } from "./forecast-decisions";
 import {
   SCENARIOS_MOST,
   addScenario,
-  appliedText,
   applyScenario,
+  refusedText,
   basisOf,
   compareRows,
   discardScenario,
@@ -187,7 +187,7 @@ describe("what the panel says of a scenario", () => {
     const refused: CountedScenario = { ...EMPTY, problem: "It would leave nothing for “Stretcher occupancy” to be counted over at Hôpital général juif." };
     const rows = compareRows(w, counted([COUNTED_A, EMPTY, lateOnly, refused]), "percent");
     expect(rows.map((r) => [r.id, r.label, r.value, r.note])).toEqual([
-      [null, "As forecast, nothing done", "246%", null],
+      [null, "Nothing done", "246%", null],
       ["s1", "A · Divert ambulances and Open overflow stretchers", "199%", null],
       ["s2", "B · no action yet", "246%", "No action yet: it is the forecast."],
       ["s3", "C · Open a closed ward", "246%", "None of its actions is counted: it is the forecast."],
@@ -253,9 +253,8 @@ describe("applying a scenario", () => {
       again: false,
     });
     const name = (key: string) => OPTIONS.find((o) => o.key === key)?.name ?? key;
-    expect(appliedText(out, name)).toBe(
-      "Recorded as 2 decisions: Divert ambulances, Move admitted patients up to a ward. Not recorded, Open overflow stretchers: “Open overflow stretchers” is already recorded for that instant on this forecast.",
-    );
+    expect(refusedText(out, name)).toEqual(["Not recorded, Open overflow stretchers: “Open overflow stretchers” is already recorded for that instant on this forecast."]);
+    expect(refusedText({ recorded: ["a"], refused: [], again: false }, name)).toEqual([]);
   });
 
   it("stops when the model has forecast since: the rest would be recorded on figures nobody saw", async () => {
@@ -270,7 +269,7 @@ describe("applying a scenario", () => {
     );
     expect(asked).toEqual(["divert-ambulances", "open-overflow-stretchers"]);
     expect([out.recorded, out.again]).toEqual([["divert-ambulances"], true]);
-    expect(appliedText(out, (k) => k)).toMatch(/^Recorded as a decision: divert-ambulances\. .* the rest was not recorded\.$/);
+    expect(refusedText(out, (k) => k)).toEqual(["Not recorded, open-overflow-stretchers: The model has forecast again since.", "The model has forecast since: the rest was not recorded. The page is reading it again."]);
   });
 });
 

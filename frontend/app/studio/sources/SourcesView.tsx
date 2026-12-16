@@ -51,6 +51,7 @@ import { listDatasets, type Dataset } from "../datasets-api";
 import { DeleteControl } from "../DeleteControl";
 import UnattachedSources from "./UnattachedSources";
 import { useStudio } from "../StudioShell";
+import { Hint } from "../Hint";
 
 function ago(iso: string | null): string {
   if (!iso) return "never";
@@ -152,7 +153,7 @@ export default function SourcesView() {
             <Plug className="h-4 w-4" />
           </span>
           <h1 className="text-[15px] font-medium">{view === "sources" ? "Sources" : "Syncs"}</h1>
-          <span className="rounded border border-line px-2 py-0.5 text-[10.5px] text-ink-muted">
+          <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
             {view === "sources" ? sources.length : syncs.length}
           </span>
           <span className="ml-auto flex items-center gap-2">
@@ -167,14 +168,14 @@ export default function SourcesView() {
             <button
               type="button"
               onClick={() => (view === "sources" ? setNewSource(true) : setNewSync(true))}
-              className="flex items-center gap-1.5 rounded border border-brand px-2.5 py-1.5 text-[11.5px] font-medium text-brand-deep hover:bg-brand-soft"
+              className="flex items-center gap-1.5 rounded border border-brand px-2.5 py-1.5 text-[12px] font-medium text-brand-deep hover:bg-brand-soft"
             >
               <Plus className="h-3.5 w-3.5" />
               {view === "sources" ? "New source" : "New sync"}
             </button>
           </span>
         </div>
-        <p className="mt-1 text-[11px] text-ink-faint">
+        <p className="mt-1 text-[12px] text-ink-faint">
           {view === "sources"
             ? "A source is a connection. It moves nothing on its own — a sync does that."
             : "A sync moves data from a source into a dataset, on a schedule or as it arrives."}
@@ -207,18 +208,18 @@ export default function SourcesView() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{s.name}</span>
-                    <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                    <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
                       {s.connector}
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                        "rounded px-1.5 py-0.5 text-[11px] font-medium",
                         STATUS_TONE[s.status] ?? STATUS_TONE.paused,
                       )}
                     >
                       {s.status}
                     </span>
-                    <span className="text-[11px] text-ink-faint">
+                    <span className="text-[12px] text-ink-faint">
                       {s.syncCount} sync{s.syncCount === 1 ? "" : "s"}
                     </span>
                     {s.syncCount === 0 ? (
@@ -227,7 +228,7 @@ export default function SourcesView() {
                   </div>
                   {s.webhookUrl ? (
                     <div className="mt-2 flex items-center gap-2">
-                      <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 text-[10.5px] text-ink">
+                      <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 text-[11px] text-ink">
                         {s.webhookUrl}
                       </code>
                       <button
@@ -237,7 +238,7 @@ export default function SourcesView() {
                           setCopied(s.id);
                           setTimeout(() => setCopied(null), 1500);
                         }}
-                        className="flex shrink-0 items-center gap-1 rounded border border-line px-2 py-1 text-[10.5px] text-ink-muted hover:border-brand"
+                        className="flex shrink-0 items-center gap-1 rounded border border-line px-2 py-1 text-[11px] text-ink-muted hover:border-brand"
                       >
                         {copied === s.id ? (
                           <>
@@ -252,12 +253,12 @@ export default function SourcesView() {
                     </div>
                   ) : null}
                   {s.syncCount === 0 ? (
-                    <p className="mt-1.5 text-[11px] text-warn-ink">
+                    <p className="mt-1.5 text-[12px] text-warn-ink">
                       Nothing is listening yet — add a sync to land its data in a dataset.
                     </p>
                   ) : null}
                   {s.lastError ? (
-                    <p className="mt-1.5 text-[11px] text-danger-ink">{s.lastError}</p>
+                    <p className="mt-1.5 text-[12px] text-danger-ink">{s.lastError}</p>
                   ) : null}
                 </div>
               ))}
@@ -279,12 +280,12 @@ export default function SourcesView() {
                 <div key={y.id} className="rounded-md border border-line bg-surface">
                   <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                     <span className="font-medium">{y.name}</span>
-                    <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand-deep">
+                    <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-deep">
                       {y.mode}
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                        "rounded px-1.5 py-0.5 text-[11px] font-medium",
                         STATUS_TONE[y.status] ?? STATUS_TONE.paused,
                       )}
                     >
@@ -296,7 +297,7 @@ export default function SourcesView() {
                         say "failing", which is a different word from "off". */}
                     {y.consecutiveFailures > 0 ? (
                       <span
-                        className="rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-medium text-danger-ink"
+                        className="rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-medium text-danger-ink"
                         title={`Still scheduled. The wait between attempts doubles with each failure.`}
                       >
                         {y.consecutiveFailures === 1
@@ -304,17 +305,17 @@ export default function SourcesView() {
                           : `${y.consecutiveFailures} runs failed in a row`}
                       </span>
                     ) : null}
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="text-[12px] text-ink-muted">
                       {src?.name ?? "source"} → {ds?.name ?? "dataset"}
                     </span>
-                    <span className="text-[11px] text-ink-faint">{ago(y.lastRunAt)}</span>
+                    <span className="text-[12px] text-ink-faint">{ago(y.lastRunAt)}</span>
                     <span className="ml-auto flex items-center gap-1.5">
                       {y.mode !== "stream" ? (
                         <button
                           type="button"
                           onClick={() => void handleRun(y.id)}
                           disabled={busy === y.id}
-                          className="flex items-center gap-1 rounded border border-line px-2 py-1 text-[10.5px] text-brand-deep hover:border-brand disabled:opacity-50"
+                          className="flex items-center gap-1 rounded border border-line px-2 py-1 text-[11px] text-brand-deep hover:border-brand disabled:opacity-50"
                         >
                           {busy === y.id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -327,22 +328,22 @@ export default function SourcesView() {
                       <button
                         type="button"
                         onClick={() => void openRuns(y.id)}
-                        className="rounded border border-line px-2 py-1 text-[10.5px] text-ink-muted hover:border-brand"
+                        className="rounded border border-line px-2 py-1 text-[11px] text-ink-muted hover:border-brand"
                       >
                         {expanded === y.id ? "hide runs" : "runs"}
                       </button>
                     </span>
                   </div>
                   {y.lastError ? (
-                    <p className="px-3 pb-2 text-[11px] text-danger-ink">{y.lastError}</p>
+                    <p className="px-3 pb-2 text-[12px] text-danger-ink">{y.lastError}</p>
                   ) : null}
                   {expanded === y.id ? (
                     <div className="border-t border-line-soft px-3 py-2">
                       {(runs[y.id] ?? []).length === 0 ? (
-                        <p className="text-[11px] text-ink-faint">No runs recorded yet.</p>
+                        <p className="text-[12px] text-ink-faint">No runs recorded yet.</p>
                       ) : (
-                        <table className="w-full text-left text-[11px]">
-                          <thead className="text-[10px] uppercase tracking-wide text-ink-faint">
+                        <table className="w-full text-left text-[12px]">
+                          <thead className="text-[11px] uppercase tracking-wide text-ink-faint">
                             <tr>
                               <th className="py-1 font-medium">When</th>
                               <th className="py-1 font-medium">Status</th>
@@ -353,13 +354,13 @@ export default function SourcesView() {
                           <tbody>
                             {(runs[y.id] ?? []).map((r) => (
                               <tr key={r.id} className="border-t border-line-soft">
-                                <td className="py-1 text-[10.5px] text-ink-muted">
+                                <td className="py-1 text-[11px] text-ink-muted">
                                   {ago(r.startedAt)}
                                 </td>
                                 <td className="py-1">
                                   <span
                                     className={cn(
-                                      "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                      "rounded px-1.5 py-0.5 text-[11px] font-medium",
                                       r.status === "succeeded"
                                         ? STATUS_TONE.active
                                         : STATUS_TONE.error,
@@ -478,9 +479,8 @@ function Dialog({
 const FIELD =
   "mt-1 w-full rounded border border-line px-2.5 py-1.5 text-xs focus:border-brand focus:outline-none";
 const MONO =
-  "mt-1 w-full rounded border border-line px-2.5 py-1.5 text-[11px] focus:border-brand focus:outline-none";
-const LBL = "mt-3 block text-[11px] font-medium text-ink-muted";
-const HINT = "mt-1 text-[10.5px] leading-snug text-ink-faint";
+  "mt-1 w-full rounded border border-line px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none";
+const LBL = "mt-3 block text-[12px] font-medium text-ink-muted";
 
 /** Editor for a list of header or query-parameter pairs. */
 function PairRows({
@@ -506,7 +506,7 @@ function PairRows({
               onChange(next);
             }}
             placeholder={keyPlaceholder}
-            className="w-2/5 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+            className="w-2/5 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
           />
           <input
             value={v}
@@ -516,7 +516,7 @@ function PairRows({
               onChange(next);
             }}
             placeholder={valuePlaceholder}
-            className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+            className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
           />
           <button
             type="button"
@@ -531,7 +531,7 @@ function PairRows({
       <button
         type="button"
         onClick={() => onChange([...pairs, ["", ""]])}
-        className="text-[11px] text-brand hover:underline"
+        className="text-[12px] text-brand hover:underline"
       >
         + add
       </button>
@@ -615,7 +615,7 @@ function NewSourceDialog({
     <Dialog title="New source" onClose={onClose}>
       {err ? <p className="mb-2 text-xs text-danger-ink">{err}</p> : null}
 
-      <label className="block text-[11px] font-medium text-ink-muted">Connector</label>
+      <label className="block text-[12px] font-medium text-ink-muted">Connector</label>
       <div className="mt-1 space-y-1">
         {/* Deprecated connectors keep working for existing sources but are not
             offered again — two entries that both GET a URL is a worse catalogue. */}
@@ -644,12 +644,12 @@ function NewSourceDialog({
               <span className="text-xs font-medium">
                 {c.label}
                 {!c.implemented ? (
-                  <span className="ml-1.5 text-[10px] font-normal text-ink-faint">
+                  <span className="ml-1.5 text-[11px] font-normal text-ink-faint">
                     not implemented yet
                   </span>
                 ) : null}
               </span>
-              <span className="block text-[10.5px] leading-snug text-ink-muted">
+              <span className="block text-[11px] leading-snug text-ink-muted">
                 {c.description}
               </span>
             </span>
@@ -657,7 +657,7 @@ function NewSourceDialog({
         ))}
       </div>
 
-      <label className="mt-3 block text-[11px] font-medium text-ink-muted">Name</label>
+      <label className="mt-3 block text-[12px] font-medium text-ink-muted">Name</label>
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -673,7 +673,7 @@ function NewSourceDialog({
               <select
                 value={method}
                 onChange={(e) => setMethod(e.target.value as "GET" | "POST")}
-                className="rounded border border-line px-1.5 py-1.5 text-[11px] focus:border-brand focus:outline-none"
+                className="rounded border border-line px-1.5 py-1.5 text-[12px] focus:border-brand focus:outline-none"
               >
                 <option>GET</option>
                 <option>POST</option>
@@ -683,7 +683,7 @@ function NewSourceDialog({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://example.org/api/records"
-              className="min-w-0 flex-1 rounded border border-line px-2.5 py-1.5 text-[11px] focus:border-brand focus:outline-none"
+              className="min-w-0 flex-1 rounded border border-line px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none"
             />
           </div>
 
@@ -725,7 +725,7 @@ function NewSourceDialog({
                       value={authName}
                       onChange={(e) => setAuthName(e.target.value)}
                       placeholder={authKind === "header" ? "X-Api-Key" : "key"}
-                      className="w-2/5 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                      className="w-2/5 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                     />
                   ) : null}
                   <input
@@ -733,7 +733,7 @@ function NewSourceDialog({
                     onChange={(e) => setAuthToken(e.target.value)}
                     type="password"
                     placeholder="token"
-                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                 </div>
               ) : null}
@@ -745,11 +745,11 @@ function NewSourceDialog({
                 placeholder="results"
                 className={MONO}
               />
-              <p className={HINT}>
+              <Hint label="Where to look">
                 Where the array lives in the response — <code>results</code>, or{" "}
                 <code>data.items</code> for something nested. Leave blank to try the usual
                 wrappers. Getting this wrong is the most common reason a source returns nothing.
-              </p>
+              </Hint>
 
               <label className={LBL}>Response format</label>
               <select
@@ -781,19 +781,19 @@ function NewSourceDialog({
                     value={pagParam}
                     onChange={(e) => setPagParam(e.target.value)}
                     placeholder={pagKind === "page" ? "page" : "offset"}
-                    className="w-1/3 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="w-1/3 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                   <input
                     value={pagSizeParam}
                     onChange={(e) => setPagSizeParam(e.target.value)}
                     placeholder="per_page"
-                    className="w-1/3 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="w-1/3 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                   <input
                     value={pagSize}
                     onChange={(e) => setPagSize(Number(e.target.value) || 100)}
                     type="number"
-                    className="w-1/4 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="w-1/4 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                 </div>
               ) : null}
@@ -803,13 +803,13 @@ function NewSourceDialog({
                     value={cursorPath}
                     onChange={(e) => setCursorPath(e.target.value)}
                     placeholder="next_page_token"
-                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                   <input
                     value={cursorParam}
                     onChange={(e) => setCursorParam(e.target.value)}
                     placeholder="pagetoken"
-                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
                   />
                 </div>
               ) : null}
@@ -839,7 +839,7 @@ function NewSourceDialog({
                         setTesting(false);
                       }
                     }}
-                    className="flex items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-body disabled:opacity-50"
+                    className="flex items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink-body disabled:opacity-50"
                   >
                     {testing ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                     Test connection
@@ -847,7 +847,7 @@ function NewSourceDialog({
                   {test ? (
                     <span
                       className={cn(
-                        "text-[11px]",
+                        "text-[12px]",
                         test.ok ? "text-ok" : "text-danger-ink",
                       )}
                     >
@@ -856,21 +856,21 @@ function NewSourceDialog({
                         : "no rows"}
                     </span>
                   ) : (
-                    <span className="text-[10.5px] text-ink-faint">
+                    <span className="text-[11px] text-ink-faint">
                       one capped request, nothing saved
                     </span>
                   )}
                 </div>
                 {test?.error ? (
-                  <p className="mt-1.5 text-[10.5px] leading-snug text-danger-ink">{test.error}</p>
+                  <p className="mt-1.5 text-[11px] leading-snug text-danger-ink">{test.error}</p>
                 ) : null}
                 {test?.ok ? (
                   <>
-                    <p className="mt-1.5 text-[10px] leading-relaxed text-ink-muted">
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
                       {test.columns.slice(0, 12).join(" · ")}
                       {test.columns.length > 12 ? ` +${test.columns.length - 12}` : ""}
                     </p>
-                    <pre className="mt-1 max-h-24 overflow-auto rounded bg-surface p-1.5 font-mono text-[10px] leading-snug text-ink-body">
+                    <pre className="mt-1 max-h-24 overflow-auto rounded bg-surface p-1.5 font-mono text-[11px] leading-snug text-ink-body">
                       {JSON.stringify(test.sample[0] ?? {}, null, 1)}
                     </pre>
                   </>
@@ -880,10 +880,10 @@ function NewSourceDialog({
           ) : null}
         </>
       ) : (
-        <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+        <Hint label="What the URL does" className="mt-3">
           A URL is generated on save. Anything POSTed to it lands in the datasets its syncs
           point at.
-        </p>
+        </Hint>
       )}
 
       <div className="mt-4 flex justify-end gap-2">
@@ -968,7 +968,7 @@ function NewSyncDialog({
     <Dialog title="New sync" onClose={onClose}>
       {err ? <p className="mb-2 text-xs text-danger-ink">{err}</p> : null}
 
-      <label className="block text-[11px] font-medium text-ink-muted">Name</label>
+      <label className="block text-[12px] font-medium text-ink-muted">Name</label>
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -976,7 +976,7 @@ function NewSyncDialog({
         className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-xs focus:border-brand focus:outline-none"
       />
 
-      <label className="mt-3 block text-[11px] font-medium text-ink-muted">Source</label>
+      <label className="mt-3 block text-[12px] font-medium text-ink-muted">Source</label>
       <select
         value={sourceId}
         onChange={(e) => setSourceId(e.target.value)}
@@ -989,7 +989,7 @@ function NewSyncDialog({
         ))}
       </select>
 
-      <label className="mt-3 block text-[11px] font-medium text-ink-muted">Mode</label>
+      <label className="mt-3 block text-[12px] font-medium text-ink-muted">Mode</label>
       <select
         value={mode}
         onChange={(e) => setMode(e.target.value as SyncMode)}
@@ -1000,14 +1000,14 @@ function NewSyncDialog({
         <option value="incremental">incremental — only rows past a watermark</option>
       </select>
 
-      <label className="mt-3 block text-[11px] font-medium text-ink-muted">
+      <label className="mt-3 block text-[12px] font-medium text-ink-muted">
         Dataset
         <span className="ml-1 font-normal text-ink-faint">
           {mode === "stream" ? "(stream datasets only)" : "(table datasets only)"}
         </span>
       </label>
       {eligible.length === 0 ? (
-        <p className="mt-1 rounded border border-warn-line bg-warn-soft px-2.5 py-1.5 text-[11px] text-warn-ink">
+        <p className="mt-1 rounded border border-warn-line bg-warn-soft px-2.5 py-1.5 text-[12px] text-warn-ink">
           No {mode === "stream" ? "stream" : "table"} dataset exists yet. Create one under
           Projects &amp; datasets first.
         </p>
@@ -1027,7 +1027,7 @@ function NewSyncDialog({
 
       {mode !== "stream" ? (
         <>
-          <label className="mt-3 block text-[11px] font-medium text-ink-muted">
+          <label className="mt-3 block text-[12px] font-medium text-ink-muted">
             Interval (seconds)
           </label>
           <input
@@ -1040,19 +1040,19 @@ function NewSyncDialog({
 
       {mode === "incremental" ? (
         <>
-          <label className="mt-3 block text-[11px] font-medium text-ink-muted">
+          <label className="mt-3 block text-[12px] font-medium text-ink-muted">
             Watermark column
           </label>
           <input
             value={incCol}
             onChange={(e) => setIncCol(e.target.value)}
             placeholder="updated_at"
-            className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-[11px] focus:border-brand focus:outline-none"
+            className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none"
           />
-          <p className="mt-1 text-[10.5px] leading-snug text-ink-faint">
+          <Hint label="How it runs" className="mt-1">
             Each run keeps only rows whose value is greater than the last seen, then advances
             the watermark.
-          </p>
+          </Hint>
         </>
       ) : null}
 

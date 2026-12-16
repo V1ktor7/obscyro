@@ -115,11 +115,11 @@ import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
 import type { TimelineSeries } from "./NetworkTimeline";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
-import TimelineRow from "./TimelineRow";
+import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, appliedText, applyScenario, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -143,7 +143,7 @@ import {
   removeKeptScenario,
   type KeptScenario,
 } from "../forecast-models-api";
-import { decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
+import { decisionSteps, decisionsOf, refusalOf, timelinePlan } from "./forecast-decisions";
 import { laneAsk, laneReader } from "./forecast-past";
 import { useLanePast } from "./use-lane-past";
 import type { HistoryState } from "../live/unit-history";
@@ -163,6 +163,7 @@ import {
   polygonFrom,
   ringBounds,
 } from "./polygon-draw";
+import { Hint } from "../Hint";
 
 // The token and basemaps are shared with the Scenarios globe: ../map-style.
 const MONTREAL: [number, number] = [-73.5673, 45.5017];
@@ -1961,7 +1962,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [world, setWorld] = useState<World>("live");
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
-  const [applied, setApplied] = useState<{ key: string; applying: Applying } | null>(null);
+  const [applied, setApplied] = useState<{ key: string; decisions: ForecastDecision[] | null; expected: { before: string; after: string } | null; refused: string[] } | null>(null);
   const [whatIfOpen, setWhatIfOpen] = useState(true);
   const [resultOpen, setResultOpen] = useState(true);
   const [keptHeld, setKeptHeld] = useState<{ key: string; list: KeptScenario[] } | null>(null);
@@ -2046,7 +2047,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioBlocked = !inScenario
     ? null
     : !selected
-      ? "Select a site on the map, or one below. A scenario is a few declared actions counted on the forecast of one site."
+      ? "Pick a site on the map, or one below."
       : !readUnitId
         ? `${selected.name} counts ${selected.contributingUnits.length === 0 ? "no unit" : "several units"}: a forecast is made unit by unit, so there is none to build a scenario on.`
         : !forecastsHeld || forecastsHeld.unitId !== readUnitId
@@ -2075,20 +2076,30 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const peakSaid = scenarioPeak ? clockText(scenarioPeak.point.at, scenarioNow) : "";
   const scenarioHead =
     scenarioForecast && scenarioHere
-      ? `Starts from the live network as read ${clockText(scenarioHere.at, scenarioNow)} and the forecast made ${clockText(Date.parse(scenarioForecast.issuedAt), scenarioNow)}. Only what you change differs.`
+      ? `Network read ${clockText(scenarioHere.at, scenarioNow)} · forecast made ${clockText(Date.parse(scenarioForecast.issuedAt), scenarioNow)}`
       : null;
-  const appliedKey = `${whatIfKey}|${draftShown.id}`;
-  const appliedHere: Applying = applied && applied.key === appliedKey ? applied.applying : { state: "idle" };
+  // What was recorded is said of the actions it was recorded with: change one, and the scenario can be decided again.
+  const appliedKey = `${whatIfKey}|${draftShown.id}|${draftShown.actions.join(",")}`;
+  const appliedHere: Applying =
+    !applied || applied.key !== appliedKey
+      ? { state: "idle" }
+      : !applied.decisions
+        ? { state: "applying" }
+        : { state: "done", recorded: applied.decisions.length, steps: decisionSteps(applied.decisions, scenarioNow, applied.expected), refused: applied.refused };
   // Applying records each counted action as a decision (A17): the server counts each again, alone, and keeps its own figures.
   const applyShown =
     env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && scenarioShown.of.length > 0
       ? () => {
           const [unit, at, issuedAt, listed] = [readUnitId, scenarioAt, scenarioForecast.issuedAt, scenarioCounted?.options ?? []];
-          setApplied({ key: appliedKey, applying: { state: "applying" } });
+          const [before, after] = [scenarioCounted?.before?.value ?? null, scenarioShown.after?.value ?? null];
+          const [asked, recorded] = [scenarioShown.of.length, [] as ForecastDecision[]];
+          const said = (v: number) => formatMetricValue(v, badgeUnit ?? "number");
+          setApplied({ key: appliedKey, decisions: null, expected: null, refused: [] });
           void applyScenario(
             scenarioShown.of,
             async (action) => {
               const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined });
+              recorded.push(kept);
               setDecisionsHeld((held) => ({ unitId: unit, list: [kept, ...(held && held.unitId === unit ? held.list.filter((x) => x.id !== kept.id) : [])] }));
             },
             refusalOf,
@@ -2096,10 +2107,19 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             // The model has forecast since: read it now. And read the decisions again: someone else may have recorded one.
             if (out.again) setForecastsAsked((n) => n + 1);
             setDecisionsAsked((n) => n + 1);
-            setApplied({ key: appliedKey, applying: { state: "done", says: appliedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k) } });
+            setApplied({
+              key: appliedKey,
+              decisions: recorded,
+              // The figure of the whole scenario is said only when the whole scenario was recorded.
+              expected: before !== null && after !== null && recorded.length === asked ? { before: said(before), after: said(after) } : null,
+              refused: refusedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k),
+            });
           });
         }
       : undefined;
+  // Which side of the map holds an open panel: the timeline runs between them.
+  const leftOpen = inScenario ? whatIfOpen : railOpen;
+  const rightOpen = analystOpen || (inScenario ? !scenarioBlocked && resultOpen : !!selected && !inspectorFolded);
   const pickWorld = (next: World) => {
     setWorld(next);
     if (next !== "scenario") return;
@@ -2246,7 +2266,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
       {/* The map is the page. Everything else floats on it: the layer above
           lets clicks through to the map, each panel takes them back. */}
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 isolate">
         {!MAPBOX_TOKEN ? (
             <div className="flex h-full items-center justify-center p-6">
               <div className="max-w-md rounded-md border border-line bg-surface p-5 text-sm text-ink-body">
@@ -2278,8 +2298,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         <span className="text-[13px] font-semibold text-ink">{inScenario ? "Scenario · a copy of the network" : "Live twin · network"}</span>
         <WorldSwitch world={world} onPick={pickWorld} />
         {inScenario ? (
-          <span role="status" className="rounded border border-teal/60 bg-teal-soft px-2 py-0.5 text-[11px] text-teal">
-            declared actions counted on the forecast · nothing here is done
+          <span role="status" className="rounded border border-teal/60 bg-teal-soft px-2 py-0.5 text-[12px] text-teal">
+            nothing here is done
           </span>
         ) : null}
         {inScenario && !scenarioBlocked ? (
@@ -2293,9 +2313,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                   aria-pressed={d.id === draftShown.id}
                   onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
                   title={title}
-                  className={cn("max-w-[15rem] truncate px-2 py-0.5 text-[11px]", d.id === draftShown.id ? "bg-teal-soft font-semibold text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
+                  aria-label={title}
+                  className={cn("max-w-[15rem] truncate px-2 py-0.5 text-[12px]", d.id === draftShown.id ? "bg-teal-soft font-semibold text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
                 >
-                  {title}
+                  {/* The one on screen says what it holds; the others are a letter, named on hover. */}
+                  {d.id === draftShown.id ? title : letterOf(i)}
                 </button>
               );
             })}
@@ -2304,7 +2326,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               disabled={whatIf.drafts.length >= SCENARIOS_MOST}
               onClick={() => changeWhatIf(addScenario)}
               title="A new scenario that starts from the one on screen"
-              className="border-l border-dashed border-line px-2 py-0.5 text-[11px] text-brand hover:bg-surface-hover disabled:text-ink-ghost"
+              className="border-l border-dashed border-line px-2 py-0.5 text-[12px] text-brand hover:bg-surface-hover disabled:text-ink-ghost"
             >
               + New
             </button>
@@ -2323,7 +2345,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 onClick={() => setMoment(m)}
                 title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
                 className={cn(
-                  "px-2 py-0.5 text-[11px]",
+                  "px-2 py-0.5 text-[12px]",
                   momentShown !== m
                     ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
                     : m === 0
@@ -2336,29 +2358,28 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             ))}
           </span>
         ) : null}
-        <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-body">
+        <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-body">
           {env ?? "no environment"}
         </span>
         {momentSentence ? (
-          <span role="status" className="rounded border border-scenario-line bg-scenario-soft px-2 py-0.5 text-[11px] text-scenario">
+          <span role="status" className="rounded border border-scenario-line bg-scenario-soft px-2 py-0.5 text-[12px] text-scenario">
             {momentSentence}
           </span>
         ) : null}
         {network && !inScenario ? (
-          <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok-ink">
+          <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[12px] font-medium text-ok-ink">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             live · {hiddenIds.size > 0 || quietIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).length} of ` : ""}
             {network.sites.length} site{network.sites.length === 1 ? "" : "s"}
           </span>
         ) : null}
         {missingCoords > 0 ? (
-          <span className="rounded bg-warn-soft px-2 py-0.5 text-[11px] text-warn-ink">
-            {missingCoords} site{missingCoords === 1 ? "" : "s"} without coordinates — set
-            latitude/longitude in Manager
+          <span className="rounded bg-warn-soft px-2 py-0.5 text-[12px] text-warn-ink">
+            {missingCoords} site{missingCoords === 1 ? "" : "s"} not on the map
           </span>
         ) : null}
         {placing ? (
-          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-deep">
+          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[12px] font-medium text-brand-deep">
             <MapPin className="h-3 w-3" />
             {placing.mode === "add"
               ? "click the map to place the new site"
@@ -2369,7 +2390,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         {drawing ? (
-          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-deep">
+          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[12px] font-medium text-brand-deep">
             <Spline className="h-3 w-3" />
             {drawing.fromId === null
               ? "click the site the flow starts from"
@@ -2380,7 +2401,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         {drawArea ? (
-          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-deep">
+          <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[12px] font-medium text-brand-deep">
             <Hexagon className="h-3 w-3" />
             {pointsStillNeeded(drawArea.points) > 0
               ? `${drawArea.instanceName} — ${pointsStillNeeded(drawArea.points)} more corner${
@@ -2399,7 +2420,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         <button
           type="button"
           onClick={() => void load()}
-          className="flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[11px] text-ink-body hover:border-brand"
+          className="flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand"
         >
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
           Refresh
@@ -2485,7 +2506,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           <Shapes className="h-3.5 w-3.5" />
           Coverage
           {shapes.length > 0 ? (
-            <span className="rounded bg-canvas px-1 text-[10px] tabular-nums text-ink-muted">
+            <span className="rounded bg-canvas px-1 text-[11px] tabular-nums text-ink-muted">
               {shapes.length}
             </span>
           ) : null}
@@ -2495,7 +2516,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         </div>
 
         {error ? (
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[11px] text-danger-ink shadow-sm">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[12px] text-danger-ink shadow-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
             <X className="h-3 w-3" />
@@ -2503,7 +2524,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         </div>
       ) : null}
 
-        <div className="relative flex min-h-0 flex-1 items-start gap-2">
+        {/* Three columns over the map, and the timeline in the last row. An open panel runs the whole height and the
+            timeline between the open ones; folded, they leave it the width. Opening the timeline never takes height
+            from a panel being read. On a narrow screen the timeline keeps a row of its own. */}
+        <div className="relative grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] gap-2">
+          <div className={cn("col-start-1 row-start-1 flex min-h-0 items-start gap-2", leftOpen && cn("xl:row-span-2", MARKS_ROOM_WIDE))}>
           {inScenario ? (
             <WhatIfPanel
               className="w-80 shrink-0"
@@ -2580,7 +2605,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 type="button"
                 onClick={() => setPanelTab(id)}
                 className={cn(
-                  "shrink-0 rounded px-2 py-1 text-[11px]",
+                  "shrink-0 rounded px-2 py-1 text-[12px]",
                   panelTab === id
                     ? "bg-brand-soft font-medium text-brand-deep"
                     : "text-ink-muted hover:bg-surface-hover",
@@ -2656,13 +2681,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           <>
           {/* What the marks on the map are. It used to take width from the timeline, at the bottom of the map. */}
           <MapKey areas={shapes.length > 0} />
-          <p className="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+          <p className="px-2 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
             Layers
           </p>
           {flowLayers.length === 0 ? (
-            <p className="px-2 py-1 text-[10.5px] leading-snug text-ink-faint">
-              No link runs between two sites yet. Every link type that does becomes a layer here.
-            </p>
+            <p className="px-2 py-1 text-[11px] leading-snug text-ink-faint">
+              No link runs between two sites yet.</p>
           ) : (
             flowLayers.map(({ linkType, count }) => {
               const on = layers[linkType] !== false;
@@ -2683,7 +2707,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                     style={{ background: on ? style.color : "#393939" }}
                   />
                   <span className="min-w-0 flex-1 truncate">{linkType}</span>
-                  <span className="shrink-0 text-[10px] tabular-nums text-ink-faint">{count}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">{count}</span>
                 </button>
               );
             })
@@ -2692,13 +2716,13 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               Only properties that hold numbers on more than one shape are
               offered: a picker listing every key lets somebody colour a map by
               a postal code, and there is no scale under a single value. */}
-          <p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+          <p className="px-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
             Colour boundaries by
           </p>
           {choroplethOptions.length === 0 ? (
             <p
               title="A property with a numeric value on more than one shape becomes an option here."
-              className="px-2 py-1 text-[10.5px] leading-snug text-ink-faint"
+              className="px-2 py-1 text-[11px] leading-snug text-ink-faint"
             >
               No boundary carries a number yet.
             </p>
@@ -2720,7 +2744,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               {choroplethLegend ? (
                 <div className="px-2 pt-1.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] tabular-nums text-ink-faint">
+                    <span className="text-[11px] tabular-nums text-ink-faint">
                       {choroplethLegend.low}
                     </span>
                     <span
@@ -2729,21 +2753,21 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                         background: `linear-gradient(to right, ${WAVE_RAMP[0]}, ${WAVE_RAMP[1]}, ${WAVE_RAMP[2]})`,
                       }}
                     />
-                    <span className="text-[10px] tabular-nums text-ink-faint">
+                    <span className="text-[11px] tabular-nums text-ink-faint">
                       {choroplethLegend.high}
                     </span>
                   </div>
                   {/* A boundary with no value keeps its own tint. Counting them
                       is what stops the map reading as complete when it is not. */}
                   {choroplethLegend.missing > 0 ? (
-                    <p className="pt-1 text-[10px] leading-snug text-warn-ink">
+                    <p className="pt-1 text-[11px] leading-snug text-warn-ink">
                       {choroplethLegend.missing} boundar
                       {choroplethLegend.missing > 1 ? "ies carry" : "y carries"} no value and
                       keep{choroplethLegend.missing > 1 ? "" : "s"} its own tint.
                     </p>
                   ) : null}
                   {waveIntensity ? (
-                    <p className="pt-1 text-[10px] leading-snug text-warn-ink">
+                    <p className="pt-1 text-[11px] leading-snug text-warn-ink">
                       A run is playing, and it owns the fill. The choropleth returns when the
                       replay is cleared.
                     </p>
@@ -2754,19 +2778,19 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           )}
 
           {network?.sitesOmitted ? (
-            <p className="mx-2 mt-3 rounded border border-warn-line bg-warn-soft px-2 py-1.5 text-[10px] leading-snug text-warn-ink">
+            <p className="mx-2 mt-3 rounded border border-warn-line bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">
               {network.sitesOmitted.toLocaleString("en-CA")} more sites exist than this map
               draws. What you see is the oldest {network.sites.length.toLocaleString("en-CA")}.
             </p>
           ) : null}
           <div className="mt-4 border-t border-line-soft px-2 pt-3">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
               Badge measure
             </p>
             <select
               value={badgeMetric}
               onChange={(e) => setBadgeMetric(e.target.value)}
-              className="mt-1.5 w-full rounded border border-line bg-surface px-2 py-1.5 text-[11.5px] text-ink focus:border-brand focus:outline-none"
+              className="mt-1.5 w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none"
             >
               {twinMetrics.length === 0 ? (
                 <option value="occupancy">Occupancy</option>
@@ -2785,7 +2809,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 data-quiet-sites
                 aria-pressed={showQuiet}
                 onClick={() => setShowQuiet((v) => !v)}
-                className="mt-3 w-full rounded border border-line bg-surface px-2 py-1.5 text-left text-[11px] text-ink-muted hover:border-line-strong hover:text-ink"
+                className="mt-3 w-full rounded border border-line bg-surface px-2 py-1.5 text-left text-[12px] text-ink-muted hover:border-line-strong hover:text-ink"
               >
                 {showQuiet ? "Hide the sites with no reading" : quietLabel(quietAll.size)}
               </button>
@@ -2796,11 +2820,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
 
           {panelTab === "views" ? (
           <>
-          <p className="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+          <p className="px-2 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             Saved views
           </p>
           {savedViews.length === 0 ? (
-            <p className="px-2 py-1 text-[10.5px] text-ink-faint">
+            <p className="px-2 py-1 text-[11px] text-ink-faint">
               none yet — frame the map, then save
             </p>
           ) : (
@@ -2819,7 +2843,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           <button
             type="button"
             onClick={saveCurrentView}
-            className="mt-1 flex items-center gap-1.5 rounded border border-dashed border-line-strong px-2 py-1 text-[11px] text-ink-muted hover:border-brand hover:text-brand"
+            className="mt-1 flex items-center gap-1.5 rounded border border-dashed border-line-strong px-2 py-1 text-[12px] text-ink-muted hover:border-brand hover:text-brand"
           >
             <Save className="h-3 w-3" />
             save current view
@@ -2854,14 +2878,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 three different questions. Only one of them has boundaries the
                 map can honestly draw. */}
             <div className="shrink-0 border-b border-line px-2 pb-1.5 pt-2">
-              <label className="mb-1 block text-[10px] uppercase tracking-wide text-ink-faint">
+              <label className="mb-1 block text-[11px] uppercase tracking-wide text-ink-faint">
                 Group by
               </label>
               <select
                 value={axis}
                 onChange={(e) => setAxis(e.target.value as GroupingAxis)}
                 aria-label="Grouping axis"
-                className="w-full rounded border border-line px-2 py-1 text-[11px] text-ink focus:border-brand focus:outline-none"
+                className="w-full rounded border border-line px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
               >
                 {AXES.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -2869,7 +2893,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[10px] leading-snug text-ink-faint">
+              <p className="mt-1 text-[11px] leading-snug text-ink-faint">
                 {AXES.find((a) => a.id === axis)?.hint}
               </p>
             </div>
@@ -2877,7 +2901,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             {activePick?.note ? (
               <p
                 role="status"
-                className="shrink-0 border-b border-line bg-canvas-raised px-2 py-1.5 text-[10.5px] leading-snug text-ink-body"
+                className="shrink-0 border-b border-line bg-canvas-raised px-2 py-1.5 text-[11px] leading-snug text-ink-body"
               >
                 {activePick.note}
               </p>
@@ -2913,6 +2937,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             />
           </div>
         </aside>
+          </div>
 
           {/* The dialogs a click on the map opens, over the middle of it. */}
                 {pendingPos ? (
@@ -2938,7 +2963,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                       <option value="supplier">Supplier</option>
                       <option value="other">Other</option>
                     </select>
-                    <span className="text-[10px] text-ink-faint">
+                    <span className="text-[11px] text-ink-faint">
                       {pendingPos[1].toFixed(4)}, {pendingPos[0].toFixed(4)}
                     </span>
                   </div>
@@ -2967,11 +2992,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                   <p className="mb-1 text-xs font-semibold text-ink">
                     Area for {drawArea.instanceName}
                   </p>
-                  <p className="mb-2 text-[10.5px] leading-relaxed text-ink-faint">
-                    Click the map to place corners — clicking a site snaps to it. Backspace undoes
-                    the last one.
-                  </p>
-                  <label className="mb-1 block text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">Click the map to place corners. Backspace undoes the last one.</p>
+                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
                     What this area means
                   </label>
                   <input
@@ -2982,11 +3004,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                     placeholder="catchment"
                     className="mb-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
                   />
-                  <p className="mb-2 text-[10px] leading-relaxed text-ink-faint">
+                  <Hint label="Examples" className="mb-2">
                     Free text, like a signal&apos;s domain — &ldquo;catchment&rdquo;, &ldquo;exclusion
                     zone&rdquo;, &ldquo;corridor&rdquo;. Coverage reports can filter on it.
-                  </p>
-                  <div className="mb-2 flex items-center justify-between text-[10.5px] text-ink-muted">
+                  </Hint>
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-ink-muted">
                     <span>{drawArea.points.length} corners</span>
                     <span>
                       {pointsStillNeeded(drawArea.points) > 0
@@ -3033,7 +3055,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               has something to be a fraction of. Left to the height of its
               content, a long inspector ran past the bottom of the map with its
               buttons out of reach, and nothing scrolled. */}
-          <div className="ml-auto flex min-h-0 items-start gap-2 self-stretch">
+          <div className={cn("col-start-3 row-start-1 flex min-h-0 items-start gap-2", rightOpen && cn("xl:row-span-2", MARKS_ROOM_WIDE))}>
                 <div className="pointer-events-auto flex shrink-0 flex-col gap-1">
                 <button
                   type="button"
@@ -3100,6 +3122,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             thresholdSaid={badgeRule ? `threshold, ${formatMetricValue(badgeRule.threshold, badgeUnit ?? "number")}` : null}
             applying={appliedHere}
             onApply={applyShown}
+            onSeeLive={() => {
+              // The decisions are in the panel of the site, on the live map.
+              pickWorld("live");
+              setInspectorFolded(false);
+            }}
             onDiscard={() => changeWhatIf((w) => discardScenario(w, draftShown.id))}
             keep={{
               state: keptAs(draftShown, keptHere) ? "yes" : keepingHere && keepingHere.says === null ? "keeping" : "no",
@@ -3166,12 +3193,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         ) : null}
           </div>
           </div>
-        </div>
 
-        {/* The timeline alone, as wide as the map. The key of the map's marks that shared this row is at the
-            top of the Layers tab (MapKey); the row stops short of the bottom edge, so that the map's own
+        {/* The timeline alone, between the panels that are open. The key of the map's marks that shared this row is
+            at the top of the Layers tab (MapKey); the row stops short of the bottom edge, so that the map's own
             wordmark and attribution stay readable under it, where no panel reaches. */}
         <TimelineRow
+          className={cn("col-span-3 col-start-1 row-start-2", leftOpen && "xl:col-start-2", leftOpen && rightOpen ? "xl:col-span-1" : leftOpen || rightOpen ? "xl:col-span-2" : "")}
           alerts={alerts}
           feedEvents={feedEvents}
           windowHours={windowHours}
@@ -3182,6 +3209,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           investigation={investigationHere}
           plan={planHere}
         />
+        </div>
       </div>
 
       {showCoverage && env ? (
@@ -3246,7 +3274,7 @@ function FlowPanel({
   return (
     <div className="pointer-events-auto absolute left-1/2 top-6 z-20 w-80 -translate-x-1/2 rounded-md border border-line bg-surface p-3 shadow-lg">
       <p className="text-xs font-semibold text-ink">New flow</p>
-      <p className="mb-2 mt-0.5 text-[11px] leading-snug text-ink-muted">
+      <p className="mb-2 mt-0.5 text-[12px] leading-snug text-ink-muted">
         {fromName} → {toName}
       </p>
 
@@ -3266,7 +3294,7 @@ function FlowPanel({
           <button
             type="button"
             onClick={() => setDefining(true)}
-            className="mb-2 text-[11px] text-brand hover:underline"
+            className="mb-2 text-[12px] text-brand hover:underline"
           >
             define a new relationship
           </button>
@@ -3281,18 +3309,18 @@ function FlowPanel({
             className={cn(field, "mb-1.5")}
           />
           {fromType && toType ? (
-            <p className="mb-2 rounded bg-warn-soft px-2 py-1.5 text-[10.5px] leading-snug text-warn-ink">
+            <p className="mb-2 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">
               This adds <b className="font-semibold">{fromType} → {toType}</b> to the ontology
               schema. Every environment in your organization gets it.
             </p>
           ) : (
-            <p className="mb-2 rounded bg-danger-soft px-2 py-1.5 text-[10.5px] leading-snug text-danger-ink">
+            <p className="mb-2 rounded bg-danger-soft px-2 py-1.5 text-[11px] leading-snug text-danger-ink">
               One of these sites has no object type on record, so a new relationship cannot be
               defined from here.
             </p>
           )}
           {duplicate ? (
-            <p className="mb-2 text-[10.5px] text-danger-ink">
+            <p className="mb-2 text-[11px] text-danger-ink">
               A link type already goes by that name.
             </p>
           ) : null}
@@ -3300,7 +3328,7 @@ function FlowPanel({
             <button
               type="button"
               onClick={() => setDefining(false)}
-              className="mb-2 text-[11px] text-brand hover:underline"
+              className="mb-2 text-[12px] text-brand hover:underline"
             >
               use an existing relationship
             </button>

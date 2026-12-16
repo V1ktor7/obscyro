@@ -137,8 +137,8 @@ export function AnalystDock({ env }: { env: string | null }) {
         >
           <div className="flex items-start gap-2 border-b border-line-soft px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] font-semibold text-ink">Analyst</p>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-[13px] font-semibold text-ink">Analyst</p>
+              <p className="text-[12px] text-ink-muted">
                 Asked from this page{carried.length ? `, with ${carried.join(" and ")}` : ""}. It reads the network as it stands now.
               </p>
             </div>
@@ -153,9 +153,7 @@ export function AnalystDock({ env }: { env: string | null }) {
           </div>
           <div className="min-h-0 overflow-y-auto">
             {off ? (
-              <p className="p-3 text-[12px] text-ink-body">
-                The analyst is not switched on for this server. An administrator has to set its key on the API service.
-              </p>
+              <p className="p-3 text-[12px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
             ) : (
               <AskTab
                 env={env}

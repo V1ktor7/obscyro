@@ -16,7 +16,6 @@ import type { TwinMetric, TwinNetworkSite, TwinUnitDetail } from "@/lib/platform
 
 import type { ActionType } from "../analyst-api";
 import type { ForecastDecision, ForecastFollow, ForecastOptions, ForecastPast, PastSummary, ShownForecast } from "../forecast-models-api";
-import { decisionSaid } from "./forecast-decisions";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import { whenText } from "./site-forecast";
 import { clockText, type SiteLevers } from "./site-levers";
@@ -468,7 +467,7 @@ describe("what may be done before the peak, in the forecast block", () => {
       `Call in staff, next shiftTakes 12 hoursReady ${clockText(NOW + 12 * HOUR, NOW)} · too late for this peak`,
     ]);
     // It says without a click that it gives no figure of an effect: a limit, in one line.
-    expect(b.getByText("Nothing here says what an action would change: no run was made.")).toBeTruthy();
+    expect(b.getByText("What an action would change is not counted here.")).toBeTruthy();
     // How the bars are read and where the list is set are behind the one fold of the box, closed on arrival.
     expect(folds(box())).toEqual([["How to read: what may be done", "false"]]);
     expect(b.queryByText(/^Each bar runs from now/)).toBeNull();
@@ -477,7 +476,7 @@ describe("what may be done before the peak, in the forecast block", () => {
     expect(b.getByText(/^Each bar runs from now to when the action would be ready; the mark is the peak\. The list is set under/)).toBeTruthy();
     expect(b.getByRole("link", { name: "Ontology, Action types" }).getAttribute("href")).toBe("/studio/manager?view=actionTypes");
     // The sentence left on screen is not said a second time.
-    expect(b.getAllByText(/Nothing here says what an action would change/)).toHaveLength(1);
+    expect(b.getAllByText(/What an action would change is not counted here/)).toHaveLength(1);
     // Opening it moves nothing of the list.
     expect(b.getAllByRole("listitem").map((li) => li.textContent)).toEqual(rows);
   });
@@ -705,8 +704,8 @@ describe("what an action would change, counted on the forecast at its peak", () 
       "All 3 togetherOpen overflow stretchers, Divert ambulances and Move patients up to a ward, counted at once.Occupation des civières192% · 175% to 209%Patients beyond its stretchers58 · 47 to 68Nurses needed, evening shift25 · 23 to 27Assumed: 10 units, the most this type declares; 5 patients, the most this type declares",
     );
     // What the figures are, what they rest on, and what they are not: said without a click, in one line.
-    expect(within(box()).getByText("A count on the forecast, not a run: what Occupation des civières is counted over is taken as last read. No option is ranked.")).toBeTruthy();
-    expect(box().textContent).not.toContain("Nothing here says what an action would change");
+    expect(within(box()).getByText("Counted on the forecast, not a run. No option is ranked.")).toBeTruthy();
+    expect(box().textContent).not.toContain("What an action would change is not counted here");
     // What the count is made of is behind the one fold of the box, closed on arrival.
     expect(folds(box())).toEqual([["How to read: what may be done", "false"]]);
     expect(box().textContent).not.toContain("The figures under an action are a count");
@@ -774,7 +773,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
     expect(await within(box()).findByText("No model is shown for “Occupation des civières” at HÔPITAL GÉNÉRAL JUIF.")).toBeTruthy();
     // The count adds to the list of delays; it never replaces it.
     expect(within(box()).getAllByRole("listitem").length).toBe(4);
-    expect(box().textContent).toContain("Nothing here says what an action would change: no run was made.");
+    expect(box().textContent).toContain("What an action would change is not counted here.");
   });
 
   it("counts again on a forecast made again, and never leaves the figures of the one before on screen", async () => {
@@ -813,7 +812,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
     cleanup();
     // Without a way to count, the list stands as it did: delays, and no figure.
     inspector({ forecasts: [forecast()], levers });
-    expect(box().textContent).toContain("Nothing here says what an action would change: no run was made.");
+    expect(box().textContent).toContain("What an action would change is not counted here.");
     expect(within(box()).queryByText("Counting them on the forecast…")).toBeNull();
   });
 
@@ -886,7 +885,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(pick("Divert ambulances").getAttribute("aria-pressed")).toBe("false");
       const group = screen.getByRole("group", { name: "Decision" });
       // When it would be ready, and that a pick is not a record: said without a click.
-      expect(group.textContent).toBe(`Picked: Open overflow stretchersReady ${clockText(NOW + 3 * HOUR, NOW)} · 3 h before the peak. Picked is not recorded.`);
+      expect(group.textContent).toBe("Picked: Open overflow stretchersNot recorded yet.");
       // No way to record was given: nothing offers to.
       expect(within(group).queryByRole("button")).toBeNull();
       // Where the pick is drawn is behind the fold of the box, and nothing is said there of recording.
@@ -912,7 +911,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
       await counted({ picked: { metric: "occupancy", key: "overflow" }, onRecord });
       const group = screen.getByRole("group", { name: "Decision" });
       // What the button does not do is said beside it, without a click.
-      expect(within(group).getByText("Nothing is triggered in the establishment's systems.")).toBeTruthy();
+      expect(within(group).getByText("Kept and followed here. Nothing is sent to the hospital.")).toBeTruthy();
       // What recording keeps is behind the fold of the box.
       expect(box().textContent).not.toContain("Recording keeps this action");
       openHow(box(), "what may be done");
@@ -948,6 +947,10 @@ describe("what an action would change, counted on the forecast at its peak", () 
       );
     });
 
+    /** The decisions of the box, and the steps of one: where each stands, and what it says. */
+    const listed = (group: HTMLElement) => Array.from(group.querySelectorAll<HTMLElement>(":scope > ul > li"));
+    const steps = (li: HTMLElement) => Array.from(li.querySelectorAll("ol > li")).map((s) => [s.getAttribute("data-state"), s.textContent]);
+
     it("lists what was recorded under the forecast, with what was expected and, once the instant has come, what was measured", async () => {
       const ahead = decision();
       const past = decision({
@@ -959,29 +962,36 @@ describe("what an action would change, counted on the forecast at its peak", () 
       });
       await counted({ decisions: [ahead, past] });
       const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
-      // Inside the forecast block, under what may be done.
+      // Inside the forecast block, before what may be done: what was decided is read first.
       expect(screen.getByRole("region", { name: "Forecast of Occupation des civières" }).contains(group)).toBe(true);
-      expect(box().compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      const [first, second] = within(group).getAllByRole("listitem");
-      const said = decisionSaid(ahead, NOW);
-      expect(first!.textContent).toBe(`Open overflow stretchers${said.decided}${said.expected}Not measured yet: that instant has not come.Assumed: 10 units, the most this type declares`);
-      expect(said.expected).toContain("with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%.");
+      expect(group.compareDocumentPosition(box()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const [first, second] = listed(group);
+      // Step by step: decided, to start, in place, the peak with what is expected of it, the measure.
+      expect(steps(first!)).toEqual([
+        ["done", `Decided${clockText(Date.parse(ahead.decidedAt), NOW)} by ${ahead.decidedBy}`],
+        ["now", `Start it with your teamapproval: ${ahead.action.approver}`],
+        ["ahead", `In place${clockText(Date.parse(ahead.readyAt), NOW)}`],
+        ["ahead", `Peak ${clockText(Date.parse(ahead.aimedAt), NOW)}260% → 219% expected`],
+        ["ahead", "Measuredshown here after the peak"],
+      ]);
+      expect(within(first!).getByText("Assumed: 10 units, the most this type declares")).toBeTruthy();
       // Once measured: set beside what was expected, and no difference is written.
-      // One short line: the figure and when it was read, then the tag of what was assumed.
-      expect(second!.textContent).toMatch(/Measured then: 231%, as read [^.]+\.Assumed: 10 units, the most this type declares$/);
+      expect(steps(second!)[4]).toEqual(["done", "Measured231%"]);
+      // Its hour passed: nothing says the action was started, so nothing says it was done.
+      expect(steps(second!).slice(1, 4).map(([state]) => state)).toEqual(["passed", "passed", "passed"]);
       expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
       expect(group.textContent).not.toContain("Only the latest");
       // A recorded decision is not an order given, and a reading beside it is not its effect: both are said without a click.
-      expect(within(group).getByText("Nothing was triggered in the establishment's systems. A change measured after a decision is not its effect.")).toBeTruthy();
+      expect(within(group).getByText("Nothing was sent to the hospital. A change measured after a decision is not its effect.")).toBeTruthy();
       // What the list is, and why nothing is subtracted, are behind the one fold of the box: said once, not under each decision.
       expect(folds(group)).toEqual([["How to read: the decisions recorded", "false"]]);
-      expect(group.textContent).not.toContain("What a person retained");
+      expect(group.textContent).not.toContain("What a person decided");
       expect(group.textContent).not.toContain("set beside");
       openHow(group, "the decisions recorded");
-      expect(within(group).getByText("What a person retained, counted on a forecast and not run.")).toBeTruthy();
+      expect(within(group).getByText(/^What a person decided, counted on a forecast and not run\. Whether it was started is not known here/)).toBeTruthy();
       expect(group.textContent).toContain("What was measured is set beside what was expected, not subtracted from it: a change measured after a decision is not its effect.");
       // The sentence left on screen is not said a second time.
-      expect(within(group).getAllByText(/Nothing was triggered/)).toHaveLength(1);
+      expect(within(group).getAllByText(/Nothing was sent to the hospital/)).toHaveLength(1);
       // Still no difference written anywhere.
       expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
     });
@@ -989,12 +999,12 @@ describe("what an action would change, counted on the forecast at its peak", () 
     it("says nothing of a reading set beside an expectation when no decision listed was measured", async () => {
       await counted({ decisions: [decision()] });
       const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
-      expect(within(group).getByText("Not measured yet: that instant has not come.")).toBeTruthy();
+      expect(within(group).getByText("shown here after the peak")).toBeTruthy();
       // Nothing was measured: nothing to warn about on screen either.
-      expect(within(group).getByText("Nothing was triggered in the establishment's systems.")).toBeTruthy();
+      expect(within(group).getByText("Nothing was sent to the hospital.")).toBeTruthy();
       expect(group.textContent).not.toContain("is not its effect");
       openHow(group, "the decisions recorded");
-      expect(group.textContent).toContain("What a person retained, counted on a forecast and not run.");
+      expect(group.textContent).toContain("What a person decided, counted on a forecast and not run.");
       expect(group.textContent).not.toContain("set beside");
     });
 
@@ -1002,11 +1012,11 @@ describe("what an action would change, counted on the forecast at its peak", () 
       await counted({ decisions: [decision()], readFollows: vi.fn().mockResolvedValue([]) });
       await screen.findByText(/^No formula of this project follows this forecast/);
       const block = screen.getByRole("region", { name: "Forecast of Occupation des civières" });
-      // In the order of the block: what follows, what may be done, the decisions, then the forecast itself.
+      // In the order of the block: what follows, the decisions, what may be done, then the forecast itself.
       expect(folds(block)).toEqual([
         ["How to read: what follows", "false"],
-        ["How to read: what may be done", "false"],
         ["How to read: the decisions recorded", "false"],
+        ["How to read: what may be done", "false"],
         ["How to read: the forecast", "false"],
       ]);
       const b = within(block);
@@ -1015,18 +1025,18 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(b.getByText(`The forecast peaks at 260%, ${clockText(NOW + 6 * HOUR, NOW)}, in 6 h.`)).toBeTruthy();
       expect(b.getByText("3 of 4 can be ready before the peak, if decided now.")).toBeTruthy();
       expect(b.getAllByText("260% · 240% to 280%").length).toBeGreaterThan(0);
-      expect(b.getByText("Not measured yet: that instant has not come.")).toBeTruthy();
-      expect(b.getByText("Nothing was triggered in the establishment's systems.")).toBeTruthy();
+      expect(b.getByText("shown here after the peak")).toBeTruthy();
+      expect(b.getByText("Nothing was sent to the hospital.")).toBeTruthy();
       expect(b.getByRole("button", { name: "Pick this action: Divert ambulances" })).toBeTruthy();
       expect(b.getByText("6.2 points · lowest")).toBeTruthy();
       // Opening one leaves the others closed.
       openHow(block, "what may be done");
-      expect(folds(block).map(([, open]) => open)).toEqual(["false", "true", "false", "false"]);
+      expect(folds(block).map(([, open]) => open)).toEqual(["false", "false", "true", "false"]);
     });
 
     it("says that an action is already decided for this peak, and does not offer to pick it twice on the same forecast", async () => {
       const { props } = await counted({ decisions: [decision()], picked: { metric: "occupancy", key: "overflow" } });
-      expect(row("Open overflow stretchers").textContent).toContain(`Decided ${clockText(NOW - 5 * 60_000, NOW)} for this peak: listed under the decisions recorded.`);
+      expect(row("Open overflow stretchers").textContent).toContain(`Decided ${clockText(NOW - 5 * 60_000, NOW)} for this peak.`);
       expect(within(row("Open overflow stretchers")).queryByRole("button")).toBeNull();
       // A pick left over from before the recording is not shown as one.
       expect(screen.queryByRole("group", { name: "Decision" })).toBeNull();
@@ -1035,7 +1045,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
       cleanup();
       // The model has forecast since: the figures are other figures, and the action can be retained again.
       await counted({ decisions: [decision({ issuedAt: new Date(ORIGIN - HOUR).toISOString() })] });
-      expect(row("Open overflow stretchers").textContent).toContain("for this peak, on a forecast made before this one: its figures have changed since.");
+      expect(row("Open overflow stretchers").textContent).toContain("for this peak, on an earlier forecast.");
       expect(pick("Open overflow stretchers")).toBeTruthy();
       cleanup();
       // Decided for another hour: nothing is said on the row of this peak.
@@ -1048,7 +1058,7 @@ describe("what an action would change, counted on the forecast at its peak", () 
       inspector({ forecasts: [], decisions: list });
       const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });
       expect(group.textContent).toContain("Taken on a forecast of Occupation des civières. No forecast of it is shown now.");
-      expect(within(group).getAllByRole("listitem").map((li) => li.querySelector("p")!.textContent)).toEqual(["Decision 1", "Decision 2", "Decision 3"]);
+      expect(listed(group).map((li) => li.querySelector("p")!.textContent)).toEqual(["Decision 1", "Decision 2", "Decision 3"]);
       expect(group.textContent).toContain("Only the latest 3 are listed here.");
       // A decision on a forecast that is on screen is listed in its block, not a second time apart.
       cleanup();

@@ -146,23 +146,23 @@ export default function ScenarioPanel({
   return (
     <div className="shrink-0 border-b border-line bg-scenario-soft px-3 py-2">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-scenario">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-scenario">
           Scenario edits
         </span>
-        <span className="text-[10px] text-ink-faint">
+        <span className="text-[11px] text-ink-faint">
           {overrides.length === 0
             ? "none yet — this scenario currently resolves to reality"
             : `${overrides.length} edit${overrides.length === 1 ? "" : "s"}`}
         </span>
         {error ? (
-          <span className="max-w-[40ch] truncate text-[11px] text-danger-ink" title={error}>
+          <span className="max-w-[40ch] truncate text-[12px] text-danger-ink" title={error}>
             {error}
           </span>
         ) : null}
         <button
           type="button"
           onClick={onClose}
-          className="ml-auto text-[11px] text-ink-muted hover:text-ink"
+          className="ml-auto text-[12px] text-ink-muted hover:text-ink"
         >
           Hide
         </button>
@@ -174,7 +174,7 @@ export default function ScenarioPanel({
           {overrides.map((o) => (
             <span
               key={o.id}
-              className="flex items-center gap-1.5 rounded border border-scenario-line bg-surface px-2 py-0.5 text-[10.5px] text-ink-body"
+              className="flex items-center gap-1.5 rounded border border-scenario-line bg-surface px-2 py-0.5 text-[11px] text-ink-body"
             >
               <b className="font-medium">{o.op.replace("_", " ")}</b>
               {o.targetId ? unitName(o.targetId) : (o.targetLocalKey ?? "")}
@@ -201,7 +201,7 @@ export default function ScenarioPanel({
       ) : null}
 
       {issues.length > 0 ? (
-        <p className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[10.5px] leading-snug text-warn-ink">
+        <p className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[11px] leading-snug text-warn-ink">
           {issues.map((i) => i.message).join(" ")}
         </p>
       ) : null}
@@ -249,7 +249,7 @@ export default function ScenarioPanel({
           </>
         ) : null}
 
-        <span className="text-[10px] text-ink-faint">from day</span>
+        <span className="text-[11px] text-ink-faint">from day</span>
         <input
           type="number"
           min={0}
@@ -257,7 +257,7 @@ export default function ScenarioPanel({
           onChange={(e) => setDay(Number(e.target.value))}
           className={cn(F, "w-14")}
         />
-        <span className="text-[10px] text-ink-faint">for</span>
+        <span className="text-[11px] text-ink-faint">for</span>
         <input
           type="number"
           min={1}
@@ -266,7 +266,7 @@ export default function ScenarioPanel({
           placeholder="∞"
           className={cn(F, "w-14")}
         />
-        <span className="text-[10px] text-ink-faint">days</span>
+        <span className="text-[11px] text-ink-faint">days</span>
 
         <button
           type="button"
@@ -277,7 +277,7 @@ export default function ScenarioPanel({
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
           Add edit
         </button>
-        <span className="text-[10px] text-ink-faint">
+        <span className="text-[11px] text-ink-faint">
           the twin picks this up on its next tick
         </span>
       </div>

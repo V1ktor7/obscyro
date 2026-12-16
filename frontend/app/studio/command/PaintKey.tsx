@@ -33,7 +33,7 @@ export function PaintKey({
   );
   return (
     <div data-paint-key="true" className="mt-1.5">
-      <ul aria-label="Colour key" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[10px] text-ink-muted">
+      <ul aria-label="Colour key" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[11px] text-ink-muted">
         {rule ? (
           <>
             <li className="flex items-center gap-1 tabular-nums">
@@ -76,7 +76,7 @@ export function PaintKey({
         ) : null}
       </ul>
       {rule ? null : (
-        <p data-no-rule="true" className="mt-1.5 text-[10px] leading-snug text-warn-ink">
+        <p data-no-rule="true" className="mt-1.5 text-[11px] leading-snug text-warn-ink">
           No alert rule watches this measure: no threshold to colour by.
         </p>
       )}

@@ -119,7 +119,7 @@ describe("the standing summary of open alerts", () => {
   it("says so when the list has stopped updating, alerts or not", () => {
     shell(value({ feed: feed([]), status: "stale", lastOkAtMs: Date.now() - 40_000 }));
     fireEvent.click(screen.getByRole("button", { name: "Open alerts: none, not updating" }));
-    expect(screen.getByRole("alert").textContent).toMatch(/Not updated for 40 s\. This is the last list that could be read: an alert that opened since\s+is not in it\./);
+    expect(screen.getByRole("alert").textContent).toMatch(/Not updated for 40 s: a newer alert would not be here\./);
   });
 
   it("counts what the list leaves out", () => {

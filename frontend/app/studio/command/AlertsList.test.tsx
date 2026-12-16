@@ -99,7 +99,7 @@ describe("the open alerts beside the network map", () => {
 
   it("says that nothing is open, and what opens an alert", () => {
     list({ alerts: [] });
-    expect(screen.getByText(/No alert is open\. An alert opens when a measure crosses the threshold/)).toBeTruthy();
+    expect(screen.getByText(/No alert is open\./)).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
   });
 });

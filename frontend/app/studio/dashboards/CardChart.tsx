@@ -85,7 +85,7 @@ function Footprint({
   note?: string | null;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line-faint px-4 py-2 text-[11px] text-ink-faint">
+    <div className="flex flex-wrap items-center gap-2 border-t border-line-faint px-4 py-2 text-[12px] text-ink-faint">
       <span>
         {read.toLocaleString("en-CA")} row{read > 1 ? "s" : ""} read
       </span>
@@ -208,7 +208,7 @@ function LineCard({ card }: { card: Card }) {
       {/* The axis does not start at zero, and says so rather than letting the
           shape of the curve imply a bigger movement than there was. */}
       {!scale.zeroBased && scale.min > 0 && (
-        <text x={PLOT.padLeft} y={PLOT.padTop - 4} fontSize={9} fill={AXIS}>
+        <text x={PLOT.padLeft} y={PLOT.padTop - 4} fontSize={10} fill={AXIS}>
           axis starts at {formatValue(scale.min)}
         </text>
       )}
@@ -477,7 +477,7 @@ function CompareCard({ card }: { card: Card }) {
         <AxisLabels labels={labels} />
       </svg>
 
-      <div className="flex flex-wrap items-center gap-3 px-4 pb-1 text-[11px] text-ink-faint">
+      <div className="flex flex-wrap items-center gap-3 px-4 pb-1 text-[12px] text-ink-faint">
         <span className="flex items-center gap-1.5">
           <span className="h-[3px] w-4 rounded" style={{ backgroundColor: REAL }} /> observed
         </span>
@@ -523,13 +523,13 @@ export default function CardChart({
       <header className="flex items-start justify-between gap-3 border-b border-line-soft px-4 py-2.5">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-medium text-ink">{card.title}</h3>
-          <p className="truncate text-[11px] text-ink-faint">{card.sourceName}</p>
+          <p className="truncate text-[12px] text-ink-faint">{card.sourceName}</p>
         </div>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-ink-faint hover:bg-danger-soft hover:text-danger"
+            className="shrink-0 rounded px-1.5 py-0.5 text-[12px] text-ink-faint hover:bg-danger-soft hover:text-danger"
           >
             Retirer
           </button>

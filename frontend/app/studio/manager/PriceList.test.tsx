@@ -171,7 +171,7 @@ describe("the prices of a type, in its panel", () => {
   it("says a type nothing prices is unpriced, not free", async () => {
     api.fetchTwinPrices.mockResolvedValue(LIST);
     render(<TypePrices env="env" typeName="Civière" />);
-    expect(await screen.findByText("The price list holds no price for this type. Opening its units is unpriced, not free.")).toBeTruthy();
+    expect(await screen.findByText("No price for this type: opening its units is unpriced, not free.")).toBeTruthy();
   });
 
   it("says so when the twin declares no price list at all", async () => {

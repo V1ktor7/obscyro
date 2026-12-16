@@ -34,6 +34,7 @@ import {
   type UnitRow,
   type UnitSort,
 } from "./units-list";
+import { Hint } from "../Hint";
 
 // ---------------------------------------------------------------------------
 // The Units page: counters that filter, a ranked list, the selected unit's
@@ -77,12 +78,12 @@ export interface UnitsBoardProps {
 }
 
 const FIELD =
-  "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[12.5px] text-ink placeholder:text-ink-ghost";
+  "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[13px] text-ink placeholder:text-ink-ghost";
 /** Where the alert rules are set: a page of the ontology. */
 export const RULES_HREF = "/studio/manager?view=rules";
 
 const QUIET_BUTTON =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[12.5px] text-ink hover:bg-surface-hover";
+  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-hover";
 /** The mark of the line being read: the same blue edge as the page the rail is on. */
 const HERE = "shadow-[inset_3px_0_0_rgb(var(--s-brand-edge))]";
 const ROW_GRID =
@@ -202,9 +203,7 @@ export default function UnitsBoard({
     body = (
       <div className="flex flex-col items-start gap-3 px-4 py-8 sm:px-6">
         <p className="max-w-[60ch] text-ink-muted">
-          This project has no unit yet. Units come from the ontology: an object type marked as a unit, and the links
-          that say what each one contains.
-        </p>
+          This project has no unit yet.</p>
         {onSeed ? (
           <button type="button" className={QUIET_BUTTON} onClick={onSeed} disabled={seeding}>
             {seeding ? "Seeding…" : "Seed demo"}
@@ -280,7 +279,7 @@ export default function UnitsBoard({
                 aria-pressed={on}
                 onClick={() => setFilter(chip.filter)}
                 className={cn(
-                  "inline-flex h-8 items-center whitespace-nowrap border px-3 text-[12.5px]",
+                  "inline-flex h-8 items-center whitespace-nowrap border px-3 text-[13px]",
                   on
                     ? alarm
                       ? "border-danger bg-danger text-inverse"
@@ -412,7 +411,7 @@ function ViewButton({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex h-[30px] items-center gap-1.5 px-3 text-[12.5px]",
+        "inline-flex h-[30px] items-center gap-1.5 px-3 text-[13px]",
         divided && "border-l border-line-strong",
         on ? "bg-canvas-raised font-semibold text-ink" : "text-ink-muted hover:bg-surface-hover",
       )}
@@ -426,7 +425,7 @@ function ViewButton({
 
 function SectionHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <h3 className="sticky top-0 z-[1] m-0 flex min-h-8 items-center gap-2.5 border-b border-line bg-canvas px-4 py-1 text-[11px] font-normal uppercase tracking-[0.06em] text-ink-faint sm:pl-6">
+    <h3 className="sticky top-0 z-[1] m-0 flex min-h-8 items-center gap-2.5 border-b border-line bg-canvas px-4 py-1 text-[12px] font-normal uppercase tracking-[0.06em] text-ink-faint sm:pl-6">
       <span>{children}</span>
       {aside ? <span className="ml-auto normal-case tracking-normal">{aside}</span> : null}
     </h3>
@@ -482,7 +481,7 @@ function Flag({ row, below }: { row: UnitRow; below: boolean }) {
     return (
       <span
         className={cn(
-          "inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full px-2 text-[11px] font-semibold",
+          "inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full px-2 text-[12px] font-semibold",
           FLAG[row.severity ?? "critical"],
         )}
       >
@@ -494,7 +493,7 @@ function Flag({ row, below }: { row: UnitRow; below: boolean }) {
   if (below && row.alertsBelow > 0) {
     return (
       <span
-        className="inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full bg-canvas-raised px-2 text-[11px] font-semibold text-danger-ink"
+        className="inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full bg-canvas-raised px-2 text-[12px] font-semibold text-danger-ink"
         title={`${row.alertsBelow} of the units under it have an open alert`}
       >
         {row.alertsBelow} in alert below
@@ -545,8 +544,8 @@ function Row({
             />
           ) : null}
           {/* Never cut: a name wraps onto a second line before it loses its end. */}
-          <span className="min-w-0 break-words text-[12.5px] leading-snug text-ink">{row.name}</span>
-          <span className="shrink-0 text-[11px] text-ink-faint">
+          <span className="min-w-0 break-words text-[13px] leading-snug text-ink">{row.name}</span>
+          <span className="shrink-0 text-[12px] text-ink-faint">
             {row.kind}
             {row.children > 0 ? ` · ${row.children} under it` : ""}
           </span>
@@ -671,9 +670,7 @@ function FlatList({
           {showSilent ? (
             <>
               <p className="m-0 max-w-[70ch] px-4 py-3 text-xs text-ink-faint sm:px-6">
-                These units report nothing for “{measure.label}”. That is not a zero: they may report another measure.
-                Change the measure above to see them ranked.
-              </p>
+                These units report nothing for “{measure.label}”. That is not a zero: they may report another measure.</p>
               {list(groups.silent)}
             </>
           ) : null}
@@ -730,10 +727,10 @@ function TreeList({
           />
         ))}
       </ul>
-      <p className="m-0 max-w-[70ch] px-4 py-3 text-xs text-ink-faint sm:px-6">
+      <Hint label="How to use it" className="m-0 px-4 py-3">
         A click on a unit unfolds what is under it; a second click folds it back. The counters above list the units
         without the hierarchy.
-      </p>
+      </Hint>
     </>
   );
 }
@@ -803,7 +800,7 @@ function Tiles({
             aria-current={row.id === selectedId ? "true" : undefined}
             onClick={() => onPick(row)}
             className={cn(
-              "h-11 overflow-hidden px-0.5 text-[12.5px] font-semibold tabular-nums",
+              "h-11 overflow-hidden px-0.5 text-[13px] font-semibold tabular-nums",
               HEAT[heatOf(row)],
               row.id === selectedId
                 ? "outline outline-2 -outline-offset-2 outline-ink"

@@ -50,7 +50,7 @@ export function DeleteControl({
   }
 
   return (
-    <span role="group" aria-label={`Delete ${what} ${name}?`} className={cn("inline-flex flex-wrap items-center gap-1.5 rounded border border-danger-line bg-danger-soft px-2 py-1 text-[11px] leading-snug text-danger-ink", className)}>
+    <span role="group" aria-label={`Delete ${what} ${name}?`} className={cn("inline-flex flex-wrap items-center gap-1.5 rounded border border-danger-line bg-danger-soft px-2 py-1 text-[12px] leading-snug text-danger-ink", className)}>
       <span>
         Delete “{name}”? {goes ? `${goes} ` : ""}It cannot be undone.
       </span>

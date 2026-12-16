@@ -50,6 +50,7 @@ import EventPreview from "./builder/EventPreview";
 import { BUILT_IN, profileFromSaved, type Profile, type SavedProfileBody } from "./builder/profiles";
 import EventLibrary from "./EventLibrary";
 import { downloadCsv } from "./csv";
+import { Hint } from "../Hint";
 
 /** Sentinel for "no scenario" so the select has a real value to hold. */
 const LIVE = "";
@@ -470,33 +471,33 @@ export default function EventsView() {
 
             {result && snapshot ? (
               <Card title="The run, played back">
-                <p className="mb-3 text-[11px] leading-relaxed text-ink-faint">
+                <Hint label="How to read the map" className="mb-3">
                   The network step by step. A dot is one facility, placed where it
                   is, sized by what it holds and coloured by the fullest thing it
                   provides — not by an average, which would read a saturated
                   emergency department as a calm hospital.
-                </p>
+                </Hint>
                 <ReplayPlayer result={result} snapshot={snapshot} />
               </Card>
             ) : null}
 
             {result?.datasets?.length ? (
               <Card title="What the run produced">
-                <p className="mb-3 text-[11px] leading-relaxed text-ink-faint">
+                <Hint label="What the rows are" className="mb-3">
                   Synthetic data from this run, at seed 0. Every row is a step —
                   nothing is averaged here, so a reader who wants a mean can take
                   one, and this file cannot have decided which question it is
                   allowed to answer.
-                </p>
+                </Hint>
                 <ul className="flex flex-col gap-2">
                   {result.datasets.map((d) => (
                     <li key={d.name} className="flex items-start gap-3">
                       <span className="flex-1">
                         <span className="block text-xs text-ink">{d.label}</span>
-                        <span className="block text-[11px] leading-snug text-ink-faint">
+                        <span className="block text-[12px] leading-snug text-ink-faint">
                           {d.description}
                         </span>
-                        <span className="mt-0.5 block text-[10px] text-ink-ghost">
+                        <span className="mt-0.5 block text-[11px] text-ink-ghost">
                           {d.rows.length.toLocaleString("en-CA")} rows ·{" "}
                           {d.columns.join(", ")}
                         </span>
@@ -507,7 +508,7 @@ export default function EventsView() {
                         onClick={() =>
                           downloadCsv(d, ownEvents.find((e) => `event:${e.id}` === event)?.name ?? "event")
                         }
-                        className="rounded-md border border-line px-2.5 py-1 text-[11px] text-ink hover:border-brand hover:text-brand disabled:text-ink-ghost"
+                        className="rounded-md border border-line px-2.5 py-1 text-[12px] text-ink hover:border-brand hover:text-brand disabled:text-ink-ghost"
                       >
                         {d.rows.length === 0 ? "Nothing to download" : "Download CSV"}
                       </button>
@@ -532,7 +533,7 @@ export default function EventsView() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+              <p className="mt-1.5 text-[12px] leading-relaxed text-ink-faint">
                 {twinScenarioId === LIVE
                   ? scenarios.length > 0
                     ? "Pick a scenario instead to test the event against a plan — build the wing first, then flood the district."
@@ -543,11 +544,8 @@ export default function EventsView() {
 
             <Card title="2 · Pick one of your events">
               {ownEvents.length === 0 ? (
-                <p className="mb-3 text-[11px] leading-relaxed text-ink-faint">
-                  Nothing to run yet. An event is a set of changes to your
-                  network, placed in time — a wing closes, beds are marked
-                  contaminated, admissions rise, a wing opens.
-                </p>
+                <p className="mb-3 text-[12px] leading-relaxed text-ink-faint">
+                  Nothing to run yet.</p>
               ) : (
                 <div className="mb-3 flex flex-col gap-2">
                   {ownEvents.map((e) => (
@@ -569,7 +567,7 @@ export default function EventsView() {
                           {/* Clamped: a description carrying its own provenance
                               is worth keeping and would otherwise push the
                               controls under it off the panel. */}
-                          <span className="line-clamp-3 block text-[11px] leading-snug text-ink-faint">
+                          <span className="line-clamp-3 block text-[12px] leading-snug text-ink-faint">
                             {e.description ||
                               `${e.effects.length} effect${e.effects.length === 1 ? "" : "s"} over ${e.horizon} steps`}
                           </span>
@@ -578,7 +576,7 @@ export default function EventsView() {
                       <button
                         type="button"
                         onClick={() => setComposing(e)}
-                        className="text-[11px] text-ink-faint hover:text-brand"
+                        className="text-[12px] text-ink-faint hover:text-brand"
                       >
                         Edit
                       </button>
@@ -594,7 +592,7 @@ export default function EventsView() {
                 Create an event
               </button>
               {otherWorldEvents.length > 0 ? (
-                <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
+                <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">
                   {otherWorldEvents.length} other event
                   {otherWorldEvents.length === 1 ? " was" : "s were"} written against a
                   different world and cannot run here — their effects name instances
@@ -604,11 +602,11 @@ export default function EventsView() {
             </Card>
 
             <Card title="Data to collect from the run">
-              <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
+              <Hint label="What to tick" className="mb-2">
                 Downloadable as CSV once the run finishes. Untick what you do not
                 need: a trajectory is far larger than the ranking, and every step
                 of it crosses the wire.
-              </p>
+              </Hint>
               <div className="flex flex-col gap-2">
                 {COLLECTABLE.map((c) => (
                   <label key={c.id} className="flex cursor-pointer gap-2">
@@ -626,7 +624,7 @@ export default function EventsView() {
                     />
                     <span>
                       <span className="block text-xs text-ink">{c.label}</span>
-                      <span className="block text-[11px] leading-snug text-ink-faint">
+                      <span className="block text-[12px] leading-snug text-ink-faint">
                         {c.hint}
                       </span>
                     </span>
@@ -653,7 +651,7 @@ export default function EventsView() {
                     />
                     <span>
                       <span className="block text-xs text-ink">{p.label}</span>
-                      <span className="block text-[11px] leading-snug text-ink-faint">
+                      <span className="block text-[12px] leading-snug text-ink-faint">
                         {p.hint}
                       </span>
                     </span>
@@ -663,7 +661,7 @@ export default function EventsView() {
 
               {policies.length > 0 ? (
                 <div className="mt-3 flex flex-col gap-2 border-t border-line-soft pt-3">
-                  <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+                  <span className="text-[12px] uppercase tracking-wide text-ink-faint">
                     Written here
                   </span>
                   {policies.map((p) => (
@@ -683,7 +681,7 @@ export default function EventsView() {
                         />
                         <span className="flex-1">
                           <span className="block text-xs text-ink">{p.name}</span>
-                          <span className="line-clamp-2 block text-[11px] leading-snug text-ink-faint">
+                          <span className="line-clamp-2 block text-[12px] leading-snug text-ink-faint">
                             {p.description ||
                               `${p.rules.length} règle${p.rules.length === 1 ? "" : "s"}`}
                           </span>
@@ -692,7 +690,7 @@ export default function EventsView() {
                       <button
                         type="button"
                         onClick={() => setWriting(p)}
-                        className="text-[11px] text-ink-faint hover:text-brand"
+                        className="text-[12px] text-ink-faint hover:text-brand"
                       >
                         Edit
                       </button>
@@ -703,7 +701,7 @@ export default function EventsView() {
                           setChosenPolicies((prev) => prev.filter((x) => x !== p.id));
                           await loadPolicies();
                         }}
-                        className="text-[11px] text-ink-faint hover:text-danger"
+                        className="text-[12px] text-ink-faint hover:text-danger"
                       >
                         Delete
                       </button>
@@ -723,19 +721,19 @@ export default function EventsView() {
 
             {blocking.length > 0 && !noCapacity ? (
               <Card title="4 · Fill in what the twin cannot know">
-                <p className="mb-3 text-[11px] leading-relaxed text-ink-faint">
+                <Hint label="Why these are asked" className="mb-3">
                   Numbers that decide the result and that your ontology has not
                   answered. Left at zero the run still completes and tells you
                   nothing. Anything already declared is not asked for again.
-                </p>
+                </Hint>
                 {unsizedPops.length > 0 ? (
                   <div className="mb-3 flex flex-col gap-2">
-                    <span className="text-[11px] font-medium text-ink">
+                    <span className="text-[12px] font-medium text-ink">
                       People each site serves
                     </span>
                     {unsizedPops.map((p) => (
                       <label key={p.id} className="flex items-center gap-2">
-                        <span className="flex-1 truncate text-[11px] text-ink-faint">
+                        <span className="flex-1 truncate text-[12px] text-ink-faint">
                           {p.name}
                         </span>
                         <input
@@ -753,7 +751,7 @@ export default function EventsView() {
                 ) : null}
                 {snapshot.edges.length > 0 ? (
                   <label className="flex items-center gap-2">
-                    <span className="flex-1 text-[11px] text-ink-faint">
+                    <span className="flex-1 text-[12px] text-ink-faint">
                       Patients one route can carry per step
                     </span>
                     <input
@@ -778,13 +776,13 @@ export default function EventsView() {
               {running ? `Running… ${elapsed}s` : "Compare responses"}
             </button>
             {running ? (
-              <p className="-mt-2 text-[11px] leading-snug text-ink-faint">
+              <p className="-mt-2 text-[12px] leading-snug text-ink-faint">
                 Around ninety seconds for three responses with every table collected,
                 and about forty for the ranking alone.
               </p>
             ) : null}
             {blockedBecause ? (
-              <p className="-mt-2 text-[11px] leading-snug text-ink-faint">
+              <p className="-mt-2 text-[12px] leading-snug text-ink-faint">
                 {blockedBecause}
               </p>
             ) : null}
@@ -830,19 +828,19 @@ function Results({ result }: { result: SimComparison }) {
               "text/csv",
             )
           }
-          className="rounded-md border border-line px-2.5 py-1 text-[11px] text-ink hover:border-brand hover:text-brand"
+          className="rounded-md border border-line px-2.5 py-1 text-[12px] text-ink hover:border-brand hover:text-brand"
         >
           Download ranking (CSV)
         </button>
       </div>
-      <p className="mb-3 text-[11px] leading-relaxed text-ink-faint">
+      <p className="mb-3 text-[12px] leading-relaxed text-ink-faint">
         {result.event.description ?? ""} Run over {result.horizon} steps across{" "}
         {result.facilities} facilities.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] text-ink-faint">
+            <tr className="border-b border-line text-left text-[12px] text-ink-faint">
               <th className="py-1.5 pr-3 font-medium">Response</th>
               {columns.map((c) => (
                 <th key={c} className="py-1.5 pr-3 text-right font-medium">
@@ -862,7 +860,7 @@ function Results({ result }: { result: SimComparison }) {
                   <td className="py-1.5 pr-3 text-ink">
                     {String(row.name || row.policy)}
                     {i === 0 && winner ? (
-                      <span className="ml-2 rounded bg-ok/10 px-1.5 py-0.5 text-[10px] text-ok">
+                      <span className="ml-2 rounded bg-ok/10 px-1.5 py-0.5 text-[11px] text-ok">
                         best
                       </span>
                     ) : null}
@@ -888,12 +886,12 @@ function Results({ result }: { result: SimComparison }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+      <p className="mt-3 text-[12px] leading-relaxed text-ink-faint">
         {rankingSentence(result.ranking, result.weights)}
       </p>
       {/* The amounts behind the cost column have no source: said wherever one is counted. */}
       {costSentence(result.rows.map((r) => r.response_cost)) ? (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-warn-ink">{costSentence(result.rows.map((r) => r.response_cost))}</p>
+        <p className="mt-1.5 text-[12px] leading-relaxed text-warn-ink">{costSentence(result.rows.map((r) => r.response_cost))}</p>
       ) : null}
     </Card>
   );

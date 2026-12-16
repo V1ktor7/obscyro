@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -27,11 +27,14 @@ import { cn } from "@/lib/cn";
  */
 export function HowToRead({
   about,
+  label = "How to read",
   children,
   className,
 }: {
-  /** What the sentences explain, after "How to read: ": read by a screen reader, so that two folds on a page are told apart. */
-  about: string;
+  /** What the sentences explain, after "How to read: ": read by a screen reader, so that two folds on a page are told apart. Left out when the label already says it. */
+  about?: string;
+  /** What the button says. A page that opens on an explanation names it: "What a rule is". */
+  label?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -44,14 +47,15 @@ export function HowToRead({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="group flex items-center gap-0.5 text-[10px] text-ink-faint hover:text-ink"
+        className="group flex items-center gap-1 text-left text-[12px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
       >
-        How to read
-        <span className="sr-only">: {about}</span>
+        <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
+        {label}
+        {about ? <span className="sr-only">: {about}</span> : null}
         <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
       </button>
       {open ? (
-        <div id={id} className="mt-0.5 space-y-1 text-[10px] leading-relaxed text-ink-faint [&_p]:m-0">
+        <div id={id} className="mt-1 max-w-prose space-y-1 text-[12px] font-normal normal-case leading-relaxed tracking-normal text-ink-muted [&_p]:m-0">
           {children}
         </div>
       ) : null}

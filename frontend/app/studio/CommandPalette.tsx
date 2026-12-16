@@ -130,7 +130,7 @@ export default function CommandPalette({
             aria-label="Search or run a command"
             className="flex-1 text-sm text-ink placeholder:text-ink-faint focus:outline-none"
           />
-          <kbd className="rounded border border-line px-1.5 text-[10px] text-ink-faint">
+          <kbd className="rounded border border-line px-1.5 text-[11px] text-ink-faint">
             esc
           </kbd>
         </div>
@@ -146,7 +146,7 @@ export default function CommandPalette({
               return (
                 <div key={entry.id}>
                   {entry.group !== prevGroup ? (
-                    <p className="px-3 pb-1 pt-2 text-[9.5px] font-medium uppercase tracking-[0.06em] text-ink-faint">
+                    <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-faint">
                       {entry.group}
                     </p>
                   ) : null}

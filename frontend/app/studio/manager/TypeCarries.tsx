@@ -25,7 +25,7 @@ const ORIGIN: Record<Origin, { label: string; tone: string }> = {
   computed: { label: "Computed", tone: "border-line-strong bg-line-faint text-ink-body" },
 };
 
-const TH = "border-b border-line px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-ink-faint";
+const TH = "border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const TD = "border-b border-line-soft px-3 py-2 align-top";
 
 interface Lists {
@@ -92,7 +92,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
   );
 
   if (!lists || !rests) {
-    return <p className="mt-4 text-[11px] text-ink-faint">Reading what {type.name} carries…</p>;
+    return <p className="mt-4 text-[12px] text-ink-faint">Reading what {type.name} carries…</p>;
   }
   const unread = (what: string) => lists.unread.includes(what);
 
@@ -115,7 +115,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
                 <tr key={r.key} className="text-ink-body">
                   <td className={cn(TD, "font-medium text-ink")}>{r.name}</td>
                   <td className={TD}>
-                    <span className={cn("mr-1.5 inline-block rounded border px-1.5 text-[10px] font-medium", ORIGIN[r.origin].tone)}>
+                    <span className={cn("mr-1.5 inline-block rounded border px-1.5 text-[11px] font-medium", ORIGIN[r.origin].tone)}>
                       {ORIGIN[r.origin].label}
                     </span>
                     <span className="text-ink-muted">{r.from}</span>
@@ -145,7 +145,7 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
           </table>
         </div>
         {unread("measures") || unread("models") ? (
-          <p data-unread className="mt-2 text-[11px] text-warn-ink">
+          <p data-unread className="mt-2 text-[12px] text-warn-ink">
             Could not be read, so not listed above: {[unread("measures") ? "the measures" : null, unread("models") ? "the forecast models" : null].filter(Boolean).join(" and ")}.
           </p>
         ) : null}
@@ -211,13 +211,13 @@ export function TypeCarries({ env, type }: { env: string; type: EnvObjectType })
 function Rests({ title, unread, children }: { title: string; unread: boolean; children: React.ReactNode[] }) {
   return (
     <div className="border-b border-line-soft py-2 last:border-b-0">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">{title}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">{title}</p>
       {unread ? (
-        <p className="text-[11.5px] text-warn-ink">Could not be read.</p>
+        <p className="text-[12px] text-warn-ink">Could not be read.</p>
       ) : children.length === 0 ? (
-        <p className="text-[11.5px] text-ink-faint">Nothing.</p>
+        <p className="text-[12px] text-ink-faint">Nothing.</p>
       ) : (
-        <ul className="flex flex-col gap-1 text-[11.5px] text-ink-body">{children}</ul>
+        <ul className="flex flex-col gap-1 text-[12px] text-ink-body">{children}</ul>
       )}
     </div>
   );

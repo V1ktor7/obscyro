@@ -250,7 +250,7 @@ export default function LineageView() {
           <Cable className="h-4 w-4" />
         </span>
         <h1 className="text-[15px] font-medium">Lineage</h1>
-        <span className="rounded border border-line px-2 py-0.5 text-[10.5px] text-ink-muted">
+        <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
           {nodes.length} nodes · {edges.length} edges
         </span>
         <span className="ml-auto flex items-center gap-1.5">
@@ -258,7 +258,7 @@ export default function LineageView() {
             type="button"
             onClick={() => void handleAddSource()}
             disabled={busy !== null}
-            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[11px] text-ink hover:border-brand disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[12px] text-ink hover:border-brand disabled:opacity-50"
           >
             <Plus className="h-3 w-3" /> Source
           </button>
@@ -266,7 +266,7 @@ export default function LineageView() {
             type="button"
             onClick={() => void handleAddDataset("stream")}
             disabled={busy !== null}
-            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[11px] text-ink hover:border-brand disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[12px] text-ink hover:border-brand disabled:opacity-50"
           >
             <Plus className="h-3 w-3" /> Stream
           </button>
@@ -274,7 +274,7 @@ export default function LineageView() {
             type="button"
             onClick={() => void handleAddDataset("table")}
             disabled={busy !== null}
-            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[11px] text-ink hover:border-brand disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-[12px] text-ink hover:border-brand disabled:opacity-50"
           >
             <Plus className="h-3 w-3" /> Table
           </button>
@@ -290,21 +290,13 @@ export default function LineageView() {
       </header>
 
       {connectFrom ? (
-        <p className="flex items-center gap-2 border-b border-brand-line bg-brand-soft px-4 py-1.5 text-[11.5px] text-brand-deep">
+        <p className="flex items-center gap-2 border-b border-brand-line bg-brand-soft px-4 py-1.5 text-[12px] text-brand-deep">
           Click the node to connect to — source → dataset creates a sync, dataset → object type
-          creates the ontology binding.
-          <button
-            type="button"
-            onClick={() => setConnectFrom(null)}
-            className="ml-auto underline"
-          >
-            cancel
-          </button>
-        </p>
+          creates the ontology binding.</p>
       ) : null}
 
       {error ? (
-        <p className="flex items-start gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[11.5px] text-danger-ink">
+        <p className="flex items-start gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[12px] text-danger-ink">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {error}
           <button type="button" onClick={() => setError(null)} className="ml-auto">
@@ -313,7 +305,7 @@ export default function LineageView() {
         </p>
       ) : null}
       {note ? (
-        <p className="border-b border-ok-line bg-ok-soft px-4 py-1.5 text-[11.5px] text-ok-ink">
+        <p className="border-b border-ok-line bg-ok-soft px-4 py-1.5 text-[12px] text-ok-ink">
           {note}
         </p>
       ) : null}
@@ -330,9 +322,7 @@ export default function LineageView() {
             <div className="m-4 rounded-md border border-dashed border-line bg-canvas px-6 py-12 text-center">
               <p className="text-sm font-medium text-ink">Nothing connected yet</p>
               <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ink-muted">
-                Add a source, add a dataset, then connect them. The chain you build here is the
-                lineage — nothing is inferred.
-              </p>
+                Add a source, add a dataset, then connect them.</p>
             </div>
           ) : (
             <div className="relative" style={{ width: 880, height }}>
@@ -377,7 +367,7 @@ export default function LineageView() {
                         <Icon className="h-3.5 w-3.5 shrink-0 text-brand-deep" />
                         <span className="truncate text-[12px] font-medium">{n.name}</span>
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-ink-faint">
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
                         {n.subtitle}
                         {n.count !== null ? <>· {n.count.toLocaleString()} rows</> : null}
                         {n.status === "warn" ? (
@@ -405,13 +395,11 @@ export default function LineageView() {
 
         <aside className="w-[230px] shrink-0 overflow-y-auto border-l border-line bg-canvas p-3">
           {!sel ? (
-            <p className="text-[11.5px] leading-relaxed text-ink-faint">
-              Select a node to inspect it. Use the <b className="font-medium">+</b> on a node&apos;s
-              edge to connect it to the next stage.
-            </p>
+            <p className="text-[12px] leading-relaxed text-ink-faint">
+              Select a node to inspect it.</p>
           ) : (
             <>
-              <p className="text-[10px] font-medium uppercase tracking-[0.05em] text-ink-faint">
+              <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-ink-faint">
                 {sel.type.replace("_", " ")}
               </p>
               <p className="mb-2 text-[13px] font-medium">{sel.name}</p>
@@ -430,26 +418,23 @@ export default function LineageView() {
 
               {selBinding ? (
                 <div className="mt-3 rounded border border-line bg-surface p-2">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.05em] text-ink-faint">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-ink-faint">
                     Ontology binding
                   </p>
-                  <p className="mt-1 text-[11px] text-ink">
+                  <p className="mt-1 text-[12px] text-ink">
                     {selBinding.datasetName} → {selBinding.objectTypeName}
                   </p>
-                  <p className="mt-0.5 text-[10.5px] text-ink-faint">
+                  <p className="mt-0.5 text-[11px] text-ink-faint">
                     key: {selBinding.identityProperties.join(", ")}
                   </p>
                   {!selBinding.writeback ? (
-                    <p className="mt-1 text-[10.5px] leading-snug text-warn-ink">
-                      Stream-backed: instances cannot be hand-edited, the next run would
-                      overwrite them.
-                    </p>
+                    <p className="mt-1 text-[11px] leading-snug text-warn-ink">Filled by a stream: not edited by hand.</p>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => void handleMaterialize(selBinding)}
                     disabled={busy === selBinding.id}
-                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded border border-brand bg-brand-soft px-2 py-1 text-[11px] font-medium text-brand-deep disabled:opacity-50"
+                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded border border-brand bg-brand-soft px-2 py-1 text-[12px] font-medium text-brand-deep disabled:opacity-50"
                   >
                     {busy === selBinding.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -459,7 +444,7 @@ export default function LineageView() {
                     Materialize
                   </button>
                   {selBinding.lastSyncedAt ? (
-                    <p className="mt-1 text-[10px] text-ink-faint">
+                    <p className="mt-1 text-[11px] text-ink-faint">
                       last run {new Date(selBinding.lastSyncedAt).toLocaleString("en-CA")}
                     </p>
                   ) : null}
@@ -490,7 +475,7 @@ export default function LineageView() {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b border-line-soft py-1 text-[11px] last:border-0">
+    <div className="flex justify-between border-b border-line-soft py-1 text-[12px] last:border-0">
       <span className="text-ink-faint">{label}</span>
       <span className="text-ink">{value}</span>
     </div>
@@ -570,27 +555,27 @@ function ConnectDialog({
         <div className="px-4 py-3">
           {err ? <p className="mb-2 text-xs text-danger-ink">{err}</p> : null}
 
-          <p className="mb-3 flex items-center gap-1.5 rounded bg-canvas px-2 py-1.5 text-[11px] text-ink-muted">
+          <p className="mb-3 flex items-center gap-1.5 rounded bg-canvas px-2 py-1.5 text-[12px] text-ink-muted">
             <Database className="h-3.5 w-3.5" />
             {from.name} <span className="text-ink-faint">→</span> {to.name}
           </p>
 
           {isSync ? (
             <>
-              <label className="block text-[11px] font-medium text-ink-muted">Sync name</label>
+              <label className="block text-[12px] font-medium text-ink-muted">Sync name</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-xs focus:border-brand focus:outline-none"
               />
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
+              <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">
                 A {dataset?.kind === "stream" ? "streaming" : "snapshot"} sync will be created,
                 matching the dataset kind.
               </p>
             </>
           ) : (
             <>
-              <label className="block text-[11px] font-medium text-ink-muted">
+              <label className="block text-[12px] font-medium text-ink-muted">
                 Key properties
                 <span className="ml-1 font-normal text-ink-faint">
                   identifies an object; without one every run duplicates
@@ -607,7 +592,7 @@ function ConnectDialog({
                       )
                     }
                     className={cn(
-                      "rounded border px-2 py-0.5 text-[11px]",
+                      "rounded border px-2 py-0.5 text-[12px]",
                       identity.includes(p)
                         ? "border-brand bg-brand-soft text-brand-deep"
                         : "border-line text-ink",
@@ -617,24 +602,22 @@ function ConnectDialog({
                   </button>
                 ))}
                 {props.length === 0 ? (
-                  <p className="text-[11px] text-warn-ink">
+                  <p className="text-[12px] text-warn-ink">
                     This object type has no properties yet.
                   </p>
                 ) : null}
               </div>
 
-              <p className="mt-3 text-[11px] font-medium text-ink-muted">Column mapping</p>
+              <p className="mt-3 text-[12px] font-medium text-ink-muted">Column mapping</p>
               {columns.length === 0 ? (
-                <p className="mt-1 text-[11px] text-warn-ink">
-                  No columns yet — load rows into the dataset first so its schema is known.
-                </p>
+                <p className="mt-1 text-[12px] text-warn-ink">No columns yet: load rows into the dataset first.</p>
               ) : (
                 <div className="mt-1 space-y-1">
                   {columns.map((c) => {
                     const rule = mapping.find((m) => m.from === c);
                     return (
                       <div key={c} className="flex items-center gap-1.5">
-                        <code className="w-[42%] truncate rounded bg-canvas px-1.5 py-1 text-[10.5px]">
+                        <code className="w-[42%] truncate rounded bg-canvas px-1.5 py-1 text-[11px]">
                           {c}
                         </code>
                         <span className="text-ink-faint">→</span>
@@ -647,7 +630,7 @@ function ConnectDialog({
                               return to2 ? [...rest, { from: c, to: to2 }] : rest;
                             });
                           }}
-                          className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[11px] focus:border-brand focus:outline-none"
+                          className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px] focus:border-brand focus:outline-none"
                         >
                           <option value="">— skip —</option>
                           {props.map((p) => (

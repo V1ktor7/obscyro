@@ -1,6 +1,5 @@
 import type { ForecastDecision, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
-import { countedLines } from "./forecast-options";
 import { clockText, leverBoard, peakAhead, type SiteLevers } from "./site-levers";
 import type { BandRule } from "./site-metric";
 
@@ -63,25 +62,6 @@ export function decisionsOf(decisions: readonly ForecastDecision[] | null | unde
   return (decisions ?? []).filter((d) => d.metric.key === metric);
 }
 
-/** A recorded decision in the inspector's words. */
-export interface DecisionSaid {
-  id: string;
-  name: string;
-  /** "Decided at 09:12 by A person · ready at 12:12" */
-  decided: string;
-  /** "Expected at 15:00 with it: 219% · 202% to 236%. As forecast then, with no action: 260% · 240% to 280%." */
-  expected: string;
-  /** What the twin held when the instant came, or why there is nothing to set beside what was expected. One short line. */
-  measured: string;
-  /** True when a reading is set beside what was expected. */
-  wasMeasured: boolean;
-  /** "Assumed: 10 units, the most this type declares", or null when nothing was. */
-  assumed: string | null;
-}
-
-const figure = (d: ForecastDecision, f: { value: number; low: number; high: number }): string =>
-  countedLines({ key: d.metric.key, label: d.metric.label, unit: unitOf(d.metric.unit) }, f, [])[0]!.figure ?? "";
-
 /**
  * Why a reading is set beside what was expected, and no difference is written.
  * True of every decision measured, so it is said once, behind the fold of the
@@ -95,31 +75,65 @@ export const BESIDE_NOT_SUBTRACTED = "What was measured is set beside what was e
  */
 export const NOT_ITS_EFFECT = "A change measured after a decision is not its effect.";
 
-/** The lines of one decision. `timeZone` is for tests. */
-export function decisionSaid(d: ForecastDecision, now: number, timeZone?: string): DecisionSaid {
-  const aimed = Date.parse(d.aimedAt);
-  const clock = (iso: string) => clockText(Date.parse(iso), now, timeZone);
-  const after = d.counted.option.after;
-  const expected = `Expected ${clock(d.aimedAt)}${after ? ` with it: ${figure(d, after)}` : ""}. As forecast then, with no action: ${figure(d, d.counted.before)}.`;
-  let measured: string;
-  if (d.measured && d.measured.value !== null) {
-    measured = `Measured then: ${formatMetricValue(d.measured.value, unitOf(d.metric.unit))}, as read ${clock(d.measured.recordedAt)}.`;
-  } else if (d.measured) {
-    measured = `The twin had no value of ${d.metric.label} when that instant came.`;
-  } else if (aimed > now) {
-    measured = "Not measured yet: that instant has not come.";
-  } else {
-    measured = `The twin kept no reading of ${d.metric.label} for that instant.`;
-  }
-  return {
-    id: d.id,
-    name: d.action.name,
-    decided: `Decided ${clock(d.decidedAt)}${d.decidedBy ? ` by ${d.decidedBy}` : ""} · ready ${clock(d.readyAt)}`,
-    expected,
-    measured,
-    wasMeasured: !!d.measured && d.measured.value !== null,
-    assumed: d.counted.option.assumed.length > 0 ? `Assumed: ${d.counted.option.assumed.join("; ")}` : null,
-  };
+// ---------------------------------------------------------------------------
+// What happens once a decision is recorded, step by step.
+// ---------------------------------------------------------------------------
+
+/** Where a step stands: it happened, it is for a person to do now, it has not come, or its hour passed and nothing here says whether it was done. */
+export type StepState = "done" | "now" | "ahead" | "passed";
+
+export interface DecisionStep {
+  key: string;
+  label: string;
+  value: string;
+  state: StepState;
+}
+
+type Followed = Pick<ForecastDecision, "action" | "aimedAt" | "decidedAt" | "decidedBy" | "readyAt" | "metric" | "measured" | "counted">;
+
+/**
+ * What a recorded decision sets in motion, and what it does not: it was
+ * decided, a person starts it (nothing is sent from here), it should be in
+ * place, the peak comes with what was expected of it, and what was measured
+ * is set beside that.
+ *
+ * Several decisions taken together are followed together: one line says when
+ * each should be in place. What is expected at the peak is then the figure of
+ * the whole, as the server counted it (`expected`), and never a sum made here.
+ */
+export function decisionSteps(decisions: readonly Followed[], now: number, expected?: { before: string; after: string } | null, timeZone?: string): DecisionStep[] {
+  if (decisions.length === 0) return [];
+  const clock = (t: number) => clockText(t, now, timeZone);
+  const first = decisions[0]!;
+  const aimed = Date.parse(first.aimedAt);
+  const unit = unitOf(first.metric.unit);
+  const readies = [...decisions].sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
+  const lastReady = Date.parse(readies[readies.length - 1]!.readyAt);
+  const decidedAt = Math.max(...decisions.map((d) => Date.parse(d.decidedAt)));
+  const approvers = Array.from(new Set(decisions.map((d) => d.action.approver).filter(Boolean)));
+  const alone = decisions.length === 1 ? first.counted.option.after : null;
+  const figures = expected ?? (alone ? { before: formatMetricValue(first.counted.before.value, unit), after: formatMetricValue(alone.value, unit) } : null);
+  const measured = first.measured;
+  return [
+    { key: "decided", label: "Decided", value: `${clock(decidedAt)}${first.decidedBy ? ` by ${first.decidedBy}` : ""}`, state: "done" },
+    {
+      key: "start",
+      label: "Start it with your team",
+      value: approvers.length > 0 ? `approval: ${approvers.join(", ")}` : "nothing is sent from here",
+      state: now < lastReady ? "now" : "passed",
+    },
+    ...readies.map((d): DecisionStep => {
+      const ready = Date.parse(d.readyAt);
+      return { key: `ready:${d.action.key}`, label: decisions.length === 1 ? "In place" : d.action.name, value: ready <= decidedAt ? "at once" : clock(ready), state: ready > now ? "ahead" : "passed" };
+    }),
+    { key: "peak", label: `Peak ${clock(aimed)}`, value: figures ? `${figures.before} → ${figures.after} expected` : "", state: aimed > now ? "ahead" : "passed" },
+    {
+      key: "measured",
+      label: "Measured",
+      value: measured && measured.value !== null ? formatMetricValue(measured.value, unit) : measured || aimed <= now ? "no reading was kept" : "shown here after the peak",
+      state: measured && measured.value !== null ? "done" : aimed > now ? "ahead" : "passed",
+    },
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +235,7 @@ export interface DecisionLanes {
 /** Rows the lane of the other actions may take. */
 export const OTHER_ROWS = 3;
 /** The width one character takes at the lane's font size, for cutting a label. */
-const CHAR = 4.9;
+const CHAR = 5.9;
 
 const cut = (text: string, room: number): string => {
   const fits = Math.floor(room / CHAR);

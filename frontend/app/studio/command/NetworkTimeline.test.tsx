@@ -80,7 +80,7 @@ const caption = (container: Element) => container.querySelector("[data-caption]"
 describe("the timeline under the network map", () => {
   it("is folded to its counts until it is opened, and its window is the page's", () => {
     const { props } = timeline({ open: false });
-    expect(screen.getByText("1 alerts · 0 feed events in window")).toBeTruthy();
+    expect(screen.getByText("1 alert · 0 deliveries")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Event timeline/ }));
     expect(props.onOpen).toHaveBeenCalledWith(true);
@@ -93,7 +93,7 @@ describe("the timeline under the network map", () => {
   it("asks for a site when none is selected, and draws the two lanes it always had", () => {
     timeline();
     expect(screen.getByRole("img", { name: "Timeline lanes for alerts and feed events" })).toBeTruthy();
-    expect(screen.getByText("Select a site that counts one unit to see its series here.")).toBeTruthy();
+    expect(screen.getByText("Select a site to see its series here.")).toBeTruthy();
     expect(screen.getByText("CHUM over capacity")).toBeTruthy();
   });
 
@@ -103,7 +103,7 @@ describe("the timeline under the network map", () => {
     expect(container.querySelectorAll("polyline")).toHaveLength(1);
     expect(screen.getByText("Alert threshold: 100%")).toBeTruthy();
     // Under the drawing, without a click: the lowest and the highest reading, and nothing else.
-    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h.");
+    expect(caption(container)).toBe("Lowest 94%, highest 141% over the last 72 h.");
     // How a value is read is behind the fold, closed on arrival.
     expect(howToRead().getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText(/Each value holds until the next reading/)).toBeNull();
@@ -114,7 +114,7 @@ describe("the timeline under the network map", () => {
     expect(screen.queryByText(/Bands are the episodes/)).toBeNull();
     expect(screen.queryByText(/Episode 1/)).toBeNull();
     // What was said under the drawing has not moved.
-    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h.");
+    expect(caption(container)).toBe("Lowest 94%, highest 141% over the last 72 h.");
   });
 
   it("says where the series stands while it is read, when it cannot be, and when nothing was kept", () => {
@@ -166,7 +166,7 @@ describe("the timeline under the network map", () => {
     // Ten days ago: outside a window of 72 hours.
     found.compared = [...found.compared, { ...found.compared[0]!, ref: "c9", title: "Old notice", startsOn: day(hoursAgo(240)) }];
     const { container } = timeline({ series: series(), investigation: found });
-    expect(caption(container)).toBe("Stretcher occupancy at CHUM: lowest 94%, highest 141% over the last 72 h. 1 dated event falls outside this window.");
+    expect(caption(container)).toBe("Lowest 94%, highest 141% over the last 72 h. 1 dated event falls outside this window.");
     expect(screen.queryByText(/Old notice/)).toBeNull();
   });
 });
@@ -202,7 +202,7 @@ describe("a forecast on the timeline of the network page", () => {
     expect(staircase.endsWith("480.0,116.0") || /480\.0,[\d.]+$/.test(staircase)).toBe(true);
     // Without a click: whose forecast stands past now, that it is not a measurement, and a limit a person can lift by widening the window.
     expect(caption(container)).toBe(
-      "Stretcher occupancy at CHUM: lowest 124%, highest 141% over the last 24 h. After now: the forecast of Chronos-2, not a measurement. The forecast goes 43 steps further than this window shows: widen the window to see them.",
+      "Lowest 124%, highest 141% over the last 24 h. After now: the forecast of Chronos-2, not a measurement. The forecast goes 43 steps further than this window shows: widen the window to see them.",
     );
     // When it was made and how it is drawn are behind the fold, in the sentence as it was written.
     expect(screen.queryByText(/After the mark of now/)).toBeNull();
@@ -301,7 +301,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     for (const p of [null, plan()]) {
       const svg = drawn(p);
       expect(svg.querySelector("[data-lanes]")).toBeNull();
-      expect(svg.getAttribute("viewBox")).toBe("0 0 900 150");
+      expect(svg.getAttribute("viewBox")).toBe("0 0 900 144");
       // Nothing is said of lanes that are not drawn, under the drawing or behind the fold.
       fireEvent.click(howToRead());
       expect(screen.getByText(/After the mark of now/)).toBeTruthy();
@@ -322,7 +322,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
         ],
       }),
     );
-    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED", "OTHERS"]);
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["Picked", "Others"]);
     // An axis of two days over 820: three hours past now is 531.25, the peak six hours past it 582.5.
     const [picked] = bars(svg, "picked");
     const rect = picked!.querySelector("rect")!;
@@ -339,8 +339,8 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(others[0]!.querySelector("rect")!.getAttribute("fill-opacity")).toBe("0");
     expect(others[1]!.querySelector("title")!.textContent).toMatch(/^Move patients up: not picked\. It would be ready .+ if it were decided now\.$/);
     // One row each, under the lane of what was picked: the drawing grows by what it holds.
-    expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(13);
-    expect(svg.getAttribute("viewBox")).toBe("0 0 900 202");
+    expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(17);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 203");
     // The peak is marked where the bars end.
     const peak = svg.querySelector("[data-lanes] > line")!;
     expect(Number(peak.getAttribute("x1"))).toBeCloseTo(582.5, 1);
@@ -374,7 +374,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
         ],
       }),
     );
-    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED", "IN A"]);
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["Picked", "In A"]);
     expect(bars(svg, "picked")).toHaveLength(0);
     expect(bars(svg, "other")).toHaveLength(0);
     const inA = bars(svg, "scenario");
@@ -409,8 +409,8 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(Number(review!.querySelector("rect")!.getAttribute("width"))).toBeCloseTo(17.08, 1);
     expect(review!.querySelector("rect")!.getAttribute("class")).toBe("fill-brand stroke-brand");
     expect(review!.querySelector("title")!.textContent).toMatch(/^Review .+: what is measured then is set beside what was expected with Open overflow stretchers\.$/);
-    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["PICKED"]);
-    expect(svg.getAttribute("viewBox")).toBe("0 0 900 172");
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["Picked"]);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 168");
     fireEvent.click(howToRead());
     expect(screen.getByText(/a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected\./)).toBeTruthy();
   });
@@ -502,9 +502,9 @@ describe("what a model had forecast, behind the series on the timeline", () => {
   it("holds the whole band inside the lane, and still reports the lowest and highest reading only", () => {
     const { svg } = drawn(series({ history: measured, forecast, past: read() }));
     const ys = Array.from(svg.querySelectorAll('[data-past="true"] polygon')).flatMap((el) => coords(el).map(([, py]) => py));
-    // The lane runs from 66 to 116: the band reaches both edges and passes neither.
-    expect([Math.min(...ys), Math.max(...ys)]).toEqual([66, 116]);
-    expect(screen.getByText(/Stretcher occupancy at CHUM: lowest 124%, highest 141% over the last 24 h\./)).toBeTruthy();
+    // The lane runs from 54 to 106: the band reaches both edges and passes neither.
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([54, 106]);
+    expect(screen.getByText(/Lowest 124%, highest 141% over the last 24 h\./)).toBeTruthy();
     expect(screen.queryByText(/lowest 60%|highest 203%/)).toBeNull();
   });
 

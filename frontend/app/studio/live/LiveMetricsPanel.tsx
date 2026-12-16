@@ -102,7 +102,7 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
             value={whereInput}
             onChange={(e) => setWhereInput(e.target.value)}
             placeholder="where: key=value"
-            className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+            className="min-w-0 flex-1 rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
           />
           <StatusChip
             tone={mode === "stream" ? "ok" : mode === "poll" ? "warn" : "neutral"}
@@ -113,13 +113,13 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
         </div>
 
         {error ? (
-          <p className="mb-2 rounded border border-danger/40 bg-danger-soft px-2 py-1 text-[11px] text-danger-ink">
+          <p className="mb-2 rounded border border-danger/40 bg-danger-soft px-2 py-1 text-[12px] text-danger-ink">
             {error}
           </p>
         ) : null}
 
         {!metrics ? (
-          <p className="text-[11px] text-ink-faint">Waiting for metrics…</p>
+          <p className="text-[12px] text-ink-faint">Waiting for metrics…</p>
         ) : (
           <>
             <div className="mb-3 grid grid-cols-2 gap-2">
@@ -134,7 +134,7 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
               ))}
             </div>
             {metrics.occupancy.length > 0 ? (
-              <table className="mb-3 w-full text-left text-[10px]">
+              <table className="mb-3 w-full text-left text-[11px]">
                 <thead>
                   <tr className="text-ink-faint">
                     <th className="py-1">Type</th>
@@ -157,14 +157,14 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
         )}
 
         <div className="mt-4 border-t border-line-faint pt-3">
-          <p className="mb-2 text-[9px] uppercase tracking-wide text-ink-faint">
+          <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
             Instance score
           </p>
           <input
             value={scoreInstanceId}
             onChange={(e) => setScoreInstanceId(e.target.value)}
             placeholder="Instance UUID"
-            className="mb-2 w-full rounded border border-line px-2 py-1 text-[11px] focus:border-brand focus:outline-none"
+            className="mb-2 w-full rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none"
           />
           <Button size="sm" className="w-full" onClick={() => void handleScore()} disabled={scoring}>
             {scoring ? "Scoring…" : "Score"}
@@ -198,7 +198,7 @@ function MetricCard({
 }) {
   return (
     <Card className="p-2">
-      <p className="text-[9px] uppercase tracking-wide text-ink-faint">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-ink-faint">{label}</p>
       <motion.p
         key={value}
         initial={{ opacity: 0.6 }}
@@ -207,7 +207,7 @@ function MetricCard({
       >
         {value}
       </motion.p>
-      {sub ? <p className="text-[9px] text-ink-faint">{sub}</p> : null}
+      {sub ? <p className="text-[11px] text-ink-faint">{sub}</p> : null}
     </Card>
   );
 }

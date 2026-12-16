@@ -18,7 +18,7 @@ describe("the fold that holds the sentences of a block", () => {
     );
     expect(fold().getAttribute("aria-expanded")).toBe("false");
     // The words a person sees are "How to read"; what it is about is added for a screen reader only.
-    expect(fold().firstChild!.textContent).toBe("How to read");
+    expect(fold().textContent).toBe("How to read: the forecast");
     expect(fold().querySelector(".sr-only")!.textContent).toBe(": the forecast");
     expect(screen.queryByText("The light line is what was measured.")).toBeNull();
   });
