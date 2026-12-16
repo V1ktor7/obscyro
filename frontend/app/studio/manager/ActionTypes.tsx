@@ -32,6 +32,9 @@ import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
 import { HowToRead } from "../command/HowToRead";
+import { PastUsesChip } from "../command/PastActions";
+import { usesDetail } from "../command/past-actions";
+import { fetchPastUses, type PastUses } from "../past-actions-api";
 
 import {
   createActionType,
@@ -103,6 +106,19 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     };
   }, [env]);
   useEffect(() => load(), [load]);
+  // What the past uses of each gave. Read apart: the list stands without it.
+  const [uses, setUses] = useState<PastUses[]>([]);
+  useEffect(() => {
+    if (!env) return;
+    let stale = false;
+    fetchPastUses(env).then(
+      (u) => !stale && setUses(u),
+      () => !stale && setUses([]),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [env]);
 
   if (!env) return <p className="text-xs text-ink-muted">Open an environment to read its action types.</p>;
   if (read.state === "loading") return <p className="text-xs text-ink-muted">Reading the action types…</p>;
@@ -236,6 +252,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                 </div>
                 {t.description ? <p className="mt-1 leading-relaxed text-ink-muted">{t.description}</p> : null}
                 <TypeLines t={t} offer={list.offer} />
+                <UsesLine uses={uses.filter((u) => u.key === t.key)} />
                 {!t.active ? <p className="mt-1 text-[12px] text-ink-muted">Switched off: it is not set against a forecast.</p> : null}
                 {t.missing ? (
                   <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
@@ -342,6 +359,23 @@ function NoticeSection({ types }: { types: ActionType[] }) {
  * A type no run applies says so here, in the same weight as the rest: it is a
  * fact about the type, not a fault.
  */
+/** What its past uses gave, beside the size it declares: estimated, where the size is assumed. */
+function UsesLine({ uses }: { uses: PastUses[] }) {
+  if (uses.length === 0) return null;
+  const read = uses.filter((u) => u.effect);
+  if (read.length === 0) return <p className="mt-1 text-[12px] text-ink-muted">Noted {uses[0]!.noted === 1 ? "once" : `${uses[0]!.noted} times`} on the Network page, no effect estimated yet.</p>;
+  return (
+    <div className="mt-1.5 flex flex-col gap-0.5">
+      {read.map((u) => (
+        <p key={u.metric} className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+          <PastUsesChip uses={u} />
+          {usesDetail(u)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
   const bounds = boundsLines(t, offer);
   const delay = delayLabel(t);

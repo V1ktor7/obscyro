@@ -996,6 +996,16 @@ describe("what an action would change, counted on the forecast at its peak", () 
       expect(group.textContent).not.toMatch(/\b(gap|difference|less than|more than|points? (above|below))\b/i);
     });
 
+    it("offers to note a decision as done once it could have been, and hands it to the page", async () => {
+      const onDone = vi.fn();
+      const past = decision({ id: "d-0", aimedAt: new Date(NOW - 20 * HOUR).toISOString(), decidedAt: new Date(NOW - 26 * HOUR).toISOString(), readyAt: new Date(NOW - 23 * HOUR).toISOString() });
+      await counted({ decisions: [decision({ readyAt: new Date(NOW + HOUR).toISOString() }), past], onDone });
+      const offers = screen.getAllByRole("button", { name: /^It was done: note it/ });
+      expect(offers).toHaveLength(1);
+      fireEvent.click(offers[0]!);
+      expect(onDone).toHaveBeenCalledWith(past);
+    });
+
     it("says nothing of a reading set beside an expectation when no decision listed was measured", async () => {
       await counted({ decisions: [decision()] });
       const group = screen.getByRole("group", { name: "Decisions recorded on the forecast of Occupation des civières" });

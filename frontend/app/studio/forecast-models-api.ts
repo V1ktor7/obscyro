@@ -9,6 +9,8 @@
 
 import { apiFetch } from "@/lib/auth";
 
+import type { PastUses } from "./past-actions-api";
+
 export type ModelSource = "reference" | "service" | "endpoint";
 export type ModelState = "imported" | "verified" | "tried" | "on_trial";
 export type ForecastStep = "hour" | "day";
@@ -294,6 +296,8 @@ export interface ForecastOption {
   assumed: string[];
   /** Why there is no figure, when there is none. */
   problem: string | null;
+  /** What its past uses gave on this measure, estimated: beside the count, never in it. Absent when none is. */
+  past?: PastUses;
 }
 
 /** One step of the forecast ahead: as the model gave it, and with the actions of a scenario that are ready by then. */

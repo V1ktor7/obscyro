@@ -114,6 +114,7 @@ import NetworkAnalyst from "./NetworkAnalyst";
 import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
 import type { TimelineSeries } from "./NetworkTimeline";
+import { PastActions, usePastActions, type NoteDraft } from "./PastActions";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
@@ -1934,6 +1935,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     };
   }, [env, readUnitId, decisionsAsked]);
   const unitDecisions = decisionsHeld && decisionsHeld.unitId === readUnitId ? decisionsHeld.list : null;
+  // What was really done at that unit, noted by a person: listed in the inspector with its estimated effect, and marked on the timeline.
+  const pastHere = usePastActions(env || null, readUnitId);
+  const doneMarks = useMemo(() => (pastHere.list ?? []).map((a) => ({ id: a.id, name: a.action.name, startedAt: a.startedAt, endedAt: a.endedAt })), [pastHere.list]);
+  const [noteDraft, setNoteDraft] = useState<(NoteDraft & { unitId: string }) | null>(null);
+  const draftTaken = useCallback(() => setNoteDraft(null), []);
   const recordDecision = useMemo(
     () =>
       env && readUnitId
@@ -3182,6 +3188,21 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             onPick={readUnitId ? (pick) => setActionPick(pick ? { unitId: readUnitId, ...pick } : null) : undefined}
             onRecord={recordDecision}
             decisions={unitDecisions}
+            onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
+            pastActions={
+              env && readUnitId ? (
+                <PastActions
+                  key={readUnitId}
+                  env={env}
+                  unit={{ id: readUnitId, name: selected.name }}
+                  metric={{ key: badgeMetric, label: badgeLabel }}
+                  list={pastHere.list}
+                  onChanged={pastHere.reload}
+                  draft={noteDraft && noteDraft.unitId === readUnitId ? noteDraft : null}
+                  onDraftTaken={draftTaken}
+                />
+              ) : null
+            }
             onClose={() => {
               setActionPick(null);
               setPicked(null);
@@ -3242,6 +3263,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           series={timelineSeries}
           investigation={investigationHere}
           plan={planHere}
+          done={doneMarks}
         />
         </div>
       </div>

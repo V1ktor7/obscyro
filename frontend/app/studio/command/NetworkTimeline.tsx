@@ -134,6 +134,15 @@ const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number
 };
 const MARK: Record<Pairing, string> = { before: "stroke-brand fill-brand", inside: "stroke-warn fill-warn", none: "stroke-ink-ghost fill-ink-ghost", unplaced: "stroke-ink-ghost fill-ink-ghost" };
 
+/** An action noted as done: its name, when it started, and when it ended if that is known. */
+export interface DoneMark {
+  id: string;
+  name: string;
+  startedAt: string;
+  endedAt: string | null;
+}
+const NONE_DONE: readonly DoneMark[] = [];
+
 export default function NetworkTimeline({
   alerts,
   feedEvents,
@@ -144,6 +153,7 @@ export default function NetworkTimeline({
   series,
   investigation,
   plan,
+  done = NONE_DONE,
   className,
 }: {
   alerts: TwinAlert[];
@@ -158,6 +168,8 @@ export default function NetworkTimeline({
   investigation: Investigated | null;
   /** What was picked and decided on the forecast of the measure drawn, and what else can be ready. Null when there is nothing. */
   plan?: TimelinePlan | null;
+  /** The actions noted as done at the unit drawn: each is marked on its series at the hour it started. */
+  done?: readonly DoneMark[];
   className?: string;
 }) {
   const { ref, width } = useWidth(open);
@@ -204,6 +216,7 @@ export default function NetworkTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [readings, windowHours, series?.threshold, investigation, forecast, behind, curve, width],
   );
+  const doneHere = series ? done.filter((d) => Date.parse(d.startedAt) >= start && Date.parse(d.startedAt) <= now) : [];
   // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
   const behindDrawn = behind && lane?.past ? behind : null;
   const figures = behind ? laneFigures(behind) : null;
@@ -237,6 +250,7 @@ export default function NetworkTimeline({
       how.push("Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.");
       if (lane && lane.marksOutside > 0) said.push(`${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.`);
     }
+    if (doneHere.length > 0) how.push("A solid line with a name marks when a past action started, as a person noted it.");
     if (lanes) {
       how.push(lanesText(lanes).trim());
       const more = moreText(lanes);
@@ -387,6 +401,22 @@ export default function NetworkTimeline({
                     </title>
                   </polyline>
                 ) : null}
+                {/* What was done, at the hour it started: over the series it was done about. */}
+                {doneHere.map((d) => (
+                  <g key={d.id} data-done="true">
+                    {d.endedAt ? <rect x={x(d.startedAt)} y={BOX.y0 - 4} width={Math.max(1, x(d.endedAt) - x(d.startedAt))} height={BOX.y1 - BOX.y0 + 8} className="fill-teal" opacity="0.12" /> : null}
+                    <line x1={x(d.startedAt)} y1={BOX.y0 - 4} x2={x(d.startedAt)} y2={BOX.y1 + 4} className="stroke-teal" strokeWidth="1.6" />
+                    {RIGHT - x(d.startedAt) > 90 ? (
+                      <text x={x(d.startedAt) + 4} y={BOX.y0 + 6} fontSize="11" className="fill-teal">
+                        {d.name.length > 26 ? `${d.name.slice(0, 25)}…` : d.name}
+                      </text>
+                    ) : null}
+                    <title>
+                      {d.name}, started {whenText(d.startedAt)}
+                      {d.endedAt ? `, ended ${whenText(d.endedAt)}` : ""}. Noted as done.
+                    </title>
+                  </g>
+                ))}
                 {lane?.marks.map((m) => (
                   <g key={m.ref} className={MARK[m.pairing]}>
                     <line x1={m.x} y1={BOX.y0 - 4} x2={m.x} y2={EVENTS_Y} strokeWidth="1" strokeDasharray={m.from === "candidate" ? "2 3" : undefined} fill="none" />

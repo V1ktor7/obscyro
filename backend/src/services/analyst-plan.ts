@@ -158,6 +158,17 @@ export const forecastAhead: AnalystTool = {
         ready_before_the_peak: o.inTime,
         peak_with_it: o.after ? rounded(o.after.value, a.measure.unit) : null,
         ...(o.to ? { counted_to: o.to.name } : {}),
+        ...(o.past?.effect
+          ? {
+              past_uses: {
+                times_estimated: o.past.estimated,
+                mean_change: rounded(o.past.effect.value, a.measure.unit),
+                from: rounded(o.past.effect.low, a.measure.unit),
+                to: rounded(o.past.effect.high, a.measure.unit),
+                clear: o.past.beyond,
+              },
+            }
+          : {}),
         ...(o.problem ? { not_counted: o.problem } : {}),
         ...(worsens(o, options.before!, a.rule) ? { warning: "It makes the peak worse: not something to put in a plan." } : {}),
       })),
@@ -295,4 +306,4 @@ When the person asks for a plan, for a way to bring a figure down, or what to do
 2. If the peak passes the threshold, call count_plans once, with two or three plans that really differ: for example what can be in place soonest, the fewest actions that bring the peak under the threshold, and a fuller one. Use only actions that can be ready before the peak and have a figure. Never use one that carries a warning.
 3. Answer in two or three short paragraphs: the peak and when it comes; what sets the plans apart (how soon, how far down, what each leans on most); and what the twin does not know. The screen draws every plan as a card with its figures, its hours and a button that opens it in Scenario mode: do not list them all again.
 
-You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. Staff and stocks are not in the twin: say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold, or no action can be ready in time, say so and propose no plan.`;
+You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. When an action has past_uses, say what it gave then beside what is assumed of it: an estimate from that many uses, with its range, and no proof when clear is false. Staff and stocks are not in the twin: say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold, or no action can be ready in time, say so and propose no plan.`;

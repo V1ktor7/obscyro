@@ -29,6 +29,7 @@ import { DeleteControl } from "../DeleteControl";
 import { OverlayPanel } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
 import { DecisionSteps } from "./DecisionSteps";
+import { PastUsesChip } from "./PastActions";
 import type { DecisionStep } from "./forecast-decisions";
 import {
   NOT_COUNTED,
@@ -235,6 +236,7 @@ export function WhatIfPanel({
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className={cn("rounded border px-1.5 py-px text-[12px]", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>{r.ready}</span>
                           <SizeFrom name={r.name} basis={r.basis} />
+                          <PastUsesChip uses={options.find((o) => o.key === r.key)?.past} />
                         </span>
                       </>
                     )}

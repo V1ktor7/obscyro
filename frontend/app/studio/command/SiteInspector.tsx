@@ -19,6 +19,7 @@ import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } fr
 import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
 import { NOTHING_YET, PAST, PAST_KEY, gapLimits, gapScale, gapsHow, gapsText, leadPicked, leadsOf, pastChart, pastHow, pastKey, pastLines, pastMissed, pastOver, pastText, replayLines, type PastHeld } from "./forecast-past";
 import { DecisionSteps } from "./DecisionSteps";
+import { PastUsesChip } from "./PastActions";
 import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
 import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
@@ -135,6 +136,8 @@ export default function SiteInspector({
   onPick,
   onRecord,
   decisions = null,
+  onDone,
+  pastActions = null,
   moment = 0,
   onClose,
   onEditLocation,
@@ -205,6 +208,10 @@ export default function SiteInspector({
   onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
   /** The decisions recorded on the forecasts of the unit this site counts, most recent first. Null while they are not read. */
   decisions?: ForecastDecision[] | null;
+  /** A recorded decision was carried out: the page opens the note of a past action with it. Left out, nothing offers it. */
+  onDone?: (decision: ForecastDecision) => void;
+  /** What was done at this site and what it changed, drawn by the page under what was decided. */
+  pastActions?: ReactNode;
   /**
    * The moment the map is painted at: the forecast block aims at the same
    * hour, so that the dot and the panel beside it say the same thing.
@@ -370,6 +377,7 @@ export default function SiteInspector({
                 onPick={onPick ? (key) => onPick(key ? { metric: f.metric, key } : null) : undefined}
                 onRecord={onRecord}
                 decisions={decisionsOf(decisions, f.metric)}
+                onDone={onDone}
                 // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
                 history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
                 moment={moment}
@@ -381,10 +389,11 @@ export default function SiteInspector({
               const label = metricDefs.find((d) => d.key === key)?.label ?? list[0]!.metric.label;
               return (
                 <div key={key} className="mb-2.5">
-                  <Decisions decisions={list} label={label} now={Date.parse(nowIso)} apart />
+                  <Decisions decisions={list} label={label} now={Date.parse(nowIso)} onDone={onDone} apart />
                 </div>
               );
             })}
+            {pastActions}
 
             {hourly.length > 0 ? (
               <Section title="Also reports" open={!!open.reports} onToggle={() => toggle("reports")}>
@@ -532,6 +541,7 @@ function Forecast({
   onPick,
   onRecord,
   decisions,
+  onDone,
   history,
   moment,
   now,
@@ -554,6 +564,7 @@ function Forecast({
   onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
   /** The decisions recorded on the forecasts of this measure, most recent first. */
   decisions: ForecastDecision[];
+  onDone?: (decision: ForecastDecision) => void;
   /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
   history: TwinUnitHistory | null;
   /** The moment the map is painted at: the block opens on the same hour. */
@@ -698,7 +709,7 @@ function Forecast({
 
       {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
 
-      {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} /> : null}
+      {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} onDone={onDone} /> : null}
 
       {peak && levers ? (
         <Levers
@@ -1335,7 +1346,7 @@ function Levers({
  * is, and why a reading is set beside what was expected and never subtracted
  * from it, are behind the fold: said once, not under each decision.
  */
-function Decisions({ decisions, label, now, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; apart?: boolean }) {
+function Decisions({ decisions, label, now, onDone, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; onDone?: (decision: ForecastDecision) => void; apart?: boolean }) {
   const shown = decisions.slice(0, DECISIONS_SHOWN);
   const measured = shown.some((d) => d.measured !== null && d.measured.value !== null);
   return (
@@ -1351,6 +1362,13 @@ function Decisions({ decisions, label, now, apart = false }: { decisions: Foreca
               <span className="mt-1 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] leading-snug text-warn-ink">Assumed: {d.counted.option.assumed.join("; ")}</span>
             ) : null}
             {d.note ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">Note: {d.note}</p> : null}
+            {/* Whether it was carried out is a person's to say, once it could have been. */}
+            {onDone && Date.parse(d.readyAt) <= now ? (
+              <button type="button" onClick={() => onDone(d)} className="mt-1 block rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand">
+                It was done: note it
+                <span className="sr-only">, {d.action.name}</span>
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -1417,6 +1435,7 @@ function Option({
       >
         {tag.text}
       </span>
+      <PastUsesChip uses={o.past} className="mt-0.5" />
     </div>
   );
 }

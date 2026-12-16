@@ -1,6 +1,7 @@
 import type { ActionType } from "./action-types.js";
 import { ToolError } from "./analyst-tools.js";
 import { followsOf } from "./forecast-follows.js";
+import type { PastUses } from "./past-actions.js";
 import { givesSize, runFunction, sizesIn, stepAt, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
 import { isCountMeasure, type MetricDef, type MetricSelector } from "./twin-metrics.js";
 
@@ -277,6 +278,11 @@ export interface ForecastOption {
   assumed: string[];
   /** Why there is no figure, when there is none. */
   problem: string | null;
+  /**
+   * What its past uses gave on this measure (past-actions.ts): estimated, and set beside the count. The count keeps
+   * the size the type declares. Absent when it was not read, and from a decision recorded before it existed.
+   */
+  past?: PastUses;
 }
 
 export interface ForecastOptions {

@@ -7,6 +7,7 @@ import { functionReads } from "./function-reads.js";
 import { listFunctionTypes } from "./function-types.js";
 import type { PlacedUnit } from "./investigation.js";
 import type { EnvironmentRow } from "./ontology.js";
+import { listPastUses } from "./past-actions.js";
 import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
 import { listTwinMetrics } from "./twin-metrics.js";
 
@@ -75,12 +76,14 @@ export async function countOnForecast(a: {
   const { db, env, metric, at } = a;
   const now = a.now ?? new Date();
   const reads = functionReads(db, env);
-  const [tree, actions, functions, defs] = await Promise.all([
+  const [tree, actions, functions, defs, noted] = await Promise.all([
     getUnitTree(db, env.id),
     listActionTypes(db, env.id),
     listFunctionTypes(db, env.id).then((r) => r.types),
     listTwinMetrics(db, env.organizationId),
+    listPastUses(db, env.id),
   ]);
+  const past = noted(defs);
   const node = tree.nodes.find((n) => n.id === a.unitId);
   if (!node) return null;
   const unit = { id: node.id, name: node.name };
@@ -91,6 +94,11 @@ export async function countOnForecast(a: {
   const receivers = receiversOf({ db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric, at, reads });
   // A rule may name the action types to list: the others are left out of the list and of the total.
   const options = await optionsOf({ actions, functions, defs, unit, around, metric, at, reads, receivers, only: a.only, now });
+  // What the past uses of each gave on this measure, beside the count and never in it: a size is changed by a person.
+  for (const o of options.options) {
+    const uses = past.find((p) => p.key === o.key && p.metric === metric);
+    if (uses?.effect) o.past = uses;
+  }
   // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
   const scenarios: CountedScenario[] = [];
   for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, now }));
