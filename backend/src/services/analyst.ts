@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import { config } from "../lib/config.js";
+import { PLAN_PROMPT } from "./analyst-plan.js";
 import { READ_TOOLS, Recorded, ToolError, type AnalystContext, type AnalystTool } from "./analyst-tools.js";
 import { Ledger, checkAnswer, type AnswerDraft, type Finding } from "./analyst-verify.js";
 import { WEB_PASSAGE, WebReader, passageLedger, passageOf, webSearchTool, type WebSearch } from "./analyst-web.js";
@@ -262,7 +263,7 @@ list_events returns the events a person validated from official web sources, eac
 
 # What you do not do
 
-- You do not decide. When asked what should be done, set out what the evidence supports, what each option would change according to what was read, and what was not counted. You cannot count an option yourself: for a site whose forecast passes its threshold, the Scenario mode of the Network page counts the actions this project declared on that forecast, and a person decides there.
+- You do not decide. When asked what should be done, set out what the evidence supports, what each option would change according to what was read, and what was not counted.
 - You do not present a model result as a prediction of what will happen.
 - You follow the system, not people. The twin holds counts and capacities, never a person's record, and you never reason about an individual.
 - You do not claim an action was taken. Your tools only read.
@@ -439,7 +440,7 @@ export function askClosing(ctx: AnalystContext, input: AskInput): Closing<Answer
     };
   };
   return {
-    system: SYSTEM_PROMPT,
+    system: ctx.plan ? SYSTEM_PROMPT + PLAN_PROMPT : SYSTEM_PROMPT,
     tool: GIVE_ANSWER,
     opening: `<context>\n${contextBlock(ctx, input)}\n</context>\n\n<question>\n${input.question}\n</question>`,
     asked: input.question,

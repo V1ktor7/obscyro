@@ -43,6 +43,14 @@ export const startWhatIf = (): WhatIf => ({ drafts: [{ id: "s1", actions: [] }],
 
 export const shownDraft = (w: WhatIf): ScenarioDraft => w.drafts.find((d) => d.id === w.shown) ?? w.drafts[0]!;
 
+/** A what-if made of sets of actions already counted elsewhere, the one at `index` on screen. Sets with no action are left out. */
+export function whatIfOf(sets: readonly (readonly string[])[], index: number): WhatIf {
+  const drafts = sets.slice(0, SCENARIOS_MOST).map((actions, i) => ({ id: `s${i + 1}`, actions: [...actions] }));
+  const kept = drafts.filter((d) => d.actions.length > 0);
+  if (kept.length === 0) return startWhatIf();
+  return { drafts: kept, shown: kept.find((d) => d.id === `s${index + 1}`)?.id ?? kept[0]!.id };
+}
+
 /** Adds an action to the scenario on screen, or takes it out. */
 export function toggleAction(w: WhatIf, key: string): WhatIf {
   const shown = shownDraft(w);

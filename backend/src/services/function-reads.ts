@@ -2,6 +2,7 @@ import { config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { listActions } from "./analyst-actions.js";
 import { OPTION_TOOLS } from "./analyst-options.js";
+import { PLAN_TOOLS } from "./analyst-plan.js";
 import { READ_TOOLS, type AnalystTool } from "./analyst-tools.js";
 import { WEB_SEARCH } from "./analyst-web.js";
 import { listDatasets, previewRows } from "./datasets.js";
@@ -97,7 +98,7 @@ function siteName(o: ObjectRead): string {
 }
 
 /** The names a declared tool cannot take: every tool written in the code. */
-export const CODE_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...OPTION_TOOLS, listActions].map((t) => t.name).concat(WEB_SEARCH, "give_answer", "give_options", "give_events"));
+export const CODE_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...PLAN_TOOLS, ...OPTION_TOOLS, listActions].map((t) => t.name).concat(WEB_SEARCH, "give_answer", "give_options", "give_events"));
 
 export function functionReads(db: DbClient, env: Project): FunctionReads {
   const cap = config.rollupInstanceCap;

@@ -154,6 +154,11 @@ export interface AnalystContext {
    * size a function gave before it lets a change ask for it.
    */
   returned?(tool: string): unknown[];
+  /**
+   * What a plan is built on: the forecasts a screen may show, the alert rules,
+   * and the count of declared actions. Absent where nothing makes a plan.
+   */
+  plan?: import("./analyst-plan.js").PlanReads;
   /** The question and everything read so far: what `calculate` may build on. */
   known: Ledger;
   /**

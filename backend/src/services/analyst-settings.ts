@@ -2,6 +2,7 @@ import type { DbClient } from "../lib/db.js";
 import { BadRequest } from "../lib/errors.js";
 import { listActions } from "./analyst-actions.js";
 import { OPTION_TOOLS } from "./analyst-options.js";
+import { PLAN_TOOLS } from "./analyst-plan.js";
 import { READ_TOOLS, type AnalystTool } from "./analyst-tools.js";
 import { WEB_SEARCH } from "./analyst-web.js";
 
@@ -39,6 +40,8 @@ export interface ToolLine {
   name: string;
   /** What it reads, in a sentence a person can read. */
   reads: string;
+  /** What the model is told of it, word for word: nothing the analyst works from is hidden from the people it works for. */
+  told: string;
   /** The heading it is listed under. */
   group: string;
   does: ToolDoes;
@@ -69,6 +72,8 @@ const READS: Record<string, string> = {
   list_alerts: "What is open right now: the alerts, each with its unit, its value and the age of that value.",
   unit_now: "The live figures of a unit, each with the age of its own value.",
   calculate: "A calculation, on numbers already read or given in the question.",
+  forecast_ahead: "What a model forecasts at a unit: its peak, the threshold, and what each declared action would change there.",
+  count_plans: "Up to three plans of declared actions, each counted on the forecast.",
   list_responses: "The recorded responses an option can contain, and the transfer routes of the twin.",
   test_option: "Runs an option through the simulation engine and returns it beside the scenario as it stands.",
   list_actions: "The action types this project declared: what an option may contain here, and within what bounds.",
@@ -76,7 +81,7 @@ const READS: Record<string, string> = {
 };
 
 /** The heading each tool is listed under, in the order the headings are shown. */
-export const TOOL_GROUPS = ["The twin", "The scenario and its run", "The network now", "Datasets", "The calendar", "Calculation", "Options", "The web", "Declared in this project"] as const;
+export const TOOL_GROUPS = ["The twin", "The scenario and its run", "The network now", "What is coming", "Datasets", "The calendar", "Calculation", "Options", "The web", "Declared in this project"] as const;
 const GROUP: Record<string, (typeof TOOL_GROUPS)[number]> = {
   describe_twin: "The twin",
   find_sites: "The twin",
@@ -87,6 +92,8 @@ const GROUP: Record<string, (typeof TOOL_GROUPS)[number]> = {
   read_run: "The scenario and its run",
   list_alerts: "The network now",
   unit_now: "The network now",
+  forecast_ahead: "What is coming",
+  count_plans: "What is coming",
   list_datasets: "Datasets",
   preview_dataset: "Datasets",
   read_series: "Datasets",
@@ -97,7 +104,7 @@ const GROUP: Record<string, (typeof TOOL_GROUPS)[number]> = {
   test_option: "Options",
   [WEB_SEARCH]: "The web",
 };
-const DOES: Record<string, ToolDoes> = { calculate: "computes", test_option: "runs", [WEB_SEARCH]: "searches" };
+const DOES: Record<string, ToolDoes> = { calculate: "computes", count_plans: "computes", test_option: "runs", [WEB_SEARCH]: "searches" };
 
 const KIND: Record<string, string> = { string: "text", integer: "whole number", number: "number", boolean: "yes or no", array: "list", object: "group" };
 
@@ -135,10 +142,10 @@ export interface DeclaredTool {
 
 /** Every tool the analyst has, in the order its exchanges offer them, then the ones the project declared. */
 export function toolCatalogue(off: ReadonlySet<string> = new Set(), declared: readonly DeclaredTool[] = []): ToolLine[] {
-  const ask = new Set(names(READ_TOOLS));
+  const ask = new Set([...names(READ_TOOLS), ...names(PLAN_TOOLS)]);
   const options = new Set([...names(OPTION_TOOLS), listActions.name]);
-  const all = [...new Set([...names(READ_TOOLS), ...names(OPTION_TOOLS), listActions.name, WEB_SEARCH])];
-  const byName = new Map([...READ_TOOLS, ...OPTION_TOOLS, listActions].map((t) => [t.name, t]));
+  const all = [...new Set([...names(READ_TOOLS), ...names(PLAN_TOOLS), ...names(OPTION_TOOLS), listActions.name, WEB_SEARCH])];
+  const byName = new Map([...READ_TOOLS, ...PLAN_TOOLS, ...OPTION_TOOLS, listActions].map((t) => [t.name, t]));
   const own = declared
     // A name a tool of the code has taken is the code's: the declared one is not offered.
     .filter((d) => !byName.has(d.key) && d.key !== WEB_SEARCH)
@@ -146,6 +153,7 @@ export function toolCatalogue(off: ReadonlySet<string> = new Set(), declared: re
       (d): ToolLine => ({
         name: d.key,
         reads: `${d.label}. ${d.description}`,
+        told: d.description,
         group: "Declared in this project",
         does: "reads",
         origin: "project",
@@ -170,6 +178,7 @@ function code(all: string[], byName: Map<string, AnalystTool>, ask: Set<string>,
     return {
       name,
       reads: READS[name] ?? name,
+      told: tool?.description ?? READS[name] ?? name,
       group: GROUP[name] ?? "The twin",
       does: DOES[name] ?? "reads",
       origin: "code" as const,

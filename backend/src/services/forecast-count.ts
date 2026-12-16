@@ -1,0 +1,98 @@
+import type { DbClient } from "../lib/db.js";
+import { listActionTypes } from "./action-types.js";
+import { aroundOf } from "./forecast-around.js";
+import { optionsOf, unitsAround, type ForecastOptions, type Receiver } from "./forecast-options.js";
+import { scenarioOf, type CountedScenario } from "./forecast-scenario.js";
+import { functionReads } from "./function-reads.js";
+import { listFunctionTypes } from "./function-types.js";
+import type { PlacedUnit } from "./investigation.js";
+import type { EnvironmentRow } from "./ontology.js";
+import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
+import { listTwinMetrics } from "./twin-metrics.js";
+
+// ---------------------------------------------------------------------------
+// The count of declared actions on a forecast, from the database: read once,
+// for the Network page and for the plans of the analyst. One function, so that
+// both give the same figure of the same action.
+// ---------------------------------------------------------------------------
+
+/**
+ * The units as the network map places them: a site that counts one unit is
+ * that unit's place. `siteOf` names that site for each unit placed.
+ */
+export function placedOn(network: Awaited<ReturnType<typeof getTwinNetwork>>, metric: string): { placed: PlacedUnit[]; siteOf: Map<string, string> } {
+  const siteOf = new Map<string, string>();
+  const placed = network.sites.flatMap((s): PlacedUnit[] => {
+    const only = s.contributingUnits.length === 1 ? s.contributingUnits[0]! : null;
+    if (!only) return [];
+    siteOf.set(only.id, s.id);
+    return [{ id: only.id, name: only.name, latitude: s.latitude, longitude: s.longitude, measures: metricValue(s.metrics, metric) !== null }];
+  });
+  return { placed, siteOf };
+}
+
+/**
+ * Where a transfer from a unit could send patients: the units around it with
+ * the room each has at the instant (A19), and what the bounds of an action
+ * type are matched against at each. Read only when a transfer is counted.
+ */
+export function receiversOf(a: {
+  db: DbClient;
+  environmentId: string;
+  nodes: readonly { id: string; parentId: string | null }[];
+  defs: Parameters<typeof aroundOf>[0]["defs"];
+  unit: { id: string; name: string };
+  metric: string;
+  at: Date;
+  reads: Parameters<typeof aroundOf>[0]["reads"];
+}): () => Promise<Receiver[]> {
+  return async () => {
+    const { placed, siteOf } = placedOn(await getTwinNetwork(a.db, a.environmentId), a.metric);
+    const out = await aroundOf({ unit: a.unit, metric: a.metric, at: a.at, defs: a.defs, placed, reads: a.reads });
+    return out.units.map((u) => {
+      // A type bounded to the site a map shows for the unit sends there too.
+      const around = unitsAround(a.nodes, u.id);
+      const site = siteOf.get(u.id);
+      if (site) for (const id of unitsAround(a.nodes, site)) around.add(id);
+      return { id: u.id, name: u.name, km: u.km, room: u.room, roomOn: u.roomOn, around };
+    });
+  };
+}
+
+/** The declared actions counted on the forecast of a measure at a unit, and each set of them counted at once. Null when the unit is not in the project. */
+export async function countOnForecast(a: {
+  db: DbClient;
+  env: EnvironmentRow;
+  unitId: string;
+  /** The site a map shows for the unit, when it is another object of the twin. Left out, it is looked up. */
+  site?: string | null;
+  metric: string;
+  at: Date;
+  only?: string[];
+  sets?: string[][];
+  now?: Date;
+}): Promise<{ unit: { id: string; name: string }; options: ForecastOptions; scenarios: CountedScenario[] } | null> {
+  const { db, env, metric, at } = a;
+  const now = a.now ?? new Date();
+  const reads = functionReads(db, env);
+  const [tree, actions, functions, defs] = await Promise.all([
+    getUnitTree(db, env.id),
+    listActionTypes(db, env.id),
+    listFunctionTypes(db, env.id).then((r) => r.types),
+    listTwinMetrics(db, env.organizationId),
+  ]);
+  const node = tree.nodes.find((n) => n.id === a.unitId);
+  if (!node) return null;
+  const unit = { id: node.id, name: node.name };
+  // A map shows a site, which counts the unit and may be another object: a type bounded to either applies.
+  const around = unitsAround(tree.nodes, unit.id);
+  const site = a.site === undefined ? placedOn(await getTwinNetwork(db, env.id), metric).siteOf.get(unit.id) : a.site;
+  if (site) for (const id of unitsAround(tree.nodes, site)) around.add(id);
+  const receivers = receiversOf({ db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric, at, reads });
+  // A rule may name the action types to list: the others are left out of the list and of the total.
+  const options = await optionsOf({ actions, functions, defs, unit, around, metric, at, reads, receivers, only: a.only, now });
+  // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
+  const scenarios: CountedScenario[] = [];
+  for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, now }));
+  return { unit, options, scenarios };
+}

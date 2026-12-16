@@ -119,7 +119,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type Applied, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, whatIfOf, type Applied, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -3206,6 +3206,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             kept={keptOverTime}
             hours={windowHours}
             onHours={setWindowHours}
+            onOpenPlan={(counted, index) => {
+              const site = network?.sites.find((s) => s.contributingUnits.length === 1 && s.contributingUnits[0]!.id === counted.unit.id);
+              if (!site) return;
+              // The plans become scenarios A, B, C of that unit: changed, compared and decided there, and counted again.
+              setWhatIfs((all) => ({ ...all, [`${counted.unit.id}|${counted.metric.key}`]: whatIfOf(counted.plans.map((p) => p.actions.map((a) => a.key)), index) }));
+              setBadgeMetric(counted.metric.key);
+              pickSite(site.id);
+              setAnalystOpen(false);
+              setResultOpen(true);
+              setWhatIfOpen(true);
+              pickWorld("scenario");
+            }}
             onInvestigation={(shown) => {
               setInvestigation(shown);
               // What was found is drawn on the series: the timeline opens to show it.

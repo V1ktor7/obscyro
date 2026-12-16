@@ -38,7 +38,6 @@ import {
   fetchActionTypes,
   fetchAnalystTools,
   tabsOf,
-  toolsOnScreen,
   removeActionType,
   saveActionType,
   switchAnalystTool,
@@ -93,7 +92,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     let stale = false;
     Promise.all([fetchActionTypes(env), fetchAnalystTools(env)]).then(
       ([list, t]) => {
-        if (!stale) setRead({ state: "read", list, tools: toolsOnScreen(t.tools) });
+        if (!stale) setRead({ state: "read", list, tools: t.tools });
       },
       (e: unknown) => {
         if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });

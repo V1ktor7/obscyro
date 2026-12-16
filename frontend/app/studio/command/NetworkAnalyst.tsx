@@ -26,6 +26,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 
 import { OverlayPanel } from "../map-overlay";
+import type { CountedPlans } from "../analyst-api";
 import { AskTab } from "../analyst/AskTab";
 import ToolsTab from "../analyst/ToolsTab";
 import InvestigateTab, { type InvestigationOnPage } from "./InvestigateTab";
@@ -48,6 +49,7 @@ export default function NetworkAnalyst({
   hours,
   onHours,
   onInvestigation,
+  onOpenPlan,
 }: {
   env: string;
   open: boolean;
@@ -55,6 +57,8 @@ export default function NetworkAnalyst({
   /** The one unit counted at the selected site; null when nothing is selected or the site counts several. */
   unit: { id: string; name: string } | null;
   several: boolean;
+  /** Opens the plans the analyst had counted in Scenario mode, the one at `index` on screen. */
+  onOpenPlan?: (counted: CountedPlans, index: number) => void;
   /** The measure the map paints. */
   metric: { key: string; label: string; unit: "percent" | "ratio" | "count" | "number" | "hours" };
   /** Whether that measure is kept over time. */
@@ -64,7 +68,10 @@ export default function NetworkAnalyst({
   onHours: (hours: number) => void;
   onInvestigation?: (shown: InvestigationOnPage | null) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("investigate");
+  // Opens on the question box: a request of any kind is understood there. Investigate only searches the web for events.
+  const [tab, setTab] = useState<Tab>("ask");
+  /** A request for a plan written in Investigate, carried to Ask for the person to send. */
+  const [planAsked, setPlanAsked] = useState("");
   const [off, setOff] = useState(false);
   // The list is read the first time its tab is opened, and kept after.
   const [toolsOpened, setToolsOpened] = useState(false);
@@ -110,12 +117,18 @@ export default function NetworkAnalyst({
               env={env}
               onOff={() => setOff(true)}
               focus={{ page: "command", ...(unit ? { unitId: unit.id } : {}) }}
-              hints={["What is open right now, and where?", ...(unit ? ["What do this unit's live figures show, and how old are they?"] : [])]}
+              hints={["What is open right now, and where?", ...(unit ? ["Make a plan for the peak forecast at this unit", "What do this unit's live figures show, and how old are they?"] : [])]}
+              prepared={planAsked}
+              onOpenPlan={onOpenPlan}
             />
           </div>
           <div role="tabpanel" id="network-analyst-investigate" aria-labelledby="network-analyst-tab-investigate" hidden={tab !== "investigate"}>
             <InvestigateTab
               env={env}
+              onAskPlan={(request) => {
+                setPlanAsked(request);
+                setTab("ask");
+              }}
               unit={unit}
               several={several}
               metric={metric}

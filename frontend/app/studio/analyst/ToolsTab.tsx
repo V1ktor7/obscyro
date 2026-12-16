@@ -18,14 +18,17 @@
  */
 
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-import { fetchAnalystTools, tabsOf, toolsOnScreen, type AnalystToolLine } from "../analyst-api";
+import { fetchAnalystTools, offeredText, type AnalystToolLine } from "../analyst-api";
 import { LABEL } from "./analyst-parts";
 import { Hint } from "../Hint";
+
+const EDIT = "m-1.5 shrink-0 rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand hover:text-ink";
 
 const DOES: Record<string, { label: string; className: string }> = {
   reads: { label: "Reads", className: "bg-ok-soft text-ok-ink" },
@@ -50,6 +53,7 @@ export default function ToolsTab({
   offeredIn,
   wide = false,
   refresh = 0,
+  onEdit,
 }: {
   env: string;
   /** The exchanges of the panel this tab sits in: a tool offered in none of them is said to be elsewhere. */
@@ -58,6 +62,8 @@ export default function ToolsTab({
   wide?: boolean;
   /** Read the list again when this changes: a tool was declared or switched beside it. */
   refresh?: number;
+  /** Opens a declared function to change it, on the page that holds it. Elsewhere, its button leads to that page. */
+  onEdit?: (key: string) => void;
 }) {
   const [tools, setTools] = useState<AnalystToolLine[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -67,7 +73,7 @@ export default function ToolsTab({
     let live = true;
     setProblem(null);
     fetchAnalystTools(env).then(
-      (r) => live && setTools(toolsOnScreen(r.tools)),
+      (r) => live && setTools(r.tools),
       (e: unknown) => live && setProblem(e instanceof ApiError ? e.message : "The list could not be read. Check the connection and open the tab again."),
     );
     return () => {
@@ -105,11 +111,12 @@ export default function ToolsTab({
               const isOpen = open === t.name;
               return (
                 <li key={t.name} aria-label={t.name} className={cn("rounded-md border", isOpen ? "border-brand bg-surface" : "border-line-soft bg-canvas-raised", !t.on && "opacity-70")}>
+                  <div className="flex items-start">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpen(isOpen ? null : t.name)}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-2 py-1.5 text-left"
+                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-2 py-1.5 text-left"
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-1.5">
@@ -117,21 +124,37 @@ export default function ToolsTab({
                         <span className={cn("rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", does.className)}>{does.label}</span>
                         {t.origin === "project" ? (
                           <span className="rounded bg-brand-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-brand-deep">Declared here</span>
-                        ) : null}
+                        ) : (
+                          <span title="Written in the code: it can be switched off, not changed here" className="rounded border border-line px-1 text-[11px] font-bold uppercase tracking-wide text-ink-muted">Built in</span>
+                        )}
                         {!t.on ? <span className="rounded bg-warn-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-warn-ink">Switched off</span> : null}
                       </span>
                       <span className="block text-[12px] leading-snug text-ink-body">{t.reads}</span>
                       {!here ? (
-                        <span className="block text-[11px] text-ink-faint">Not offered in this panel: it is used in {tabsOf(t).join(" and ")}.</span>
+                        <span className="block text-[11px] text-ink-faint">{offeredText(t)}</span>
                       ) : null}
                     </span>
                     <ChevronRight className={cn("mt-0.5 h-3 w-3 shrink-0 text-ink-muted transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
                   </button>
+                  {t.origin === "project" ? (
+                    onEdit ? (
+                      <button type="button" aria-label={`Edit ${t.name}`} onClick={() => onEdit(t.name)} className={EDIT}>
+                        Edit
+                      </button>
+                    ) : (
+                      <Link href={`/studio/manager?view=functions&edit=${encodeURIComponent(t.name)}`} aria-label={`Edit ${t.name}`} className={EDIT}>
+                        Edit
+                      </Link>
+                    )
+                  ) : null}
+                  </div>
                   {isOpen ? (
                     <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[12px]">
                       <p className="text-ink-muted">
-                        Offered in {tabsOf(t).join(", ")}. {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
+                        {offeredText(t)} {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
                       </p>
+                      <span className={LABEL}>What the model is told</span>
+                      <p className="leading-snug text-ink-body">{t.told}</p>
                       {t.inputs.length ? (
                         <>
                           <span className={LABEL}>What it is given</span>

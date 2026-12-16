@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/auth";
 
-import { toolsOnScreen, type AnalystToolLine } from "../analyst-api";
+import type { AnalystToolLine } from "../analyst-api";
 
 const api = vi.hoisted(() => ({ fetchAnalystTools: vi.fn() }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
@@ -20,6 +20,7 @@ afterEach(() => {
 const tool = (name: string, over: Partial<AnalystToolLine> = {}): AnalystToolLine => ({
   name,
   reads: `${name} reads something.`,
+  told: `Call ${name} to read something.`,
   group: "The twin",
   does: "reads",
   origin: "code",
@@ -47,19 +48,19 @@ async function tab(props: Partial<Parameters<typeof ToolsTab>[0]> = {}, tools = 
 
 describe("what the analyst can use", () => {
   it("groups the tools under what they read, in the order the server gives them", async () => {
-    // The one no tab offers is not listed.
-    expect(grouped(toolsOnScreen(TOOLS)).map((g) => [g.group, g.tools.map((t) => t.name)])).toEqual([
+    expect(grouped(TOOLS).map((g) => [g.group, g.tools.map((t) => t.name)])).toEqual([
       ["The twin", ["describe_twin", "get_site", "ventilators_by_site"]],
       ["Calculation", ["calculate"]],
+      ["Options", ["test_option"]],
       ["The web", ["web_search"]],
     ]);
     await tab();
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["The twin", "Calculation", "The web"]);
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["The twin", "Calculation", "Options", "The web"]);
   });
 
   it("says how many there are, how many the project declared and how many it switched off", async () => {
     await tab();
-    expect(screen.getByText(/These are its tools: 5 in all, 1 declared in this project, 1 switched off in this project\. A figure no tool returned is taken out of its answers\./)).toBeTruthy();
+    expect(screen.getByText(/These are its tools: 6 in all, 1 declared in this project, 1 switched off in this project\. A figure no tool returned is taken out of its answers\./)).toBeTruthy();
   });
 
   it("says what each tool does, and whether it is written in the code or declared here", async () => {
@@ -81,7 +82,7 @@ describe("what the analyst can use", () => {
     await tab();
     const site = screen.getByRole("listitem", { name: "get_site" });
     fireEvent.click(within(site).getByRole("button"));
-    expect(within(site).getByText(/Offered in Ask\. Written in the code, and tested there\./)).toBeTruthy();
+    expect(within(site).getByText(/Used in Ask\. Written in the code, and tested there\./)).toBeTruthy();
     expect(within(site).getByText("site")).toBeTruthy();
     expect(within(site).getByText(/· text · required/)).toBeTruthy();
     expect(within(site).getByText("The site's id or name.")).toBeTruthy();
@@ -101,7 +102,7 @@ describe("what the analyst can use", () => {
     const own = screen.getByRole("listitem", { name: "ventilators_by_site" });
     fireEvent.click(within(own).getByRole("button"));
     expect(within(own).getByText("It is switched on or off where it is declared, under Ontology, Functions.")).toBeTruthy();
-    expect(within(own).getByText(/Offered in Ask\. Declared in this project, from the Studio\./)).toBeTruthy();
+    expect(within(own).getByText(/Used in Ask\. Declared in this project, from the Studio\./)).toBeTruthy();
   });
 
   it("reads the list again when a tool was declared beside it", async () => {
@@ -115,15 +116,31 @@ describe("what the analyst can use", () => {
     expect(api.fetchAnalystTools).toHaveBeenCalledTimes(2);
   });
 
+  it("tells what is built in from what the project can change, and shows what the model is told of each", async () => {
+    const onEdit = vi.fn();
+    await tab({ onEdit });
+    const built = within(screen.getByRole("listitem", { name: "describe_twin" }));
+    expect(built.getByText("Built in")).toBeTruthy();
+    expect(built.queryByRole("button", { name: /^Edit/ })).toBeNull();
+    fireEvent.click(built.getByRole("button", { expanded: false }));
+    expect(built.getByText("Call describe_twin to read something.")).toBeTruthy();
+    const own = within(screen.getByRole("listitem", { name: "ventilators_by_site" }));
+    expect(own.queryByText("Built in")).toBeNull();
+    fireEvent.click(own.getByRole("button", { name: "Edit ventilators_by_site" }));
+    expect(onEdit).toHaveBeenCalledWith("ventilators_by_site");
+    cleanup();
+    // In a panel elsewhere, the button leads to the page that holds the function.
+    await tab();
+    expect(screen.getByRole("link", { name: "Edit ventilators_by_site" }).getAttribute("href")).toBe("/studio/manager?view=functions&edit=ventilators_by_site");
+  });
+
   it("says which tools are used elsewhere than in the panel it sits in", async () => {
     await tab({ offeredIn: ["ask", "investigate"] });
-    // A tool only exchanges without a screen use is not listed at all: there is no tab to send anyone to. Nor is one that
-    // reads a run: no page sends one, so it could only refuse.
-    expect(toolsOnScreen([tool("read_run"), tool("scenario_recipe"), tool("get_site")]).map((t) => t.name)).toEqual(["get_site"]);
-    expect(screen.queryByRole("listitem", { name: "test_option" })).toBeNull();
+    // One that no screen uses is listed all the same, and says so: what exists is not hidden.
+    expect(within(screen.getByRole("listitem", { name: "test_option" })).getByText("No screen uses it today.")).toBeTruthy();
     cleanup();
     await tab({ offeredIn: ["ask"] });
-    expect(within(screen.getByRole("listitem", { name: "web_search" })).getByText("Not offered in this panel: it is used in Investigate.")).toBeTruthy();
+    expect(within(screen.getByRole("listitem", { name: "web_search" })).getByText("Used in Investigate.")).toBeTruthy();
     cleanup();
     await tab({ offeredIn: ["ask", "investigate"] });
     expect(within(screen.getByRole("listitem", { name: "web_search" })).queryByText(/Not offered in this panel/)).toBeNull();

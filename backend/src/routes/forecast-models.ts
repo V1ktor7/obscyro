@@ -7,6 +7,7 @@ import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
+import { countOnForecast, placedOn, receiversOf } from "../services/forecast-count.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
@@ -42,49 +43,6 @@ async function requireUserId(req: { apiKey?: { id: string } | null; db: DbClient
 const key = z.string().regex(/^[a-z][a-z0-9_]{2,47}$/);
 const record = z.record(z.unknown());
 const asRecord = (v: unknown) => v as Record<string, unknown>;
-
-/**
- * The units as the network map places them: a site that counts one unit is
- * that unit's place. `siteOf` names that site for each unit placed.
- */
-function placedOn(network: Awaited<ReturnType<typeof getTwinNetwork>>, metric: string): { placed: PlacedUnit[]; siteOf: Map<string, string> } {
-  const siteOf = new Map<string, string>();
-  const placed = network.sites.flatMap((s): PlacedUnit[] => {
-    const only = s.contributingUnits.length === 1 ? s.contributingUnits[0]! : null;
-    if (!only) return [];
-    siteOf.set(only.id, s.id);
-    return [{ id: only.id, name: only.name, latitude: s.latitude, longitude: s.longitude, measures: metricValue(s.metrics, metric) !== null }];
-  });
-  return { placed, siteOf };
-}
-
-/**
- * Where a transfer from a unit could send patients: the units around it with
- * the room each has at the instant (A19), and what the bounds of an action
- * type are matched against at each. Read only when a transfer is counted.
- */
-function receiversOf(a: {
-  db: DbClient;
-  environmentId: string;
-  nodes: readonly { id: string; parentId: string | null }[];
-  defs: Parameters<typeof aroundOf>[0]["defs"];
-  unit: { id: string; name: string };
-  metric: string;
-  at: Date;
-  reads: Parameters<typeof aroundOf>[0]["reads"];
-}): () => Promise<Receiver[]> {
-  return async () => {
-    const { placed, siteOf } = placedOn(await getTwinNetwork(a.db, a.environmentId), a.metric);
-    const out = await aroundOf({ unit: a.unit, metric: a.metric, at: a.at, defs: a.defs, placed, reads: a.reads });
-    return out.units.map((u) => {
-      // A type bounded to the site a map shows for the unit sends there too.
-      const around = unitsAround(a.nodes, u.id);
-      const site = siteOf.get(u.id);
-      if (site) for (const id of unitsAround(a.nodes, site)) around.add(id);
-      return { id: u.id, name: u.name, km: u.km, room: u.room, roomOn: u.roomOn, around };
-    });
-  };
-}
 
 const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -630,26 +588,18 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const reads = functionReads(req.db, env);
-      const [tree, actions, functions, defs] = await Promise.all([
-        getUnitTree(req.db, env.id),
-        listActionTypes(req.db, env.id),
-        listFunctionTypes(req.db, env.id).then((r) => r.types),
-        listTwinMetrics(req.db, env.organizationId),
-      ]);
-      const node = tree.nodes.find((n) => n.id === req.query.unit);
-      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
-      const unit = { id: node.id, name: node.name };
-      // A map shows a site, which counts the unit and may be another object: a type bounded to either applies.
-      const around = unitsAround(tree.nodes, unit.id);
-      if (req.query.site) for (const id of unitsAround(tree.nodes, req.query.site)) around.add(id);
-      const [at, now] = [new Date(req.query.at), new Date()];
-      const receivers = receiversOf({ db: req.db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric: req.query.metric, at, reads });
-      // A rule may name the action types to list: the others are left out of the list and of the total.
-      const out = await optionsOf({ actions, functions, defs, unit, around, metric: req.query.metric, at, reads, receivers, only: readOnly(req.query.only), now });
-      // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
-      const scenarios = [];
-      for (const asked of readSets(req.query.sets)) scenarios.push(await scenarioOf({ options: out, asked, functions, defs, unit, metric: req.query.metric, at, reads, now }));
+      const counted = await countOnForecast({
+        db: req.db,
+        env,
+        unitId: req.query.unit,
+        site: req.query.site ?? null,
+        metric: req.query.metric,
+        at: new Date(req.query.at),
+        only: readOnly(req.query.only),
+        sets: readSets(req.query.sets),
+      });
+      if (!counted) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      const { unit, options: out, scenarios } = counted;
       return {
         unit,
         metric: req.query.metric,

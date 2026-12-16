@@ -22,12 +22,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "@/lib/auth";
 
 import { Hint } from "../Hint";
+import { PlanCards } from "./PlanCards";
 
 import {
   askAnalyst,
+  countedPlans,
   listedEvents,
   stepLabel,
   type AnalystEvent,
+  type CountedPlans,
   type AnalystResult,
   type AnalystStep,
   type AskFocus,
@@ -43,6 +46,7 @@ export function AskTab({
   focus = null,
   prepared = "",
   hints = ["What is open right now, and where?"],
+  onOpenPlan,
 }: {
   env: string;
   /** The server said the analyst is switched off. */
@@ -53,6 +57,8 @@ export function AskTab({
   prepared?: string;
   /** Questions offered before the first one is asked. */
   hints?: string[];
+  /** Opens the plans counted for the answer in Scenario mode. Absent where there is no map to open them on. */
+  onOpenPlan?: (counted: CountedPlans, index: number) => void;
 }) {
   const fieldId = useId();
   const [draft, setDraft] = useState(prepared);
@@ -132,6 +138,7 @@ export function AskTab({
   }
 
   const answer = result?.answer ?? null;
+  const plans = countedPlans(steps);
   const removed = result ? result.struck.reduce((n, f) => n + f.figures.length, 0) : 0;
   const stepById = new Map(steps.map((s) => [s.id, s]));
 
@@ -224,6 +231,8 @@ export function AskTab({
                   {removed} figure{removed === 1 ? " was" : "s were"} removed from this answer: the steps it cites did not
                   hold {removed === 1 ? "it" : "them"}, or held {removed === 1 ? "it" : "them"} for another site.</p>
               )}
+
+              {plans ? <PlanCards counted={plans} onOpen={onOpenPlan} /> : null}
 
               {answer.paragraphs.map((p, i) => {
                 // What the paragraph took from the web: the validated events of the steps it cites.

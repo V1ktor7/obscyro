@@ -82,7 +82,7 @@ const MOVE_UP: ActionType = {
   approver: "Bed manager",
 };
 const CALL_IN: ActionType = { ...own, key: "call-in-staff", name: "Call in staff for the next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, firstRunDay: 1 };
-const line = { group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [] };
+const line = { told: "What the model is told.", group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [] };
 const TOOLS: AnalystToolLine[] = [
   { ...line, name: "describe_twin", reads: "An overview of the twin.", where: ["ask", "options"], switchable: true, why: null, on: true },
   { ...line, name: "calculate", reads: "A calculation.", where: ["ask", "options"], switchable: false, why: "A figure the analyst derives has to be computed by a tool.", on: true },

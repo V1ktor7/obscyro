@@ -1942,19 +1942,42 @@ export function ResourcePages({
 function FunctionsView({ env }: { env: string | null }) {
   // A function declared, changed or removed above is read again by the list below.
   const [declaredVersion, setDeclaredVersion] = useState(0);
+  const [part, setPart] = useState<"declared" | "analyst" | "costs">("declared");
+  // The function to open in its form: named by the address, or picked in the list of the analyst's tools.
+  const asked = useSearchParams().get("edit");
+  const [edit, setEdit] = useState<{ key: string } | null>(asked ? { key: asked } : null);
+  const PARTS = [
+    { key: "declared", label: "Declared in this project" },
+    { key: "analyst", label: "The analyst's tools" },
+    { key: "costs", label: "Cost formulas" },
+  ] as const;
   return (
     <PageShell title="Functions">
-      <section aria-label="Functions this project declares" className="mb-6">
-        <FunctionTypesPage env={env} onChanged={() => setDeclaredVersion((v) => v + 1)} />
+      {/* One below the other, the tools written in the code stood under every declared card, where nobody scrolled. */}
+      <div role="tablist" aria-label="Functions" className="mb-4 flex flex-wrap gap-1 border-b border-line">
+        {PARTS.map((p) => (
+          <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setPart(p.key)} className={cn("border-b-2 px-3 py-1.5 text-[13px]", part === p.key ? "border-brand font-semibold text-ink" : "border-transparent text-ink-muted hover:text-ink")}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <section aria-label="Functions this project declares" hidden={part !== "declared"}>
+        <FunctionTypesPage env={env} edit={edit} onChanged={() => setDeclaredVersion((v) => v + 1)} />
       </section>
-      {env ? (
-        <section aria-label="What the analyst can use" className="mb-6">
-          <h3 className="mb-2 text-[13px] font-semibold text-ink">What the analyst can use</h3>
-          <ToolsTab env={env} wide refresh={declaredVersion} />
+      {env && part === "analyst" ? (
+        <section aria-label="What the analyst can use">
+          <ToolsTab
+            env={env}
+            wide
+            refresh={declaredVersion}
+            onEdit={(key) => {
+              setEdit({ key });
+              setPart("declared");
+            }}
+          />
         </section>
       ) : null}
-      <h3 className="mb-2 text-[13px] font-semibold text-ink">Cost formulas</h3>
-      <PriceListPage env={env} />
+      {part === "costs" ? <PriceListPage env={env} /> : null}
     </PageShell>
   );
 }

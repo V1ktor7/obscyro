@@ -17,6 +17,9 @@ import { OPTION_TOOLS, benchFor, optionsClosing } from "../services/analyst-opti
 import type { StoredResponse } from "../services/analyst-responses.js";
 import { offered, toolsOff } from "../services/analyst-settings.js";
 import { declaredTools } from "../services/function-reads.js";
+import { PLAN_TOOLS } from "../services/analyst-plan.js";
+import { countOnForecast } from "../services/forecast-count.js";
+import { shownForecasts } from "../services/forecast-trial.js";
 import { READ_TOOLS, ToolError, runDigestSchema, type AnalystContext, type WorldName } from "../services/analyst-tools.js";
 import { WEB_SEARCH } from "../services/analyst-web.js";
 import { serverRun, simServiceEngine } from "../services/scenario-run.js";
@@ -270,6 +273,8 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
           looking: z.enum(["reality", "scenario"]).default("reality"),
           /** The run on screen, as the page summarised it. */
           run: runDigestSchema.nullable().default(null),
+          /** The zone of the person who asks: the hours of a forecast are said on their clock. */
+          zone: z.string().max(64).nullable().default(null),
           /** What the person has in front of them, by id: names are looked up here, never taken from the caller. */
           focus: z
             .object({
@@ -298,9 +303,21 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
         scenario = { id: s.id, name: s.name, description: s.description, overrides: await listOverrides(req.db, s.id) };
       }
       const looking = scenario ? req.body.looking : "reality";
-      const ctx = contextFor(req.db, env, scenario, req.body.run);
+      const ctx: AnalystContext = {
+        ...contextFor(req.db, env, scenario, req.body.run),
+        plan: {
+          zone: clockNamed(req.body.zone),
+          forecasts: (unitId) => shownForecasts(req.db, env, unitId),
+          rules: () => listAlertRules(req.db, env.id),
+          async count(a) {
+            const counted = await countOnForecast({ db: req.db, env, ...a });
+            if (!counted) throw new ToolError("That unit is not in this project.");
+            return counted;
+          },
+        },
+      };
       // The tools this project left on: one switched off is not offered at all.
-      const tools = offered([...READ_TOOLS, ...(await declaredTools(req.db, env)).tools], await toolsOff(req.db, env.id));
+      const tools = offered([...READ_TOOLS, ...PLAN_TOOLS, ...(await declaredTools(req.db, env)).tools], await toolsOff(req.db, env.id));
       const exchangeId = randomUUID();
 
       let focus: AskFocus | null = null;

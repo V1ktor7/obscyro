@@ -158,7 +158,9 @@ export async function askAnalyst(
   onEvent: (e: AnalystEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  return streamExchange<AnalystResult>(`/v1/ontology/${enc(env)}/analyst/ask`, body, onEvent, signal);
+  // The hours of a forecast are said on the clock of the person who asks.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  return streamExchange<AnalystResult>(`/v1/ontology/${enc(env)}/analyst/ask`, { ...body, zone }, onEvent, signal);
 }
 
 /** One exchange with the analyst, heard line by line. */
@@ -767,6 +769,8 @@ export async function removeActionType(env: string, key: string): Promise<void> 
 export interface AnalystToolLine {
   name: string;
   reads: string;
+  /** What the model is told of it, word for word. */
+  told: string;
   /** The heading it is listed under. */
   group: string;
   does: "reads" | "computes" | "runs" | "searches";
@@ -780,18 +784,14 @@ export interface AnalystToolLine {
   on: boolean;
 }
 
-/** The tabs of the analyst a person can open. The server also serves exchanges no screen asks for: their tools are not listed. */
+/** The tabs of the analyst a person can open. The server also serves exchanges no screen asks for. */
 const TABS: Record<string, string> = { ask: "Ask", investigate: "Investigate" };
 
 /** The tabs a tool is offered in, in the words of the screen. Empty for a tool no tab offers. */
 export const tabsOf = (t: Pick<AnalystToolLine, "where">): string[] => t.where.flatMap((w) => TABS[w] ?? []);
 
-/** They read a scenario of the engine or a run, and no page sends either with a question: on screen they could only refuse. */
-const NEEDS_A_RUN: ReadonlySet<string> = new Set(["scenario_recipe", "read_run"]);
-
-/** The tools a person can meet. One the project declared is listed whatever offers it: it is theirs. */
-export const toolsOnScreen = (tools: readonly AnalystToolLine[]): AnalystToolLine[] =>
-  tools.filter((t) => t.origin === "project" || (!NEEDS_A_RUN.has(t.name) && tabsOf(t).length > 0));
+/** Where a tool is used, in a sentence. Every tool is listed, the ones no screen uses too: what exists is shown, and said. */
+export const offeredText = (t: Pick<AnalystToolLine, "where">): string => (tabsOf(t).length > 0 ? `Used in ${tabsOf(t).join(" and ")}.` : "No screen uses it today.");
 export async function fetchAnalystTools(env: string): Promise<{ tools: AnalystToolLine[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/analyst/tools`);
 }
@@ -1042,6 +1042,35 @@ export function listedEvents(step: Pick<AnalystStep, "tool" | "ok" | "record"> |
   return Array.isArray(events) ? (events as ListedEvent[]).filter((e) => typeof e?.url === "string" && typeof e?.title === "string") : [];
 }
 
+/** One plan the program counted on a forecast. Every figure is the server's. */
+export interface PlanCard {
+  name: string;
+  actions: { key: string; name: string; readyAt: string; approver: string }[];
+  after: { value: number; low: number; high: number } | null;
+  underThreshold: boolean;
+  follows: { label: string; before: number | null; after: number | null }[];
+  assumed: string[];
+  caution: string | null;
+  left: { name: string; why: string }[];
+}
+
+export interface CountedPlans {
+  unit: { id: string; name: string };
+  metric: { key: string; label: string; unit: string };
+  at: string;
+  issuedAt: string;
+  threshold: number | null;
+  before: { value: number; low: number; high: number };
+  plans: PlanCard[];
+}
+
+/** The plans counted last in an exchange, or null. A step that was refused counted nothing. */
+export function countedPlans(steps: readonly Pick<AnalystStep, "tool" | "ok" | "record">[]): CountedPlans | null {
+  const last = [...steps].reverse().find((s) => s.tool === "count_plans" && s.ok);
+  const record = last?.record as CountedPlans | undefined;
+  return record && Array.isArray(record.plans) && record.unit && record.metric ? record : null;
+}
+
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** A step, in the words a planner would use for it. */
@@ -1049,6 +1078,10 @@ export function stepLabel(step: Pick<AnalystStep, "tool" | "input" | "output" | 
   const i = step.input ?? {};
   const world = i.world === "scenario" ? "with the scenario" : "as it stands";
   switch (step.tool) {
+    case "forecast_ahead":
+      return `What is forecast at ${str(i.unit) || "a unit"}`;
+    case "count_plans":
+      return `Plans counted at ${str(i.unit) || "a unit"}`;
     case "describe_twin":
       return `Overview of the twin, ${world}`;
     case "find_sites": {

@@ -4,11 +4,12 @@ import { test } from "node:test";
 import { listActions } from "./analyst-actions.js";
 import { OPTION_TOOLS } from "./analyst-options.js";
 import { offered, toolCatalogue } from "./analyst-settings.js";
+import { PLAN_TOOLS } from "./analyst-plan.js";
 import { READ_TOOLS } from "./analyst-tools.js";
 
 test("every tool the analyst has is on the list, each with a sentence a person can read", () => {
   const lines = toolCatalogue();
-  const expected = [...new Set([...READ_TOOLS, ...OPTION_TOOLS, listActions].map((t) => t.name)), "web_search"];
+  const expected = [...new Set([...READ_TOOLS, ...PLAN_TOOLS, ...OPTION_TOOLS, listActions].map((t) => t.name)), "web_search"];
   assert.deepEqual(lines.map((l) => l.name), expected);
   for (const l of lines) {
     // A tool added to the code without its sentence would show under its raw name.
@@ -29,8 +30,10 @@ test("each tool says what it does, where it comes from and what it is given", ()
   assert.deepEqual(by.get_site!.inputs.map((i) => [i.name, i.required]), Object.keys(READ_TOOLS.find((t) => t.name === "get_site")!.input_schema.properties).map((n) => [n, READ_TOOLS.find((t) => t.name === "get_site")!.input_schema.required.includes(n)]));
   assert.ok(by.get_site!.inputs.every((i) => i.says.length > 0 && i.kind.length > 0));
   assert.deepEqual(by.web_search!.inputs.map((i) => i.name), ["query"]);
+  // What the model is told of a tool is shown as it is, whoever wrote the tool.
+  assert.equal(by.get_site!.told, READ_TOOLS.find((t) => t.name === "get_site")!.description);
   // Every tool falls under a heading the screen knows.
-  const groups = new Set(["The twin", "The scenario and its run", "The network now", "Datasets", "The calendar", "Calculation", "Options", "The web"]);
+  const groups = new Set(["The twin", "The scenario and its run", "The network now", "What is coming", "Datasets", "The calendar", "Calculation", "Options", "The web"]);
   for (const l of toolCatalogue()) assert.ok(groups.has(l.group), `${l.name} is under "${l.group}"`);
 });
 

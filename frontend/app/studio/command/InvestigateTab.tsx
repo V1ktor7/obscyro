@@ -77,6 +77,10 @@ export interface InvestigationOnPage {
 
 const FIELD = "rounded border border-line bg-surface px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none";
 const DOT: Record<Pairing, string> = { before: "bg-brand", inside: "bg-warn", none: "bg-ink-ghost", unplaced: "bg-ink-ghost" };
+/** Words that ask what to do, in English and in French. Read here, before anything is sent or paid for. */
+const PLAN_WORDS = /\b(plans?|reduce|lower|diminish|dimish|bring (it |this )?down|what (should|can|could) (we|i) do|diminuer|r[ée]duire|baisser|que faire|quoi faire)\b/i;
+export const asksForPlan = (request: string): boolean => PLAN_WORDS.test(request);
+
 const zoneHere = (): string | null => {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
@@ -95,6 +99,7 @@ export default function InvestigateTab({
   onHours,
   onOff,
   onInvestigation,
+  onAskPlan,
 }: {
   env: string;
   /** The unit whose series is read: the one unit counted at the selected site. Null when nothing is selected. */
@@ -110,6 +115,8 @@ export default function InvestigateTab({
   onHours: (hours: number) => void;
   /** The server said the analyst is switched off. */
   onOff: () => void;
+  /** The person wrote a request for a plan: this tab only searches for events, Ask makes plans. */
+  onAskPlan?: (request: string) => void;
   /** An investigation delivered, or the one on screen was cleared. */
   onInvestigation?: (shown: InvestigationOnPage | null) => void;
 }) {
@@ -370,6 +377,14 @@ export default function InvestigateTab({
             />
             <p className="text-[12px] leading-snug text-ink-muted">It names the unit and the dates. None of its figures is sent.</p>
             <SearchedSources env={env} locked={working} />
+            {onAskPlan && !working && asksForPlan(draft) ? (
+              <div role="status" className="flex flex-col gap-1.5 rounded border border-teal/60 bg-canvas p-2 text-[12px] leading-snug text-ink-body">
+                <p>This tab looks for events published on the web. A plan is made in Ask, from the forecast and your declared actions.</p>
+                <button type="button" onClick={() => onAskPlan(draft.trim())} className="self-start rounded bg-brand px-2.5 py-1.5 font-semibold text-white">
+                  Make the plan in Ask
+                </button>
+              </div>
+            ) : null}
             <div className="flex">
               {working ? (
                 <button type="button" onClick={stop} className="rounded border border-line px-2.5 py-1.5 text-[12px] text-ink-body hover:bg-surface-hover">

@@ -476,17 +476,29 @@ describe("the analyst on the network map", () => {
     <NetworkAnalyst env="mtl" open={open} onToggle={toggle} unit={UNIT} several={false} metric={METRIC} kept hours={72} onHours={hours} />
   );
 
-  it("is one folding panel with three tabs, and opens on Investigate", () => {
+  it("is one folding panel with three tabs, and opens on Ask", () => {
     render(panel(true));
     expect(screen.getByRole("button", { name: /Analyst\s*about CHUM/ }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ask", "Investigate", "What it can use"]);
-    expect(screen.getByRole("tab", { name: "Investigate" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("button", { name: /Investigate this span/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Ask" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("sends a request for a plan to Ask, before anything is searched or paid for", () => {
+    render(panel(true));
+    fireEvent.click(screen.getByRole("tab", { name: "Investigate" }));
+    expect(screen.queryByRole("button", { name: "Make the plan in Ask" })).toBeNull();
+    fireEvent.change(box(), { target: { value: "come up with a plan to bring it down" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the plan in Ask" }));
+    expect(screen.getByRole("tab", { name: "Ask" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByDisplayValue("come up with a plan to bring it down")).toHaveLength(2);
+    expect(api.investigate).not.toHaveBeenCalled();
+    expect(api.askAnalyst).not.toHaveBeenCalled();
   });
 
   it("keeps an investigation while the panel is folded or the other tab is shown", async () => {
     streaming([...STEPS.map((s): InvestigationEvent => ({ type: "step", step: s })), { type: "done", result: result(), exchangeId: "ex-1" }]);
     const view = render(panel(true));
+    fireEvent.click(screen.getByRole("tab", { name: "Investigate" }));
     fireEvent.click(screen.getByRole("button", { name: /Investigate this span/ }));
     await screen.findByText("Found · 2 candidates");
 
@@ -511,7 +523,7 @@ describe("the analyst on the network map", () => {
     expect(section().className).toContain("min-h-[12rem]");
   });
 
-  it("lists what the analyst can use here, and nothing that no tab offers", async () => {
+  it("lists everything the analyst has, and says when no screen uses a tool", async () => {
     const tool = { group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [], switchable: true, why: null, on: true };
     api.fetchAnalystTools.mockResolvedValue({
       tools: [
@@ -523,8 +535,7 @@ describe("the analyst on the network map", () => {
     expect(api.fetchAnalystTools).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("tab", { name: "What it can use" }));
     expect(await screen.findByText("An overview of the twin.")).toBeTruthy();
-    // No tab asks for options: the tool is not listed, rather than said to be somewhere nobody can open.
-    expect(screen.queryByRole("listitem", { name: "test_option" })).toBeNull();
+    expect(within(screen.getByRole("listitem", { name: "test_option" })).getByText("No screen uses it today.")).toBeTruthy();
     expect(within(screen.getByRole("listitem", { name: "describe_twin" })).queryByText(/Not offered in this panel/)).toBeNull();
   });
 

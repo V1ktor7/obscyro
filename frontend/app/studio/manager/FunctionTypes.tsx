@@ -89,10 +89,13 @@ const REST_TAG: Record<RestIs, { label: string; tone: string }> = {
   read: { label: "Counted", tone: "border-line bg-canvas text-ink-muted" },
 };
 
-export function FunctionTypesPage({ env, onChanged }: { env: string | null; onChanged?: () => void }) {
+export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string | null; /** A function to open in its form. A new object opens it again. */ edit?: { key: string } | null; onChanged?: () => void }) {
   const [read, setRead] = useState<Read>({ state: "loading" });
   /** The key being edited, "" for a new type, null when the form is closed. */
   const [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => {
+    if (edit) setEditing(edit.key);
+  }, [edit]);
   const [trying, setTrying] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
