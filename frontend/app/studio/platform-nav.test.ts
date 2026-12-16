@@ -113,7 +113,7 @@ describe("a page is named for what it shows", () => {
     const section = NAV_SECTIONS.find((s) => s.capability === "twin")!;
     expect(section.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
       [null, ["Network"]],
-      ["Library", ["Scenarios", "Events", "Profiles"]],
+      ["Library", ["Events", "Profiles"]],
       ["Dashboards", ["Boards"]],
       ["Setup", ["Response", "Units"]],
     ]);
@@ -169,7 +169,6 @@ describe("six sections instead of ten", () => {
       "/studio/lab?tab=forecast",
       "/studio/lab?tab=notebook",
       "/studio/command",
-      "/studio/simulation",
       "/studio/events",
       "/studio/profiles",
       "/studio/response",
@@ -291,8 +290,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(42);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(42);
+    expect(destinationsFor(OWNER)).toHaveLength(41);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(41);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

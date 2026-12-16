@@ -78,7 +78,6 @@ function panel(over: Partial<ComponentProps<typeof WhatIfPanel>> = {}) {
       peakSaid="at 14:00"
       now={NOW}
       onToggleAction={(key) => calls.toggled.push(key)}
-      eventsHref="/studio/simulation?env=mtl"
       timeZone={TZ}
       {...over}
     />,
@@ -124,14 +123,6 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
     // What follows the forecast is set beside each: 77 patients beyond as forecast, 62 in A.
     expect(rows.getAllByText("Patients beyond its stretchers").map((e) => e.parentElement!.textContent)).toEqual(["Patients beyond its stretchers77", "Patients beyond its stretchers62", "Patients beyond its stretchers77"]);
     expect(rows.getByText("Counted on the forecast, not measured. No scenario is ranked.")).toBeTruthy();
-  });
-
-  it("says an event is run by the engine, not counted here, and leads to the Scenarios page", () => {
-    panel();
-    const events = screen.getByRole("button", { name: /Events/ });
-    expect(events.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(events);
-    expect(screen.getByRole("link", { name: "Build it on the Scenarios page" }).getAttribute("href")).toBe("/studio/simulation?env=mtl");
   });
 
   it("says what stands in the way of a scenario, and lists the sites one can start from", () => {

@@ -8,11 +8,16 @@ const nextConfig = {
     // Here rather than in the pages: the console checks the session before it
     // renders anything, so a redirect inside a page never ran for someone not
     // signed in, and the address stayed on an empty screen.
-    return ["billing", "settings", "usage"].map((page) => ({
-      source: `/app/${page}`,
-      destination: "/app",
-      permanent: false,
-    }));
+    return [
+      ...["billing", "settings", "usage"].map((page) => ({
+        source: `/app/${page}`,
+        destination: "/app",
+        permanent: false,
+      })),
+      // The Scenarios page is gone: a scenario is a mode of the network map.
+      // Next carries the query along, so a saved link keeps its project.
+      { source: "/studio/simulation", destination: "/studio/command", permanent: false },
+    ];
   },
 };
 

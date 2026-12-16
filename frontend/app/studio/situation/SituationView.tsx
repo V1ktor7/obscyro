@@ -26,7 +26,7 @@ import type { TwinAlertSeverity } from "@/lib/platform-api";
 
 import { useStudio } from "../StudioShell";
 import { ALERT_PARAM, SIGNAL_PARAM, UNIT_PARAM, signalHref, unitHref } from "../alert-feed-state";
-import { AskTab } from "../simulation/hex/AnalystPanel";
+import { AskTab } from "../analyst/AskTab";
 import { getSituation, printed, type AlertReading, type SignalFollowUp, type SituationCard, type ValueAge } from "../situation-api";
 import PreparedResponses from "./PreparedResponses";
 
@@ -424,11 +424,6 @@ export default function SituationView() {
               ) : (
                 <AskTab
                   env={selectedEnv}
-                  scenario={null}
-                  run={null}
-                  live
-                  siteName={() => null}
-                  onFocusSite={() => {}}
                   onOff={() => setAnalystOff(true)}
                   prepared={card.question}
                   focus={{ page: "situation", ...(u ? { unitId: u.unit.id } : {}), ...(sig ? { signalId: sig.id } : {}) }}

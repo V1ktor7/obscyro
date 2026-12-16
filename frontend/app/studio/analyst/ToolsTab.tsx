@@ -23,7 +23,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-import { fetchAnalystTools, type AnalystToolLine } from "../../analyst-api";
+import { fetchAnalystTools, type AnalystToolLine } from "../analyst-api";
 import { LABEL } from "./analyst-parts";
 
 const DOES: Record<string, { label: string; className: string }> = {

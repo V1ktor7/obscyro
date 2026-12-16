@@ -3,7 +3,7 @@
 title: "Changelog"
 description: "What changed in Obscyro, from the most recent to the oldest. Each entry says whether it is a new feature or a change."
 source: "docs/changelog.md"
-translatedFrom: "78336a7e4aca0524"
+translatedFrom: "be1eff00de3262f6"
 ---
 
 What changed in Obscyro, from the most recent to the oldest. Each entry says what it is:
@@ -12,6 +12,10 @@ What changed in Obscyro, from the most recent to the oldest. Each entry says wha
 - **Change**: something it already did, and now does differently, better or faster. A fix is one.
 
 An entry is written the day the change ships, in the same commit as the code. Since November 2026, every visible change has its own. The months before are summarised. The full detail, commit by commit, is in [the repository's history](https://github.com/V1ktor7/obscyro/commits/main).
+
+## 16 December 2026
+
+- **Change · Twin.** The old Scenarios page is removed. A scenario is now built in one place: the Scenario mode of the network map. The old address leads there. What goes with it: running a scenario through the engine on screen, and the Event finder, Options and Decisions tabs of its Analyst panel; the scenarios already saved stay in the database. The analyst keeps its questions and its investigations.
 
 ## 12 December 2026
 

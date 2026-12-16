@@ -1,27 +1,18 @@
 ---
 # The English of docs/analyst.md. When that page changes, bring this one up to date, then run `npm run docs:stamp`.
 title: "The analyst"
-description: "The analyst is the folding “Analyst” panel of the Scenarios page: you ask it a question, and it answers from what its reading tools returned, showing everything it read."
+description: "The analyst answers a question about the network from what its reading tools returned, and shows everything it read."
 source: "docs/analyst.md"
-translatedFrom: "de10c97daf520416"
+translatedFrom: "23fd46d5c0610a15"
 ---
 
-The analyst is the folding “Analyst” panel of the Scenarios page. You ask it a question about the twin, the open scenario or the run on screen; it answers relying only on what its reading tools returned, and shows everything it read.
+The analyst answers a question about the network as it stands now: what is open, and the live figures of a unit, each with its age. It relies only on what its reading tools returned, and shows everything it read.
 
-It is also one click away on the other pages of the Studio, through the “Analyst” button at the bottom right, and in the situation card that opens from an alert. There it answers about the network as it stands now: what is open, and the live figures of a unit, each with its age.
+It is in three places: the “Analyst” panel of the network map (the Network page), under the inspector of the selected site; the “Analyst” button at the bottom right of the other pages of the Studio; and the situation card that opens from an alert.
 
-On the network map (the Network page), it has a panel of its own, under the inspector of the selected site. One asks a question there, and one investigates the series of a unit: the **Investigate** tab searches for what was going on around it, and sets each event found beside what the twin measured (see “The investigations”). It is a first piece of the “Measured effects” step of the loop.
+On the network map, the **Investigate** tab investigates the series of a unit: it searches for what was going on around it, and sets each event found beside what the twin measured (see “The investigations”). It is a first piece of the “Measured effects” step of the [decision loop](/docs/product/decision-loop). The “What it can use” tab lists its tools.
 
-A fifth tab, “What it can use”, makes the analyst do nothing: it lists its tools.
-
-The panel has four working tabs, which cover five steps of the [decision loop](/docs/product/decision-loop):
-
-| Tab | Step of the loop | What you do there |
-|---|---|---|
-| Ask | Situation | Ask a question, read the answer and what was read to write it |
-| Event finder | Precedents | Search official sources for what was happening around the network, accept or reject each event found |
-| Options | Tested options, Recommendation | State an objective, see up to three options tested by the engine beside the scenario as it is |
-| Decisions | Follow-up | Read back what was retained, what was expected of it, and the gap with what was observed |
+The search for events, the options tested by the engine and the decisions taken on them had their tabs on the Scenarios page, removed on 16 December 2026. Their routes and their rules, described below, remain in the API; they have no screen any more.
 
 The diagrams of the loop, the verifier and the calculator are in [Algorithms](/docs/product/algorithms), sections A1 to A3; those of the tested options and the decisions, sections A8 and A9; that of the online search and the calendar, section A10; those of the price list, the cost ledger and the delay of an option, section A12; those of the investigation of a series, section A13; those of the action types, section A14.
 
@@ -180,7 +171,7 @@ A transfer and a recorded response are of another kind than the first two: they 
 
 The product had two paths that did not know each other. Now that a recorded response can be a stamp of the scenario, the second can run what the first writes, through the same run as its other stamps, on the page as on the server.
 
-| | Events page and replay of the units page | Scenarios page and analyst |
+| | Events page and replay of the units page | Run of a scenario on the server |
 |---|---|---|
 | What is varied | A response: rules the engine evaluates at every step, on a given event | Stamps: what happens on a given day (outbreak, heat wave, measure, capacity, starting conditions), and a recorded response |
 | What this path can do and the other cannot | Write and edit a response: its conditions, its delay, its effectiveness, its cost. Compare several responses on one event and rank them on counts (deaths, care not delivered, cost), over several seeds. Vary the strength of a response (half, double). Branch: “what if we had acted on that day” | Spread an epidemic from the model the twin declares. Set starting conditions. Replace or remove a choice. Have the analyst propose and test options, with their levels of evidence. Record a decision and follow it. Keep a prepared response, retested when a signal opens |
@@ -442,26 +433,6 @@ Decisions are in `app.decision` (migration 061). Accepted events are in `app.hea
 
 ## The screen
 
-`AnalystPanel.tsx`, in an `OverlayPanel` under “Layers”, folded on arrival. Four tabs, in the order of the loop, then “What it can use”; each is built only when first opened, then keeps what was done in it.
-
-**Event finder** (`EventFinderTab.tsx`), top to bottom: the request, and suggested requests on the scenario's dates, where the place remains to be written; the sources searched and the means to change them; the searches, shown while they run; a banner that says whether everything was found in the passages; one card per candidate (gate, “Published” level, WEB chip, title, place, quotation and link, the passages it rests on, which open the step where the passage reads in full, dates to correct, Accept, Reject); what was not found; the limits; the steps. A rejected candidate folds into one line, with the means to come back to it: the rejection wrote nothing anywhere.
-
-**Context** (`ContextLane.tsx`) is not in the panel but in the timeline: the lane of validated events, above the stamp lanes. A click on an event opens it: source, quotation, who accepted it, and the means to remove it.
-
-**Options** (`OptionsTab.tsx`), top to bottom: what the options are tested on; the objective, and objectives suggested from the run on screen; the tests, shown while they run, with the duration of what is in progress; the card of the scenario as it is, with a dashed border; one card per option; the reading; the trade-offs left to the person; the limits; what every option rests on; the steps. A banner says when the scenario is no longer the one that was tested, and why: an option added from the tab, several added together, or an edit made elsewhere.
-
-An option's card reads at a glance and explains itself on a click (`option-cards.tsx`). At the top: its letter, its label, and what the run comes to in three words (“Nobody waits”, or “4 sites with a queue”). Then its figures, drawn:
-
-- the patient-days of waiting, with the gap from the scenario as it is, and a bar. Every bar in the tab is on the same scale, that of the longest wait, and a tick on it marks the scenario as it is: two options are compared without reading a figure;
-- the sites with a queue, “3 of 34”, and a square per site, red when it has a queue. Beyond 60 sites, the squares become a share of a bar;
-- the peak occupancy and its day, the first day somebody waits, and the waiting where no site serves when the scenario has some.
-
-When the twin declares a price list, two blocks follow the figures. “Delay”: for each priced capacity, the first day its units are open, its mode, and the days that mode takes from the decision. “Cost”: the total, its range when a price declares one, the “demo price” mark when a price has no source, and the number of lines. A click on “Cost” opens the lines: for each, what it prices (opening, running, formula), the site, the days, the mode, its arithmetic written out, and its source; then the total of the list, and what is unpriced with the reason. Under the cost, “Not beaten” or “Dominated” when the option could be weighed.
-
-Under the figures, three folded lines, which open on a click: “Why this option” (the mechanism, what the option replaces or removes, and the step that tested it), “What it rests on” (each item with its level of evidence; the count per level reads without opening), “What this test does not say”. A line whose text lost a figure opens by itself: a removal is not hidden behind a click. At the bottom, “Add to scenario” (or “Apply to scenario”) and “Record decision”.
-
-**Decisions** (`DecisionsTab.tsx`): the decisions of the open scenario first, then those of the project's other scenarios. Each is a card of the same design: who took it, when, the objective, the figures expected with the option (the gap is given against the same run without it), the delay and the cost kept with their lines when there were any, then, folded, what was expected without the option, the mechanism, what it rested on, what the test did not say. The follow-up is asked for with a button. The tab reads even when the analyst is off: a decision is a record, not an answer.
-
 **What it can use** (`ToolsTab.tsx`): what the analyst has at hand. The tools are filed by what they read (the twin, the scenario and its run, the network now, the datasets, the calendar, calculation, the options, the web), then those the project declared. Each carries its name, a sentence, what it does (“Reads”, “Computes”, “Runs the engine”, “Searches”), and “Declared here” when it was declared in the project rather than written in the code. A tool the project switched off is shown as switched off, not hidden: “it could, and was told not to” is not “it cannot”. A click on a tool says what it is given and in which tabs it is used; a tool used elsewhere than in the open panel says so, and a declared tool says where it is switched on and off. Under the list, what the analyst never does: write, compute in its head, read anything about a person. The tab is read without the model, and the same list heads the “Functions” view of the ontology.
 
 **Ask**, top to bottom:
@@ -478,7 +449,7 @@ Under the figures, three folded lines, which open on a click: “Why this option
 
 **The function types** (`manager/FunctionTypes.tsx`, at the head of the Ontology › Functions page, above the list of tools and the cost formulas). At the top, a sentence that says what a function is and the three places where it is read. Below, two columns. On the left, “How a figure is computed”, with the number of functions and “Add a function”: the list, filed by use in three groups, each with a sentence that says what it gathers (“Size an action”: an action type names it for its size; “Follow a forecast”: a formula that reads a forecast, which the Network page runs again; “Read by the analyst”: a tool nothing else names). A function is listed once, under the first of its uses; an empty group is not shown ([Algorithms](/docs/product/algorithms), A15). Each function is a card: its label, its block, the name the analyst calls it by, a yellow tag per assumed number (“Assumed · patients_per_nurse = 5”), the formula as it is written, its description, a sentence that says again what it reads (“Counts the Ventilator where status is “available”, by site.”), what it is given, then what uses it, one sentence per use (“Used by the action « Divert ambulances to a site with room ».”, “Follows the forecast of Occupation des civières: read on the Network page, under “What follows”.”, “Also a reading tool of the analyst.”), a switch, “Try”, “Edit” and “Remove”. A function that is switched off says what is left without it; when the action types cannot be read, the card says it can say nothing of their size. Removing a function that gives the size of an action names the action in the confirmation. On the right, what was picked: the form of the function being changed, whose card stays in the list marked “Being edited”, or of a new one; and the trial, which a cross closes. With nothing picked, the column says “Choose a function to change it or to try it, or add one.” A tool that cannot run on this project carries a banner with what is missing; a kept row that can no longer be read is named above the list. The form changes with the block and offers only what the project holds: its object types and their properties, the measures the twin keeps, its datasets and their columns. In a formula, each value says what it is: a count or a total over objects, a measure of the site, read or forecast, or an assumed number with what it stands for; the form then asks for the site, and for the number of hours when a forecast is read. It says what to correct before sending, and shows the server's sentence when the server refuses. “Try” opens on the right one box per input and “Run it once”. For a formula that says what it rests on, the result is first read plainly: the figure in large type, the site, the hour of the step and the range, a tag that says whether it is a forecast (violet), whether it rests on an assumed number (yellow) or whether it is measured (green), then each name with its value and its tag (“Measured · read 1 h ago”, “Forecast · 54 to 105 · Chronos-2”, “Assumed · 1 nurse for 5 patients”), and the sentence “A result that rests on a forecast is a forecast. It is never shown as measured.” Below, always, the result as the analyst would read it, with its duration, or the sentence of the refusal. Declaring, changing or removing a function reads again the “What the analyst can use” list below.
 
-**On the network map** (`command/NetworkAnalyst.tsx`). An “Analyst” `OverlayPanel` in the right column, under the inspector of the selected site, folded on arrival. Opening it folds the inspector. Two tabs: **Ask**, the same as everywhere else, with the selected unit; **Investigate** (`InvestigateTab.tsx`); and “What it can use”, the same as on the Scenarios page. The panel is built only when first opened, then keeps what was done in it when it is folded or the other tab is shown: an investigation under way goes on. From top to bottom, Investigate shows: the unit, the measure and the span; the sentence, under “The only thing that goes to the web”; the button; the investigations already kept for this unit; then, once started, the progress bar, what is under way, what the program read of the series, the candidates in two lines each (the title, then the date and the sentence that says how the event sits), the events already in the calendar, what the investigation cannot say, and the trace. A click on a candidate opens it: what is published, what is measured, the reasons to doubt, the dates and the two buttons. The timeline at the bottom (`NetworkTimeline.tsx`) draws what the investigation found. The “Analyst” button of the shell is not shown on this page.
+**On the network map** (`command/NetworkAnalyst.tsx`). An “Analyst” `OverlayPanel` in the right column, under the inspector of the selected site, folded on arrival. Opening it folds the inspector. Two tabs: **Ask**, the same as everywhere else, with the selected unit; **Investigate** (`InvestigateTab.tsx`); and “What it can use”. The panel is built only when first opened, then keeps what was done in it when it is folded or the other tab is shown: an investigation under way goes on. From top to bottom, Investigate shows: the unit, the measure and the span; the sentence, under “The only thing that goes to the web”; the button; the investigations already kept for this unit; then, once started, the progress bar, what is under way, what the program read of the series, the candidates in two lines each (the title, then the date and the sentence that says how the event sits), the events already in the calendar, what the investigation cannot say, and the trace. A click on a candidate opens it: what is published, what is measured, the reasons to doubt, the dates and the two buttons. The timeline at the bottom (`NetworkTimeline.tsx`) draws what the investigation found. The “Analyst” button of the shell is not shown on this page.
 
 **Elsewhere than on the scenario map** (`AnalystDock.tsx`). The Studio's shell carries an “Analyst” button, at the bottom right of every page. It opens the Ask tab alone, on the network as it stands now. The question goes with what the person has in front of them: the page, and the unit selected on Units or the signal open on Response. The suggested questions follow: “What is open right now, and where?”, plus one about the unit or the signal when there is one. The panel keeps what was asked when it is closed and opened again. Two pages do not have this button, because they already hold the analyst where the work is done: Scenarios, whose panel also has the scenario, the run and the options, and the situation card.
 
@@ -620,7 +591,7 @@ What is not judged: the quality of the writing. That still takes a person, who r
 | Live reading, `list_alerts`, `unit_now` | `backend/src/services/live-reading.ts` |
 | Situation card | `backend/src/services/situation.ts`, `backend/src/routes/situation.ts`, `frontend/app/studio/situation/SituationView.tsx`, `situation-api.ts` |
 | The analyst in the Studio's shell | `frontend/app/studio/AnalystDock.tsx` |
-| Prepared responses, retest, “Engage” | `backend/src/services/prepared-responses.ts`, `backend/src/services/response-retest.ts`, `backend/src/routes/prepared-responses.ts`, `frontend/app/studio/simulation/hex/KeepPrepared.tsx`, `frontend/app/studio/situation/PreparedResponses.tsx`, `prepared-api.ts` |
+| Prepared responses, retest, “Engage” | `backend/src/services/prepared-responses.ts`, `backend/src/services/response-retest.ts`, `backend/src/routes/prepared-responses.ts`, `frontend/app/studio/situation/PreparedResponses.tsx`, `prepared-api.ts` |
 | Reading tools, digest of the run | `backend/src/services/analyst-tools.ts` |
 | The `test_option` tool, closing of an objective, `give_options` | `backend/src/services/analyst-options.ts` |
 | The `list_responses` tool, recorded responses, the rule of a transfer | `backend/src/services/analyst-responses.ts` |
@@ -635,7 +606,7 @@ What is not judged: the quality of the writing. That still takes a person, who r
 | What a declared tool reads from the database, where an object stands, the declared tools of an exchange | `backend/src/services/function-reads.ts` |
 | Routes of the function types, and the trial of a tool | `backend/src/routes/function-types.ts` |
 | “Functions” view of the ontology: filing by use, declaring, correcting, switching off, trying | `frontend/app/studio/manager/FunctionTypes.tsx`, `function-types.ts` |
-| “What it can use” tab | `frontend/app/studio/simulation/hex/ToolsTab.tsx` |
+| “What it can use” tab | `frontend/app/studio/analyst/ToolsTab.tsx` |
 | Closing of an event search, `give_events` | `backend/src/services/analyst-events.ts` |
 | Reading the web search: queries, pages, passages, dates, quotations | `backend/src/services/analyst-web.ts` |
 | Investigating a series: the series, the episodes, the neighbours, the comparison | `backend/src/services/investigation.ts` |
@@ -652,13 +623,8 @@ What is not judged: the quality of the writing. That still takes a person, who r
 | Streamed response | `backend/src/lib/ndjson.ts` |
 | Journal, decisions, calendar | `backend/scripts/migrations/059_analyst_exchange.sql`, `060_analyst_exchange_kind.sql`, `061_decision.sql`, `062_health_event.sql`, `069_analyst_investigation.sql`, `070_action_type.sql` |
 | Calls and labels on the screen side | `frontend/app/studio/analyst-api.ts` |
-| Panel and Ask tab | `frontend/app/studio/simulation/hex/AnalystPanel.tsx` |
-| Options and Decisions tabs | `frontend/app/studio/simulation/hex/OptionsTab.tsx`, `DecisionsTab.tsx` |
-| Event finder tab | `frontend/app/studio/simulation/hex/EventFinderTab.tsx` |
-| “What it can use” tab, and the same list in the Functions view | `frontend/app/studio/simulation/hex/ToolsTab.tsx` |
+| Ask tab | `frontend/app/studio/analyst/AskTab.tsx` |
+| “What it can use” tab, and the same list in the Functions view | `frontend/app/studio/analyst/ToolsTab.tsx` |
 | Analyst panel of the network map, Investigate tab | `frontend/app/studio/command/NetworkAnalyst.tsx`, `InvestigateTab.tsx`, `investigation.ts` |
 | Timeline of the network map: series, episodes, events | `frontend/app/studio/command/NetworkTimeline.tsx`, `series-lane.ts` |
-| Context lane of the timeline | `frontend/app/studio/simulation/hex/ContextLane.tsx`, `context-lane.ts` |
-| Parts shared by the tabs | `frontend/app/studio/simulation/hex/analyst-parts.tsx` |
-| Card of an option or a decision: drawn figures, gap, levels of evidence, folded lines | `frontend/app/studio/simulation/hex/option-cards.tsx`, tests `option-cards.test.tsx` |
-| Digest of the run | `frontend/app/studio/simulation/hex/run-digest.ts` |
+| Parts shared by the tabs | `frontend/app/studio/analyst/analyst-parts.tsx` |

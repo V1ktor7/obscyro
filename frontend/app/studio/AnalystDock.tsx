@@ -26,7 +26,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { cn } from "@/lib/cn";
 
-import { AskTab } from "./simulation/hex/AnalystPanel";
+import { AskTab } from "./analyst/AskTab";
 
 /** What a page says the person has selected. */
 export interface PageFocus {
@@ -79,7 +79,7 @@ export function useAnalystFocus(focus: PageFocus): void {
 }
 
 /** The pages that hold the analyst themselves. */
-const OWN_ANALYST = new Set(["simulation", "situation", "command"]);
+const OWN_ANALYST = new Set(["situation", "command"]);
 
 /** The Studio page an address is on: "/studio/live" is "live". */
 export function pageOf(pathname: string): string {
@@ -159,11 +159,6 @@ export function AnalystDock({ env }: { env: string | null }) {
             ) : (
               <AskTab
                 env={env}
-                scenario={null}
-                run={null}
-                live
-                siteName={() => null}
-                onFocusSite={() => {}}
                 onOff={() => setOff(true)}
                 focus={{ page, ...focus }}
                 hints={hints}

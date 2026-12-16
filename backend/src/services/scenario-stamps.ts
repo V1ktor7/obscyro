@@ -4,17 +4,12 @@ import type { SimExport } from "./twin-export.js";
 /**
  * Stamps, as the server reads them.
  *
- * A stamp is what a planner drops on the Scenarios map: an outbreak, a heat
- * wave, a measure, added capacity, a starting condition. The page turns them
- * into what the engine receives (`frontend/app/studio/simulation/hex/stamps.ts`)
- * and this file does the same on the server, so the analyst can test an option
- * through the engine without a browser in the loop.
+ * A stamp is one thing a scenario holds: an outbreak, a heat wave, a measure,
+ * added capacity, a starting condition. This file turns them into what the
+ * engine receives, so an option can be tested through the engine.
  *
- * Two copies of one translation is a liability, and it is held by a test
- * rather than by care: `scenario-run-parity.fixture.json` is read by the test
- * beside this file and by the page's own test, and both must produce the same
- * engine input and the same figures from it. Change one side and the other
- * side's test fails.
+ * The translation is held by a test: `scenario-run-parity.fixture.json` is a
+ * recording of the real engine, and this must produce the recorded input.
  *
  * Nothing here knows a type or a link by name. What the twin declares is read
  * off the mechanics its properties are bound to.

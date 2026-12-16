@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/auth";
 
-import type { AnalystToolLine } from "../../analyst-api";
+import type { AnalystToolLine } from "../analyst-api";
 
 const api = vi.hoisted(() => ({ fetchAnalystTools: vi.fn() }));
-vi.mock("../../analyst-api", async (orig) => ({ ...(await orig<typeof import("../../analyst-api")>()), ...api }));
+vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
 
 import ToolsTab, { grouped } from "./ToolsTab";
 

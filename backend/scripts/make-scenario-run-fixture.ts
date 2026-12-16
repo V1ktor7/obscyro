@@ -7,10 +7,9 @@
  * that places a recorded response written by the organisation (a transfer of
  * patients, from a given day, at a declared cost), one that places a response
  * the engine writes itself, and one that places the transfer the analyst's
- * own test writes. The server's test and the page's test both replay it: each
- * must send the engine the recorded requests and read the recorded figures out
- * of its answers. That is how "the server and the page give the same figures"
- * is held.
+ * own test writes. The server's test replays it: it must
+ * send the engine the recorded requests and read the recorded figures out of
+ * its answers.
  *
  * Run by hand, when the engine or the translation of stamps changes:
  *
@@ -324,8 +323,8 @@ async function main() {
 
   const fixture = {
     about:
-      "A recording of the real engine, replayed by backend/src/services/scenario-run.unit.test.ts and by " +
-      "frontend/app/studio/simulation/hex/run-parity.test.ts. Written by backend/scripts/make-scenario-run-fixture.ts; do not edit by hand.",
+      "A recording of the real engine, replayed by backend/src/services/scenario-run.unit.test.ts. " +
+      "Written by backend/scripts/make-scenario-run-fixture.ts; do not edit by hand.",
     twin: system,
     scenario: SCENARIO,
     horizon: HORIZON,

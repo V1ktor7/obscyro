@@ -908,7 +908,7 @@ const readRun: AnalystTool = {
     const run = ctx.run;
     if (!run) {
       throw new ToolError(
-        "There is no run on screen. The person has to press Run on the Scenarios page first; say so rather than estimating what a run would show.",
+        "There is no run to read: no page of the Studio runs a scenario through the engine. Say so rather than estimating what a run would show.",
       );
     }
     const head = {

@@ -255,11 +255,10 @@ La palette de commandes (`CommandPalette.tsx`) nomme une page par sa section,
 son groupe et son nom, « Data · Lineage · Graph » : qui tape le mot qu'il
 connaissait, « lineage » ou « admin », trouve toujours la page.
 
-Les deux cartes du jumeau portent la même bascule en tête de leur barre,
-« Live · Scenario » (`frontend/app/studio/WorldSwitch.tsx`). Sur Network, elle
-change le mode de la carte sans quitter la page : « Live » est marqué en
-`brand-soft`, « Scenario » en `teal-soft`. Sur la page Scenarios, le monde où
-l'on est y est marqué et « Live » est un lien vers Network, sur le même projet.
+La carte du réseau porte une bascule en tête de sa barre, « Live · Scenario »
+(`frontend/app/studio/WorldSwitch.tsx`). Elle change le mode de la carte sans
+quitter la page : « Live » est marqué en `brand-soft`, « Scenario » en
+`teal-soft`.
 
 **Le mode Scenario de Network est en `teal`.** La carte y est cernée d'un trait
 `teal` de trois pixels, la barre et les deux panneaux (« What if », « Scenario
@@ -288,9 +287,7 @@ valeur du thème change, ces endroits sont à reprendre à la main :
 
 | Quoi | Où |
 |---|---|
-| Rampes de la carte Scenarios (pression, malades, densité) | `simulation/hex/HexTwinView.tsx` |
-| Couches ajoutées à la carte | `simulation/hex/layers.ts` |
-| Couches Mapbox (grille, contours, halos des libellés) | `simulation/hex/HexGlobe.tsx`, `command/NetworkTwinView.tsx`, `dashboards/MapCard.tsx` |
+| Couches Mapbox (grille, contours, halos des libellés) | `command/NetworkTwinView.tsx`, `dashboards/MapCard.tsx` |
 | Couleur d'un site selon sa mesure | `command/site-metric.ts`, `command/twin-hierarchy.ts`, `events/replay-frames.ts` |
 | Cerne d'un site peint d'après une prévision (`#be95ff`, la valeur de `scenario`) | `command/NetworkTwinView.tsx` |
 | Étiquettes des unités autour d'une alerte ouverte (`#6fdc8c`, la valeur de `ok-ink`, quand il y a de la place ; `#c6c6c6`, celle de `ink-muted`, sinon) | `command/site-label.ts` |

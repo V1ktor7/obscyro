@@ -19,21 +19,17 @@ import type { SimExport } from "./twin-export.js";
 /**
  * A scenario's run, on the server.
  *
- * The Scenarios page runs a scenario from the browser: it turns the stamps
- * into engine input, asks for the spread, stores the event, runs the network
- * with the do-nothing response, twice, and reads the two tables that come back
- * (`frontend/app/studio/simulation/hex/engine.ts`, `results.ts`,
- * `run-digest.ts`). This does the same from here, so an option can be tested
- * by the engine when the one asking is the analyst rather than a person
- * pressing Run.
+ * It turns the stamps into engine input, asks for the spread, runs the network
+ * with the do-nothing response, twice, and reads the two tables that come
+ * back. No page of the Studio runs a scenario this way any more: the callers
+ * are the test of an option and the retest of a prepared response.
  *
- * What it must hold to: the same scenario gives the same figures here and on
- * the page. The functions below mirror the page's line for line, and
- * `scenario-run.unit.test.ts` reads the same fixture the page's test reads.
+ * What it must hold to: `scenario-run.unit.test.ts` replays a recording of the
+ * real engine, requests and answers, and the figures must be the recorded ones.
  *
- * Two things differ, on purpose. Nothing is stored: a tested option is not an
- * event in the organisation's library, and the analyst writes nothing. And the
- * twin is read once per question rather than once per engine call.
+ * Nothing is stored: a tested option is not an event in the organisation's
+ * library, and the analyst writes nothing. The twin is read once per question
+ * rather than once per engine call.
  */
 
 // ---------------------------------------------------------------------------

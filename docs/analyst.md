@@ -1,21 +1,12 @@
 # L'analyste
 
-L'analyste est le panneau repliable « Analyst » de la page Scenarios. On lui pose une question sur le jumeau, le scénario ouvert ou le run à l'écran ; il répond en ne s'appuyant que sur ce que des outils de lecture lui ont renvoyé, et montre tout ce qu'il a lu.
+L'analyste répond à une question sur le réseau tel qu'il est maintenant : ce qui est ouvert, et les chiffres en direct d'une unité, chacun avec son âge. Il ne s'appuie que sur ce que des outils de lecture lui ont renvoyé, et montre tout ce qu'il a lu.
 
-Il est aussi à un clic sur les autres pages du Studio, par le bouton « Analyst » en bas à droite, et dans la fiche de situation qui s'ouvre depuis une alerte. Là il répond sur le réseau tel qu'il est maintenant : ce qui est ouvert, et les chiffres en direct d'une unité, chacun avec son âge.
+Il est à trois endroits : le panneau « Analyst » de la carte du réseau (page Network), sous l'inspecteur du site choisi ; le bouton « Analyst » en bas à droite des autres pages du Studio ; et la fiche de situation qui s'ouvre depuis une alerte.
 
-Sur la carte du réseau (page Network), il a son propre panneau, sous l'inspecteur du site choisi. On y pose une question, et on y enquête sur la série d'une unité : l'onglet **Investigate** cherche ce qui se passait autour, et pose chaque événement trouvé à côté de ce que le jumeau a mesuré (voir « Les enquêtes »). C'est un premier morceau de l'étape « Effets mesurés » de la boucle.
+Sur la carte du réseau, l'onglet **Investigate** enquête sur la série d'une unité : il cherche ce qui se passait autour, et pose chaque événement trouvé à côté de ce que le jumeau a mesuré (voir « Les enquêtes »). C'est un premier morceau de l'étape « Effets mesurés » de la [boucle d'aide à la décision](decision-loop.md). L'onglet « What it can use » liste ses outils.
 
-Un cinquième onglet, « What it can use », ne fait rien faire à l'analyste : il liste ses outils.
-
-Le panneau a quatre onglets de travail, qui couvrent cinq étapes de la [boucle d'aide à la décision](decision-loop.md) :
-
-| Onglet | Étape de la boucle | Ce qu'on y fait |
-|---|---|---|
-| Ask | Situation | Poser une question, lire la réponse et ce qui a été lu pour l'écrire |
-| Event finder | Précédents | Chercher dans des sources officielles ce qui se passait autour du réseau, accepter ou refuser chaque événement trouvé |
-| Options | Options testées, Recommandation | Dire un objectif, voir jusqu'à trois options testées par le moteur à côté du scénario tel quel |
-| Decisions | Suivi | Relire ce qui a été retenu, ce qu'on en attendait, et l'écart avec ce qui a été observé |
+La recherche d'événements, les options testées par le moteur et les décisions prises sur elles avaient leurs onglets sur la page Scenarios, retirée le 16 décembre 2026. Leurs routes et leurs règles, décrites plus bas, restent dans l'API ; elles n'ont plus d'écran.
 
 Les schémas de la boucle, du vérificateur et de la calculatrice sont dans [algorithms.md](algorithms.md), sections A1 à A3 ; ceux des options testées et des décisions, sections A8 et A9 ; celui de la recherche en ligne et du calendrier, section A10 ; ceux de la liste de prix, du registre des coûts et du délai d'une option, section A12 ; ceux de l'enquête sur une série, section A13 ; ceux des types d'action, section A14.
 
@@ -174,7 +165,7 @@ Un transfert et une réponse enregistrée sont d'une autre nature que les deux p
 
 Le produit avait deux chemins qui ne se connaissaient pas. Depuis qu'une réponse enregistrée peut être un tampon du scénario, le second sait lancer ce que le premier écrit, par le même run que ses autres tampons, sur la page comme sur le serveur.
 
-| | Page Events et rejeu de la page des unités | Page Scenarios et analyste |
+| | Page Events et rejeu de la page des unités | Run d'un scénario sur le serveur |
 |---|---|---|
 | Ce qu'on fait varier | Une réponse : des règles que le moteur évalue à chaque pas, sur un événement donné | Des tampons : ce qui arrive un jour donné (éclosion, canicule, mesure, capacité, conditions de départ), et une réponse enregistrée |
 | Ce que ce chemin sait faire et que l'autre ne sait pas | Écrire et modifier une réponse : ses conditions, son délai, son efficacité, son coût. Comparer plusieurs réponses sur un même événement et les classer sur des comptes (morts, soins non rendus, coût), sur plusieurs graines. Faire varier la force d'une réponse (la moitié, le double). Bifurquer : « et si on avait agi ce jour-là » | Propager une épidémie d'après le modèle que le jumeau déclare. Poser des conditions de départ. Remplacer ou retirer un choix. Faire proposer et tester des options par l'analyste, avec leurs niveaux de preuve. Enregistrer une décision et la suivre. Garder une réponse préparée, retestée quand un signal s'ouvre |
@@ -436,43 +427,21 @@ Les décisions sont dans `app.decision` (migration 061). Les événements accept
 
 ## L'écran
 
-`AnalystPanel.tsx`, dans un `OverlayPanel` sous « Layers », replié à l'arrivée. Quatre onglets, dans l'ordre de la boucle, puis « What it can use » ; chacun n'est construit qu'à sa première ouverture, puis garde ce qu'on y a fait.
-
-**Event finder** (`EventFinderTab.tsx`), de haut en bas : la demande, et des demandes suggérées sur les dates du scénario, où il reste à écrire le lieu ; les sources cherchées et de quoi les changer ; les recherches, qui s'affichent pendant qu'elles tournent ; un bandeau qui dit si tout a été trouvé dans les passages ; une carte par candidat (porte, niveau « Published », puce WEB, titre, lieu, citation et lien, les passages sur lesquels il repose, qui ouvrent l'étape où le passage se lit en entier, dates à corriger, Accept, Reject) ; ce qui n'a pas été trouvé ; les limites ; les étapes. Un candidat refusé se replie en une ligne, avec de quoi revenir dessus : le refus n'a rien écrit nulle part.
-
-**Context** (`ContextLane.tsx`) n'est pas dans le panneau mais dans la frise : le couloir des événements validés, au-dessus des couloirs de tampons. Un clic sur un événement l'ouvre : source, citation, qui l'a accepté, et de quoi le retirer.
-
-**Options** (`OptionsTab.tsx`), de haut en bas : sur quoi les options sont testées ; l'objectif, et des objectifs suggérés d'après le run à l'écran ; les tests, qui s'affichent pendant qu'ils tournent, avec la durée de ce qui est en cours ; la carte du scénario tel quel, en pointillé ; une carte par option ; la lecture ; les arbitrages laissés à la personne ; les limites ; ce sur quoi toutes les options reposent ; les étapes. Un bandeau dit quand le scénario n'est plus celui qui a été testé, et pourquoi : une option ajoutée depuis l'onglet, plusieurs ajoutées ensemble, ou une modification faite ailleurs.
-
-Une carte d'option se lit d'un coup d'œil et s'explique d'un clic (`option-cards.tsx`). En haut : sa lettre, son libellé, et ce à quoi le run aboutit en trois mots (« Nobody waits », ou « 4 sites with a queue »). Puis ses chiffres, dessinés :
-
-- les jours-patients d'attente, avec l'écart au scénario tel quel, et une barre. Toutes les barres de l'onglet sont à la même échelle, celle de la plus longue attente, et un trait y marque le scénario tel quel : on compare deux options sans lire un chiffre ;
-- les sites avec une file, « 3 of 34 », et une case par site, rouge quand il a une file. Au-delà de 60 sites, les cases deviennent une part de barre ;
-- le pic d'occupation et son jour, le premier jour où quelqu'un attend, et l'attente là où aucun site ne sert quand le scénario en a.
-
-Quand le jumeau déclare une liste de prix, deux blocs suivent les chiffres. « Delay » : pour chaque capacité tarifée, le premier jour où ses unités sont ouvertes, son mode, et les jours que ce mode prend depuis la décision. « Cost » : le total, sa fourchette quand un prix en déclare une, la marque « demo price » quand un prix n'a pas de source, et le nombre de lignes. Un clic sur « Cost » ouvre les lignes : pour chacune, ce qu'elle tarife (ouverture, maintien, formule), le site, les jours, le mode, son calcul écrit, et sa source ; puis le total de la liste, et ce qui n'a pas de prix avec la raison. Sous le coût, « Not beaten » ou « Dominated » quand l'option a pu être pesée.
-
-Sous les chiffres, trois lignes repliées, qui s'ouvrent d'un clic : « Why this option » (le mécanisme, ce que l'option remplace ou retire, et l'étape qui l'a testée), « What it rests on » (chaque élément avec son niveau de preuve ; le décompte par niveau se lit sans ouvrir), « What this test does not say ». Une ligne dont le texte a perdu un chiffre s'ouvre toute seule : un retrait ne se cache pas derrière un clic. En bas, « Add to scenario » (ou « Apply to scenario ») et « Record decision ».
-
-**Decisions** (`DecisionsTab.tsx`) : les décisions du scénario ouvert d'abord, puis celles des autres scénarios du projet. Chacune est une carte du même dessin : qui l'a prise, quand, l'objectif, les chiffres attendus avec l'option (l'écart est donné contre le même run sans elle), le délai et le coût gardés avec leurs lignes quand il y en avait, puis, repliés, l'attendu sans l'option, le mécanisme, sur quoi elle reposait, ce que le test ne disait pas. Le suivi se demande d'un bouton. L'onglet se lit même quand l'analyste est éteint : une décision est un enregistrement, pas une réponse.
-
 **What it can use** (`ToolsTab.tsx`) : ce que l'analyste a sous la main. Les outils sont rangés par ce qu'ils lisent (le jumeau, le scénario et son run, le réseau maintenant, les jeux de données, le calendrier, le calcul, les options, le web), puis ceux que le projet a déclarés. Chacun porte son nom, une phrase, ce qu'il fait (« Reads », « Computes », « Runs the engine », « Searches »), et « Declared here » quand il a été déclaré dans le projet plutôt qu'écrit dans le code. Un outil que le projet a éteint est montré comme éteint, pas caché : « il pourrait, et on lui a dit non » n'est pas « il ne peut pas ». Un clic sur un outil dit ce qu'il reçoit et dans quels onglets il sert ; un outil qui sert ailleurs que dans le panneau ouvert le dit, et un outil déclaré dit où il s'allume et s'éteint. Sous la liste, ce que l'analyste ne fait jamais : écrire, calculer de tête, lire quoi que ce soit sur une personne. L'onglet se lit sans le modèle, et la même liste est en tête de la vue « Functions » de l'ontologie.
 
 **Ask**, de haut en bas :
 
-- ce qu'il va lire (le scénario ou la réalité, et le run s'il y en a un) ;
 - la question, et des questions suggérées selon ce qui est à l'écran ;
 - les étapes, qui arrivent pendant la lecture ;
 - la réponse : un bandeau vert quand tous les chiffres sont tracés, orange avec leur nombre quand certains ont été retirés ; sous chaque paragraphe, les puces des étapes citées, qui ouvrent l'étape, et, quand le paragraphe s'appuie sur des événements du calendrier, une puce WEB par événement avec son lien et le niveau « Published » ;
 - ce qui est supposé, ce que la réponse ne peut pas dire ;
-- les sites dont parle la réponse, qui pointent la carte dessus ;
 - les questions à poser ensuite.
 
 **Les types d'action** (`manager/ActionTypes.tsx`, sous Ontology › Action types). En haut, une phrase qui dit si le projet a déclaré ses types ou si les quatre intégrés tiennent. Puis une carte par type : son nom, ce qu'il change, d'où il vient (intégré, intégré et changé ici, ou du projet), sa clé, ses bornes en mots, la mesure où sa taille est comptée quand il en nomme une, qui peut l'approuver, un interrupteur, « Edit », et « Remove » ou « Reset ». Un type que le jumeau ne permet pas de tester porte un bandeau avec ce qui manque. Le formulaire ne propose que ce que le jumeau déclare, et dit ce qu'il faut corriger avant d'envoyer. Sous la liste, « What the analyst can use » : une ligne par outil, avec son interrupteur.
 
 **Les types de fonction** (`manager/FunctionTypes.tsx`, en tête de la page Ontology › Functions, au-dessus de la liste des outils et des formules de coût). En haut, une phrase qui dit ce qu'est une fonction et les trois endroits où elle est lue. Dessous, deux colonnes. À gauche, « How a figure is computed », avec le nombre de fonctions et « Add a function » : la liste, rangée par usage en trois groupes, chacun avec une phrase qui dit ce qu'il réunit (« Size an action » : un type d'action la nomme pour sa taille ; « Follow a forecast » : une formule qui lit une prévision, que la page Network relance ; « Read by the analyst » : un outil que rien d'autre ne nomme). Une fonction est listée une fois, sous le premier de ses usages ; un groupe vide n'est pas montré ([algorithms.md](algorithms.md), A15). Chaque fonction est une carte : son libellé, son bloc, le nom sous lequel l'analyste l'appelle, une étiquette jaune par nombre supposé (« Assumed · patients_per_nurse = 5 »), la formule telle qu'elle est écrite, sa description, une phrase qui redit ce qu'elle lit (« Counts the Ventilator where status is “available”, by site. »), ce qu'elle reçoit, puis ce qui l'utilise, une phrase par usage (« Used by the action « Divert ambulances to a site with room ». », « Follows the forecast of Occupation des civières: read on the Network page, under “What follows”. », « Also a reading tool of the analyst. »), un interrupteur, « Try », « Edit » et « Remove ». Une fonction éteinte dit ce qui reste sans elle ; quand les types d'action ne se lisent pas, la carte dit qu'elle ne peut rien dire de leur taille. Retirer une fonction qui donne la taille d'une action nomme l'action dans la confirmation. À droite, ce qu'on a choisi : le formulaire de la fonction modifiée, dont la carte reste dans la liste marquée « Being edited », ou d'une nouvelle ; et l'essai, qu'une croix referme. Sans choix, la colonne dit « Choose a function to change it or to try it, or add one. » Un outil qui ne peut pas tourner sur ce projet porte un bandeau avec ce qui manque ; une ligne gardée qui ne se lit plus est nommée au-dessus de la liste. Le formulaire change avec le bloc et ne propose que ce que le projet contient : ses types d'objets et leurs propriétés, les mesures que le jumeau garde, ses jeux de données et leurs colonnes. Dans une formule, chaque valeur dit ce qu'elle est : un compte ou un total sur des objets, une mesure du site, relevée ou prévue, ou un nombre supposé avec ce qu'il représente ; le formulaire demande alors le site, et le nombre d'heures quand une prévision est lue. Il dit ce qu'il faut corriger avant d'envoyer, et montre la phrase du serveur quand celui-ci refuse. « Try » ouvre à droite une case par entrée et « Run it once ». Pour une formule qui dit sur quoi elle repose, le résultat se lit d'abord en clair : le chiffre en grand, le site, l'heure du pas et la fourchette, une étiquette qui dit s'il est une prévision (violet), s'il repose sur un nombre supposé (jaune) ou s'il est mesuré (vert), puis chaque nom avec sa valeur et son étiquette (« Measured · read 1 h ago », « Forecast · 54 to 105 · Chronos-2 », « Assumed · 1 nurse for 5 patients »), et la phrase « A result that rests on a forecast is a forecast. It is never shown as measured. » Dessous, toujours, le résultat tel que l'analyste le lirait, avec sa durée, ou la phrase du refus. Déclarer, changer ou retirer une fonction relit la liste « What the analyst can use » en dessous.
 
-**Sur la carte du réseau** (`command/NetworkAnalyst.tsx`). Un `OverlayPanel` « Analyst » dans la colonne de droite, sous l'inspecteur du site choisi, replié à l'arrivée. L'ouvrir replie l'inspecteur. Deux onglets : **Ask**, le même que partout ailleurs, avec l'unité choisie ; **Investigate** (`InvestigateTab.tsx`) ; et « What it can use », le même que sur la page Scenarios. Le panneau n'est construit qu'à sa première ouverture, puis garde ce qu'on y a fait quand on le replie ou qu'on change d'onglet : une enquête en cours continue. De haut en bas, Investigate montre : l'unité, la mesure et le laps de temps ; la phrase, sous « The only thing that goes to the web » ; le bouton ; les enquêtes déjà gardées pour cette unité ; puis, une fois lancé, la barre d'avancement, ce qui est en cours, ce que le programme a lu de la série, les candidats sur deux lignes chacun (le titre, puis la date et la phrase qui dit comment l'événement se place), les événements déjà au calendrier, ce que l'enquête ne peut pas dire, et la trace. Un clic sur un candidat l'ouvre : ce qui est publié, ce qui est mesuré, les raisons de douter, les dates et les deux boutons. La frise du bas (`NetworkTimeline.tsx`) dessine ce que l'enquête a trouvé. Le bouton « Analyst » du cadre n'est pas montré sur cette page.
+**Sur la carte du réseau** (`command/NetworkAnalyst.tsx`). Un `OverlayPanel` « Analyst » dans la colonne de droite, sous l'inspecteur du site choisi, replié à l'arrivée. L'ouvrir replie l'inspecteur. Deux onglets : **Ask**, le même que partout ailleurs, avec l'unité choisie ; **Investigate** (`InvestigateTab.tsx`) ; et « What it can use ». Le panneau n'est construit qu'à sa première ouverture, puis garde ce qu'on y a fait quand on le replie ou qu'on change d'onglet : une enquête en cours continue. De haut en bas, Investigate montre : l'unité, la mesure et le laps de temps ; la phrase, sous « The only thing that goes to the web » ; le bouton ; les enquêtes déjà gardées pour cette unité ; puis, une fois lancé, la barre d'avancement, ce qui est en cours, ce que le programme a lu de la série, les candidats sur deux lignes chacun (le titre, puis la date et la phrase qui dit comment l'événement se place), les événements déjà au calendrier, ce que l'enquête ne peut pas dire, et la trace. Un clic sur un candidat l'ouvre : ce qui est publié, ce qui est mesuré, les raisons de douter, les dates et les deux boutons. La frise du bas (`NetworkTimeline.tsx`) dessine ce que l'enquête a trouvé. Le bouton « Analyst » du cadre n'est pas montré sur cette page.
 
 **Ailleurs que sur la carte des scénarios** (`AnalystDock.tsx`). Le cadre du Studio porte un bouton « Analyst », en bas à droite de chaque page. Il ouvre l'onglet Ask seul, sur le réseau tel qu'il est maintenant. La question part avec ce que la personne a sous les yeux : la page, et l'unité sélectionnée sur Units ou le signal ouvert sur Response. Les questions suggérées suivent : « What is open right now, and where? », plus une sur l'unité ou le signal quand il y en a un. Le panneau garde ce qui a été demandé quand on le ferme et le rouvre. Deux pages n'ont pas ce bouton, parce qu'elles tiennent déjà l'analyste là où se fait le travail : Scenarios, dont le panneau a aussi le scénario, le run et les options, et la fiche de situation.
 
@@ -614,7 +583,7 @@ Ce qui n'est pas jugé : la qualité de la rédaction. Il faut encore une person
 | Lecture du direct, `list_alerts`, `unit_now` | `backend/src/services/live-reading.ts` |
 | Fiche de situation | `backend/src/services/situation.ts`, `backend/src/routes/situation.ts`, `frontend/app/studio/situation/SituationView.tsx`, `situation-api.ts` |
 | L'analyste dans le cadre du Studio | `frontend/app/studio/AnalystDock.tsx` |
-| Réponses préparées, retest, « Engage » | `backend/src/services/prepared-responses.ts`, `backend/src/services/response-retest.ts`, `backend/src/routes/prepared-responses.ts`, `frontend/app/studio/simulation/hex/KeepPrepared.tsx`, `frontend/app/studio/situation/PreparedResponses.tsx`, `prepared-api.ts` |
+| Réponses préparées, retest, « Engage » | `backend/src/services/prepared-responses.ts`, `backend/src/services/response-retest.ts`, `backend/src/routes/prepared-responses.ts`, `frontend/app/studio/situation/PreparedResponses.tsx`, `prepared-api.ts` |
 | Outils de lecture, résumé du run | `backend/src/services/analyst-tools.ts` |
 | Outil `test_option`, clôture d'un objectif, `give_options` | `backend/src/services/analyst-options.ts` |
 | Outil `list_responses`, réponses enregistrées, règle d'un transfert | `backend/src/services/analyst-responses.ts` |
@@ -629,7 +598,7 @@ Ce qui n'est pas jugé : la qualité de la rédaction. Il faut encore une person
 | Ce qu'un outil déclaré lit dans la base, où se tient un objet, les outils déclarés d'un échange | `backend/src/services/function-reads.ts` |
 | Routes des types de fonction, et l'essai d'un outil | `backend/src/routes/function-types.ts` |
 | Vue « Functions » de l'ontologie : ranger par usage, déclarer, corriger, éteindre, essayer | `frontend/app/studio/manager/FunctionTypes.tsx`, `function-types.ts` |
-| Onglet « What it can use » | `frontend/app/studio/simulation/hex/ToolsTab.tsx` |
+| Onglet « What it can use » | `frontend/app/studio/analyst/ToolsTab.tsx` |
 | Clôture d'une recherche d'événements, `give_events` | `backend/src/services/analyst-events.ts` |
 | Lecture de la recherche web : requêtes, pages, passages, dates, citations | `backend/src/services/analyst-web.ts` |
 | Enquête sur une série : la série, les épisodes, les voisins, la comparaison | `backend/src/services/investigation.ts` |
@@ -646,13 +615,8 @@ Ce qui n'est pas jugé : la qualité de la rédaction. Il faut encore une person
 | Réponse en flux | `backend/src/lib/ndjson.ts` |
 | Journal, décisions, calendrier | `backend/scripts/migrations/059_analyst_exchange.sql`, `060_analyst_exchange_kind.sql`, `061_decision.sql`, `062_health_event.sql`, `069_analyst_investigation.sql`, `070_action_type.sql` |
 | Appels et libellés côté écran | `frontend/app/studio/analyst-api.ts` |
-| Panneau et onglet Ask | `frontend/app/studio/simulation/hex/AnalystPanel.tsx` |
-| Onglets Options et Decisions | `frontend/app/studio/simulation/hex/OptionsTab.tsx`, `DecisionsTab.tsx` |
-| Onglet Event finder | `frontend/app/studio/simulation/hex/EventFinderTab.tsx` |
-| Onglet « What it can use », et la même liste dans la vue Functions | `frontend/app/studio/simulation/hex/ToolsTab.tsx` |
+| Onglet Ask | `frontend/app/studio/analyst/AskTab.tsx` |
+| Onglet « What it can use », et la même liste dans la vue Functions | `frontend/app/studio/analyst/ToolsTab.tsx` |
 | Panneau Analyst de la carte du réseau, onglet Investigate | `frontend/app/studio/command/NetworkAnalyst.tsx`, `InvestigateTab.tsx`, `investigation.ts` |
 | Frise de la carte du réseau : série, épisodes, événements | `frontend/app/studio/command/NetworkTimeline.tsx`, `series-lane.ts` |
-| Couloir Context de la frise | `frontend/app/studio/simulation/hex/ContextLane.tsx`, `context-lane.ts` |
-| Pièces communes aux onglets | `frontend/app/studio/simulation/hex/analyst-parts.tsx` |
-| Carte d'une option ou d'une décision : chiffres dessinés, écart, niveaux de preuve, lignes repliées | `frontend/app/studio/simulation/hex/option-cards.tsx`, tests `option-cards.test.tsx` |
-| Résumé du run | `frontend/app/studio/simulation/hex/run-digest.ts` |
+| Pièces communes aux onglets | `frontend/app/studio/analyst/analyst-parts.tsx` |

@@ -26,8 +26,8 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 
 import { OverlayPanel } from "../map-overlay";
-import { AskTab } from "../simulation/hex/AnalystPanel";
-import ToolsTab from "../simulation/hex/ToolsTab";
+import { AskTab } from "../analyst/AskTab";
+import ToolsTab from "../analyst/ToolsTab";
 import InvestigateTab, { type InvestigationOnPage } from "./InvestigateTab";
 
 type Tab = "ask" | "investigate" | "tools";
@@ -110,11 +110,6 @@ export default function NetworkAnalyst({
           <div role="tabpanel" id="network-analyst-ask" aria-labelledby="network-analyst-tab-ask" hidden={tab !== "ask"}>
             <AskTab
               env={env}
-              scenario={null}
-              run={null}
-              live
-              siteName={() => null}
-              onFocusSite={() => {}}
               onOff={() => setOff(true)}
               focus={{ page: "command", ...(unit ? { unitId: unit.id } : {}) }}
               hints={["What is open right now, and where?", ...(unit ? ["What do this unit's live figures show, and how old are they?"] : [])]}

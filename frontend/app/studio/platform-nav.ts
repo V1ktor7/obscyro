@@ -251,7 +251,6 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         title: "Library",
         items: [
-          { label: "Scenarios", href: "/studio/simulation" },
           { label: "Events", href: "/studio/events" },
           { label: "Profiles", href: "/studio/profiles" },
         ],
@@ -362,7 +361,6 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/live": "twin",
     "/studio/events": "twin",
     "/studio/profiles": "twin",
-    "/studio/simulation": "twin",
     "/studio/dashboards": "twin",
     // Reached from an alert or a signal, never from the rail: it has no entry of its own.
     "/studio/situation": "twin",

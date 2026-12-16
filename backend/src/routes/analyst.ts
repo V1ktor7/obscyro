@@ -452,10 +452,10 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     "/ontology/:env/analyst/run",
     {
       schema: {
-        summary: "Run a scenario on the server and get the summary the Scenarios page sends the analyst",
+        summary: "Run a scenario on the server and get the summary the analyst reads",
         description:
-          "Runs the scenario as it stands through the simulation engine, the way pressing Run on the Scenarios page " +
-          "does (the events alone, then with the planner's choices), and returns the summary of that run in the form " +
+          "Runs the scenario as it stands through the simulation engine " +
+          "(the events alone, then with the planner's choices), and returns the summary of that run in the form " +
           "`/analyst/ask` and `/analyst/options` accept as `run`. It is what lets a question about \"the run on " +
           "screen\" be asked with no screen: the reference questions are replayed by a script " +
           "(`npm run eval:analyst`), not by a person in a browser. Streams one JSON object per line, because two " +

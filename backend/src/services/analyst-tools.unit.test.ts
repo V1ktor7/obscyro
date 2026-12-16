@@ -341,7 +341,7 @@ test("the recipe sorts conditions, events, choices and network edits, with names
 });
 
 test("without a run on screen, the run is not estimated", async () => {
-  await assert.rejects(call("read_run", { part: "summary" }), /no run on screen.*press Run/s);
+  await assert.rejects(call("read_run", { part: "summary" }), /no run to read.*rather than estimating/s);
 });
 
 test("the run is read as the engine counted it, both ways it was run", async () => {

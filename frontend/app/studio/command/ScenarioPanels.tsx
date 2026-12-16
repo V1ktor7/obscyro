@@ -99,7 +99,6 @@ export function WhatIfPanel({
   peakSaid,
   now,
   onToggleAction,
-  eventsHref,
   timeZone,
   kept = NO_KEPT,
   onOpenKept,
@@ -124,8 +123,6 @@ export function WhatIfPanel({
   peakSaid: string;
   now: number;
   onToggleAction: (key: string) => void;
-  /** The Scenarios page, where an event is run through the engine. */
-  eventsHref: string;
   timeZone?: string;
   /** The scenarios kept on the server for this unit and measure. The section is not drawn when there is none. */
   kept?: readonly KeptRow[];
@@ -134,7 +131,7 @@ export function WhatIfPanel({
   /** A kept scenario was removed: the list is to be read again. */
   onKeptChanged?: () => void;
 }) {
-  const [show, setShow] = useState({ actions: true, events: false, compare: true, kept: true });
+  const [show, setShow] = useState({ actions: true, compare: true, kept: true });
   const [adding, setAdding] = useState(false);
   const draft = shownDraft(whatIf);
   const letter = letterOf(Math.max(0, whatIf.drafts.indexOf(draft)));
@@ -241,15 +238,6 @@ export function WhatIfPanel({
                     Not offered: {c.name}. {c.why}
                   </p>
                 ))}
-              </Section>
-              <Section title="Events" meta="not counted here" open={show.events} onToggle={() => setShow((s) => ({ ...s, events: !s.events }))}>
-                <p className="text-[11px] leading-snug text-ink-body">
-                  An event (an outbreak, a closure) is not counted on a forecast: it is run through the engine, with its own territories and policies.{" "}
-                  <Link href={eventsHref} className="text-brand hover:underline">
-                    Build it on the Scenarios page
-                  </Link>
-                  .
-                </p>
               </Section>
               <Section title={`Compare, ${peakSaid}`} open={show.compare} onToggle={() => setShow((s) => ({ ...s, compare: !s.compare }))}>
                 {compared.map((row) => (

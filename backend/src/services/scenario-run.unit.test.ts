@@ -11,15 +11,12 @@ import { basisOfStamp, choiceLine, engineInput, isChoice, PLACED_RESPONSE, rules
 import type { SimExport } from "./twin-export.js";
 
 /**
- * The server runs a scenario the way the page does.
+ * The server runs a scenario the way the real engine was recorded to.
  *
  * The fixture is a recording of the real engine on a small twin: what a run of
  * a scenario asks of it, what it answers, and the figures the run then shows —
  * once for the scenario as it is, once with an option's stamps added to it. The
- * page's test (`frontend/app/studio/simulation/hex/run-parity.test.ts`) replays
- * the same file through the page's own code. Both must send the recorded
- * requests and arrive at the recorded figures, so neither side can change how
- * a stamp is translated or a queue is counted without the other's test failing.
+ * server must send the recorded requests and arrive at the recorded figures.
  */
 
 interface Recorded {

@@ -101,7 +101,7 @@ import {
 } from "@/lib/property-schema";
 import { listQualityFlags, type QualityFlag } from "../quality-api";
 import LinkBehaviourDialog from "./LinkBehaviourDialog";
-import ToolsTab from "../simulation/hex/ToolsTab";
+import ToolsTab from "../analyst/ToolsTab";
 import { ActionTypesPage } from "./ActionTypes";
 import { AlertRulesPage } from "./AlertRules";
 import { FunctionTypesPage } from "./FunctionTypes";

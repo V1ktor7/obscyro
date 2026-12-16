@@ -104,7 +104,7 @@ import {
   siteValue,
 } from "./site-metric";
 import type { InvestigationOnPage } from "./InvestigateTab";
-import WorldSwitch, { worldHref, type World } from "../WorldSwitch";
+import WorldSwitch, { type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
 import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
@@ -2276,7 +2276,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           <Globe2 className="h-3.5 w-3.5" />
         </span>
         <span className="text-[13px] font-semibold text-ink">{inScenario ? "Scenario · a copy of the network" : "Live twin · network"}</span>
-        <WorldSwitch world={world} env={env} onPick={pickWorld} />
+        <WorldSwitch world={world} onPick={pickWorld} />
         {inScenario ? (
           <span role="status" className="rounded border border-teal/60 bg-teal-soft px-2 py-0.5 text-[11px] text-teal">
             declared actions counted on the forecast · nothing here is done
@@ -2521,7 +2521,6 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               peakSaid={peakSaid}
               now={scenarioNow}
               onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
-              eventsHref={worldHref("scenario", env)}
               kept={keptRows(keptHere, draftShown, scenarioNow)}
               onOpenKept={(id) => {
                 const one = keptHere.find((k) => k.id === id);

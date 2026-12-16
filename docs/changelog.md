@@ -7,6 +7,10 @@ Ce qui a changé dans Obscyro, du plus récent au plus ancien. Chaque entrée di
 
 Une entrée est écrite le jour où le changement est livré, dans le même commit que le code. Depuis novembre 2026, chaque changement visible a la sienne. Les mois d'avant sont résumés. Le détail complet, commit par commit, est dans [l'historique du dépôt](https://github.com/V1ktor7/obscyro/commits/main).
 
+## 16 décembre 2026
+
+- **Modification · Twin.** L'ancienne page Scenarios est retirée. Un scénario se bâtit maintenant à un seul endroit : le mode Scenario de la carte du réseau. L'ancienne adresse y mène. Partent avec elle le run d'un scénario par le moteur à l'écran, et les onglets Event finder, Options et Decisions de son panneau Analyst ; les scénarios enregistrés restent dans la base. L'analyste garde ses questions et ses enquêtes.
+
 ## 12 décembre 2026
 
 - **Nouvelle fonction · Network.** Garder un scénario. En mode Scenario, « Keep scenario A » garde le scénario à l'écran pour le site et la mesure ; « Kept », dans le panneau What if, liste les scénarios gardés, les rouvre et les supprime. Ce qui est gardé est la liste des actions, sans chiffre : rouvert, le scénario est recompté sur la prévision du moment.

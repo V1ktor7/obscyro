@@ -39,7 +39,7 @@ import {
   type InvestigationLine,
   type InvestigationResult,
 } from "../analyst-api";
-import { Elapsed, EvidenceBadge, LABEL, Text, Trace, WebChip } from "../simulation/hex/analyst-parts";
+import { Elapsed, EvidenceBadge, LABEL, Text, Trace, WebChip } from "../analyst/analyst-parts";
 import { formatMetricValue } from "../twin-ui";
 import {
   SPANS,

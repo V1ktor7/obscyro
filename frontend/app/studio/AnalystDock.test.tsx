@@ -88,11 +88,6 @@ describe("the analyst in the shell", () => {
   });
 
   it("stays out of the pages that hold the analyst themselves, and of a Studio with no project", () => {
-    where.path = "/studio/simulation";
-    const a = render(shell());
-    expect(screen.queryByRole("button", { name: "Analyst" })).toBeNull();
-    a.unmount();
-
     where.path = "/studio/situation";
     const b = render(shell());
     expect(screen.queryByRole("button", { name: "Analyst" })).toBeNull();
