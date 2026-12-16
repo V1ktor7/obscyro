@@ -117,7 +117,9 @@ describe("what the analyst can use", () => {
 
   it("says which tools are used elsewhere than in the panel it sits in", async () => {
     await tab({ offeredIn: ["ask", "investigate"] });
-    // A tool only exchanges without a screen use is not listed at all: there is no tab to send anyone to.
+    // A tool only exchanges without a screen use is not listed at all: there is no tab to send anyone to. Nor is one that
+    // reads a run: no page sends one, so it could only refuse.
+    expect(toolsOnScreen([tool("read_run"), tool("scenario_recipe"), tool("get_site")]).map((t) => t.name)).toEqual(["get_site"]);
     expect(screen.queryByRole("listitem", { name: "test_option" })).toBeNull();
     cleanup();
     await tab({ offeredIn: ["ask"] });

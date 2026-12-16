@@ -109,6 +109,16 @@ describe("what happens once a decision is recorded", () => {
     expect(decisionSteps([], NOW, { timeZone: TZ })).toEqual([]);
   });
 
+  it("gives each hour with the name that goes with it when a scenario was decided in two goes", () => {
+    const ann = decision({ decidedBy: "Ann", decidedAt: "2026-12-03T14:00:00.000Z", readyAt: "2026-12-03T15:00:00.000Z" });
+    const bob = decision({ id: "d2", decidedBy: "Bob", decidedAt: "2026-12-03T16:00:00.000Z", readyAt: "2026-12-03T16:00:00.000Z" });
+    bob.action = { ...bob.action, key: "divert", name: "Divert ambulances" };
+    const steps = decisionSteps([bob, ann], Date.parse("2026-12-03T16:05:00.000Z"), { timeZone: TZ });
+    expect(steps[0]!.value).toBe("at 09:00 by Ann, at 11:00 by Bob");
+    // "At once" is said of the one that was, and not of one whose hour came before the second was taken.
+    expect([steps[2]!.value, steps[3]!.value]).toEqual(["due at 10:00", "due at once"]);
+  });
+
   it("parts the actions of a scenario between what is recorded for its peak and what is left", () => {
     const at = Date.parse("2026-12-03T20:00:00.000Z");
     expect(partDecided(["divert", "open-stretchers"], [decision()], at)).toEqual({ recorded: [decision()], left: ["divert"] });
@@ -160,6 +170,10 @@ describe("what the page gives the timeline for the measure it draws", () => {
       { key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR },
       { key: "divert", name: "Divert ambulances", readyAt: NOW },
     ]);
+    // One already decided for that peak is drawn as the decision, and not a second time as an action of the scenario.
+    const held = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [decision({ action: { key: "overflow", name: "Open overflow stretchers", approver: "", leadHours: 3 } })], scenario: { letter: "B", actions: ["overflow", "divert"] }, now: NOW });
+    expect(held.others.map((o) => o.key)).toEqual(["divert"]);
+    expect(held.decisions).toHaveLength(1);
     // What was decided stays drawn: a scenario does not hide it.
     expect(plan.decisions.map((d) => d.id)).toEqual(["d-1"]);
     expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], scenario: { letter: "A", actions: [] }, now: NOW }).others).toEqual([]);

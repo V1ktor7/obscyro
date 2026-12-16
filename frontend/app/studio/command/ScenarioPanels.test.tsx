@@ -204,7 +204,7 @@ describe("the scenarios kept on the server, in the what-if panel", () => {
   });
 });
 
-const TO_RECORD: Applying = { busy: false, recorded: [], left: 2, steps: [], refused: [] };
+const TO_RECORD: Applying = { busy: false, recorded: [], left: 2, steps: [], refused: [], earlier: false, unread: false, elsewhere: [] };
 /** A scenario that counts no action. */
 const NOTHING: Applying = { ...TO_RECORD, left: 0 };
 
@@ -276,7 +276,7 @@ describe("a scenario against the forecast", () => {
       { key: "decided", label: "Decided", value: "at 09:15 by A person", state: "done" },
       { key: "start", label: "Start it with your team", value: "nothing is sent from here", state: "now" },
     ];
-    result({ applying: { busy: false, recorded: ["Open overflow stretchers", "Move up"], left: 0, steps, refused: [] }, onSeeLive: () => (live += 1) });
+    result({ applying: { ...NOTHING, recorded: ["Open overflow stretchers", "Move up"], steps }, onSeeLive: () => (live += 1) });
     const done = within(screen.getByRole("status"));
     expect(done.getByText("2 decisions recorded")).toBeTruthy();
     expect(within(done.getByRole("list", { name: "What happens next" })).getAllByRole("listitem").map((li) => [li.getAttribute("data-state"), li.textContent])).toEqual([
@@ -297,7 +297,7 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByRole("button", { name: /^Decide/ })).toBeTruthy();
     cleanup();
     // Part of it was refused: what is recorded is named, and the rest can still be recorded.
-    const again = result({ applying: { busy: false, recorded: ["Open overflow stretchers"], left: 1, steps, refused: ["Not recorded, Move up: the server did not answer."] } });
+    const again = result({ applying: { ...NOTHING, recorded: ["Open overflow stretchers"], left: 1, steps, refused: ["Not recorded, Move up: the server did not answer."] } });
     expect(screen.getByText("Recorded: Open overflow stretchers")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Decide: record the 1 not recorded" }));
     expect(again.applied).toBe(1);
@@ -307,6 +307,23 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByText(/No action yet: scenario A is the forecast, 246% at 14:00\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("says what a person could not guess of what is recorded: an earlier forecast, another hour, a list not read", () => {
+    const step: DecisionStep = { key: "decided", label: "Decided", value: "at 09:15", state: "done" };
+    result({ applying: { ...NOTHING, recorded: ["Move up"], steps: [step], earlier: true } });
+    expect(screen.getByText("Decided on an earlier forecast, with the figures it gave then.")).toBeTruthy();
+    cleanup();
+    // The peak moved: the button is for the new hour, and what was decided for the other is said beside it.
+    result({ applying: { ...TO_RECORD, unread: true, elsewhere: ["Already decided for the peak at 15:00: Move up."] } });
+    expect(screen.getByText("Already decided for the peak at 15:00: Move up.")).toBeTruthy();
+    expect(screen.getByText("The decisions already recorded here are not read yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Decide: record these 2 actions" })).toBeTruthy();
+    cleanup();
+    // Too late to start now, and decided in time: what was recorded stays.
+    result({ counted: { ...EMPTY, left: [{ key: "up", name: "Move up", why: "It needs 3 h once it is decided: too late for that instant." }] }, chart: null, applying: { ...NOTHING, recorded: ["Move up"], steps: [step] } });
+    expect(screen.getByText("Decided now, none of its actions would be ready in time. What was recorded is below.")).toBeTruthy();
+    expect(screen.getByText("Decision recorded")).toBeTruthy();
   });
 
   it("keeps the scenario on screen on a click, says when it is kept, and the server's words when it refuses", () => {

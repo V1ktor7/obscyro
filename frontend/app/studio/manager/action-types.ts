@@ -24,7 +24,7 @@ export const EFFECTS: { key: ActionEffect; label: string; says: string; runs: bo
   {
     key: "release",
     label: "Release",
-    says: "Patients leave their place sooner: a discharge brought forward, a move up to a ward. Listed with its delay and who can approve it. The simulation engine cannot run it: it is counted on a forecast only.",
+    says: "Patients leave their place sooner: a discharge brought forward, a move up to a ward. Listed with its delay and who can approve it. The simulation engine cannot run it. It is counted on a forecast once a measure is chosen below.",
     runs: false,
   },
   {

@@ -54,7 +54,7 @@ L'enquête utilise la recherche web de l'API Claude. Elle n'a pas de variable à
 | `POST /v1/ontology/:env/analyst/investigate` | Le même flux : la série d'une unité sur un laps de temps, les événements trouvés en ligne, et chacun posé à côté de la série |
 | `GET /v1/ontology/:env/analyst/investigations` | Les enquêtes gardées au journal, les plus récentes d'abord (`unitId` pour une seule unité) |
 | `GET /v1/ontology/:env/analyst/investigations/:id` | Une enquête telle qu'elle a été livrée, étapes comprises. Rien n'est recalculé |
-| `POST /v1/ontology/:env/analyst/run` | Un flux plus court : le scénario tourné par le serveur comme le fait Run, et son résumé, dans la forme que `ask` et `options` acceptent comme `run`. N'appelle aucun modèle et n'écrit rien |
+| `POST /v1/ontology/:env/analyst/run` | Un flux plus court : le scénario tourné par le serveur, et son résumé, dans la forme que `ask` et `options` acceptent comme `run`. N'appelle aucun modèle et n'écrit rien |
 | `POST /v1/ontology/:env/decisions` | Enregistre une décision à partir d'une option testée |
 | `GET /v1/ontology/:env/decisions` | Les décisions du projet, les plus récentes d'abord (`scenarioId` pour un seul scénario) |
 | `GET /v1/ontology/:env/decisions/:id/follow-up` | Les arrivées attendues par une décision à côté de la série observée, avec l'écart |
@@ -82,7 +82,7 @@ L'enquête utilise la recherche web de l'API Claude. Elle n'a pas de variable à
 
 Corps de la question : `question`, `scenarioId` (ou `null`), `looking` (`reality` ou `scenario`), `run` (le résumé du run à l'écran, ou `null`), et `focus` (ou `null`) : ce que la personne a sous les yeux quand elle pose sa question ailleurs que sur la carte des scénarios, soit `page`, `unitId`, `signalId`. Ce sont des identifiants : le serveur retrouve lui-même les noms, et un identifiant qu'il ne trouve pas dans le projet est laissé de côté.
 
-Corps d'un objectif : `objective`, `scenarioId` (obligatoire : une option s'ajoute à un scénario), `horizon` et `activity` (ceux de la page, pour que le test réponde à ce que Run montrerait), `run`.
+Corps d'un objectif : `objective`, `scenarioId` (obligatoire : une option s'ajoute à un scénario), `horizon`, `activity`, `run`.
 
 Corps d'une décision : `exchangeId` et `step`, rien d'autre. Les chiffres sont recopiés par le serveur depuis son journal.
 
@@ -171,7 +171,7 @@ Le produit avait deux chemins qui ne se connaissaient pas. Depuis qu'une répons
 | Ce que ce chemin sait faire et que l'autre ne sait pas | Écrire et modifier une réponse : ses conditions, son délai, son efficacité, son coût. Comparer plusieurs réponses sur un même événement et les classer sur des comptes (morts, soins non rendus, coût), sur plusieurs graines. Faire varier la force d'une réponse (la moitié, le double). Bifurquer : « et si on avait agi ce jour-là » | Propager une épidémie d'après le modèle que le jumeau déclare. Poser des conditions de départ. Remplacer ou retirer un choix. Faire proposer et tester des options par l'analyste, avec leurs niveaux de preuve. Enregistrer une décision et la suivre. Garder une réponse préparée, retestée quand un signal s'ouvre |
 | Ce qu'il ne sait toujours pas | Partir d'un scénario fait de tampons. Enregistrer une décision. Garder une réponse préparée ([issue 22](https://github.com/V1ktor7/obscyro/issues/22)) | Suivre plus d'une réponse dans un run. Écrire ou modifier les règles d'une réponse, hors le transfert entre deux sites. Faire commencer un jour donné une réponse que le moteur écrit lui-même. Donner un prix à une mesure, ou à un transfert ([issue 39](https://github.com/V1ktor7/obscyro/issues/39)). Lancer plusieurs graines |
 
-Ce qui est commun aux deux : le moteur, la forme d'une réponse (des règles, avec délai, efficacité et coût), et le marquage d'une option dominée, fait par la même fonction.
+Ce qui est commun aux deux : le moteur et la forme d'une réponse (des règles, avec délai, efficacité et coût).
 
 Ce qui vient du modèle et ce qui n'en vient pas :
 
@@ -186,12 +186,10 @@ Ce qui vient du modèle et ce qui n'en vient pas :
 | « Cost 1,472,000 $ », avec sa fourchette, sur une carte ; au clic, ses lignes | Le registre, d'après la liste de prix du jumeau : chaque ligne écrit son calcul (unités × jours × prix), son mode, si le prix est celui du site, et sa source. Le total est la somme des lignes, en cents entiers. Ce que la liste ne tarife pas est écrit sous « Not priced », avec la raison |
 | « Delay » : « Open from day 14 », le mode et son délai | Le programme, d'après le mode retenu au test et le délai que la liste lui donne. La décision est prise au jour 0 du run |
 | « demo price » | Le programme : au moins un prix derrière ce montant n'a pas de source. Sur le total, et sur chaque ligne concernée |
-| « Dominated », avec le nom d'une autre option | Le programme, d'après les deux runs : l'autre coûte autant ou moins et laisse autant ou moins d'attente. Seulement entre options dont le coût est entier |
-| « Not beaten » | Le programme, quand une liste de prix est à l'écran : parmi les options dont le coût est entier, aucune autre ne fait au moins aussi bien sur l'attente et sur le coût à la fois. Plusieurs options peuvent la porter |
 | « What it does to the scenario » : ce que l'option ajoute, remplace et retire, quand elle ne fait pas qu'ajouter | Le programme, à partir des tampons. Le bouton dit alors « Apply to scenario » |
 | Le mécanisme en une phrase, ce que le test ne dit pas, la lecture, les arbitrages, les limites | Le modèle, chaque chiffre contrôlé par le vérificateur |
 
-Ce que l'onglet ne fait pas, par construction : classer les options (elles restent dans l'ordre des tests, et aucune carte n'est marquée comme la meilleure), en lister une qui n'a pas été testée, en cacher une qui l'a été, écrire dans le scénario. Les arbitrages de valeur sont présentés à part, sous « Yours to weigh ». Une seule chose est dite d'une option par rapport à une autre : qu'elle est dominée, quand l'autre coûte autant ou moins et laisse autant ou moins d'attente. Cela reste vrai quelle que soit la valeur qu'on donne à un jour-patient d'attente, donc ce n'est pas un arbitrage ; entre deux options dont aucune ne domine l'autre, l'onglet ne choisit pas. Avec une liste de prix, il marque seulement celles qu'aucune autre ne bat (« Not beaten »), qui peuvent être plusieurs : la plus rapide et plus chère, la plus lente et moins chère. Aucun score ne mélange l'attente et l'argent.
+Ce que l'onglet ne fait pas, par construction : classer les options (elles restent dans l'ordre des tests, et aucune carte n'est marquée comme la meilleure), en lister une qui n'a pas été testée, en cacher une qui l'a été, écrire dans le scénario. Les arbitrages de valeur sont présentés à part, sous « Yours to weigh ». Aucun score ne mélange l'attente et l'argent.
 
 Coût et durée sont bornés : trois tests au plus par objectif, et le scénario tel quel n'est lancé qu'une fois pour les trois, en une seule passe du moteur. Trois options font quatre passes. Pendant un test, l'onglet dit depuis combien de temps il tourne.
 
@@ -225,13 +223,13 @@ Les six effets, et ce qu'un type peut y borner. Les quatre premiers sont ce qu'u
 
 Une borne laissée vide n'est pas une borne à zéro : rien ne limite de ce côté. Rien ne se tape par son nom : l'activité, les couches, les sites, les territoires, les modes, les réponses et la fonction se choisissent dans ce que le projet déclare.
 
-**Le délai, en heures.** Un type dit combien d'heures il lui faut avant de pouvoir s'appliquer, comptées depuis la décision ; l'écran laisse saisir en heures ou en jours. Zéro veut dire prêt tout de suite. Laissé vide, aucun délai n'est déclaré, et l'écran l'écrit : ce n'est pas la même chose. Un run compte en jours entiers : un type qui prend trois heures peut commencer au jour 1 d'un run, pas au jour 0, et l'écran le dit sur le type.
+**Le délai, en heures.** Un type dit combien d'heures il lui faut avant de pouvoir s'appliquer, comptées depuis la décision ; l'écran laisse saisir en heures ou en jours. Zéro veut dire prêt tout de suite. Laissé vide, aucun délai n'est déclaré, et l'écran l'écrit : ce n'est pas la même chose. Un run compte en jours entiers : un type qui prend trois heures peut commencer au jour 1 d'un run, pas au jour 0 ; le formulaire du type le dit, derrière « How a delay is counted ».
 
 **La taille, par une fonction.** Une capacité, un transfert et une libération peuvent nommer une fonction du projet (sous **Ontology › Functions**) qui donne leur taille : une formule, ou un agrégat qui rend une valeur ou une valeur par site. C'est ce qu'une personne peut ouvrir avant d'approuver. Sans fonction, la taille est celle que les bornes déclarent : une supposition, pas une lecture, et l'écran le dit.
 
 **La mesure où la taille est comptée.** Une capacité, un transfert et une libération peuvent dire dans quelle mesure d'un site leur taille est comptée (« Counted on a forecast in ») : des unités lui sont ajoutées, des patients en sont retirés. L'écran ne propose que les mesures qui sont un compte ou un total, pas un pourcentage ni une moyenne. Ce champ ne change rien à ce que l'analyste propose ni à ce qu'un run teste : il sert à la page Network, qui écrit sous une action ce qu'elle changerait à un pic prévu, par un compte du programme ([algorithms.md](algorithms.md), section A16). L'analyste n'a pas ce compte parmi ses outils.
 
-**Ce qui est listé sans être simulé.** Une libération et ce que le jumeau ne contient pas ont un délai et quelqu'un qui peut les approuver, mais aucun run ne sait les appliquer : le moteur ne libère une place qu'à la fin d'un séjour, et il ne peut rien dire du personnel ni des stocks. Aucune option ne peut en contenir. L'écran écrit « Listed, not tested » sur chacun, et ce que le jumeau ne contient pas n'a jamais de chiffre.
+**Ce qui est listé sans être simulé.** Une libération et ce que le jumeau ne contient pas ont un délai et quelqu'un qui peut les approuver, mais aucun run ne sait les appliquer : le moteur ne libère une place qu'à la fin d'un séjour, et il ne peut rien dire du personnel ni des stocks. Aucune option ne peut en contenir. La carte le dit. Une libération peut quand même être comptée sur une prévision, quand elle nomme une mesure ; ce que le jumeau ne contient pas n'a jamais de chiffre.
 
 **Les quatre types intégrés.** Chaque projet part avec un type par effet qu'un run applique, sans borne et actif : ce que l'analyste pouvait déjà proposer. Tant qu'un projet n'en change aucun et n'en ajoute aucun, l'analyste travaille exactement comme avant : mêmes consignes, mêmes outils, mêmes options. Pour qu'un genre de changement ne soit plus proposé du tout, on éteint son type intégré. Pour le borner, on le modifie, ou on ajoute un type à soi.
 
@@ -249,7 +247,7 @@ Sur la carte d'une option, « Action type » donne le nom du type et « can be a
 
 Le prix et le délai d'ouverture d'une capacité viennent toujours de la liste de prix du jumeau. Un type d'action n'a pas de prix à lui ; il peut seulement fixer le mode dans lequel ses unités s'ouvrent.
 
-**Éteindre un outil.** Sous la liste des types, la même page montre les outils de l'analyste, avec ce que chacun lit et où il est offert. Les outils du code restent du code : on ne peut ni les réécrire ni les retirer depuis le Studio. On peut en éteindre un, et l'analyste ne l'a alors plus sous la main. Un outil de lecture que le projet a déclaré s'allume et s'éteint là où il est déclaré, sous Functions. Avec la recherche en ligne éteinte, l'onglet Event finder et l'enquête refusent de démarrer et disent pourquoi. Trois outils ne s'éteignent pas, et la page dit pourquoi : `calculate`, `test_option` et `list_actions`.
+**Éteindre un outil.** Sous la liste des types, la même page montre les outils de l'analyste, avec ce que chacun lit et où il est offert. Les outils du code restent du code : on ne peut ni les réécrire ni les retirer depuis le Studio. On peut en éteindre un, et l'analyste ne l'a alors plus sous la main. Un outil de lecture que le projet a déclaré s'allume et s'éteint là où il est déclaré, sous Functions. Avec la recherche en ligne éteinte, l'onglet Event finder et l'enquête refusent de démarrer et disent pourquoi. Trois outils ne s'éteignent pas : `calculate`, et la page dit pourquoi ; `test_option` et `list_actions`, qui ne servent qu'aux échanges sans écran et n'y sont pas listés. Les outils qui lisent un scénario du moteur ou un run n'y sont pas non plus : aucune page n'en envoie.
 
 ## Les types de fonction
 
@@ -307,13 +305,13 @@ Ce qui vient du modèle et ce qui n'en vient pas :
 | Le niveau « Published » et la puce WEB | Le programme |
 | Le titre, le lieu, la porte | Le modèle. Un chiffre du titre qui n'est pas dans les passages est retiré |
 
-**Accept** fait entrer le candidat au calendrier, avec les dates que la personne a validées ; elle peut les corriger d'abord, et les deux versions sont gardées. **Reject** n'envoie rien au serveur : le candidat n'entre dans aucune table d'événements, et ni l'analyste ni la frise ne le voient. Il reste dans le journal de l'échange où il a été proposé, comme tout ce que l'analyste a écrit.
+**Accept** fait entrer le candidat au calendrier, avec les dates que la personne a validées ; elle peut les corriger d'abord, et les deux versions sont gardées. **Reject** n'envoie rien au serveur : le candidat n'entre dans aucune table d'événements, et l'analyste ne le voit pas. Il reste dans le journal de l'échange où il a été proposé, comme tout ce que l'analyste a écrit.
 
 Une fois accepté, un événement :
 
 - est posé à côté de la série dans les enquêtes suivantes qui couvrent ses dates ;
 - est lu par l'analyste avec `list_events`, dans l'onglet Ask. Une réponse qui s'en sert porte, sous le paragraphe, une puce WEB avec le lien et le niveau « Published » ;
-- se retire du calendrier dans l'onglet Investigate, sur un clic confirmé : sur le candidat qu'on vient d'accepter, ou dans « Already in the calendar for this span ». L'analyste cesse alors de le citer ; les enquêtes où il figurait restent au journal.
+- se retire du calendrier dans l'onglet Investigate, sur un clic confirmé : sur le candidat qu'on vient d'accepter, dans « Already in the calendar for this span », ou dans « Calendar of the project », qui liste tout le calendrier, quelle que soit la date. L'analyste cesse alors de le citer ; les enquêtes où il figurait restent au journal.
 
 Les sources se règlent dans l'onglet Investigate (« Sources searched · 6 », puis « Change the sources ») : une liste de domaines par projet, vingt au plus. Sans réglage, la liste de départ s'applique : inspq.qc.ca, quebec.ca, msss.gouv.qc.ca, donneesquebec.ca, canada.ca, who.int. Une liste vide coupe la recherche, et l'onglet le dit sans qu'on ouvre rien.
 
@@ -427,7 +425,7 @@ Les décisions sont dans `app.decision` (migration 061). Les événements accept
 
 ## L'écran
 
-**What it can use** (`ToolsTab.tsx`) : ce que l'analyste a sous la main. Les outils sont rangés par ce qu'ils lisent (le jumeau, le scénario et son run, le réseau maintenant, les jeux de données, le calendrier, le calcul, les options, le web), puis ceux que le projet a déclarés. Chacun porte son nom, une phrase, ce qu'il fait (« Reads », « Computes », « Runs the engine », « Searches »), et « Declared here » quand il a été déclaré dans le projet plutôt qu'écrit dans le code. Un outil que le projet a éteint est montré comme éteint, pas caché : « il pourrait, et on lui a dit non » n'est pas « il ne peut pas ». Un clic sur un outil dit ce qu'il reçoit et dans quels onglets il sert ; un outil qui sert ailleurs que dans le panneau ouvert le dit, et un outil déclaré dit où il s'allume et s'éteint. Sous la liste, ce que l'analyste ne fait jamais : écrire, calculer de tête, lire quoi que ce soit sur une personne. L'onglet se lit sans le modèle, et la même liste est en tête de la vue « Functions » de l'ontologie.
+**What it can use** (`ToolsTab.tsx`) : ce que l'analyste a sous la main. Les outils sont rangés par ce qu'ils lisent (le jumeau, le réseau maintenant, les jeux de données, le calendrier, le calcul, le web), puis ceux que le projet a déclarés. Chacun porte son nom, une phrase, ce qu'il fait (« Reads », « Computes », « Searches »), et « Declared here » quand il a été déclaré dans le projet plutôt qu'écrit dans le code. Un outil que le projet a éteint est montré comme éteint, pas caché : « il pourrait, et on lui a dit non » n'est pas « il ne peut pas ». Un clic sur un outil dit ce qu'il reçoit et dans quels onglets il sert ; un outil qui sert ailleurs que dans le panneau ouvert le dit, et un outil déclaré dit où il s'allume et s'éteint. Sous la liste, ce que l'analyste ne fait jamais : écrire, calculer de tête, lire quoi que ce soit sur une personne. L'onglet se lit sans le modèle, et la même liste est en tête de la vue « Functions » de l'ontologie.
 
 **Ask**, de haut en bas :
 
@@ -494,7 +492,7 @@ Quand le terminal ne laisse pas coller à l'invite, la clé peut passer du press
 OBSCYRO_API_KEY="$(powershell.exe -NoProfile -Command Get-Clipboard | tr -d '\r\n')" npm run eval:analyst
 ```
 
-**Le run.** Certaines questions portent sur « le run à l'écran ». Le script n'a pas d'écran : il demande au serveur de faire tourner le scénario de référence (`POST /v1/ontology/:env/analyst/run`), c'est-à-dire les deux passes que fait Run sur la page, résumées comme la page les résume. Ce résumé part avec les questions sur le run. Il faut compter environ une minute avant la première question, et le script écrit en une ligne de quel run il s'agit (pic, sites avec une file, jours-patients d'attente, avec et sans les choix) : c'est ce qui permet de distinguer une réponse fausse d'un scénario modifié depuis.
+**Le run.** Certaines questions portent sur « le run à l'écran ». Le script n'a pas d'écran : il demande au serveur de faire tourner le scénario de référence (`POST /v1/ontology/:env/analyst/run`), c'est-à-dire les deux passes, sans puis avec les choix, et leur résumé. Ce résumé part avec les questions sur le run. Il faut compter environ une minute avant la première question, et le script écrit en une ligne de quel run il s'agit (pic, sites avec une file, jours-patients d'attente, avec et sans les choix) : c'est ce qui permet de distinguer une réponse fausse d'un scénario modifié depuis.
 
 | Option | Ce qu'elle fait |
 |---|---|
@@ -558,7 +556,7 @@ Ce qui n'est pas jugé : la qualité de la rédaction. Il faut encore une person
 - Un run suit une seule réponse enregistrée. Deux réponses ne se testent pas ensemble, et une réponse que le moteur écrit lui-même ne peut pas commencer un jour donné.
 - Un transfert ne se teste qu'entre deux sites que le jumeau relie par une route de transfert. Le jumeau ne contient le débit d'aucune route : le run donne à chacune vingt patients par jour, et c'est une hypothèse.
 - Les deux réponses que le moteur écrit lui-même surveillent une seule activité, la première du jumeau par ordre alphabétique parmi celles qui sont de l'espace, quelle que soit l'activité que le run lit. `list_responses` dit laquelle.
-- Un coût n'existe que là où une règle en déclare un, ou là où la liste de prix du jumeau tarife une capacité ouverte. Une mesure, un transfert écrit par l'analyste, des unités fermées et une capacité que la liste ne contient pas n'ont pas de prix : aucune option qui en contient ne peut être dite dominée, dominante ou « Not beaten ».
+- Un coût n'existe que là où une règle en déclare un, ou là où la liste de prix du jumeau tarife une capacité ouverte. Une mesure, un transfert écrit par l'analyste, des unités fermées et une capacité que la liste ne contient pas n'ont pas de prix.
 - Le coût d'une option est celui de ses choix : ouvrir des unités, puis les garder ouvertes pendant les jours du run. Ce n'est pas ce que le réseau coûte à faire tourner, et il ne compte ni personnel ni stocks, que le jumeau ne contient pas.
 - Une formule de coût ne peut nommer, en plus des nombres de sa ligne, que `units` et `days`. Un transfert n'est pas tarifé : la formule d'une ambulance (un forfait, tant par kilomètre) n'a rien à quoi s'appliquer tant qu'un transfert n'est pas une opération que le registre tarife ([issue 39](https://github.com/V1ktor7/obscyro/issues/39)).
 - Les montants des règles d'une réponse enregistrée ne viennent pas de la liste de prix et n'ont pas de source : ils sont montrés comme des prix de démo, sur l'onglet Options, la page Events et le rejeu de la page des unités.

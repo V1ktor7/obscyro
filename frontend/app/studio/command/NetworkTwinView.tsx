@@ -119,7 +119,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, type Applied, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -1940,7 +1940,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         ? async (d: { metric: string; at: string; action: string; issuedAt: string }) => {
             try {
               const kept = await recordForecastDecision(env, { unit: readUnitId, ...d, site: selectedSiteId ?? undefined });
-              setDecisionsHeld((held) => ({ unitId: readUnitId, list: [kept, ...(held && held.unitId === readUnitId ? held.list.filter((x) => x.id !== kept.id) : [])] }));
+              // The site opened meanwhile keeps its own list: this one is read again when the person comes back.
+              setDecisionsHeld((held) => (held && held.unitId !== readUnitId ? held : { unitId: readUnitId, list: [kept, ...(held?.list ?? []).filter((x) => x.id !== kept.id)] }));
               // Recorded: it is a decision now, and no longer a pick.
               setActionPick(null);
             } catch (err) {
@@ -1963,7 +1964,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
   // What was said of recording a scenario, by what was recorded: the unit, the measure, the peak and the actions.
-  const [applied, setApplied] = useState<Record<string, { busy: boolean; expected: Expected | null; refused: string[] }>>({});
+  const [applied, setApplied] = useState<Record<string, { busy: boolean; expected: Expected | null; refused: Applied | null }>>({});
   const [whatIfOpen, setWhatIfOpen] = useState(true);
   const [resultOpen, setResultOpen] = useState(true);
   const [keptHeld, setKeptHeld] = useState<{ key: string; list: KeptScenario[] } | null>(null);
@@ -1982,10 +1983,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     setWhatIfs((all) => ({ ...all, [whatIfKey]: change(all[whatIfKey] ?? NO_WHAT_IF) }));
   };
   const setsKey = JSON.stringify(setsOf(whatIf));
-  const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|` : null;
+  // Counted on one forecast: made again, its figures are other figures, and nothing is decided on those that were shown before.
+  const scenarioIssued = scenarioForecast?.issuedAt ?? null;
+  const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|${scenarioIssued}|` : null;
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !scenarioAt) return;
-    const key = `${readUnitId}|${badgeMetric}|${scenarioAt}|${setsKey}`;
+    const key = `${readUnitId}|${badgeMetric}|${scenarioAt}|${scenarioIssued}|${setsKey}`;
     let cancelled = false;
     const read = () =>
       fetchForecastOptions(env, readUnitId, badgeMetric, scenarioAt, selectedSiteId ?? undefined, JSON.parse(setsKey) as string[][])
@@ -1998,7 +2001,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       cancelled = true;
       clearInterval(again);
     };
-  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, setsKey, selectedSiteId]);
+  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, setsKey, selectedSiteId]);
   // The scenarios kept on the server for this unit and measure: read on entering the mode, and again after one is kept or removed.
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !whatIfKey) return;
@@ -2080,39 +2083,59 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // What was decided of this scenario is read from the decisions of the unit, not remembered from the click: recorded in
   // two goes, from the site's panel or by someone else, it is the same decision, and its measure comes when it is read.
   const scenarioOf = scenarioShown?.of ?? [];
-  const { recorded: decidedHere, left: toRecord } = partDecided(scenarioOf, decisionsOf(unitDecisions, badgeMetric), scenarioAt ? Date.parse(scenarioAt) : 0);
-  const appliedKey = `${whatIfKey}|${scenarioAt}|${scenarioOf.join(",")}`;
+  const decisionsHere = decisionsOf(unitDecisions, badgeMetric);
+  const { recorded: decidedHere, left: undecided } = partDecided(draftShown.actions, decisionsHere, scenarioAt ? Date.parse(scenarioAt) : 0);
+  // Only what the server still counts can be recorded. What was recorded stays, even once a new start would come too late.
+  const toRecord = undecided.filter((key) => scenarioOf.includes(key));
+  const appliedKey = `${whatIfKey}|${scenarioAt}|${draftShown.actions.join(",")}`;
   const appliedSaid = applied[appliedKey];
+  // The peak moved: what was decided for the hour it was at is another decision, and is said beside the button.
+  const elsewhere = new Map<string, string[]>();
+  for (const d of decisionsHere) {
+    if (toRecord.includes(d.action.key) && Date.parse(d.aimedAt) + d.stepSeconds * 1000 > scenarioNow) elsewhere.set(d.aimedAt, [...(elsewhere.get(d.aimedAt) ?? []), d.action.name]);
+  }
   const appliedHere: Applying = {
     busy: appliedSaid?.busy ?? false,
     recorded: decidedHere.map((d) => d.action.name),
     left: toRecord.length,
     // The figure of the whole scenario is said only once the whole of it is recorded.
-    steps: decisionSteps(decidedHere, scenarioNow, { expected: toRecord.length === 0 ? appliedSaid?.expected : null, amongOthers: toRecord.length > 0 }),
-    refused: toRecord.length > 0 ? (appliedSaid?.refused ?? []) : [],
+    steps: decisionSteps(decidedHere, scenarioNow, {
+      expected: undecided.length === 0 ? appliedSaid?.expected : null,
+      amongOthers: undecided.length > 0 || decisionsHere.some((d) => d.aimedAt === decidedHere[0]?.aimedAt && !decidedHere.some((h) => h.action.key === d.action.key)),
+    }),
+    // A refusal is said of what is still not recorded: someone else may have recorded the rest since.
+    refused:
+      appliedSaid?.refused && toRecord.length > 0
+        ? refusedText({ ...appliedSaid.refused, refused: appliedSaid.refused.refused.filter((r) => toRecord.includes(r.key)) }, (k) => scenarioCounted?.options.find((o) => o.key === k)?.name ?? k)
+        : [],
+    earlier: !!scenarioForecast && decidedHere.some((d) => Date.parse(d.issuedAt) !== Date.parse(scenarioForecast.issuedAt)),
+    unread: unitDecisions === null,
+    elsewhere: Array.from(elsewhere, ([at, names]) => `Already decided for the peak ${clockText(Date.parse(at), scenarioNow)}: ${names.join(", ")}.`),
   };
   // Applying records each counted action as a decision (A17): the server counts each again, alone, and keeps its own figures.
   const applyShown =
     env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && toRecord.length > 0
       ? () => {
-          const [unit, at, issuedAt, listed] = [readUnitId, scenarioAt, scenarioForecast.issuedAt, scenarioCounted?.options ?? []];
+          const [unit, at, issuedAt] = [readUnitId, scenarioAt, scenarioForecast.issuedAt];
           const [before, after] = [scenarioCounted?.before ?? null, scenarioShown.after ?? null];
           const said = (v: number) => formatMetricValue(v, badgeUnit ?? "number");
-          const expected = before && after ? { before: said(before.value), after: said(after.value), range: `${said(after.low)} to ${said(after.high)}` } : null;
-          const say = (to: { busy: boolean; refused: string[] }) => setApplied((all) => ({ ...all, [appliedKey]: { ...to, expected } }));
-          say({ busy: true, refused: [] });
+          // The figure on screen is that of the whole only while the server still counts what was recorded before.
+          const whole = decidedHere.every((d) => scenarioOf.includes(d.action.key));
+          const expected = before && after && whole ? { before: said(before.value), after: said(after.value), range: `${said(after.low)} to ${said(after.high)}` } : null;
+          const say = (to: { busy: boolean; refused: Applied | null }) => setApplied((all) => ({ ...all, [appliedKey]: { ...to, expected } }));
+          say({ busy: true, refused: null });
           void applyScenario(
             toRecord,
             async (action) => {
               const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined });
-              setDecisionsHeld((held) => ({ unitId: unit, list: [kept, ...(held && held.unitId === unit ? held.list.filter((x) => x.id !== kept.id) : [])] }));
+              setDecisionsHeld((held) => (held && held.unitId !== unit ? held : { unitId: unit, list: [kept, ...(held?.list ?? []).filter((x) => x.id !== kept.id)] }));
             },
             refusalOf,
           ).then((out) => {
             // The model has forecast since: read it now. And read the decisions again: someone else may have recorded one.
             if (out.again) setForecastsAsked((n) => n + 1);
             setDecisionsAsked((n) => n + 1);
-            say({ busy: false, refused: refusedText(out, (k) => listed.find((o) => o.key === k)?.name ?? k) });
+            say({ busy: false, refused: out });
           });
         }
       : undefined;
@@ -2545,6 +2568,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               peakSaid={peakSaid}
               now={scenarioNow}
               onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
+              decided={decidedHere.map((d) => d.action.key)}
               kept={keptRows(keptHere, draftShown, scenarioNow)}
               onOpenKept={(id) => {
                 const one = keptHere.find((k) => k.id === id);

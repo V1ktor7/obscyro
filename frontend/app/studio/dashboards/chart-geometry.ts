@@ -202,7 +202,8 @@ export function thinLabels(count: number, room: number): number[] {
   if (count <= room) return Array.from({ length: count }, (_, i) => i);
   const step = Math.ceil(count / room);
   const keep = new Set<number>();
-  for (let i = 0; i < count; i += step) keep.add(i);
+  // The last label is always kept, and drawn to the left of its point: the regular one just before it gives way.
+  for (let i = 0; i + step <= count - 1; i += step) keep.add(i);
   keep.add(count - 1);
   return Array.from(keep).sort((a, b) => a - b);
 }

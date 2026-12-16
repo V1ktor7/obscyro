@@ -208,6 +208,14 @@ describe("what a reader sees", () => {
     expect(keep[keep.length - 1]).toBe(89);
   });
 
+  it("leaves the last label the room of a step: it is drawn to the left of its point", () => {
+    for (const n of [9, 14, 30, 60, 90, 120]) {
+      const keep = thinLabels(n, 7);
+      expect(keep[keep.length - 1]).toBe(n - 1);
+      expect(keep[keep.length - 1]! - keep[keep.length - 2]!).toBeGreaterThanOrEqual(Math.ceil(n / 7));
+    }
+  });
+
   it("keeps every label when they fit", () => {
     expect(thinLabels(5, 8)).toEqual([0, 1, 2, 3, 4]);
   });

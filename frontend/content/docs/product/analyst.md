@@ -3,7 +3,7 @@
 title: "The analyst"
 description: "The analyst answers a question about the network from what its reading tools returned, and shows everything it read."
 source: "docs/analyst.md"
-translatedFrom: "3b8d1072cdebbecf"
+translatedFrom: "89f0d5284202c800"
 ---
 
 The analyst answers a question about the network as it stands now: what is open, and the live figures of a unit, each with its age. It relies only on what its reading tools returned, and shows everything it read.
@@ -60,7 +60,7 @@ The investigation uses the web search of the Claude API. It has no variable of i
 | `POST /v1/ontology/:env/analyst/investigate` | The same stream: the series of a unit over a span, the events found online, and each one set beside the series |
 | `GET /v1/ontology/:env/analyst/investigations` | The investigations kept in the journal, most recent first (`unitId` for a single unit) |
 | `GET /v1/ontology/:env/analyst/investigations/:id` | One investigation as it was delivered, steps included. Nothing is recomputed |
-| `POST /v1/ontology/:env/analyst/run` | A shorter stream: the scenario run by the server the way Run does it, and its digest, in the shape `ask` and `options` accept as `run`. Calls no model and writes nothing |
+| `POST /v1/ontology/:env/analyst/run` | A shorter stream: the scenario run by the server, and its digest, in the shape `ask` and `options` accept as `run`. Calls no model and writes nothing |
 | `POST /v1/ontology/:env/decisions` | Records a decision from a tested option |
 | `GET /v1/ontology/:env/decisions` | The project's decisions, most recent first (`scenarioId` for a single scenario) |
 | `GET /v1/ontology/:env/decisions/:id/follow-up` | The arrivals a decision expected beside the observed series, with the gap |
@@ -88,7 +88,7 @@ The investigation uses the web search of the Claude API. It has no variable of i
 
 Body of a question: `question`, `scenarioId` (or `null`), `looking` (`reality` or `scenario`), `run` (the digest of the run on screen, or `null`), and `focus` (or `null`): what the person has in front of them when they ask from somewhere other than the scenario map, namely `page`, `unitId`, `signalId`. These are ids: the server looks the names up itself, and an id it does not find in the project is left out.
 
-Body of an objective: `objective`, `scenarioId` (required: an option is added to a scenario), `horizon` and `activity` (the page's own, so that the test answers what Run would show), `run`.
+Body of an objective: `objective`, `scenarioId` (required: an option is added to a scenario), `horizon`, `activity`, `run`.
 
 Body of a decision: `exchangeId` and `step`, nothing else. The figures are copied by the server from its journal.
 
@@ -177,7 +177,7 @@ The product had two paths that did not know each other. Now that a recorded resp
 | What this path can do and the other cannot | Write and edit a response: its conditions, its delay, its effectiveness, its cost. Compare several responses on one event and rank them on counts (deaths, care not delivered, cost), over several seeds. Vary the strength of a response (half, double). Branch: “what if we had acted on that day” | Spread an epidemic from the model the twin declares. Set starting conditions. Replace or remove a choice. Have the analyst propose and test options, with their levels of evidence. Record a decision and follow it. Keep a prepared response, retested when a signal opens |
 | What it still cannot do | Start from a scenario made of stamps. Record a decision. Keep a prepared response ([issue 22](https://github.com/V1ktor7/obscyro/issues/22)) | Follow more than one response in a run. Write or edit the rules of a response, apart from the transfer between two sites. Make a response the engine writes itself start on a given day. Give a price to a measure, or to a transfer ([issue 39](https://github.com/V1ktor7/obscyro/issues/39)). Run several seeds |
 
-What the two have in common: the engine, the shape of a response (rules, with delay, effectiveness and cost), and the marking of a dominated option, made by the same function.
+What the two have in common: the engine and the shape of a response (rules, with delay, effectiveness and cost).
 
 What comes from the model and what does not:
 
@@ -192,12 +192,10 @@ What comes from the model and what does not:
 | “Cost 1,472,000 $”, with its range, on a card; on a click, its lines | The ledger, from the twin's price list: each line writes its arithmetic (units × days × price), its mode, whether the price is the site's own, and its source. The total is the sum of the lines, in whole cents. What the list does not price is written under “Not priced”, with the reason |
 | “Delay”: “Open from day 14”, the mode and its delay | The program, from the mode settled at the test and the delay the list gives it. The decision is taken on day 0 of the run |
 | “demo price” | The program: at least one price behind this amount has no source. On the total, and on each line concerned |
-| “Dominated”, with the name of another option | The program, from the two runs: the other costs as much or less and leaves as much or less waiting. Only between options whose cost is whole |
-| “Not beaten” | The program, when a price list is on screen: among the options whose cost is whole, no other does at least as well on waiting and on cost at once. Several options can carry it |
 | “What it does to the scenario”: what the option adds, replaces and removes, when it does more than add | The program, from the stamps. The button then reads “Apply to scenario” |
 | The mechanism in one sentence, what the test does not say, the reading, the trade-offs, the limits | The model, every figure checked by the verifier |
 
-What the tab does not do, by construction: rank the options (they stay in the order of the tests, and no card is marked as the best), list one that was not tested, hide one that was, write to the scenario. Trade-offs of values are presented apart, under “Yours to weigh”. One thing only is said of an option against another: that it is dominated, when the other costs as much or less and leaves as much or less waiting. That stays true whatever value one gives a patient-day of waiting, so it is not a trade-off; between two options neither of which dominates the other, the tab does not choose. With a price list, it only marks those no other beats (“Not beaten”), which can be several: the faster and dearer one, the slower and cheaper one. No score mixes waiting and money.
+What the tab does not do, by construction: rank the options (they stay in the order of the tests, and no card is marked as the best), list one that was not tested, hide one that was, write to the scenario. Trade-offs of values are presented apart, under “Yours to weigh”. No score mixes waiting and money.
 
 Cost and duration are bounded: three tests at most per objective, and the scenario as it is runs only once for the three, in a single pass of the engine. Three options make four passes. During a test, the tab says how long it has been running.
 
@@ -231,13 +229,13 @@ The six effects, and what a type can bound in each. The first four are what a ru
 
 A bound left empty is not a bound at zero: nothing limits on that side. Nothing is typed by its name: the activity, the layers, the sites, the catchments, the modes, the responses and the function are picked from what the project declares.
 
-**The delay, in hours.** A type says how many hours it takes before it can apply, counted from the decision; the screen lets a person type hours or days. Zero means ready at once. Left empty, no delay is declared, and the screen writes so: it is not the same thing. A run counts in whole days: a type that takes three hours can start on day 1 of a run, not on day 0, and the screen says so on the type.
+**The delay, in hours.** A type says how many hours it takes before it can apply, counted from the decision; the screen lets a person type hours or days. Zero means ready at once. Left empty, no delay is declared, and the screen writes so: it is not the same thing. A run counts in whole days: a type that takes three hours can start on day 1 of a run, not on day 0; the form of the type says so, behind “How a delay is counted”.
 
 **The size, from a function.** Capacity, a transfer and a release can name a function of the project (under **Ontology › Functions**) that gives their size: a formula, or an aggregate that returns one value or one value per site. It is what a person can open before approving. Without a function, the size is the one the bounds declare: an assumption, not a reading, and the screen says so.
 
 **The measure the size is counted in.** Capacity, a transfer and a release can say in which measure of a site their size is counted (“Counted on a forecast in”): units are added to it, patients are taken from it. The screen offers only the measures that are a count or a total, not a percentage nor an average. That field changes nothing in what the analyst proposes nor in what a run tests: it serves the Network page, which writes under an action what it would change at a forecast peak, by a count of the program ([Algorithms](/docs/product/algorithms), section A16). The analyst does not have that count among its tools.
 
-**What is listed without being simulated.** A release and what the twin does not hold have a delay and someone who can approve them, but no run can apply them: the engine frees a place only when a stay ends, and it can say nothing of staff or stocks. No option can contain one. The screen writes “Listed, not tested” on each, and what the twin does not hold never has a figure.
+**What is listed without being simulated.** A release and what the twin does not hold have a delay and someone who can approve them, but no run can apply them: the engine frees a place only when a stay ends, and it can say nothing of staff or stocks. No option can contain one. The card says so. A release can still be counted on a forecast, when it names a measure; what the twin does not hold never has a figure.
 
 **The four built-in types.** Every project starts with one type per effect a run applies, unbounded and on: what the analyst could already propose. As long as a project changes none and adds none, the analyst works exactly as before: same instructions, same tools, same options. To stop a kind of change from being proposed at all, its built-in type is switched off. To bound it, it is changed, or a type of the project's own is added.
 
@@ -255,7 +253,7 @@ On an option's card, “Action type” gives the type's name and “can be appro
 
 The price and the delay to open capacity always come from the twin's price list. An action type has no price of its own; it can only fix the mode in which its units are opened.
 
-**Switching a tool off.** Under the list of types, the same page shows the analyst's tools, with what each reads and where it is offered. The tools of the code stay code: they can neither be rewritten nor removed from the Studio. One can be switched off, and the analyst then no longer has it at hand. A reading tool the project declared is switched on and off where it is declared, under Functions. With the web search off, the Event finder tab and the investigation refuse to start and say why. Three tools cannot be switched off, and the page says why: `calculate`, `test_option` and `list_actions`.
+**Switching a tool off.** Under the list of types, the same page shows the analyst's tools, with what each reads and where it is offered. The tools of the code stay code: they can neither be rewritten nor removed from the Studio. One can be switched off, and the analyst then no longer has it at hand. A reading tool the project declared is switched on and off where it is declared, under Functions. With the web search off, the Event finder tab and the investigation refuse to start and say why. Three tools cannot be switched off: `calculate`, and the page says why; `test_option` and `list_actions`, which only serve exchanges with no screen and are not listed there. The tools that read a scenario of the engine or a run are not listed either: no page sends one.
 
 ## The function types
 
@@ -313,13 +311,13 @@ What comes from the model and what does not:
 | The “Published” level and the WEB chip | The program |
 | The title, the place, the gate | The model. A figure in the title that is not in the passages is removed |
 
-**Accept** puts the candidate on the calendar, with the dates the person validated; they can correct them first, and both versions are kept. **Reject** sends nothing to the server: the candidate enters no table of events, and neither the analyst nor the timeline sees it. It stays in the journal of the exchange where it was proposed, like everything the analyst wrote.
+**Accept** puts the candidate on the calendar, with the dates the person validated; they can correct them first, and both versions are kept. **Reject** sends nothing to the server: the candidate enters no table of events, and the analyst does not see it. It stays in the journal of the exchange where it was proposed, like everything the analyst wrote.
 
 Once accepted, an event:
 
 - is set beside the series in the next investigations that cover its dates;
 - is read by the analyst with `list_events`, in the Ask tab. An answer that uses it carries, under the paragraph, a WEB chip with the link and the “Published” level;
-- is removed from the calendar in the Investigate tab, on a confirmed click: on the candidate just accepted, or under “Already in the calendar for this span”. The analyst then stops citing it; the investigations it appeared in stay in the journal.
+- is removed from the calendar in the Investigate tab, on a confirmed click: on the candidate just accepted, under “Already in the calendar for this span”, or under “Calendar of the project”, which lists the whole calendar, whatever the date. The analyst then stops citing it; the investigations it appeared in stay in the journal.
 
 The sources are set in the Investigate tab (“Sources searched · 6”, then “Change the sources”): a list of domains per project, twenty at most. With nothing set, the starting list applies: inspq.qc.ca, quebec.ca, msss.gouv.qc.ca, donneesquebec.ca, canada.ca, who.int. An empty list switches the search off, and the tab says so without anything being opened.
 
@@ -433,16 +431,14 @@ Decisions are in `app.decision` (migration 061). Accepted events are in `app.hea
 
 ## The screen
 
-**What it can use** (`ToolsTab.tsx`): what the analyst has at hand. The tools are filed by what they read (the twin, the scenario and its run, the network now, the datasets, the calendar, calculation, the options, the web), then those the project declared. Each carries its name, a sentence, what it does (“Reads”, “Computes”, “Runs the engine”, “Searches”), and “Declared here” when it was declared in the project rather than written in the code. A tool the project switched off is shown as switched off, not hidden: “it could, and was told not to” is not “it cannot”. A click on a tool says what it is given and in which tabs it is used; a tool used elsewhere than in the open panel says so, and a declared tool says where it is switched on and off. Under the list, what the analyst never does: write, compute in its head, read anything about a person. The tab is read without the model, and the same list heads the “Functions” view of the ontology.
+**What it can use** (`ToolsTab.tsx`): what the analyst has at hand. The tools are filed by what they read (the twin, the network now, the datasets, the calendar, calculation, the web), then those the project declared. Each carries its name, a sentence, what it does (“Reads”, “Computes”, “Searches”), and “Declared here” when it was declared in the project rather than written in the code. A tool the project switched off is shown as switched off, not hidden: “it could, and was told not to” is not “it cannot”. A click on a tool says what it is given and in which tabs it is used; a tool used elsewhere than in the open panel says so, and a declared tool says where it is switched on and off. Under the list, what the analyst never does: write, compute in its head, read anything about a person. The tab is read without the model, and the same list heads the “Functions” view of the ontology.
 
 **Ask**, top to bottom:
 
-- what it will read (the scenario or reality, and the run if there is one);
 - the question, and questions suggested from what is on screen;
 - the steps, which arrive while it reads;
 - the answer: a green banner when every figure is traced, an orange one with their number when some were removed; under each paragraph, the chips of the steps cited, which open the step, and, when the paragraph relies on events of the calendar, one WEB chip per event with its link and the “Published” level;
 - what is assumed, what the answer cannot say;
-- the sites the answer talks about, which point the map at them;
 - the questions to ask next.
 
 **The action types** (`manager/ActionTypes.tsx`, under Ontology › Action types). At the top, a sentence that says whether the project declared its types or the four built-in ones stand. Then a card per type: its name, what it changes, where it comes from (built-in, built-in and changed here, or the project's), its key, its bounds in words, the measure its size is counted in when it names one, who can approve it, a switch, “Edit”, and “Remove” or “Reset”. A type the engine cannot run on this twin carries a banner with what is missing. The form offers only what the twin declares, and says what to correct before sending. Under the list, “What the analyst can use”: one line per tool a tab offers, with its switch. A tool that only serves exchanges with no screen is not listed.
@@ -502,7 +498,7 @@ When the terminal does not let you paste at the prompt, the key can go from the 
 OBSCYRO_API_KEY="$(powershell.exe -NoProfile -Command Get-Clipboard | tr -d '\r\n')" npm run eval:analyst
 ```
 
-**The run.** Some questions are about “the run on screen”. The script has no screen: it asks the server to run the reference scenario (`POST /v1/ontology/:env/analyst/run`), that is, the two passes Run does on the page, summarised the way the page summarises them. That digest goes with the questions about the run. Allow about a minute before the first question, and the script writes in one line which run it is (peak, sites with a queue, patient-days of waiting, with and without the choices): that is what makes it possible to tell a wrong answer from a scenario edited since.
+**The run.** Some questions are about “the run on screen”. The script has no screen: it asks the server to run the reference scenario (`POST /v1/ontology/:env/analyst/run`), that is, the two passes, without then with the choices, and their digest. That digest goes with the questions about the run. Allow about a minute before the first question, and the script writes in one line which run it is (peak, sites with a queue, patient-days of waiting, with and without the choices): that is what makes it possible to tell a wrong answer from a scenario edited since.
 
 | Option | What it does |
 |---|---|
@@ -566,7 +562,7 @@ What is not judged: the quality of the writing. That still takes a person, who r
 - A run follows a single recorded response. Two responses cannot be tested together, and a response the engine writes itself cannot start on a given day.
 - A transfer can only be tested between two sites the twin links by a transfer route. The twin holds the flow of no route: the run gives each twenty patients a day, and that is an assumption.
 - The two responses the engine writes itself watch a single activity, the first of the twin in alphabetical order among those that are space, whatever activity the run reads. `list_responses` says which.
-- A cost exists only where a rule declares one, or where the twin's price list prices a capacity that is opened. A measure, a transfer written by the analyst, units that are closed and a capacity the list does not hold have no price: no option that contains one can be called dominated, dominating or “Not beaten”.
+- A cost exists only where a rule declares one, or where the twin's price list prices a capacity that is opened. A measure, a transfer written by the analyst, units that are closed and a capacity the list does not hold have no price.
 - The cost of an option is that of its choices: opening units, then keeping them open for the days of the run. It is not what the network costs to run, and it counts neither staff nor stocks, which the twin does not hold.
 - A cost formula can name, besides the numbers of its row, only `units` and `days`. A transfer is not priced: the formula of an ambulance (a flat fee, so much a kilometre) has nothing to apply to as long as a transfer is not an operation the ledger prices ([issue 39](https://github.com/V1ktor7/obscyro/issues/39)).
 - The amounts of the rules of a recorded response do not come from the price list and have no source: they are shown as demo prices, on the Options tab, the Events page and the replay of the units page.

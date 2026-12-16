@@ -269,7 +269,7 @@ describe("applying a scenario", () => {
     );
     expect(asked).toEqual(["divert-ambulances", "open-overflow-stretchers"]);
     expect([out.recorded, out.again]).toEqual([["divert-ambulances"], true]);
-    expect(refusedText(out, (k) => k)).toEqual(["Not recorded, open-overflow-stretchers: The model has forecast again since.", "The model has forecast since: the rest was not recorded. The page is reading it again."]);
+    expect(refusedText(out, (k) => k)).toEqual(["Not recorded, open-overflow-stretchers: The model has forecast again since.", "The model has forecast since: the rest was not recorded. Read the new figures, then decide."]);
   });
 });
 

@@ -296,7 +296,7 @@ export async function applyScenario(keys: readonly string[], record: (key: strin
 /** What was not recorded when a scenario was applied, one line each, with the server's words. Empty when everything was. */
 export function refusedText(a: Applied, nameOf: (key: string) => string): string[] {
   const lines = a.refused.map((r) => `Not recorded, ${nameOf(r.key)}: ${r.says}`);
-  return a.again ? [...lines, "The model has forecast since: the rest was not recorded. The page is reading it again."] : lines;
+  return a.again ? [...lines, "The model has forecast since: the rest was not recorded. Read the new figures, then decide."] : lines;
 }
 
 // --- kept scenarios ----------------------------------------------------------------------------

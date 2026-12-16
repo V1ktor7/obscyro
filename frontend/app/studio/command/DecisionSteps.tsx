@@ -11,7 +11,10 @@ const DOT: Record<StepState, string> = {
 };
 
 /** The same, in words: read by a screen reader, and shown on hover. */
-const SAID: Record<StepState, string> = { done: "Done", now: "To do now", ahead: "Not yet", passed: "Its hour passed: nothing here says whether it was done" };
+const SAID: Record<Exclude<StepState, "passed">, string> = { done: "Done", now: "To do now", ahead: "Not yet" };
+/** A step whose hour passed says what that means for it: the peak came, there is nothing to compare, or nobody told the page. */
+const saidOf = (s: DecisionStep): string =>
+  s.state !== "passed" ? SAID[s.state] : s.key === "peak" ? "Its hour has come" : s.key === "measured" ? "Nothing to compare" : "Its hour passed: nothing here says whether it was done";
 
 /**
  * What happens once a decision is recorded, as a line one reads from top to
@@ -25,7 +28,7 @@ export function DecisionSteps({ steps }: { steps: readonly DecisionStep[] }) {
       {steps.map((s, i) => (
         <li key={s.key} data-state={s.state} className="relative flex items-baseline gap-2 pb-1.5 text-[12px] leading-snug last:pb-0">
           {i < steps.length - 1 ? <span aria-hidden="true" className="absolute bottom-0 left-[4px] top-3 w-px bg-line" /> : null}
-          <span role="img" aria-label={SAID[s.state]} title={SAID[s.state]} className={cn("relative top-[1px] h-[10px] w-[10px] shrink-0 rounded-full border", DOT[s.state])} />
+          <span role="img" aria-label={saidOf(s)} title={saidOf(s)} className={cn("relative top-[1px] h-[10px] w-[10px] shrink-0 rounded-full border", DOT[s.state])} />
           <span className={cn("min-w-0 flex-1", s.state === "now" ? "font-semibold text-ink" : "text-ink-body")}>{s.label}</span>
           <span className={cn("max-w-[60%] text-right tabular-nums", s.state === "done" ? "text-ink" : "text-ink-muted")}>{s.value}</span>
         </li>

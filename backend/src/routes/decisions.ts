@@ -153,7 +153,7 @@ const decisionRoutes: FastifyPluginAsync = async (fastify) => {
       }
       const reality = realityOf(await listOverrides(req.db, scenario.id));
       if (!reality) {
-        return { linked: false, reason: "No observed series is set beside this scenario. Set one under Result, Reality check, then come back." };
+        return { linked: false, reason: "No observed series is set beside this scenario." };
       }
       const ds = await getDataset(req.db, reality.datasetId).catch(() => null);
       if (!ds || ds.projectId !== env.id) {

@@ -321,7 +321,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         (`:root` in globals.css). The shell is the ground: panels sit one step
         lighter on it.
       */}
-      <div className="relative flex h-screen flex-col overflow-hidden bg-canvas text-ink">
+      <div className="relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-canvas px-4">
           <Link href="/studio/home" className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] tracking-tight">
             <span className="font-semibold text-ink">Obscyro</span>

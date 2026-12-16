@@ -550,7 +550,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
       if (!client) throw notConfigured();
       const { domains } = await getWebSources(req.db, env.id);
       if (domains.length === 0) {
-        throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources.");
+        throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources searched, in the Investigate tab.");
       }
       if ((await toolsOff(req.db, env.id)).has(WEB_SEARCH)) throw webSearchOff();
       let scenarioId: string | null = null;
@@ -638,7 +638,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
       if (!client) throw notConfigured();
       const { domains } = await getWebSources(req.db, env.id);
       if (domains.length === 0) {
-        throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources.");
+        throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources searched, in the Investigate tab.");
       }
       if ((await toolsOff(req.db, env.id)).has(WEB_SEARCH)) throw webSearchOff();
       const from = new Date(req.body.from);

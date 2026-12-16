@@ -135,6 +135,7 @@ export function WhatIfPanel({
   peakSaid,
   now,
   onToggleAction,
+  decided = NONE_DECIDED,
   timeZone,
   kept = NO_KEPT,
   onOpenKept,
@@ -159,6 +160,8 @@ export function WhatIfPanel({
   peakSaid: string;
   now: number;
   onToggleAction: (key: string) => void;
+  /** The actions already recorded for this peak. */
+  decided?: readonly string[];
   timeZone?: string;
   /** The scenarios kept on the server for this unit and measure. The section is not drawn when there is none. */
   kept?: readonly KeptRow[];
@@ -225,7 +228,7 @@ export function WhatIfPanel({
                       </button>
                     </span>
                     {r.left ? (
-                      <span className="text-[12px] leading-snug text-ink-body">Not counted. {r.left}</span>
+                      <span className="text-[12px] leading-snug text-ink-body">{decided.includes(r.key) ? "Already decided for this peak." : `Not counted. ${r.left}`}</span>
                     ) : (
                       <>
                         <span className="text-[12px] tabular-nums text-ink-body">{r.says}</span>
@@ -341,6 +344,7 @@ export function WhatIfPanel({
 }
 
 const NO_KEPT: readonly KeptRow[] = [];
+const NONE_DECIDED: readonly string[] = [];
 
 /** Keeping the scenario on screen: where it stands, what the server said when it refused, and the gesture. Null: nothing to keep. */
 export interface Keep {
@@ -360,6 +364,12 @@ export interface Applying {
   left: number;
   steps: DecisionStep[];
   refused: string[];
+  /** Decided on a forecast made before the one on screen: the figures in the steps are the ones it gave then. */
+  earlier: boolean;
+  /** The decisions of the unit are not read yet, or could not be: something may already be recorded. */
+  unread: boolean;
+  /** What is already decided of it for another hour of the peak, one sentence each. */
+  elsewhere: string[];
 }
 
 /**
@@ -426,6 +436,8 @@ export function ScenarioResult({
           <p className="text-[13px] text-ink-muted">Being counted.</p>
         ) : counted.problem ? (
           <p className="text-[13px] leading-snug text-ink-body">{counted.problem}</p>
+        ) : !counted.after && recorded > 0 ? (
+          <p className="text-[13px] leading-snug text-ink-body">Decided now, none of its actions would be ready in time. What was recorded is below.</p>
         ) : !counted.after ? (
           <p className="text-[13px] leading-snug text-ink-body">
             {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is the forecast, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
@@ -535,6 +547,7 @@ export function ScenarioResult({
                   <Check className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
                   {left > 0 ? `Recorded: ${applying.recorded.join(", ")}` : recorded === 1 ? "Decision recorded" : `${recorded} decisions recorded`}
                 </p>
+                {applying.earlier ? <p className="text-[12px] leading-snug text-ink">Decided on an earlier forecast, with the figures it gave then.</p> : null}
                 <DecisionSteps steps={applying.steps} />
                 {onSeeLive ? (
                   <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[13px] font-medium text-white hover:bg-brand-deep">
@@ -557,6 +570,12 @@ export function ScenarioResult({
         ) : null}
         {left > 0 ? (
           <>
+            {applying.elsewhere.map((line) => (
+              <p key={line} className="text-[12px] leading-snug text-ink-muted">
+                {line}
+              </p>
+            ))}
+            {applying.unread ? <p className="text-[12px] leading-snug text-ink-muted">The decisions already recorded here are not read yet.</p> : null}
             <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[13px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
               {applying.busy ? "Recording…" : recorded > 0 ? `Decide: record the ${left} not recorded` : left > 1 ? `Decide: record these ${left} actions` : "Decide: record this action"}
             </button>

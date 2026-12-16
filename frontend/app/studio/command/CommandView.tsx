@@ -477,7 +477,7 @@ export default function CommandView() {
               key={scenarioId}
               what="scenario"
               name={scenarios.find((s2) => s2.id === scenarioId)?.name ?? ""}
-              goes="Its edits go with it; the twin is not changed."
+              goes="Its edits go with it, and the events written against it on the Events page. The twin is not changed."
               onDelete={() => deleteOverlayScenario(scenarioId)}
               onDeleted={() => {
                 setScenarios((cur) => cur.filter((s2) => s2.id !== scenarioId));

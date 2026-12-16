@@ -32,10 +32,12 @@ import {
   isWebLink,
   listInvestigations,
   readInvestigation,
+  listHealthEvents,
   removeHealthEvent,
   type AnalystStep,
   type Comparison,
   type EventCandidate,
+  type HealthEvent,
   type InvestigationEvent,
   type InvestigationLine,
   type InvestigationResult,
@@ -59,6 +61,7 @@ import {
 } from "./investigation";
 import { DeleteControl } from "../DeleteControl";
 import { Hint } from "../Hint";
+import { EVENT_GOES, EventCalendar, eventDates } from "./EventCalendar";
 import { SearchedSources } from "./SearchedSources";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
@@ -127,8 +130,12 @@ export default function InvestigateTab({
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [dates, setDates] = useState<Record<string, { start: string; end: string }>>({});
   const [accepted, setAccepted] = useState<Record<string, { id: string | null; startsOn: string; endsOn: string | null }>>({});
-  // The events taken out of the calendar since this investigation was delivered.
+  // The whole calendar of the project: what an investigation lists of it is as it was when it was delivered.
+  const [calendar, setCalendar] = useState<HealthEvent[] | null>(null);
+  const [calendarRead, setCalendarRead] = useState(0);
+  // The events taken out from here, by id: gone at once, whatever the next read says.
   const [taken, setTaken] = useState<string[]>([]);
+  const shownAt = useRef<{ unitId: string; metric: string; from: string; to: string } | null>(null);
   const [rejected, setRejected] = useState<string[]>([]);
   const [acting, setActing] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -150,6 +157,17 @@ export default function InvestigateTab({
     setDraft((cur) => (cur === "" || cur === proposed.current ? next : cur));
     proposed.current = next;
   }, [unitName, hours, zone]);
+
+  useEffect(() => {
+    let live = true;
+    listHealthEvents(env)
+      .then((r) => live && setCalendar(r.events))
+      // Not knowing it takes nothing from an investigation: the server reads it on its own.
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [env, calendarRead]);
 
   // The investigations already made of this unit: the trace they left can be read again.
   useEffect(() => {
@@ -173,7 +191,21 @@ export default function InvestigateTab({
     setExchangeId(id);
     setTraceOpen(r.status !== "answered");
     setDates(Object.fromEntries((r.answer?.candidates ?? []).map((c) => [c.id, { start: c.startDate ?? "", end: c.endDate ?? "" }])));
+    shownAt.current = at;
     onInvestigation?.(r.answer && at ? { ...at, result: r } : null);
+  }
+
+  /** An event left the calendar: its lists, and the marks of the timeline, let go of it. */
+  function forget(id: string) {
+    const gone = [...taken, id];
+    setTaken(gone);
+    setAccepted((a) => Object.fromEntries(Object.entries(a).filter(([, e]) => e.id !== id)));
+    setCalendarRead((n) => n + 1);
+    const at = shownAt.current;
+    if (!at || !result?.answer) return;
+    const { investigation } = result.answer;
+    const compared = investigation.compared.filter((c) => !gone.some((g) => c.ref === `h:${g}`));
+    onInvestigation?.({ ...at, result: { ...result, answer: { ...result.answer, investigation: { ...investigation, compared } } } });
   }
 
   function reset() {
@@ -186,7 +218,6 @@ export default function InvestigateTab({
     setOpenRow(null);
     setDates({});
     setAccepted({});
-    setTaken([]);
     setRejected([]);
     setProblems({});
   }
@@ -261,6 +292,7 @@ export default function InvestigateTab({
     try {
       const event = await acceptEvent(env, { exchangeId, candidate: c.id, startsOn: d.start, endsOn: d.end || null });
       setAccepted((a) => ({ ...a, [c.id]: { id: event.id, startsOn: event.startsOn, endsOn: event.endsOn } }));
+      setCalendarRead((n) => n + 1);
     } catch (err) {
       if (err instanceof ApiError && err.code === "EVENT_ALREADY_ACCEPTED") {
         setAccepted((a) => ({ ...a, [c.id]: { id: null, startsOn: d.start, endsOn: d.end || null } }));
@@ -281,6 +313,10 @@ export default function InvestigateTab({
   const signed = (d: number) => signedChange(d, metric.unit);
   const stages = stagesOf(steps, !working && (result !== null || error !== null));
   const fromCalendar = (inv?.compared ?? []).filter((c) => c.from === "calendar");
+  const held = calendar?.filter((e) => !taken.includes(e.id)) ?? null;
+  const goneFrom = (ref: string) => ref.startsWith("h:") && (taken.includes(ref.slice(2)) || (held !== null && !held.some((e) => e.id === ref.slice(2))));
+  // Accepted from here a moment ago, or from this same investigation another day.
+  const acceptedOf = (c: EventCandidate) => accepted[c.id] ?? (exchangeId ? held?.find((e) => e.exchangeId === exchangeId && e.candidate === c.id) : undefined);
 
   const blocked = !unit
     ? several
@@ -352,6 +388,8 @@ export default function InvestigateTab({
             </div>
           </>
         )}
+
+        <EventCalendar env={env} events={held} onGone={forget} />
 
         {past && past.length > 0 ? (
           <div className="flex flex-col gap-1">
@@ -460,7 +498,7 @@ export default function InvestigateTab({
                   {candidates.map((c) => {
                     const cmp = comparedBy.get(c.id);
                     const d = dates[c.id] ?? { start: "", end: "" };
-                    const done = accepted[c.id];
+                    const done = acceptedOf(c);
                     if (rejected.includes(c.id)) {
                       return (
                         <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-muted">
@@ -575,22 +613,15 @@ export default function InvestigateTab({
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <p className="flex items-center gap-1 text-[12px] font-semibold text-ok-ink">
                                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  In the calendar: {done.startsOn}
-                                  {done.endsOn && done.endsOn !== done.startsOn ? ` to ${done.endsOn}` : ""}
+                                  In the calendar: {eventDates(done)}
                                 </p>
                                 {done.id ? (
                                   <DeleteControl
                                     what="event"
                                     name={c.title}
-                                    goes={GOES}
-                                    onDelete={() => removeHealthEvent(env, done.id!)}
-                                    onDeleted={() =>
-                                      setAccepted((a) => {
-                                        const next = { ...a };
-                                        delete next[c.id];
-                                        return next;
-                                      })
-                                    }
+                                    goes={EVENT_GOES}
+                                    onDelete={() => takeOut(env, done.id!)}
+                                    onDeleted={() => forget(done.id!)}
                                   />
                                 ) : null}
                               </div>
@@ -648,7 +679,7 @@ export default function InvestigateTab({
                   <span className={LABEL}>Already in the calendar for this span · {fromCalendar.length}</span>
                   <ul className="flex flex-col gap-1">
                     {fromCalendar.map((c) => (
-                      <CalendarRow key={c.ref} env={env} cmp={c} verdict={verdictOf(c, inv)} gone={taken.includes(c.ref)} onGone={() => setTaken((t) => [...t, c.ref])} />
+                      <CalendarRow key={c.ref} env={env} cmp={c} verdict={verdictOf(c, inv)} gone={goneFrom(c.ref)} onGone={() => forget(c.ref.slice(2))} />
                     ))}
                   </ul>
                 </div>
@@ -723,8 +754,11 @@ function SeriesSummary({ inv, format, label }: { inv: NonNullable<InvestigationR
   );
 }
 
-/** What goes with an event taken out of the calendar, and what stays. */
-const GOES = "The analyst stops citing it; what was investigated with it stays in the journal.";
+/** An event already gone, taken out by someone else, is gone: it is not a failure to say. */
+const takeOut = (env: string, id: string) =>
+  removeHealthEvent(env, id).catch((err: unknown) => {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  });
 
 /**
  * A validated event of the calendar, set beside the series like a candidate.
@@ -744,7 +778,7 @@ function CalendarRow({ env, cmp, verdict, gone, onGone }: { env: string; cmp: Co
         {gone ? (
           <span className="block text-[12px] leading-snug text-ink-body">Taken out of the calendar.</span>
         ) : cmp.ref.startsWith("h:") ? (
-          <DeleteControl what="event" name={cmp.title} goes={GOES} onDelete={() => removeHealthEvent(env, cmp.ref.slice(2))} onDeleted={onGone} className="-ml-2" />
+          <DeleteControl what="event" name={cmp.title} goes={EVENT_GOES} onDelete={() => takeOut(env, cmp.ref.slice(2))} onDeleted={onGone} className="-ml-2" />
         ) : null}
       </span>
     </li>

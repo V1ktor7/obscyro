@@ -364,9 +364,12 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
       {t.effect === "unmodelled" ? (
         <p className="mt-1 text-[12px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
       ) : null}
+      {t.effect === "measure" || t.effect === "response" ? (
+        <p className="mt-1 text-[12px] text-ink-muted">No figure on a forecast: only a run of the engine can say what it does.</p>
+      ) : null}
       {!effectRuns(t.effect) ? (
         <p className="mt-1 text-[12px] text-ink-muted">
-          {t.effect === "release" ? "The simulation engine cannot run it: it is counted on a forecast only." : "Never a figure: nothing in the twin says what it does."}
+          {t.effect !== "release" ? "Never a figure: nothing in the twin says what it does." : t.bounds.measure ? "The simulation engine cannot run it." : "The simulation engine cannot run it, and no measure is chosen: it is not counted on a forecast."}
         </p>
       ) : null}
     </>

@@ -149,8 +149,10 @@ export function decisionSteps(
   const own = decisions.length === 1 ? first.counted.option.after : null;
   const figures: Expected | null = expected ?? (own ? { before: said(first.counted.before.value), after: said(own.value), range: `${said(own.low)} to ${said(own.high)}` } : null);
   const alone = !expected && amongOthers ? " with it alone" : "";
+  // Taken in two goes, or by two people: each hour with the name that goes with it.
+  const taken = Array.from(new Set([...decisions].sort((a, b) => Date.parse(a.decidedAt) - Date.parse(b.decidedAt)).map((d) => `${clock(Date.parse(d.decidedAt))}${d.decidedBy ? ` by ${d.decidedBy}` : ""}`)));
   return [
-    { key: "decided", label: "Decided", value: `${clock(decidedAt)}${first.decidedBy ? ` by ${first.decidedBy}` : ""}`, state: "done" },
+    { key: "decided", label: "Decided", value: taken.join(", "), state: "done" },
     {
       key: "start",
       label: "Start it with your team",
@@ -160,7 +162,7 @@ export function decisionSteps(
     },
     ...readies.map((d): DecisionStep => {
       const ready = Date.parse(d.readyAt);
-      const when = ready <= decidedAt ? "at once" : clock(ready);
+      const when = ready <= Date.parse(d.decidedAt) ? "at once" : clock(ready);
       return { key: `ready:${d.action.key}`, label: decisions.length === 1 ? "Should be in place" : d.action.name, value: decisions.length === 1 ? when : `due ${when}`, state: ready > now ? "ahead" : "passed" };
     }),
     {
@@ -234,9 +236,10 @@ export function timelinePlan(a: {
   const bar = (r: { key: string; name: string; readyAt: number }) => ({ key: r.key, name: r.name, readyAt: r.readyAt });
   const picked = rows.find((r) => r.key === a.picked) ?? null;
   const decided = (key: string) => !!peak && decidedFor(a.decisions, key, peak.point.at) !== null;
-  // A scenario draws its own actions, in the order they were added, and no pick: nothing in it is retained yet.
+  // A scenario draws its own actions, in the order they were added, and no pick. One already decided for the peak is
+  // drawn as that decision, and no longer as an action of the scenario.
   if (a.scenario) {
-    const chosen = a.scenario.actions.flatMap((key) => rows.filter((r) => r.key === key));
+    const chosen = a.scenario.actions.filter((key) => !decided(key)).flatMap((key) => rows.filter((r) => r.key === key));
     return {
       peak: peak && a.forecast ? { at: peak.point.at, stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000 } : null,
       picked: null,

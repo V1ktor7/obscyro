@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/auth";
 
 import type { AnalystStep, EventCandidate, Investigated, InvestigationEvent, InvestigationLine, InvestigationResult } from "../analyst-api";
 
-const api = vi.hoisted(() => ({ investigate: vi.fn(), listInvestigations: vi.fn(), readInvestigation: vi.fn(), acceptEvent: vi.fn(), removeHealthEvent: vi.fn(), fetchWebSources: vi.fn(), saveWebSources: vi.fn(), askAnalyst: vi.fn(), fetchAnalystTools: vi.fn() }));
+const api = vi.hoisted(() => ({ investigate: vi.fn(), listInvestigations: vi.fn(), readInvestigation: vi.fn(), acceptEvent: vi.fn(), listHealthEvents: vi.fn(), removeHealthEvent: vi.fn(), fetchWebSources: vi.fn(), saveWebSources: vi.fn(), askAnalyst: vi.fn(), fetchAnalystTools: vi.fn() }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
 
 import InvestigateTab from "./InvestigateTab";
@@ -112,8 +112,13 @@ async function investigated1(over: Partial<InvestigationResult> = {}, inv: Parti
   await screen.findByText("Found · 2 candidates");
 }
 
+/** The calendar of the project: the one the investigation lists, and one from a period no investigation reaches. */
+const EV1 = { id: "ev1", title: "Schools closed", place: "Québec", startsOn: "2022-01-03", endsOn: null, exchangeId: null, candidate: null };
+const OLD = { id: "ev0", title: "Flood of 2019", place: "Gatineau", startsOn: "2019-04-20", endsOn: "2019-05-02", exchangeId: null, candidate: null };
+
 beforeEach(() => {
   api.listInvestigations.mockResolvedValue({ investigations: [] });
+  api.listHealthEvents.mockResolvedValue({ events: [EV1, OLD] });
   api.fetchWebSources.mockResolvedValue({ domains: ["inspq.qc.ca", "quebec.ca"], isDefault: true, defaults: ["inspq.qc.ca", "quebec.ca"], max: 20 });
 });
 
@@ -358,11 +363,45 @@ describe("accepting or rejecting what was found", () => {
   it("takes out an event that was already in the calendar, and says it is gone", async () => {
     api.removeHealthEvent.mockResolvedValue(undefined);
     await investigated1();
-    const asked = screen.getAllByRole("button", { name: /^Delete event / });
-    fireEvent.click(asked[0]!);
+    const list = screen.getByText(/^Already in the calendar for this span/).parentElement!;
+    fireEvent.click(within(list).getByRole("button", { name: "Delete event Schools closed" }));
     fireEvent.click(within(screen.getByRole("group", { name: /^Delete event / })).getByRole("button", { name: "Delete it" }));
     expect(await screen.findByText("Taken out of the calendar.")).toBeTruthy();
     expect(api.removeHealthEvent).toHaveBeenCalledWith("mtl", "ev1");
+  });
+
+  it("finds any event of the calendar, whatever its date, and takes it out", async () => {
+    api.removeHealthEvent.mockResolvedValue(undefined);
+    tab();
+    fireEvent.click(await screen.findByRole("button", { name: "Calendar of the project · 2 events" }));
+    const row = screen.getByRole("listitem", { name: "In the calendar: Flood of 2019" });
+    expect(within(row).getByText("2019-04-20 to 2019-05-02 · Gatineau")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Delete event Flood of 2019" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Delete it" }));
+    expect(await screen.findByRole("button", { name: "Calendar of the project · 1 event" })).toBeTruthy();
+    expect(api.removeHealthEvent).toHaveBeenCalledWith("mtl", "ev0");
+  });
+
+  it("says an event of the calendar is gone when it was taken out since the investigation", async () => {
+    api.listHealthEvents.mockResolvedValue({ events: [OLD] });
+    await investigated1();
+    expect(await screen.findByText("Taken out of the calendar.")).toBeTruthy();
+  });
+
+  it("lets the timeline go of an event taken out", async () => {
+    api.removeHealthEvent.mockRejectedValue(new ApiError(404, "EVENT_NOT_FOUND", "Event not found."));
+    const onInvestigation = vi.fn();
+    streaming([{ type: "done", result: result(), exchangeId: "0a1b2c3d-0000-4000-8000-000000000000" }]);
+    tab({ onInvestigation });
+    fireEvent.click(screen.getByRole("button", { name: /Investigate this span/ }));
+    await screen.findByText("Found · 2 candidates");
+    const list = screen.getByText(/^Already in the calendar for this span/).parentElement!;
+    fireEvent.click(within(list).getByRole("button", { name: "Delete event Schools closed" }));
+    fireEvent.click(within(list).getByRole("button", { name: "Delete it" }));
+    // Someone else had taken it out already: it is gone all the same.
+    expect(await screen.findByText("Taken out of the calendar.")).toBeTruthy();
+    const last = onInvestigation.mock.calls[onInvestigation.mock.calls.length - 1]![0];
+    expect(last.result.answer.investigation.compared.map((c: { ref: string }) => c.ref)).not.toContain("h:ev1");
   });
 
   it("asks for the date a passage did not state before accepting", async () => {

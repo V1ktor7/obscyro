@@ -1238,7 +1238,7 @@ const listEvents: AnalystTool = {
     }
     if (byDay && !origin) {
       throw new ToolError(
-        "Day 0 of this scenario has no calendar date (it is set under Result, Reality check), so a day of the run cannot be turned into a date. Ask by from_date and to_date instead, or say that the run's days cannot be placed on the calendar.",
+        "Day 0 of this scenario has no calendar date, so a day of the run cannot be turned into a date. Ask by from_date and to_date instead, or say that the run's days cannot be placed on the calendar.",
       );
     }
     const from = byDay ? (input.from_day !== undefined ? dateAt(origin!, input.from_day) : null) : (input.from_date ?? null);

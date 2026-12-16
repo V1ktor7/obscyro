@@ -786,8 +786,12 @@ const TABS: Record<string, string> = { ask: "Ask", investigate: "Investigate" };
 /** The tabs a tool is offered in, in the words of the screen. Empty for a tool no tab offers. */
 export const tabsOf = (t: Pick<AnalystToolLine, "where">): string[] => t.where.flatMap((w) => TABS[w] ?? []);
 
+/** They read a scenario of the engine or a run, and no page sends either with a question: on screen they could only refuse. */
+const NEEDS_A_RUN: ReadonlySet<string> = new Set(["scenario_recipe", "read_run"]);
+
 /** The tools a person can meet. One the project declared is listed whatever offers it: it is theirs. */
-export const toolsOnScreen = (tools: readonly AnalystToolLine[]): AnalystToolLine[] => tools.filter((t) => t.origin === "project" || tabsOf(t).length > 0);
+export const toolsOnScreen = (tools: readonly AnalystToolLine[]): AnalystToolLine[] =>
+  tools.filter((t) => t.origin === "project" || (!NEEDS_A_RUN.has(t.name) && tabsOf(t).length > 0));
 export async function fetchAnalystTools(env: string): Promise<{ tools: AnalystToolLine[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/analyst/tools`);
 }
@@ -973,6 +977,11 @@ export interface HealthEvent {
  */
 export async function acceptEvent(env: string, body: { exchangeId: string; candidate: string; startsOn: string; endsOn: string | null }): Promise<HealthEvent> {
   return apiFetch(`/v1/ontology/${enc(env)}/health-events`, { method: "POST", body });
+}
+
+/** The whole calendar of the project, earliest first. */
+export async function listHealthEvents(env: string): Promise<{ events: HealthEvent[] }> {
+  return apiFetch(`/v1/ontology/${enc(env)}/health-events`);
 }
 
 export async function removeHealthEvent(env: string, id: string): Promise<void> {

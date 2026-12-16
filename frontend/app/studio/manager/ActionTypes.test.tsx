@@ -156,7 +156,8 @@ describe("the action types of a project", () => {
     const c = card("Move admitted patients up to a ward");
     expect(within(c).getByText("Release")).toBeTruthy();
     for (const line of ["On civiere", "20 patients at most", "Takes 2 hours", "Sized by “Patients who can move up”", "Can be approved by Bed manager"]) expect(within(c).getByText(line)).toBeTruthy();
-    expect(within(c).getByText(/The simulation engine cannot run it: it is counted on a forecast only\./)).toBeTruthy();
+    // Said of the type as it is: without a measure, it has no figure on a forecast either.
+    expect(within(c).getByText("The simulation engine cannot run it, and no measure is chosen: it is not counted on a forecast.")).toBeTruthy();
   });
 
   it("lists what the twin does not hold with its delay and without a number, and says what the twin lacks", async () => {
@@ -420,7 +421,7 @@ describe("declaring an action type", () => {
   it("declares a release: an activity, the patients at most, the sites, and the function that gives its size", async () => {
     const form = await open();
     fireEvent.change(within(form).getByLabelText("Effect"), { target: { value: "release" } });
-    expect(within(form).getByText(/The simulation engine cannot run it: it is counted on a forecast only\./)).toBeTruthy();
+    expect(within(form).getByText(/The simulation engine cannot run it\. It is counted on a forecast once a measure is chosen below\./)).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Name, in your own words"), { target: { value: "Move admitted patients up to a ward" } });
     fireEvent.change(within(form).getByLabelText("Activity"), { target: { value: "civiere" } });
     fireEvent.change(within(form).getByLabelText("Patients, at most"), { target: { value: "20" } });

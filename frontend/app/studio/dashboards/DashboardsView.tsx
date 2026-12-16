@@ -569,7 +569,7 @@ function CardPicker({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
       <div
         className="flex h-full w-[640px] max-w-full flex-col bg-surface shadow-xl"
         onClick={(e) => e.stopPropagation()}
