@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { DbClient } from "../lib/db.js";
-import { EVENTS_MOST, capabilityOf, checkCapability, eventCapability, readEvents, readStruck, strikesAt, struckOf, struckReadable, struckReads, type EventCapability } from "./event-types.js";
+import { EVENTS_MOST, capabilityOf, checkCapability, eventCapability, listEventTypes, readEvents, readStruck, strikesAt, struckOf, struckReadable, struckReads, type EventCapability } from "./event-types.js";
 import { changedReads, type Def, type ForecastOption, type ForecastOptions } from "./forecast-options.js";
 import { scenarioOf } from "./forecast-scenario.js";
 import { stepAt, type ForecastRead, type FunctionReads } from "./function-types.js";
@@ -123,7 +123,7 @@ test("the events listed are those that strike the units asked about, as they wer
     { id: "4", type: T2, properties: { starts: "2026-12-18T10:00:00Z", place: "" } },
   ];
   const db = { query: async (sql: string) => ({ rows: /object_instances/.test(sql) ? objects : TYPES }) } as unknown as DbClient;
-  const r = await readEvents({ db, projectId: "p", defs: DEFS, metric: "use", around: [UNIT] });
+  const r = await readEvents({ db, types: await listEventTypes(db, "p"), defs: DEFS, metric: "use", around: [UNIT] });
   assert.deepEqual(r.events, [
     { id: "1", type: T1, title: "Works", about: null, start: "2026-12-20", end: "2026-12-22T08:00", where: "site a", amount: 6 },
     { id: "4", type: T2, title: "Wave", about: null, start: "2026-12-18T10:00:00Z", end: null, where: null, amount: null },

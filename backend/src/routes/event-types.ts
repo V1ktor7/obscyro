@@ -5,14 +5,14 @@ import { z } from "zod";
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
-import { EVENTS_LISTED, EVENTS_MOST, checkCapability, eventCapability, listEventTypes, readEvents, readStruck, struckOf, struckReadable, struckReads, type EventObject, type EventType } from "../services/event-types.js";
+import { EVENTS_LISTED, EVENTS_MOST, checkCapability, eventCapability, listEventTypes, objectName, readEvents, readStruck, struckOf, struckReadable, struckReads, type EventObject, type EventType } from "../services/event-types.js";
 import { unitsAround } from "../services/forecast-options.js";
 import { functionReads } from "../services/function-reads.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
 import { PAST_PLAN_HOURS, momentBehind, pastEnd, pastReads } from "../services/past-reads.js";
 import { listTwinMetrics } from "../services/twin-metrics.js";
-import { getTwinNetwork, getUnitTree } from "../services/twin.js";
+import { getUnitTree } from "../services/twin.js";
 
 // ---------------------------------------------------------------------------
 // Events: the types of objects that are events, the events written down, and a
@@ -104,15 +104,17 @@ const eventTypeRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const types = await listEventTypes(req.db, env.id);
+      // Most projects have none: nothing else is read then.
+      if (types.length === 0) return { types: [], events: [], capped: false };
       const [tree, defs] = await Promise.all([getUnitTree(req.db, env.id), listTwinMetrics(req.db, env.organizationId)]);
       if (!tree.nodes.some((n) => n.id === req.query.unit)) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
       const ids = unitsAround(tree.nodes, req.query.unit);
       const around = tree.nodes.filter((n) => ids.has(n.id)).map((n) => ({ id: n.id, name: n.name }));
       // The site a map shows may be another object than the unit, with a name of its own.
-      const network = req.query.site && !ids.has(req.query.site) ? await getTwinNetwork(req.db, env.id) : null;
-      const site = network?.sites.find((s) => s.id === req.query.site);
-      if (site) around.push({ id: site.id, name: site.name });
-      return readEvents({ db: req.db, projectId: env.id, defs, metric: req.query.metric, around });
+      // Its name alone is read: the whole network would be read again for it.
+      if (req.query.site && !ids.has(req.query.site)) around.push({ id: req.query.site, name: await objectName(req.db, env.id, req.query.site) });
+      return readEvents({ db: req.db, types, defs, metric: req.query.metric, around });
     },
   );
 

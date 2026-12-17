@@ -148,9 +148,20 @@ export async function listEventTypes(db: DbClient, projectId: string): Promise<(
   });
 }
 
+/** The name an object carries, as a place may be written on an event. Its identifier when it has none. */
+export async function objectName(db: DbClient, projectId: string, id: string): Promise<string> {
+  const { rows } = await db.query<{ name: string | null }>(
+    `SELECT oi.properties ->> 'name' AS name FROM app.ontology_object_instances oi
+       JOIN app.ontology_object_types t ON t.id = oi.object_type_id
+      WHERE oi.id = $2 AND t.organization_id = (SELECT organization_id FROM app.project WHERE id = $1)`,
+    [projectId, id],
+  );
+  return rows[0]?.name ?? id;
+}
+
 /** The types of events of a project, and the events written down that strike the units asked about. */
-export async function readEvents(a: { db: DbClient; projectId: string; defs: readonly Def[]; metric: string; around: readonly { id: string; name: string }[] }): Promise<{ types: EventType[]; events: EventObject[]; capped: boolean }> {
-  const types = await listEventTypes(a.db, a.projectId);
+export async function readEvents(a: { db: DbClient; types: Awaited<ReturnType<typeof listEventTypes>>; defs: readonly Def[]; metric: string; around: readonly { id: string; name: string }[] }): Promise<{ types: EventType[]; events: EventObject[]; capped: boolean }> {
+  const { types } = a;
   const out: EventType[] = types.map((t) => ({
     id: t.id,
     name: t.name,
