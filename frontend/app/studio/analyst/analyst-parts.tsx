@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 
 import { hostOf, isWebLink, stepLabel, type AnalystStep, type Evidence } from "../analyst-api";
 
-export const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint";
+export const LABEL = "text-[12px] font-semibold uppercase tracking-wide text-ink-faint";
 
 /** A duration as a person says it: "42 s", then "2 min 05 s". */
 export function elapsedText(seconds: number): string {
@@ -60,7 +60,7 @@ export function Text({ text }: { text: string }) {
           {i < parts.length - 1 ? (
             <span
               title="A figure stood here that was not in any step this paragraph cites. It was removed."
-              className="mx-0.5 rounded bg-warn-soft px-1 text-[12px] font-semibold text-warn-ink"
+              className="mx-0.5 rounded bg-warn-soft px-1 text-[13px] font-semibold text-warn-ink"
             >
               figure removed
             </span>
@@ -80,10 +80,10 @@ export function StepRow({ step, open, onToggle }: { step: AnalystStep; open: boo
         onClick={onToggle}
         className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 px-2 py-1.5 text-left"
       >
-        <span className={cn("mt-px rounded px-1 font-mono text-[11px] font-bold", step.ok ? "bg-brand-soft text-brand-deep" : "bg-warn-soft text-warn-ink")}>
+        <span className={cn("mt-px rounded px-1 font-mono text-[12px] font-bold", step.ok ? "bg-brand-soft text-brand-deep" : "bg-warn-soft text-warn-ink")}>
           {step.id}
         </span>
-        <span className="min-w-0 break-words text-[12px] text-ink-body">
+        <span className="min-w-0 break-words text-[13px] text-ink-body">
           {stepLabel(step)}
           {step.ok ? null : <span className="text-warn-ink"> · refused</span>}
         </span>
@@ -92,11 +92,11 @@ export function StepRow({ step, open, onToggle }: { step: AnalystStep; open: boo
       {open ? (
         <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2">
           <span className={LABEL}>Asked · {step.tool}</span>
-          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-1.5 font-mono text-[11px] text-ink">
+          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-1.5 font-mono text-[12px] text-ink">
             {JSON.stringify(step.input, null, 2)}
           </pre>
           <span className={LABEL}>{step.ok ? "Returned" : "Refused, because"}</span>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-1.5 font-mono text-[11px] text-ink">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-1.5 font-mono text-[12px] text-ink">
             {JSON.stringify(step.output, null, 2)}
           </pre>
         </div>
@@ -153,7 +153,7 @@ const EVIDENCE: Record<Evidence, { label: string; title: string; className: stri
 export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
   const e = EVIDENCE[evidence];
   return (
-    <span title={e.title} className={cn("shrink-0 rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", e.className)}>
+    <span title={e.title} className={cn("shrink-0 rounded px-1 py-px text-[12px] font-bold uppercase tracking-wide", e.className)}>
       {e.label}
     </span>
   );
@@ -165,7 +165,7 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
  * source states is not what the twin recorded.
  */
 export function WebChip({ url, title }: { url: string; title?: string }) {
-  const className = "flex max-w-full items-center gap-1 rounded border border-brand-soft bg-brand-soft px-1.5 py-0.5 text-[11px] text-brand-deep";
+  const className = "flex max-w-full items-center gap-1 rounded border border-brand-soft bg-brand-soft px-1.5 py-0.5 text-[12px] text-brand-deep";
   const label = (
     <>
       <span className="font-mono font-bold">WEB</span>

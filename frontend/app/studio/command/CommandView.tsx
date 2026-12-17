@@ -463,7 +463,7 @@ export default function CommandView() {
           <>
             {/* A twin showing scenario numbers that look exactly like reality
                 is the dangerous state; the banner is deliberately hard to miss. */}
-            <span className="rounded bg-scenario px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+            <span className="rounded bg-scenario px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-white">
               Scenario — not reality
             </span>
             <button
@@ -498,12 +498,12 @@ export default function CommandView() {
         </span>
         <div className="ml-auto flex items-center gap-2">
           <div className="inline-flex rounded border border-line bg-surface">
-            <span className="bg-brand-soft px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-brand-deep">
+            <span className="bg-brand-soft px-3 py-1 text-[12px] font-medium uppercase tracking-wide text-brand-deep">
               Live
             </span>
             <Link
               href="/studio/lab"
-              className="px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-ink-muted hover:text-ink"
+              className="px-3 py-1 text-[12px] font-medium uppercase tracking-wide text-ink-muted hover:text-ink"
             >
               Model Lab
             </Link>
@@ -516,7 +516,7 @@ export default function CommandView() {
           >
             {seeding ? "Seeding…" : "Seed demo"}
           </Button>
-          <span className="text-[11px] text-ink-faint">
+          <span className="text-[12px] text-ink-faint">
             {snapshot
               ? `computed ${new Date(snapshot.computedAt).toLocaleTimeString("en-CA", { hour12: false })}`
               : ""}
@@ -650,7 +650,7 @@ export default function CommandView() {
             <select
               value={displayMetric}
               onChange={(e) => handleMetricChange(e.target.value)}
-              className="ml-auto rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink-muted focus:border-brand focus:outline-none"
+              className="ml-auto rounded border border-line bg-surface px-2 py-1 text-[13px] text-ink-muted focus:border-brand focus:outline-none"
             >
               {DISPLAY_METRIC_OPTIONS.map((o) => (
                 <option key={o.key} value={o.key}>
@@ -715,7 +715,7 @@ export default function CommandView() {
           one are the same number in the same cell, and only this line tells
           them apart. */}
       {replayFrame ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-warn-line bg-warn-soft px-3 py-1.5 text-[12px] text-warn-ink">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-warn-line bg-warn-soft px-3 py-1.5 text-[13px] text-warn-ink">
           <span className="font-medium">Replay · step {replayFrame.step}</span>
           <span>{replayFrame.waiting.toLocaleString("fr-CA")} waiting</span>
           <span>{replayFrame.full} at capacity</span>
@@ -751,7 +751,7 @@ function KindChip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide transition-colors",
+        "rounded border px-2 py-0.5 text-[12px] font-medium uppercase tracking-wide transition-colors",
         active
           ? "border-brand-line bg-brand-soft text-brand-deep"
           : "border-line text-ink-muted hover:text-ink",
@@ -805,7 +805,7 @@ function TreeRail({
   });
 
   if (!snapshot) {
-    return <p className="px-3 py-4 text-[12px] text-ink-faint">Loading…</p>;
+    return <p className="px-3 py-4 text-[13px] text-ink-faint">Loading…</p>;
   }
 
   return (
@@ -840,7 +840,7 @@ function TreeRail({
             >
               {node.name}
             </span>
-            <span className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+            <span className="shrink-0 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
               {node.kind.slice(0, 4)}
             </span>
             {occ != null ? (
@@ -858,7 +858,7 @@ function TreeRail({
         );
       })}
       {visible.length === 0 ? (
-        <p className="px-3 py-4 text-[12px] text-ink-faint">No matching units.</p>
+        <p className="px-3 py-4 text-[13px] text-ink-faint">No matching units.</p>
       ) : null}
     </div>
   );
@@ -899,7 +899,7 @@ function GridTable({
   const th = (label: string, key?: typeof sortKey) => (
     <th
       className={cn(
-        "sticky top-0 border-b border-line bg-surface px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-ink-faint",
+        "sticky top-0 border-b border-line bg-surface px-2.5 py-2 text-left text-[12px] font-medium uppercase tracking-wide text-ink-faint",
         key && "cursor-pointer hover:text-ink-muted",
       )}
       onClick={key ? () => setSortKey(key) : undefined}
@@ -946,10 +946,10 @@ function GridTable({
                   />
                 </td>
                 <td className="px-2.5 py-1.5 text-ink">{n.name}</td>
-                <td className="px-2.5 py-1.5 text-[11px] uppercase tracking-wide text-ink-faint">
+                <td className="px-2.5 py-1.5 text-[12px] uppercase tracking-wide text-ink-faint">
                   {n.kind}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {occ != null ? (
                     <span className="inline-flex items-center gap-1.5">
                       <span className="relative inline-block h-1.5 w-14 rounded bg-line align-middle">
@@ -967,19 +967,19 @@ function GridTable({
                     "—"
                   )}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {formatTwinMetric(n.metrics, "count:Patient")}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {formatTwinMetric(n.metrics, "count:Bed")}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {n.metrics.linkedInstanceCount}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {formatTwinMetric(n.metrics, "freshnessSeconds")}
                 </td>
-                <td className="px-2.5 py-1.5 text-[12px] text-ink-muted">
+                <td className="px-2.5 py-1.5 text-[13px] text-ink-muted">
                   {n.openAlertCount || ""}
                 </td>
               </tr>
@@ -1018,7 +1018,7 @@ function InspectorPanel({
               <p className="truncate text-sm font-semibold text-ink">
                 {node?.name ?? "Unit"}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-faint">
+              <p className="mt-0.5 text-[12px] text-ink-faint">
                 <span className="tabular-nums">{unitId.slice(0, 8)}…</span>
                 {node?.kind ? ` · ${node.kind}` : ""}
               </p>
@@ -1027,13 +1027,13 @@ function InspectorPanel({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-line px-2 py-0.5 text-[11px] font-medium uppercase text-ink-muted hover:bg-surface-hover"
+            className="rounded border border-line px-2 py-0.5 text-[12px] font-medium uppercase text-ink-muted hover:bg-surface-hover"
           >
             ✕
           </button>
         </div>
         {loading || !detail ? (
-          <p className="mt-3 text-[12px] text-ink-faint">Loading…</p>
+          <p className="mt-3 text-[13px] text-ink-faint">Loading…</p>
         ) : (
           <div className="mt-2 flex items-center gap-3">
             <GaugeArc pct={detail.metrics.occupancyPct} />
@@ -1068,7 +1068,7 @@ function InspectorPanel({
                   ([t, c]) => (
                     <div
                       key={t}
-                      className="flex justify-between border-b border-dotted border-line-soft py-0.5 text-[12px] text-ink-muted"
+                      className="flex justify-between border-b border-dotted border-line-soft py-0.5 text-[13px] text-ink-muted"
                     >
                       <span>{t}</span>
                       <b className="text-ink">{c}</b>
@@ -1082,7 +1082,7 @@ function InspectorPanel({
           <div className="border-b border-line px-3.5 py-3">
             <MicroLabel>Open alerts ({detail.alerts.length})</MicroLabel>
             {detail.alerts.length === 0 ? (
-              <p className="mt-1.5 text-[12px] text-ink-faint">
+              <p className="mt-1.5 text-[13px] text-ink-faint">
                 None — nominal
               </p>
             ) : (
@@ -1094,18 +1094,18 @@ function InspectorPanel({
                     borderLeft: `3px solid ${SEV_HEX[a.severity]}`,
                   }}
                 >
-                  <p className="text-[12px] leading-snug text-ink-muted">
+                  <p className="text-[13px] leading-snug text-ink-muted">
                     {a.message}
                   </p>
                   <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-[11px] text-ink-faint">
+                    <span className="text-[12px] text-ink-faint">
                       {a.metric} = {a.value}
                       {a.createdAt ? ` · ${timeAgo(a.createdAt)}` : ""}
                     </span>
                     <button
                       type="button"
                       onClick={() => onAck(a.id)}
-                      className="rounded border border-line px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-brand-deep hover:bg-brand-soft"
+                      className="rounded border border-line px-2 py-0.5 text-[12px] font-medium uppercase tracking-wide text-brand-deep hover:bg-brand-soft"
                     >
                       Ack
                     </button>
@@ -1122,7 +1122,7 @@ function InspectorPanel({
                 {detail.recommendations.map((r, i) => (
                   <p
                     key={i}
-                    className="relative py-1 pl-4 text-[12px] leading-snug text-ink-muted"
+                    className="relative py-1 pl-4 text-[13px] leading-snug text-ink-muted"
                   >
                     <span className="absolute left-0 text-brand-deep">
                       →
@@ -1173,7 +1173,7 @@ function AlertRibbon({
       <PanelHead
         title={`Alert timeline · last ${windowMin} min`}
         right={
-          <span className="flex gap-3 text-[11px] font-medium tracking-wide text-ink-faint">
+          <span className="flex gap-3 text-[12px] font-medium tracking-wide text-ink-faint">
             {(["critical", "warn", "info"] as const).map((s) => (
               <span key={s} className="inline-flex items-center gap-1">
                 <i
@@ -1210,7 +1210,7 @@ function AlertRibbon({
                   x={x(m)}
                   y={h - 6}
                   textAnchor="middle"
-                  className="fill-ink-faint text-[11px]"
+                  className="fill-ink-faint text-[12px]"
                 >
                   {m === 0 ? "now" : `-${m}m`}
                 </text>
@@ -1244,7 +1244,7 @@ function AlertRibbon({
                 x={width / 2}
                 y={h / 2 - 10}
                 textAnchor="middle"
-                className="fill-ink-faint text-[11px]"
+                className="fill-ink-faint text-[12px]"
               >
                 No alerts in the last {windowMin} minutes
               </text>

@@ -43,7 +43,7 @@ export function FormulaAlert({
   const head = ahead ? aheadHead(ahead, whole ? "count" : "number", now) : null;
   const supplies = /^(short|left):/.test(alert.metric);
   return (
-    <section aria-label={`Alert: ${alert.message}`} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-[12px] leading-snug text-ink-body">
+    <section aria-label={`Alert: ${alert.message}`} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-[13px] leading-snug text-ink-body">
       <button type="button" onClick={onBack} className="flex items-center gap-1 self-start text-ink-muted hover:text-ink">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         All alerts

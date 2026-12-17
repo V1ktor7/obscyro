@@ -118,21 +118,21 @@ function Detail({ p, tw, ctx, mode, onUse, onStartNew, onDelete }: {
       <div>
         <h3 className="text-[15px] font-semibold text-ink">{p.name}</h3>
         <div className="mt-1 flex flex-wrap gap-1">
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", TIER_CLS[p.tier] ?? "bg-canvas text-ink-muted")}>{p.tier}</span>
-          {typeLabel && typeLabel !== p.tier ? <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-muted">{typeLabel}</span> : null}
+          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", TIER_CLS[p.tier] ?? "bg-canvas text-ink-muted")}>{p.tier}</span>
+          {typeLabel && typeLabel !== p.tier ? <span className="rounded-full bg-canvas px-2 py-0.5 text-[12px] font-medium text-ink-muted">{typeLabel}</span> : null}
         </div>
       </div>
       <p className={HELP}>{p.desc}</p>
       {c?.curves ? <CurveChart c={c} label={`${c.outcome} per 1,000 residents, a day`} /> : <ItemsTimeline items={items} tw={tw} />}
       <div>
         <p className={cn(LBL, "mb-1")}>What it adds to an event, on this twin</p>
-        <ul className="flex list-disc flex-col gap-1 pl-4 text-[12px] leading-snug text-ink-body">
+        <ul className="flex list-disc flex-col gap-1 pl-4 text-[13px] leading-snug text-ink-body">
           {items.map((it, k) => <li key={k}>{plain(sentenceOf(it, tw, wide))}</li>)}
         </ul>
       </div>
       <div>
         <p className={cn(LBL, "mb-1")}>Left to choose when you use it</p>
-        <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">{p.open.map((o) => <li key={o}>{o}</li>)}</ul>
+        <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[13px] text-ink-body">{p.open.map((o) => <li key={o}>{o}</li>)}</ul>
       </div>
       <div>
         <p className={cn(LBL, "mb-1")}>How far to trust it</p>
@@ -144,9 +144,9 @@ function Detail({ p, tw, ctx, mode, onUse, onStartNew, onDelete }: {
           return (
             <>
               <Hint label="How well it holds">Rebuilt without each region and applied to it: the region’s real total fell inside the low–high range for <b className="text-ink">{inside} of {t.length}</b> regions, at <b className="text-ink">{rs[0]} to {rs[rs.length - 1]}</b> times the central version (median {rs[Math.floor(rs.length / 2)]}). Median shape match r = {sh[Math.floor(sh.length / 2)]}; peaks from {Math.min(...lags)} to +{Math.max(...lags)} days apart.</Hint>
-              <details className="mt-1 text-[12px]">
+              <details className="mt-1 text-[13px]">
                 <summary className="cursor-pointer text-brand-deep">The {t.length} regions</summary>
-                <table className="mt-1 w-full border-collapse text-[12px] tabular-nums">
+                <table className="mt-1 w-full border-collapse text-[13px] tabular-nums">
                   <thead><tr className="text-left text-ink-faint"><th className="py-0.5 font-medium">Region</th><th className="text-right font-medium">Real</th><th className="text-right font-medium">Central</th><th className="text-right font-medium">Ratio</th><th className="pl-2 font-medium">In range</th></tr></thead>
                   <tbody>{t.map((z) => <tr key={z.region} className="border-t border-line-faint"><td className="py-0.5">{z.region.replace(/^\d+ - /, "")}</td><td className="text-right">{z.real}</td><td className="text-right">{z.central}</td><td className="text-right">{z.ratio ?? "—"}</td><td className={cn("pl-2", z.inside ? "text-ok-ink" : "text-warn-ink")}>{z.inside ? "yes" : "no"}</td></tr>)}</tbody>
                 </table>
@@ -278,12 +278,12 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
           <Hint label="What to paste">A dated series of counts (admissions, ER visits, cases), one value per day. It becomes a rate per 1,000 residents, so it can be applied to any territory.</Hint>
           <Row>
             <label className={cn(BTN, "cursor-pointer")}><Upload className="h-3.5 w-3.5" />Upload a file<input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" hidden onChange={(ev) => { void load(ev.target.files?.[0]); ev.target.value = ""; }} /></label>
-            <span className="text-[12px] text-ink-faint">CSV, TSV or JSON. Or drop it on this panel, or paste below.</span>
+            <span className="text-[13px] text-ink-faint">CSV, TSV or JSON. Or drop it on this panel, or paste below.</span>
           </Row>
-          {d.fileError ? <p className="text-[12px] text-warn-ink">{d.fileError}</p> : null}
+          {d.fileError ? <p className="text-[13px] text-warn-ink">{d.fileError}</p> : null}
           {t ? (
             <>
-              <div className="flex items-center gap-2 rounded border border-line-soft bg-canvas-raised px-2 py-1.5 text-[12px] text-ink-body">
+              <div className="flex items-center gap-2 rounded border border-line-soft bg-canvas-raised px-2 py-1.5 text-[13px] text-ink-body">
                 <FileSpreadsheet className="h-4 w-4 text-ink-faint" />
                 <span><b>{t.name}</b> · {fmt(t.rows.length)} rows · {cols.length} columns · {t.meta}</span>
                 <button type="button" className={cn(BTN_SM, "ml-auto")} onClick={() => set({ table: null, fileError: null, map: EMPTY_MAP })}>Remove</button>
@@ -307,7 +307,7 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
               <Row label="Period">
                 <input className={IN} type="date" aria-label="From" value={d.map.from} onChange={(ev) => setMap({ from: ev.target.value })} /> to
                 <input className={IN} type="date" aria-label="To" value={d.map.to} onChange={(ev) => setMap({ to: ev.target.value })} />
-                <span className="text-[12px] text-ink-faint">blank keeps every day</span>
+                <span className="text-[13px] text-ink-faint">blank keeps every day</span>
               </Row>
               <Row label="">
                 <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={d.map.cumulative} onChange={(ev) => setMap({ cumulative: ev.target.checked })} />The counts are cumulative</label>
@@ -320,9 +320,9 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
               <Row><button type="button" className={BTN_SM} onClick={() => set({ csv: ex.csv, pop: String(ex.population), name: d.name || `Omicron as ${ex.region.replace(/^\d+ - /, "")} lived it` })}>Fill with an example: {ex.region}, {ex.wave}</button></Row>
             </>
           )}
-          <Row label="Population counted"><input className={cn(IN, "w-28")} type="number" min={1} step={1} aria-label="Population counted" value={d.pop} onChange={(ev) => set({ pop: ev.target.value })} /> residents <span className="text-[12px] text-ink-faint">the people these counts come from</span></Row>
+          <Row label="Population counted"><input className={cn(IN, "w-28")} type="number" min={1} step={1} aria-label="Population counted" value={d.pop} onChange={(ev) => set({ pop: ev.target.value })} /> residents <span className="text-[13px] text-ink-faint">the people these counts come from</span></Row>
           <Row label="They arrive as">
-            {tw.severities.length ? <Seg label="Severity" value={d.sev} onChange={(v) => set({ sev: v })} options={tw.severities.map((v) => ({ v, label: v }))} /> : <span className="text-[12px] text-warn-ink">this twin names no severity</span>}
+            {tw.severities.length ? <Seg label="Severity" value={d.sev} onChange={(v) => set({ sev: v })} options={tw.severities.map((v) => ({ v, label: v }))} /> : <span className="text-[13px] text-warn-ink">this twin names no severity</span>}
             <label className="ml-2 inline-flex items-center gap-1.5"><input type="checkbox" checked={d.smooth} onChange={(ev) => set({ smooth: ev.target.checked })} />Smooth over 7 days</label>
           </Row>
         </>
@@ -337,7 +337,7 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
             </select>
           </Row>
           <Row label="Rise, day by day"><input className={cn(IN, "w-[240px]")} type="text" aria-label="Rise, day by day" value={d.series} placeholder="35 80 120 60" onChange={(ev) => set({ series: ev.target.value })} /> {EXP.get(d.coef)!.unit}</Row>
-          <Row label="Usual rate"><input className={cn(IN, "w-24")} type="number" min={0} step="any" aria-label="Usual rate" value={d.usual} onChange={(ev) => set({ usual: ev.target.value })} /> {EXP.get(d.coef)!.outcome} a day per 1,000 <span className="text-[12px] text-ink-faint">optional</span></Row>
+          <Row label="Usual rate"><input className={cn(IN, "w-24")} type="number" min={0} step="any" aria-label="Usual rate" value={d.usual} onChange={(ev) => set({ usual: ev.target.value })} /> {EXP.get(d.coef)!.outcome} a day per 1,000 <span className="text-[13px] text-ink-faint">optional</span></Row>
         </>
       ) : null}
 
@@ -347,20 +347,20 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
           {items.length ? (
             <div className="flex flex-col gap-1 rounded border border-line-soft bg-surface p-1.5">
               {items.map((it) => (
-                <label key={it.key} className="flex items-start gap-1.5 text-[12px] text-ink-body">
+                <label key={it.key} className="flex items-start gap-1.5 text-[13px] text-ink-body">
                   <input type="checkbox" className="mt-0.5" checked={picked.includes(it.key)} onChange={(ev) => set({ picked: ev.target.checked ? [...picked, it.key] : picked.filter((k) => k !== it.key) })} />
                   <span>{plain(sentenceOf(it, tw, ctx))}</span>
                 </label>
               ))}
             </div>
-          ) : <p className="text-[12px] text-warn-ink">The current event has no change yet.</p>}
+          ) : <p className="text-[13px] text-warn-ink">The current event has no change yet.</p>}
         </>
       ) : null}
 
       <Row label="Name"><input className={cn(IN, "w-[320px]")} type="text" aria-label="Profile name" value={d.name} placeholder="What it is, in a few words" onChange={(ev) => set({ name: ev.target.value })} /></Row>
 
       {"notes" in draft && draft.notes ? draft.notes.map((n) => <p key={n} className={HELP}>{n}</p>) : null}
-      {"error" in draft && draft.error ? <p className="text-[12px] text-warn-ink">{draft.error}</p> : null}
+      {"error" in draft && draft.error ? <p className="text-[13px] text-warn-ink">{draft.error}</p> : null}
       {"ok" in draft && mode === "data" && "curve" in draft && draft.curve ? (
         <>
           <CurveChart c={{ kind: "curve", curves: { low: draft.curve, central: draft.curve, high: draft.curve }, days: draft.curve.length, from: draft.rows![0]![0], tests: [], icu: null }} label="per 1,000 residents, a day" />
@@ -371,7 +371,7 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
         <p className={HELP}>At the highest day (+{sig(Math.max(...draft.nums))} {draft.c.unit}): ×{sig(Math.pow(draft.c.rr!, Math.max(...draft.nums) / draft.c.per))} the usual rate of {draft.c.outcome}.</p>
       ) : null}
       {"ok" in draft && mode === "event" && "kept" in draft && draft.kept ? <p className={HELP}>{draft.kept.length} change{draft.kept.length === 1 ? "" : "s"} kept.</p> : null}
-      {err ? <p className="text-[12px] text-danger">{err}</p> : null}
+      {err ? <p className="text-[13px] text-danger">{err}</p> : null}
       <Row><button type="button" className={BTN_P} disabled={!("ok" in draft) || busy} onClick={() => void save()}>{busy ? "Saving…" : "Save the profile"}</button></Row>
     </div>
   );
@@ -422,7 +422,7 @@ export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, ite
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2">
         <BookOpen className="h-4 w-4 text-ink-faint" />
         <h1 className="text-sm font-semibold text-ink">Profiles</h1>
-        <span className="text-[12px] text-ink-faint">{all.length} profiles{mode === "pick" ? " · pick one to add it to the event you are writing" : ""}</span>
+        <span className="text-[13px] text-ink-faint">{all.length} profiles{mode === "pick" ? " · pick one to add it to the event you are writing" : ""}</span>
         <Seg label="Type of profile" value={type} onChange={setType} options={PROFILE_TYPES.map(([v, l]) => ({ v, label: l }))} />
         <span className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2">
           <Search className="h-3.5 w-3.5 text-ink-faint" />
@@ -431,7 +431,7 @@ export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, ite
         <button type="button" className={cn(BTN, "ml-auto")} onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />Create a profile</button>
         {onClose ? <button type="button" className={BTN} onClick={onClose}><X className="h-3.5 w-3.5" />Back to the event</button> : null}
       </header>
-      {loadError ? <p className="shrink-0 border-b border-warn-line bg-warn-soft px-4 py-1.5 text-[12px] text-warn-ink">Your saved profiles could not be loaded: {loadError}. The built-in ones are below.</p> : null}
+      {loadError ? <p className="shrink-0 border-b border-warn-line bg-warn-soft px-4 py-1.5 text-[13px] text-warn-ink">Your saved profiles could not be loaded: {loadError}. The built-in ones are below.</p> : null}
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden">
         <div className="min-h-0 p-4 lg:overflow-y-auto">
           {creating ? <Create env={env} tw={tw} ctx={ctx} items={items} onCancel={() => setCreating(false)} onSaved={async (id) => { setCreating(false); await load(); setSel(id); setType("all"); }} /> : null}
@@ -445,10 +445,10 @@ export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, ite
                   {ps.map((p) => (
                     <button key={p.id} type="button" onClick={() => setSel(p.id)} aria-pressed={p.id === sel}
                       className={cn("flex flex-col gap-1 rounded-md border bg-surface p-2.5 text-left", p.id === sel ? "border-brand ring-1 ring-brand/30" : "border-line hover:border-ink-ghost")}>
-                      <span className="flex items-start gap-2"><b className="flex-1 text-[13px] font-semibold leading-snug text-ink">{p.name}</b><span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium", TIER_CLS[p.tier] ?? "bg-canvas text-ink-muted")}>{p.tier}</span></span>
+                      <span className="flex items-start gap-2"><b className="flex-1 text-[14px] font-semibold leading-snug text-ink">{p.name}</b><span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[12px] font-medium", TIER_CLS[p.tier] ?? "bg-canvas text-ink-muted")}>{p.tier}</span></span>
                       <Spark p={p} tw={tw} ctx={ctx} />
-                      <span className="text-[12px] leading-snug text-ink-body">{p.summary}</span>
-                      <span className="text-[12px] leading-snug text-ink-faint">{p.source} · {p.reliabilityShort}</span>
+                      <span className="text-[13px] leading-snug text-ink-body">{p.summary}</span>
+                      <span className="text-[13px] leading-snug text-ink-faint">{p.source} · {p.reliabilityShort}</span>
                     </button>
                   ))}
                 </div>

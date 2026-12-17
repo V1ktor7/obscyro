@@ -37,7 +37,7 @@ export default function EventLibrary({
       <div className="flex items-baseline justify-between">
         <div>
           <h2 className="text-xs font-medium text-ink">Your events</h2>
-          <p className="mt-0.5 text-[12px] text-ink-faint">
+          <p className="mt-0.5 text-[13px] text-ink-faint">
             Written against <strong className="font-medium text-ink">{worldLabel}</strong>.</p>
         </div>
         <button
@@ -61,7 +61,7 @@ export default function EventLibrary({
                 className="w-full rounded-lg border border-line bg-surface p-3 text-left hover:border-brand focus:border-brand focus:outline-none"
               >
                 <span className="block truncate text-xs text-ink">{e.name}</span>
-                <span className="mt-0.5 block truncate text-[12px] text-ink-faint">
+                <span className="mt-0.5 block truncate text-[13px] text-ink-faint">
                   {e.description || "No description"}
                 </span>
                 <span className="mt-2 flex flex-wrap gap-1.5">
@@ -76,7 +76,7 @@ export default function EventLibrary({
                     <Tag tone="warn">nothing to apply yet</Tag>
                   ) : null}
                 </span>
-                <span className="mt-2 block text-[11px] text-ink-ghost">
+                <span className="mt-2 block text-[12px] text-ink-ghost">
                   edited {new Date(e.updatedAt).toLocaleDateString()}
                 </span>
               </button>
@@ -86,7 +86,7 @@ export default function EventLibrary({
       )}
 
       {elsewhere.length > 0 ? (
-        <><p className="text-[12px] leading-relaxed text-ink-faint">
+        <><p className="text-[13px] leading-relaxed text-ink-faint">
           {elsewhere.length} other event{elsewhere.length === 1 ? "" : "s"} —{" "}
           {elsewhere.map((e) => e.name).join(", ")} — {elsewhere.length === 1 ? "was" : "were"}{" "}
           written against a different world and {elsewhere.length === 1 ? "does" : "do"} not
@@ -121,7 +121,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 function Tag({ children, tone }: { children: React.ReactNode; tone?: "warn" }) {
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] ${
+      className={`rounded px-1.5 py-0.5 text-[12px] ${
         tone === "warn" ? "bg-warn/10 text-warn-ink" : "bg-canvas text-ink-faint"
       }`}
     >

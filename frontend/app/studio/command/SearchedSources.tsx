@@ -9,7 +9,7 @@ import { fetchWebSources, saveWebSources, type WebSources } from "../analyst-api
 import { LABEL } from "../analyst/analyst-parts";
 import { Hint } from "../Hint";
 
-const BUTTON = "rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:bg-surface-hover disabled:opacity-60";
+const BUTTON = "rounded border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:bg-surface-hover disabled:opacity-60";
 
 /**
  * The sources a search of the web is restricted to, and the place to change
@@ -55,7 +55,7 @@ export function SearchedSources({ env, locked }: { env: string; locked: boolean 
 
   return (
     <div className="flex flex-col gap-1">
-      {n === 0 ? <p className="text-[12px] text-warn-ink">No source is allowed: the search is off for this project.</p> : null}
+      {n === 0 ? <p className="text-[13px] text-warn-ink">No source is allowed: the search is off for this project.</p> : null}
       <Hint label={`Sources searched · ${n}${sources.isDefault ? ", the starting list" : ""}`}>
         {editing ? (
           <div className="flex flex-col gap-1.5">
@@ -68,7 +68,7 @@ export function SearchedSources({ env, locked }: { env: string; locked: boolean 
               value={text}
               onChange={(e) => setText(e.target.value)}
               spellCheck={false}
-              className="resize-y rounded border border-line bg-surface px-2 py-1 font-mono text-[12px] text-ink focus:border-brand focus:outline-none"
+              className="resize-y rounded border border-line bg-surface px-2 py-1 font-mono text-[13px] text-ink focus:border-brand focus:outline-none"
             />
             <p>Write quebec.ca, without https://. It covers its subdomains, for everyone working in this project.</p>
             {problem ? (
@@ -77,7 +77,7 @@ export function SearchedSources({ env, locked }: { env: string; locked: boolean 
               </p>
             ) : null}
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-inverse disabled:opacity-60">
+              <button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[13px] font-semibold text-inverse disabled:opacity-60">
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null} Save
               </button>
               <button type="button" disabled={saving} onClick={() => setText(sources.defaults.join("\n"))} className={BUTTON}>

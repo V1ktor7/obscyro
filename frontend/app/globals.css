@@ -31,9 +31,9 @@
   --s-ink-faint: 163 171 166;
   --s-ink-ghost: 120 128 123;
   --s-inverse: 11 13 12;
-  --s-line: 44 50 47;
-  --s-line-soft: 38 43 40;
-  --s-line-faint: 30 36 33;
+  --s-line: 38 44 41;
+  --s-line-soft: 32 38 35;
+  --s-line-faint: 28 33 30;
   --s-line-strong: 69 77 72;
   --s-canvas: 8 10 9;
   --s-canvas-raised: 30 36 33;
@@ -48,20 +48,20 @@
   --s-brand-edge: 140 170 200;
   --s-ok: 79 203 92;
   --s-ok-soft: 18 44 26;
-  --s-ok-line: 36 84 48;
+  --s-ok-line: 24 58 34;
   --s-ok-ink: 143 224 155;
   --s-warn: 245 160 74;
   --s-warn-soft: 48 32 14;
-  --s-warn-line: 104 68 24;
+  --s-warn-line: 64 43 18;
   --s-warn-ink: 249 201 143;
   --s-danger: 255 74 61;
   --s-danger-soft: 62 24 21;
-  --s-danger-line: 116 42 36;
+  --s-danger-line: 80 31 27;
   --s-danger-ink: 255 180 170;
   --s-scenario: 185 167 255;
   --s-scenario-fill: 120 88 230;
   --s-scenario-soft: 36 31 58;
-  --s-scenario-line: 82 70 140;
+  --s-scenario-line: 50 43 82;
   --s-teal: 94 214 200;
   --s-teal-soft: 14 46 43;
 
@@ -247,6 +247,30 @@ body {
 }
 .site .pill:hover {
   background: rgb(var(--s-brand-deep));
+}
+
+/*
+ * The Studio draws with fills, not with outlines: a quiet button is a lighter
+ * shape on its panel, a field a darker one. A screen still says
+ * `border border-line`; here it becomes a shape with no edge. A dashed edge
+ * says something (an empty place, what is not decided) and stays.
+ */
+.studio :is(button, a, summary).border-line:not(.border-dashed) {
+  border-color: transparent;
+  background-color: rgb(var(--s-surface-hover) / 0.85);
+}
+.studio :is(button, a, summary).border-line:not(.border-dashed):not(:disabled):hover {
+  background-color: rgb(var(--s-line-strong) / 0.8);
+}
+.studio :is(button, a).rounded {
+  border-radius: 16px;
+}
+.studio :is(input, select, textarea).border-line {
+  border-color: transparent;
+  background-color: rgb(var(--s-inverse) / 0.6);
+}
+.studio :is(input, select, textarea).border-line:focus {
+  border-color: rgb(var(--s-brand-edge));
 }
 
 code[data-theme*=" "],

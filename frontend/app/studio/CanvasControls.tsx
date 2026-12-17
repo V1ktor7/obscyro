@@ -31,7 +31,7 @@ export default function CanvasControls({
         type="button"
         onClick={onResetZoom}
         title="Reset zoom to 100%"
-        className="rounded px-2 py-1 text-[11px] text-ink-muted hover:bg-surface-hover"
+        className="rounded px-2 py-1 text-[12px] text-ink-muted hover:bg-surface-hover"
       >
         {Math.round(zoom * 100)}%
       </button>
@@ -48,7 +48,7 @@ export default function CanvasControls({
         onClick={onFit}
         title="Fit to content"
         className={cn(
-          "rounded border-t border-line-soft px-2 py-1.5 text-[11px] uppercase tracking-wide text-ink-muted hover:bg-surface-hover",
+          "rounded border-t border-line-soft px-2 py-1.5 text-[12px] uppercase tracking-wide text-ink-muted hover:bg-surface-hover",
         )}
       >
         Fit

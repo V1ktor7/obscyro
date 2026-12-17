@@ -49,10 +49,10 @@ function Vals({ items, on, onPick }: { items: { v: string; label: string; note?:
     <span className="flex flex-wrap gap-1">
       {items.map((o) => (
         <button key={o.v} type="button" aria-pressed={on(o.v)} onClick={() => onPick(o.v)}
-          className={cn("flex flex-col items-start rounded border px-2 py-1 text-left font-mono text-[12px] leading-tight",
+          className={cn("flex flex-col items-start rounded border px-2 py-1 text-left font-mono text-[13px] leading-tight",
             on(o.v) ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body hover:border-brand")}>
           {o.label}
-          {o.note ? <small className="font-sans text-[11px] text-ink-faint">{o.note}</small> : null}
+          {o.note ? <small className="font-sans text-[12px] text-ink-faint">{o.note}</small> : null}
         </button>
       ))}
     </span>
@@ -64,7 +64,7 @@ function Checks<T extends { id: string; name: string }>({ list, checked, onToggl
   return (
     <div className="grid max-h-56 grid-cols-1 gap-x-3 overflow-y-auto rounded border border-line-soft bg-surface p-1.5 sm:grid-cols-2">
       {list.filter((t) => !q || t.name.toLowerCase().includes(q)).map((t) => (
-        <label key={t.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[12px] hover:bg-surface-hover">
+        <label key={t.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[13px] hover:bg-surface-hover">
           <input type="checkbox" checked={checked(t.id)} onChange={(ev) => onToggle(t.id, ev.target.checked)} />
           <span className="min-w-0 flex-1 truncate text-ink-body" title={t.name}>{t.name}</span>
           <em className="not-italic tabular-nums text-ink-faint">{extra(t)}</em>
@@ -83,7 +83,7 @@ export function PlacePicker({ tw, at, onPick }: { tw: BuilderTwin; at: [number, 
         <option value="">{here ? "" : `A point (${at[0].toFixed(3)}, ${at[1].toFixed(3)})`}</option>
         {sortByName(tw.sites).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
-      <span className="text-[12px] text-ink-faint">or click anywhere on the map</span>
+      <span className="text-[13px] text-ink-faint">or click anywhere on the map</span>
     </>
   );
 }
@@ -180,7 +180,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
         body.push(
           <Row key="b">
             <input className={cn(IN, "w-[200px]")} type="search" placeholder="Filter sites" aria-label="Filter sites" value={siteQ} onChange={(ev) => setSiteQ(ev.target.value)} />
-            <span className="text-[12px] text-ink-faint">or click sites on the map · {fmt(list.length)} hold it</span>
+            <span className="text-[13px] text-ink-faint">or click sites on the map · {fmt(list.length)} hold it</span>
           </Row>,
           <Checks key="c" list={sortByName(list)} filter={siteQ} checked={(id) => (e.select.facility || []).includes(id)} extra={(s) => fmt(count(s.id))}
             onToggle={(id, on) => change(() => setSelect(e, "facility", toggle(e.select.facility || [], id, on)))} />,
@@ -197,7 +197,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
           </Row>,
           <Row key="f" label="Travels">
             <NumIn label="Speed in km per step" value={sp.speed_km_per_step || 0} min={0} step={0.5} onChange={(n) => change(() => { sp.speed_km_per_step = n != null && n > 0 ? n : null; })} /> km a {u1(ctx)}
-            <span className="text-[12px] text-ink-faint">0 reaches the whole area at once, like a power cut</span>
+            <span className="text-[13px] text-ink-faint">0 reaches the whole area at once, like a power cut</span>
           </Row>,
         );
         if (f === "capacity") {
@@ -267,7 +267,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
           <input type="range" min={5} max={100} step={5} aria-label="Strength" value={Math.round(clamp(e.profile.peak, 0.05, 1) * 100)}
             onChange={(ev) => change(() => { e.profile.peak = Number(ev.target.value) / 100; })} />
           <span className="tabular-nums">{Math.round(e.profile.peak * 100)} %</span>
-          <span className="text-[12px] text-ink-faint">scales the whole change; the engine reads nothing above 100 %</span>
+          <span className="text-[13px] text-ink-faint">scales the whole change; the engine reads nothing above 100 %</span>
         </Row>,
       );
     }
@@ -309,7 +309,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
         <div key="a" className="flex flex-wrap gap-1.5">
           {([["step", "Steady"], ["ramp", "Builds up"], ["pulse", `One ${u1(ctx)}`], ["gaussian", "Peaks and fades"]] as const).map(([s, l]) => (
             <button key={s} type="button" aria-pressed={p.shape === s} onClick={() => change(() => applyShape(e, ctx, s))}
-              className={cn("flex flex-col items-center gap-0.5 rounded-md border px-2.5 py-1 text-[12px]", p.shape === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body hover:border-brand")}>
+              className={cn("flex flex-col items-center gap-0.5 rounded-md border px-2.5 py-1 text-[13px]", p.shape === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body hover:border-brand")}>
               <ShapeIcon shape={s} />{l}
             </button>
           ))}
@@ -320,8 +320,8 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
       <Row key="b" label={p.shape === "pulse" ? "On" : "From"}>
         {u1(ctx)} <NumIn label="Start" value={p.start} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) { p.start = Math.round(n); if (p.shape === "pulse") p.end = p.start; } })} />
         {p.shape !== "pulse" ? (p.end == null
-          ? <span className="text-[12px] text-ink-faint">with no end</span>
-          : <>to {u1(ctx)} <NumIn label="End" value={p.end} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) p.end = Math.round(n); })} /><span className="text-[12px] text-ink-faint">included</span></>) : null}
+          ? <span className="text-[13px] text-ink-faint">with no end</span>
+          : <>to {u1(ctx)} <NumIn label="End" value={p.end} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) p.end = Math.round(n); })} /><span className="text-[13px] text-ink-faint">included</span></>) : null}
         {p.shape === "step" ? <button type="button" className={BTN_SM} onClick={() => change(() => { p.end = p.end == null ? Math.min(ctx.horizon - 1, p.start + Math.round(ctx.horizon / 3)) : null; })}>{p.end == null ? "Give it an end" : "No end"}</button> : null}
       </Row>,
     );
@@ -329,7 +329,7 @@ export default function EffectEditor({ e, mem, k, tw, ctx, targets, change }: {
       body.push(
         <Row key="c" label="Peak on">
           {u1(ctx)} <NumIn label="Peak" value={p.peak_tick ?? null} min={p.start} step={1} onChange={(n) => change(() => { if (n != null) p.peak_tick = Math.round(n); else delete p.peak_tick; })} />
-          <span className="text-[12px] text-ink-faint">blank puts it in the middle ({sig((p.start + (p.end ?? p.start)) / 2)}); you can also drag the diamond on the timeline</span>
+          <span className="text-[13px] text-ink-faint">blank puts it in the middle ({sig((p.start + (p.end ?? p.start)) / 2)}); you can also drag the diamond on the timeline</span>
         </Row>,
       );
     }

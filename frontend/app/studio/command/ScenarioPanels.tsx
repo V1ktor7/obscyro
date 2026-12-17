@@ -62,10 +62,10 @@ export interface ScenarioCandidate {
 function Section({ title, meta, open, onToggle, children }: { title: string; meta?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <div className="border-t border-line-soft">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 bg-canvas-raised px-3 py-2 text-left text-[13px] font-semibold text-ink hover:bg-surface-hover">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 bg-canvas-raised px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-surface-hover">
         {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
         <span className="min-w-0 truncate">{title}</span>
-        {meta ? <span className="ml-auto shrink-0 text-[12px] font-normal text-ink-muted">{meta}</span> : null}
+        {meta ? <span className="ml-auto shrink-0 text-[13px] font-normal text-ink-muted">{meta}</span> : null}
       </button>
       {open ? <div className="flex flex-col gap-2 px-3 py-2.5">{children}</div> : null}
     </div>
@@ -76,7 +76,7 @@ function BasisChip({ basis }: { basis: Basis }) {
   return (
     <span
       className={cn(
-        "self-start rounded border px-1.5 py-px text-[12px] leading-snug",
+        "self-start rounded border px-1.5 py-px text-[13px] leading-snug",
         // Computed by a function of the project, or assumed: the two are never the same chip.
         basis.kind === "computed" ? "border-scenario-line bg-scenario-soft text-scenario" : "border-warn-line bg-warn-soft text-warn-ink",
       )}
@@ -99,7 +99,7 @@ function SizeFrom({ name, basis }: { name: string; basis: readonly Basis[] }) {
         aria-expanded={open}
         aria-label={`Where the size of ${name} comes from: ${assumed ? "assumed" : "computed"}`}
         onClick={() => setOpen((o) => !o)}
-        className={cn("flex items-center gap-0.5 rounded border px-1.5 py-px text-[12px]", assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-scenario-line bg-scenario-soft text-scenario")}
+        className={cn("flex items-center gap-0.5 rounded border px-1.5 py-px text-[13px]", assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-scenario-line bg-scenario-soft text-scenario")}
       >
         {assumed ? "Assumed" : "Computed"}
         <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
@@ -190,53 +190,53 @@ export function WhatIfPanel({
     <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
       {blocked ? (
         <div className="flex flex-col gap-2 px-3 py-2.5">
-          <p className="text-[13px] leading-snug text-ink-body">{blocked}</p>
+          <p className="text-[14px] leading-snug text-ink-body">{blocked}</p>
           {candidates.length > 0 ? (
             <>
-              <p className="text-[12px] font-semibold text-ink-muted">Forecast past its threshold</p>
+              <p className="text-[13px] font-semibold text-ink-muted">Forecast past its threshold</p>
               <ul className="flex flex-col gap-1">
                 {candidates.map((c) => (
                   <li key={c.siteId}>
-                    <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[13px] text-ink hover:border-teal">
+                    <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[14px] text-ink hover:border-teal">
                       <span className="min-w-0 truncate">{c.name}</span>
                       <span className="shrink-0 tabular-nums text-scenario">{c.says}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="text-[12px] text-ink-muted">A forecast, not a measurement. Highest first.</p>
+              <p className="text-[13px] text-ink-muted">A forecast, not a measurement. Highest first.</p>
             </>
           ) : null}
         </div>
       ) : (
         <>
-          {head ? <p className="px-3 py-2 text-[12px] text-ink-muted">{head}</p> : null}
+          {head ? <p className="px-3 py-2 text-[13px] text-ink-muted">{head}</p> : null}
           {failed ? (
-            <p role="alert" className="px-3 pb-2 text-[13px] leading-snug text-ink">
+            <p role="alert" className="px-3 pb-2 text-[14px] leading-snug text-ink">
               Not counted: the server did not answer.
             </p>
           ) : !counted ? (
-            <p className="px-3 pb-2 text-[13px] text-ink-muted">Counting…</p>
+            <p className="px-3 pb-2 text-[14px] text-ink-muted">Counting…</p>
           ) : counted.problem ? (
-            <p className="px-3 pb-2 text-[13px] leading-snug text-ink-body">{counted.problem}</p>
+            <p className="px-3 pb-2 text-[14px] leading-snug text-ink-body">{counted.problem}</p>
           ) : (
             <>
               <Section title={`Actions in scenario ${letter}`} meta={String(draft.actions.length)} open={show.actions} onToggle={() => setShow((s) => ({ ...s, actions: !s.actions }))}>
                 {rows.map((r) => (
                   <div key={r.key} className={cn("flex flex-col gap-1 rounded border bg-canvas p-2", r.left ? "border-line" : "border-teal/70")}>
                     <span className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 text-[13px] font-semibold text-ink">{r.name}</span>
+                      <span className="min-w-0 text-[14px] font-semibold text-ink">{r.name}</span>
                       <button type="button" onClick={() => onToggleAction(r.key)} aria-label={`Take ${r.name} out of scenario ${letter}`} title="Take it out of this scenario" className="shrink-0 rounded p-0.5 text-ink-faint hover:bg-surface-hover hover:text-ink">
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </span>
                     {r.left ? (
-                      <span className="text-[12px] leading-snug text-ink-body">{decided.includes(r.key) ? "Already decided for this peak." : `Not counted. ${r.left}`}</span>
+                      <span className="text-[13px] leading-snug text-ink-body">{decided.includes(r.key) ? "Already decided for this peak." : `Not counted. ${r.left}`}</span>
                     ) : (
                       <>
-                        <span className="text-[12px] tabular-nums text-ink-body">{r.says}</span>
+                        <span className="text-[13px] tabular-nums text-ink-body">{r.says}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className={cn("rounded border px-1.5 py-px text-[12px]", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>{r.ready}</span>
+                          <span className={cn("rounded border px-1.5 py-px text-[13px]", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>{r.ready}</span>
                           <SizeFrom name={r.name} basis={r.basis} />
                           <PastUsesChip uses={options.find((o) => o.key === r.key)?.past} />
                         </span>
@@ -246,7 +246,7 @@ export function WhatIfPanel({
                 ))}
                 {canAdd.length > 0 ? (
                   <>
-                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex items-center gap-1 rounded border border-dashed border-line px-2 py-1.5 text-left text-[13px] text-brand hover:border-brand">
+                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex items-center gap-1 rounded border border-dashed border-line px-2 py-1.5 text-left text-[14px] text-brand hover:border-brand">
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add an action
                     </button>
@@ -260,10 +260,10 @@ export function WhatIfPanel({
                                 onToggleAction(o.key);
                                 setAdding(false);
                               }}
-                              className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[13px] text-ink hover:border-teal"
+                              className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[14px] text-ink hover:border-teal"
                             >
                               <span className="min-w-0">{o.name}</span>
-                              <span className="shrink-0 text-[12px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h`}</span>
+                              <span className="shrink-0 text-[13px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h`}</span>
                             </button>
                           </li>
                         ))}
@@ -271,18 +271,18 @@ export function WhatIfPanel({
                     ) : null}
                   </>
                 ) : rows.length === 0 ? (
-                  <p className="text-[12px] leading-snug text-ink-muted">No action has a figure here and can be ready before the peak. Delays and sizes are set under Ontology, Action types.</p>
+                  <p className="text-[13px] leading-snug text-ink-muted">No action has a figure here and can be ready before the peak. Delays and sizes are set under Ontology, Action types.</p>
                 ) : null}
                 {cannot.length > 0 ? (
                   <>
-                    <button type="button" aria-expanded={showCannot} onClick={() => setShowCannot((s) => !s)} className="flex items-center gap-1 text-left text-[12px] text-ink-muted hover:text-ink">
+                    <button type="button" aria-expanded={showCannot} onClick={() => setShowCannot((s) => !s)} className="flex items-center gap-1 text-left text-[13px] text-ink-muted hover:text-ink">
                       <ChevronDown className={cn("h-3 w-3 transition-transform", !showCannot && "-rotate-90")} aria-hidden="true" />
                       {cannot.length} not offered
                     </button>
                     {showCannot ? (
                       <ul className="flex flex-col gap-1">
                         {cannot.map((c) => (
-                          <li key={c.key} className="text-[12px] leading-snug text-ink-muted">
+                          <li key={c.key} className="text-[13px] leading-snug text-ink-muted">
                             <span className="text-ink-body">{c.name}.</span> {c.why}
                           </li>
                         ))}
@@ -297,34 +297,34 @@ export function WhatIfPanel({
                   return (
                     <div key={row.id ?? "forecast"} data-shown={shown || undefined} className="flex flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className={cn("min-w-0 truncate text-[12px]", row.id === null ? "text-scenario" : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
+                        <span className={cn("min-w-0 truncate text-[13px]", row.id === null ? "text-scenario" : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
                           {row.label}
                         </span>
-                        <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">{row.value}</span>
+                        <span className="shrink-0 text-[14px] font-semibold tabular-nums text-ink">{row.value}</span>
                       </span>
                       {row.amount !== null && most > 0 ? (
                         <span aria-hidden="true" className="h-1.5 w-full rounded-sm bg-canvas">
                           <span className={cn("block h-full rounded-sm", row.id === null ? "bg-scenario" : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
                         </span>
                       ) : null}
-                      {row.note ? <span className="text-[12px] leading-snug text-ink-muted">{row.note}</span> : null}
+                      {row.note ? <span className="text-[13px] leading-snug text-ink-muted">{row.note}</span> : null}
                     </div>
                   );
                 })}
-                <p className="text-[12px] text-ink-muted">Expected, not measured.</p>
+                <p className="text-[13px] text-ink-muted">Expected, not measured.</p>
               </Section>
               {kept.length > 0 ? (
                 <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
                   {kept.map((row) => (
                     <div key={row.id} role="group" aria-label={`Kept scenario: ${row.title}`} data-shown={row.shown || undefined} className={cn("flex flex-col gap-1 rounded border bg-canvas px-2 py-1.5", row.shown ? "border-2 border-teal" : "border-line")}>
-                      <span className="text-[13px] leading-snug text-ink">{row.title}</span>
-                      <span className="text-[12px] leading-snug text-ink-muted">{row.when}</span>
+                      <span className="text-[14px] leading-snug text-ink">{row.title}</span>
+                      <span className="text-[13px] leading-snug text-ink-muted">{row.when}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           disabled={row.shown || !onOpenKept}
                           onClick={() => onOpenKept?.(row.id)}
-                          className="rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
+                          className="rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
                         >
                           {row.shown ? "On screen" : "Open"}
                         </button>
@@ -436,17 +436,17 @@ export function ScenarioResult({
   return (
     <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
       <div className="flex flex-col gap-2.5 px-3 py-2.5">
-        <p className="text-[12px] text-ink-muted">{where}</p>
+        <p className="text-[13px] text-ink-muted">{where}</p>
         {!before ? (
-          <p className="text-[13px] text-ink-muted">Counting…</p>
+          <p className="text-[14px] text-ink-muted">Counting…</p>
         ) : !counted ? (
-          <p className="text-[13px] text-ink-muted">Being counted.</p>
+          <p className="text-[14px] text-ink-muted">Being counted.</p>
         ) : counted.problem ? (
-          <p className="text-[13px] leading-snug text-ink-body">{counted.problem}</p>
+          <p className="text-[14px] leading-snug text-ink-body">{counted.problem}</p>
         ) : !counted.after && recorded > 0 ? (
-          <p className="text-[13px] leading-snug text-ink-body">Decided now, none of its actions would be ready in time. What was recorded is below.</p>
+          <p className="text-[14px] leading-snug text-ink-body">Decided now, none of its actions would be ready in time. What was recorded is below.</p>
         ) : !counted.after ? (
-          <p className="text-[13px] leading-snug text-ink-body">
+          <p className="text-[14px] leading-snug text-ink-body">
             {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is the forecast, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
           </p>
         ) : (
@@ -454,17 +454,17 @@ export function ScenarioResult({
             {/* The one thing to read: the peak without the scenario, and with it. */}
             <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}. Expected, not a measurement.`} className="flex items-end gap-3">
               <span className="flex flex-col">
-                <span className="text-[12px] text-ink-muted">Forecast</span>
+                <span className="text-[13px] text-ink-muted">Forecast</span>
                 <span className="text-[20px] font-semibold leading-tight tabular-nums text-scenario">{fmt(before.value)}</span>
               </span>
               <span aria-hidden="true" className="pb-0.5 text-[16px] text-ink-faint">
                 →
               </span>
               <span className="flex flex-col">
-                <span className="text-[12px] text-ink-muted">With {letter}</span>
+                <span className="text-[13px] text-ink-muted">With {letter}</span>
                 <span className="text-[20px] font-semibold leading-tight tabular-nums text-teal">{fmt(counted.after.value)}</span>
               </span>
-              <span className="ml-auto pb-1 text-[12px] text-ink-muted">expected, not measured</span>
+              <span className="ml-auto pb-1 text-[13px] text-ink-muted">expected, not measured</span>
             </div>
             {chart ? (
               <svg
@@ -509,7 +509,7 @@ export function ScenarioResult({
                   .map((f) => {
                     const was = before.follows.find((b) => b.key === f.key)?.value ?? null;
                     return (
-                      <span key={f.key} className="flex items-baseline justify-between gap-2 text-[13px]">
+                      <span key={f.key} className="flex items-baseline justify-between gap-2 text-[14px]">
                         <span className="min-w-0 text-ink-body">{f.label}</span>
                         <span className="shrink-0 tabular-nums text-ink">
                           {was !== null ? <span className="text-ink-muted">{was} → </span> : null}
@@ -522,7 +522,7 @@ export function ScenarioResult({
             ) : null}
             <SuppliesCompared before={supplies} after={counted.supplies} />
             {assumptions > 0 ? (
-              <span className="self-start rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] text-warn-ink">
+              <span className="self-start rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[13px] text-warn-ink">
                 Rests on {assumptions} assumption{assumptions === 1 ? "" : "s"}
               </span>
             ) : null}
@@ -551,47 +551,47 @@ export function ScenarioResult({
           <div role="status" className={cn("flex flex-col gap-2 rounded border p-2.5", recorded > 0 ? "border-ok-line bg-ok-soft" : "border-line bg-canvas")}>
             {recorded > 0 ? (
               <>
-                <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
                   <Check className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
                   {left > 0 ? `Recorded: ${applying.recorded.join(", ")}` : recorded === 1 ? "Decision recorded" : `${recorded} decisions recorded`}
                 </p>
-                {applying.earlier ? <p className="text-[12px] leading-snug text-ink">Decided on an earlier forecast, with the figures it gave then.</p> : null}
+                {applying.earlier ? <p className="text-[13px] leading-snug text-ink">Decided on an earlier forecast, with the figures it gave then.</p> : null}
                 <DecisionSteps steps={applying.steps} />
                 {onSeeLive ? (
-                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[13px] font-medium text-inverse hover:bg-brand-deep">
+                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[14px] font-medium text-inverse hover:bg-brand-deep">
                     Follow {recorded === 1 ? "it" : "them"} on the live map
                   </button>
                 ) : null}
               </>
             ) : null}
             {applying.refused.map((r) => (
-              <p key={r} className="text-[12px] leading-snug text-ink">
+              <p key={r} className="text-[13px] leading-snug text-ink">
                 {r}
               </p>
             ))}
           </div>
         ) : null}
         {keep?.says ? (
-          <p role="alert" className="text-[13px] leading-snug text-danger-ink">
+          <p role="alert" className="text-[14px] leading-snug text-danger-ink">
             {keep.says}
           </p>
         ) : null}
         {left > 0 ? (
           <>
             {applying.elsewhere.map((line) => (
-              <p key={line} className="text-[12px] leading-snug text-ink-muted">
+              <p key={line} className="text-[13px] leading-snug text-ink-muted">
                 {line}
               </p>
             ))}
-            {applying.unread ? <p className="text-[12px] leading-snug text-ink-muted">The decisions already recorded here are not read yet.</p> : null}
-            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
+            {applying.unread ? <p className="text-[13px] leading-snug text-ink-muted">The decisions already recorded here are not read yet.</p> : null}
+            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[14px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
               {applying.busy ? "Recording…" : recorded > 0 ? `Decide: record the ${left} not recorded` : left > 1 ? `Decide: record these ${left} actions` : "Decide: record this action"}
             </button>
             {/* What the click does and does not do, read before it. */}
-            <p className="text-[12px] text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
+            <p className="text-[13px] text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
           </>
         ) : null}
-        {keep && keep.state === "no" && many > 0 ? <p className="text-[12px] text-ink-muted">Scenario {letter} is not kept: it is lost when you leave this page.</p> : null}
+        {keep && keep.state === "no" && many > 0 ? <p className="text-[13px] text-ink-muted">Scenario {letter} is not kept: it is lost when you leave this page.</p> : null}
         <div className="flex flex-wrap gap-2">
           {keep ? (
             <button
@@ -599,12 +599,12 @@ export function ScenarioResult({
               disabled={keep.state !== "no" || keep.onKeep === null}
               onClick={() => keep.onKeep?.()}
               title="Keeps the list of its actions, to open it again later"
-              className="min-h-[32px] flex-1 rounded border border-line px-3 text-[12px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
+              className="min-h-[32px] flex-1 rounded border border-line px-3 text-[13px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
             >
               {keep.state === "yes" ? `Scenario ${letter} is kept` : keep.state === "keeping" ? "Keeping…" : `Keep scenario ${letter}`}
             </button>
           ) : null}
-          <button type="button" onClick={onDiscard} className="min-h-[32px] flex-1 rounded border border-line px-3 text-[12px] text-ink hover:border-brand">
+          <button type="button" onClick={onDiscard} className="min-h-[32px] flex-1 rounded border border-line px-3 text-[13px] text-ink hover:border-brand">
             Discard scenario {letter}
           </button>
         </div>

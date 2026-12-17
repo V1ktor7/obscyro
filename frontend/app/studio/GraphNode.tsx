@@ -113,17 +113,17 @@ export function GraphNode({
             title={dotTitle}
           />
         ) : null}
-        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
           {name}
         </span>
       </div>
-      <div className="flex items-center justify-between gap-1 px-2 py-1 text-[11px] text-ink-faint">
+      <div className="flex items-center justify-between gap-1 px-2 py-1 text-[12px] text-ink-faint">
         <span className="min-w-0 truncate">{meta}</span>
         {metaRight ? <span className="shrink-0">{metaRight}</span> : null}
       </div>
 
       {badge ? (
-        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-warn px-1 text-[11px] font-medium text-inverse">
+        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-warn px-1 text-[12px] font-medium text-inverse">
           {badge}
         </span>
       ) : null}
@@ -151,7 +151,7 @@ export function GraphPort({
   return (
     <span
       className={cn(
-        "absolute flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-surface text-[11px] font-bold",
+        "absolute flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-surface text-[12px] font-bold",
         side === "in" ? "-left-[7px]" : "-right-[7px]",
         active
           ? "border-brand bg-brand-soft text-brand-deep"

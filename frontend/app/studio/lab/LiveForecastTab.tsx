@@ -29,11 +29,11 @@ import {
 import { RULE, addDays, buildLoop, madeOf, targetOf, type Loop } from "./loop-rules";
 import { Hint } from "../Hint";
 
-const BTN = "inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-brand hover:text-brand disabled:opacity-50";
-const BTN_P = "inline-flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50";
+const BTN = "inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1 text-[13px] text-ink-body hover:border-brand hover:text-brand disabled:opacity-50";
+const BTN_P = "inline-flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50";
 const PANEL = "rounded-md border border-line bg-surface p-3";
-const H2 = "text-[13px] font-semibold text-ink";
-const FIELD = "rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none";
+const H2 = "text-[14px] font-semibold text-ink";
+const FIELD = "rounded border border-line bg-surface px-2 py-1 text-[13px] text-ink focus:border-brand focus:outline-none";
 
 const fmt = (n: number, d = 0) => Number(n).toLocaleString("en-CA", { maximumFractionDigits: d, minimumFractionDigits: d });
 const r1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : fmt(v, 1));
@@ -112,7 +112,7 @@ function Chart({ L: loop, day, spec, h, real, unit }: { L: Loop; day: string; sp
 
 function Legend({ items }: { items: [string, string, "line" | "dash" | "dots" | "band"][] }) {
   return (
-    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-muted">
       {items.map(([c, t, k]) => (
         <span key={t} className="inline-flex items-center gap-1.5">
           {k === "dots" ? <span className="h-2 w-2 rounded-full" style={{ background: c }} />
@@ -197,9 +197,9 @@ function NewLoop({ env, onCreated, onCancel }: { env: string; onCreated: (l: For
         Every Monday both are refitted. The loop starts at the first morning below and replays every morning since, until the morning after the last value; then it waits for new data.
       </Hint>
       <div className="mt-3 grid gap-2 sm:grid-cols-[150px_1fr]">
-        <label className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint" htmlFor="lf-name">Name</label>
+        <label className="text-[13px] font-semibold uppercase tracking-wide text-ink-faint" htmlFor="lf-name">Name</label>
         <input id="lf-name" className={FIELD} value={name} onChange={(e) => setName(e.target.value)} />
-        <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint">What is forecast</span>
+        <span className="text-[13px] font-semibold uppercase tracking-wide text-ink-faint">What is forecast</span>
         <span className="flex flex-wrap gap-1.5">
           <select aria-label="Series dataset" className={FIELD} value={ds} onChange={(e) => setDs(e.target.value)}>
             {datasets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -207,7 +207,7 @@ function NewLoop({ env, onCreated, onCancel }: { env: string; onCreated: (l: For
           <select aria-label="Date column" className={FIELD} value={time} onChange={(e) => setTime(e.target.value)}>{colsOf(ds).map((c) => <option key={c}>{c}</option>)}</select>
           <select aria-label="Value column" className={FIELD} value={target} onChange={(e) => setTarget(e.target.value)}>{colsOf(ds).map((c) => <option key={c}>{c}</option>)}</select>
         </span>
-        <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint">Driver (optional)</span>
+        <span className="text-[13px] font-semibold uppercase tracking-wide text-ink-faint">Driver (optional)</span>
         <span className="flex flex-wrap gap-1.5">
           <select aria-label="Driver dataset" className={FIELD} value={dds} onChange={(e) => setDds(e.target.value)}>
             <option value="">None</option>
@@ -217,14 +217,14 @@ function NewLoop({ env, onCreated, onCancel }: { env: string; onCreated: (l: For
             <>
               <select aria-label="Driver date column" className={FIELD} value={dtime} onChange={(e) => setDtime(e.target.value)}>{colsOf(dds).map((c) => <option key={c}>{c}</option>)}</select>
               <select aria-label="Driver value column" className={FIELD} value={dcol} onChange={(e) => setDcol(e.target.value)}>{colsOf(dds).map((c) => <option key={c}>{c}</option>)}</select>
-              <span className="self-center text-[12px] text-ink-faint">read one day later than the series</span>
+              <span className="self-center text-[13px] text-ink-faint">read one day later than the series</span>
             </>
           ) : null}
         </span>
-        <label className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint" htmlFor="lf-start">First morning</label>
+        <label className="text-[13px] font-semibold uppercase tracking-wide text-ink-faint" htmlFor="lf-start">First morning</label>
         <input id="lf-start" type="date" className={cn(FIELD, "w-fit")} value={start} onChange={(e) => setStart(e.target.value)} />
       </div>
-      {err ? <p className="mt-2 rounded bg-danger-soft px-2 py-1 text-[12px] text-danger-ink">{err}</p> : null}
+      {err ? <p className="mt-2 rounded bg-danger-soft px-2 py-1 text-[13px] text-danger-ink">{err}</p> : null}
       <div className="mt-3 flex gap-2">
         <button type="button" className={BTN_P} disabled={busy || !ds || !time || !target} onClick={() => void create()}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}Start the loop
@@ -300,8 +300,8 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
     return () => { if (timer.current) clearInterval(timer.current); };
   }, [playing, L, lastIdx]);
 
-  if (!env) return <p className="text-[12px] text-ink-muted">Pick a project first.</p>;
-  if (loops == null) return <p className="flex items-center gap-2 text-[12px] text-ink-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" />Loading the loops…</p>;
+  if (!env) return <p className="text-[13px] text-ink-muted">Pick a project first.</p>;
+  if (loops == null) return <p className="flex items-center gap-2 text-[13px] text-ink-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" />Loading the loops…</p>;
   if (creating || !loops.length) {
     return (
       <NewLoop
@@ -337,11 +337,11 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
       <select aria-label="Loop" className={FIELD} value={loop.id} onChange={(e) => setLoopId(e.target.value)}>
         {loops.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
-      {day ? <span className="text-[12px] text-ink-faint">Morning of {dayLabel(day, true)} · {loop.status === "live" && idx === lastIdx ? "latest" : "replay"}</span> : null}
+      {day ? <span className="text-[13px] text-ink-faint">Morning of {dayLabel(day, true)} · {loop.status === "live" && idx === lastIdx ? "latest" : "replay"}</span> : null}
       {L && day ? (Object.keys(L.alertsOn(day)).length ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-medium text-warn-ink"><TriangleAlert className="h-3 w-3" />{Object.keys(L.alertsOn(day)).length} horizon{Object.keys(L.alertsOn(day)).length === 1 ? "" : "s"} drifting</span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-[13px] font-medium text-warn-ink"><TriangleAlert className="h-3 w-3" />{Object.keys(L.alertsOn(day)).length} horizon{Object.keys(L.alertsOn(day)).length === 1 ? "" : "s"} drifting</span>
       ) : (
-        <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[12px] font-medium text-ok-ink"><CircleCheck className="h-3 w-3" />Within expected error</span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[13px] font-medium text-ok-ink"><CircleCheck className="h-3 w-3" />Within expected error</span>
       )) : null}
       <span className="flex-1" />
       <button type="button" className={BTN} disabled={!L || L.days.length < 2} onClick={() => { if (!playing && idx >= lastIdx) setDayIdx(0); setPlaying((p) => !p); }}>
@@ -354,7 +354,7 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
   );
 
   const progress = loop.status !== "live" ? (
-    <div className={cn("mb-3 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[12px]", loop.status === "failed" ? "border-danger-ink/30 bg-danger-soft text-danger-ink" : "border-line bg-canvas text-ink-body")}>
+    <div className={cn("mb-3 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[13px]", loop.status === "failed" ? "border-danger-ink/30 bg-danger-soft text-danger-ink" : "border-line bg-canvas text-ink-body")}>
       {loop.status === "failed" ? <TriangleAlert className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       <span className="min-w-0 flex-1">
         {loop.status === "failed"
@@ -372,7 +372,7 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
       <div>
         {header}
         {progress}
-        <p className="text-[12px] text-ink-muted">
+        <p className="text-[13px] text-ink-muted">
           {!view ? "Loading…"
             : loop.status === "live" && !loop.frozenThrough
               ? `Nothing to forecast: "${loop.timeColumn}" in ${loop.datasetName} holds no daily series. Delete this loop (the bin above) and start one on a table with one date per row.`
@@ -402,7 +402,7 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
           <section className={PANEL}>
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className={H2}>This morning&apos;s forecast</h2>
-              <span className="text-[12px] text-ink-faint">
+              <span className="text-[13px] text-ink-faint">
                 {unit} known up to {dayLabel(knownTo)}{loop.driver ? `, ${loop.driver.column} up to ${dayLabel(addDays(day, -1 - loop.driver.delay))}` : ""}. Model in force: {specLabel(spec)}.
               </span>
             </div>
@@ -412,20 +412,20 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
                 return (
                   <button key={hh} type="button" onClick={() => setH(hh)}
                     className={cn("flex flex-col rounded border px-2 py-1.5 text-left", hh === h ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand")}>
-                    <span className="text-[12px] text-ink-faint">in {hh} day{hh === 1 ? "" : "s"} · {dayLabel(s)}</span>
+                    <span className="text-[13px] text-ink-faint">in {hh} day{hh === 1 ? "" : "s"} · {dayLabel(s)}</span>
                     <b className="text-[18px] font-semibold tabular-nums text-ink">{f == null ? "—" : fmt(f)}</b>
-                    <span className="text-[11px] text-ink-muted">{b && f != null ? `80 %: ${fmt(Math.max(0, f + b[0]))} to ${fmt(f + b[1])}` : `range after ${RULE.minPoints} scored`}</span>
-                    {real && a != null ? <span className="text-[11px] text-ink-faint">happened: {fmt(a)}</span> : null}
+                    <span className="text-[12px] text-ink-muted">{b && f != null ? `80 %: ${fmt(Math.max(0, f + b[0]))} to ${fmt(f + b[1])}` : `range after ${RULE.minPoints} scored`}</span>
+                    {real && a != null ? <span className="text-[12px] text-ink-faint">happened: {fmt(a)}</span> : null}
                   </button>
                 );
               })}
             </div>
             <div className="mt-2"><Chart L={L} day={day} spec={spec} h={h} real={real} unit={unit} /></div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-ink-body">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-ink-body">
               <span className="text-ink-muted">Earlier forecasts shown at</span>
               <span className="inline-flex overflow-hidden rounded border border-line">
                 {L.horizons.map((hh) => (
-                  <button key={hh} type="button" onClick={() => setH(hh)} className={cn("px-2 py-0.5 text-[12px]", hh === h ? "bg-brand text-inverse" : "bg-surface hover:bg-surface-hover")}>{hh} d</button>
+                  <button key={hh} type="button" onClick={() => setH(hh)} className={cn("px-2 py-0.5 text-[13px]", hh === h ? "bg-brand text-inverse" : "bg-surface hover:bg-surface-hover")}>{hh} d</button>
                 ))}
               </span>
               <label className="ml-2 inline-flex items-center gap-1.5"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} />Show what happened next</label>
@@ -443,11 +443,11 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
           <section className={PANEL}>
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className={H2}>How good it has been</h2>
-              <span className="text-[12px] text-ink-faint">model in force, scored on the last {RULE.window} days whose outcome is known</span>
+              <span className="text-[13px] text-ink-faint">model in force, scored on the last {RULE.window} days whose outcome is known</span>
             </div>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-[12px] tabular-nums">
-                <thead className="text-left text-[12px] text-ink-faint">
+              <table className="w-full text-[13px] tabular-nums">
+                <thead className="text-left text-[13px] text-ink-faint">
                   <tr><th className="py-1 font-medium">Horizon</th><th className="py-1 text-right font-medium">Error expected</th><th className="py-1 text-right font-medium">Error, last {RULE.window} days</th><th className="py-1 pl-3 font-medium">Against the naive forecast</th><th className="py-1 font-medium">Status</th></tr>
                 </thead>
                 <tbody>
@@ -467,9 +467,9 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
                             : <span className="text-ink-faint">too few scored yet</span>}
                         </td>
                         <td className="py-1">
-                          {!enough ? <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] text-ink-muted">waiting</span>
-                            : al ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] text-warn-ink">drift · {(st.mae! / (L.retrainOf(spec, hh, day)?.mae || st.mae!)).toFixed(1)}×</span>
-                            : <span className="rounded bg-ok-soft px-1.5 py-0.5 text-[11px] text-ok-ink">ok</span>}
+                          {!enough ? <span className="rounded bg-canvas px-1.5 py-0.5 text-[12px] text-ink-muted">waiting</span>
+                            : al ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] text-warn-ink">drift · {(st.mae! / (L.retrainOf(spec, hh, day)?.mae || st.mae!)).toFixed(1)}×</span>
+                            : <span className="rounded bg-ok-soft px-1.5 py-0.5 text-[12px] text-ok-ink">ok</span>}
                         </td>
                       </tr>
                     );
@@ -486,11 +486,11 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
           <section className={PANEL}>
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className={H2}>Frozen forecasts</h2>
-              <span className="text-[12px] text-ink-faint">this morning&apos;s {L.horizons.length}, then the last 12 at {h} day{h === 1 ? "" : "s"} whose day has come</span>
+              <span className="text-[13px] text-ink-faint">this morning&apos;s {L.horizons.length}, then the last 12 at {h} day{h === 1 ? "" : "s"} whose day has come</span>
             </div>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-[12px] tabular-nums">
-                <thead className="text-left text-[12px] text-ink-faint">
+              <table className="w-full text-[13px] tabular-nums">
+                <thead className="text-left text-[13px] text-ink-faint">
                   <tr>{["Made on", "For", "Horizon", "Forecast", "Naive", "Happened", "Error", "Naive error", "Model"].map((c, k) => <th key={c} className={cn("py-1 font-medium", k >= 2 && k <= 7 && "text-right")}>{c}</th>)}</tr>
                 </thead>
                 <tbody>
@@ -533,14 +533,14 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
             </div>
             <input type="range" aria-label="Morning" className="w-full accent-brand" min={0} max={lastIdx} value={idx}
               onChange={(e) => { setPlaying(false); setDayIdx(Number(e.target.value)); }} />
-            <div className="flex justify-between text-[11px] text-ink-faint"><span>{dayLabel(L.days[0]!, true)}</span><span>{dayLabel(L.days[lastIdx]!, true)}</span></div>
+            <div className="flex justify-between text-[12px] text-ink-faint"><span>{dayLabel(L.days[0]!, true)}</span><span>{dayLabel(L.days[lastIdx]!, true)}</span></div>
           </section>
         </div>
 
         <aside className="flex flex-col gap-3">
           <section className={PANEL}>
-            <h3 className="text-[12px] font-semibold text-ink">The loop this morning</h3>
-            <ol className="mt-2 flex flex-col gap-1.5 text-[12px] leading-snug text-ink-body">
+            <h3 className="text-[13px] font-semibold text-ink">The loop this morning</h3>
+            <ol className="mt-2 flex flex-col gap-1.5 text-[13px] leading-snug text-ink-body">
               {[
                 ["Data in", `${unit} up to ${dayLabel(knownTo)}${loop.driver ? `; ${loop.driver.column} ${loop.driver.delay} day${loop.driver.delay === 1 ? "" : "s"} behind, up to ${dayLabel(addDays(day, -1 - loop.driver.delay))}` : ""}.`],
                 ["Forecast", `${L.horizons.length} horizons × ${loop.specs.length} models, from what was known this morning. One model per horizon, trained for that horizon.`],
@@ -548,7 +548,7 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
                 ["Drift check", Object.keys(alerts).length ? `${Object.keys(alerts).length} horizon${Object.keys(alerts).length === 1 ? "" : "s"} above ${RULE.drift}× the expected error: ${Object.keys(alerts).map((x) => `${x} d`).join(", ")}.` : "Every horizon within its expected error."],
                 ["Retrain", `Every Monday, next on ${dayLabel(nextMonday)}. The model in force is replaced only if the other beats it by ${Math.round((1 - RULE.promoGain) * 100)} % at 7, 14 and 21 days over the last 8 weeks.`],
               ].map(([t, d], k) => (
-                <li key={t} className="flex gap-2"><b className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-canvas text-[11px] text-ink-muted">{k + 1}</b><span><span className="font-semibold text-ink">{t}.</span> {d}</span></li>
+                <li key={t} className="flex gap-2"><b className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-canvas text-[12px] text-ink-muted">{k + 1}</b><span><span className="font-semibold text-ink">{t}.</span> {d}</span></li>
               ))}
             </ol>
             <Hint label="What a replay is worth" className="mt-2">
@@ -558,17 +558,17 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
           </section>
 
           <section className={PANEL}>
-            <h3 className="text-[12px] font-semibold text-ink">Models <span className="font-normal text-ink-faint">both run every morning</span></h3>
+            <h3 className="text-[13px] font-semibold text-ink">Models <span className="font-normal text-ink-faint">both run every morning</span></h3>
             <div className="mt-2 flex flex-col gap-2">
               {loop.specs.map((s) => {
                 const rt = L.retrainOf(s.key, h, day), st = L.liveStats(s.key, h, day);
                 return (
                   <div key={s.key} className={cn("rounded border px-2 py-1.5", s.key === spec ? "border-brand bg-brand-soft/40" : "border-line")}>
-                    <div className="flex items-start gap-2 text-[12px] text-ink">
+                    <div className="flex items-start gap-2 text-[13px] text-ink">
                       <span className="min-w-0 flex-1">{s.label}</span>
-                      <span className={cn("rounded px-1.5 py-0.5 text-[11px]", s.key === spec ? "bg-ok-soft text-ok-ink" : "bg-canvas text-ink-muted")}>{s.key === spec ? "in force" : "shadow"}</span>
+                      <span className={cn("rounded px-1.5 py-0.5 text-[12px]", s.key === spec ? "bg-ok-soft text-ok-ink" : "bg-canvas text-ink-muted")}>{s.key === spec ? "in force" : "shadow"}</span>
                     </div>
-                    <p className="mt-0.5 text-[12px] text-ink-faint">
+                    <p className="mt-0.5 text-[13px] text-ink-faint">
                       Refitted {rt ? dayLabel(rt.on) : "—"} on {rt ? fmt(rt.points) : "—"} days · at {h} d: expected {r1(rt?.mae)}, last {RULE.window} days {st.n ? r1(st.mae) : "—"} a day
                     </p>
                   </div>
@@ -579,7 +579,7 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
           </section>
 
           <section className={PANEL}>
-            <h3 className="text-[12px] font-semibold text-ink">What the loop did <span className="font-normal text-ink-faint">· {L.events.filter((e) => e.day <= day && e.kind === "alert").length} alerts, {L.events.filter((e) => e.day <= day && e.kind === "promote").length} replacements so far</span></h3>
+            <h3 className="text-[13px] font-semibold text-ink">What the loop did <span className="font-normal text-ink-faint">· {L.events.filter((e) => e.day <= day && e.kind === "alert").length} alerts, {L.events.filter((e) => e.day <= day && e.kind === "promote").length} replacements so far</span></h3>
             <div className="mt-2 flex flex-col gap-1">
               {seen.length ? seen.map((e, k) => {
                 const t = e.kind === "start" ? "The loop starts: both models fitted on everything known that morning."
@@ -588,12 +588,12 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
                   : e.kind === "clear" ? `Back within expected error at ${e.h} days (${r1(e.live)} against ${r1(e.expected)}).` : "";
                 return (
                   <button key={k} type="button" onClick={() => { setPlaying(false); setDayIdx(L.days.indexOf(e.day)); }}
-                    className="flex gap-2 rounded px-1 py-0.5 text-left text-[12px] leading-snug text-ink-body hover:bg-surface-hover">
+                    className="flex gap-2 rounded px-1 py-0.5 text-left text-[13px] leading-snug text-ink-body hover:bg-surface-hover">
                     <span className="w-20 shrink-0 text-ink-faint">{dayLabel(e.day)}</span>
                     <span className={e.kind === "alert" ? "text-warn-ink" : ""}>{t}</span>
                   </button>
                 );
-              }) : <p className="text-[12px] text-ink-faint">Nothing yet.</p>}
+              }) : <p className="text-[13px] text-ink-faint">Nothing yet.</p>}
             </div>
           </section>
         </aside>

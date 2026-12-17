@@ -290,7 +290,7 @@ export default function PipelinesView() {
         </button>
 
         {dirty ? (
-          <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+          <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-medium text-warn-ink">
             unsaved
           </span>
         ) : null}
@@ -326,7 +326,7 @@ export default function PipelinesView() {
               }
             }}
             className={cn(
-              "flex items-center gap-1.5 rounded border px-2 py-1 text-[12px] font-medium",
+              "flex items-center gap-1.5 rounded border px-2 py-1 text-[13px] font-medium",
               current.status === "live"
                 ? "border-ok bg-ok-soft text-ok-ink"
                 : "border-line text-ink-muted",
@@ -342,13 +342,13 @@ export default function PipelinesView() {
           </button>
         ) : null}
         {error ? (
-          <span className="max-w-[42ch] truncate text-[12px] text-danger-ink" title={error}>
+          <span className="max-w-[42ch] truncate text-[13px] text-danger-ink" title={error}>
             {error}
           </span>
         ) : null}
 
         <div className="ml-auto flex items-center gap-1.5">
-          <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+          <span className="text-[12px] uppercase tracking-wide text-ink-faint">
             {nodes.length} nodes · {edges.length} edges
           </span>
           <button
@@ -441,7 +441,7 @@ function Palette({
     <aside className="w-[184px] shrink-0 overflow-y-auto border-r border-line bg-surface">
       {groups.map(({ g, items }) => (
         <div key={g} className="py-1.5">
-          <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+          <p className="px-3 pb-1 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
             {g}
           </p>
           {items.map((m) => {
@@ -465,7 +465,7 @@ function Palette({
                   <Icon className="h-3 w-3" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[12px] font-medium text-ink">
+                  <span className="block truncate text-[13px] font-medium text-ink">
                     {m.label}
                   </span>
                 </span>
@@ -474,7 +474,7 @@ function Palette({
           })}
         </div>
       ))}
-      <p className="border-t border-line-soft px-3 py-2 text-[11px] leading-snug text-ink-faint">
+      <p className="border-t border-line-soft px-3 py-2 text-[12px] leading-snug text-ink-faint">
         Click to add. Use the dot on a node&apos;s right edge to connect it to the next one.
       </p>
     </aside>
@@ -594,11 +594,11 @@ const Canvas = function Canvas({
           >
             <div className="flex items-center gap-1.5 border-b border-line-soft px-2 py-1.5">
               <Icon className="h-3 w-3 shrink-0 text-ink-muted" />
-              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
                 {n.name}
               </span>
             </div>
-            <div className="flex items-center justify-between px-2 py-1 text-[11px] text-ink-faint">
+            <div className="flex items-center justify-between px-2 py-1 text-[12px] text-ink-faint">
               {stat ? (
                 <>
                   <span>{stat.out.toLocaleString()} rows</span>
@@ -688,7 +688,7 @@ function Port({
       }}
       aria-label={side === "in" ? "Connect into this node" : "Start a connection"}
       className={cn(
-        "absolute flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-surface text-[11px] font-bold",
+        "absolute flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-surface text-[12px] font-bold",
         side === "in" ? "-left-[7px]" : "-right-[7px]",
         active && side === "in"
           ? "border-brand bg-brand-soft text-brand-deep"
@@ -704,8 +704,8 @@ function Port({
 // --- inspector --------------------------------------------------------------
 
 const F =
-  "mt-1 w-full rounded border border-line px-2 py-1 text-[12px] focus:border-brand focus:outline-none";
-const L = "mt-2.5 block text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+  "mt-1 w-full rounded border border-line px-2 py-1 text-[13px] focus:border-brand focus:outline-none";
+const L = "mt-2.5 block text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 
 function Inspector({
   node,
@@ -729,7 +729,7 @@ function Inspector({
   if (!node) {
     return (
       <aside className="w-[300px] shrink-0 border-l border-line bg-surface p-4">
-        <p className="text-[12px] leading-relaxed text-ink-faint">
+        <p className="text-[13px] leading-relaxed text-ink-faint">
           Select a node to configure it.</p>
       </aside>
     );
@@ -773,7 +773,7 @@ function Inspector({
   return (
     <aside className="w-[300px] shrink-0 overflow-y-auto border-l border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+        <span className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
           {node.kind.replace("_", " ")}
         </span>
         <button
@@ -881,13 +881,13 @@ function Inspector({
             <label className={L}>Keep these columns</label>
             <div className="mt-1 max-h-40 space-y-0.5 overflow-y-auto rounded border border-line-soft p-1.5">
               {columns.length === 0 ? (
-                <p className="text-[11px] text-ink-faint">Preview to see the columns.</p>
+                <p className="text-[12px] text-ink-faint">Preview to see the columns.</p>
               ) : (
                 columns.map((c) => {
                   const keep = (cfg.keep as string[] | undefined) ?? [];
                   const on = keep.length === 0 || keep.includes(c);
                   return (
-                    <label key={c} className="flex items-center gap-1.5 text-[12px]">
+                    <label key={c} className="flex items-center gap-1.5 text-[13px]">
                       <input
                         type="checkbox"
                         checked={on}
@@ -936,12 +936,12 @@ function Inspector({
                 <label className={L}>From columns</label>
                 <div className="mt-1 max-h-28 space-y-0.5 overflow-y-auto rounded border border-line-soft p-1.5">
                   {columns.length === 0 ? (
-                    <p className="text-[11px] text-ink-faint">Preview to see the columns.</p>
+                    <p className="text-[12px] text-ink-faint">Preview to see the columns.</p>
                   ) : (
                     columns.map((c) => {
                       const list = (cfg.columns as string[] | undefined) ?? [];
                       return (
-                        <label key={c} className="flex items-center gap-1.5 text-[12px]">
+                        <label key={c} className="flex items-center gap-1.5 text-[13px]">
                           <input
                             type="checkbox"
                             checked={list.includes(c)}
@@ -1028,11 +1028,11 @@ function Inspector({
                   nothing rather than a value with a hole in it.
                 </Hint>
                 {columns.length > 0 ? (
-                  <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
+                  <p className="mt-1 text-[12px] leading-relaxed text-ink-faint">
                     Columns here: {columns.join(", ")}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[11px] text-ink-faint">Preview to see the columns.</p>
+                  <p className="mt-1 text-[12px] text-ink-faint">Preview to see the columns.</p>
                 )}
               </>
             ) : null}
@@ -1060,7 +1060,7 @@ function Inspector({
                       list[i] = { ...c, column: e.target.value };
                       onConfig({ casts: list });
                     }}
-                    className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                    className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                   >
                     <option value="">column</option>
                     {columns.map((x) => (
@@ -1076,7 +1076,7 @@ function Inspector({
                       list[i] = { ...c, to: e.target.value };
                       onConfig({ casts: list });
                     }}
-                    className="rounded border border-line px-1.5 py-1 text-[12px]"
+                    className="rounded border border-line px-1.5 py-1 text-[13px]"
                   >
                     <option value="string">text</option>
                     <option value="number">number</option>
@@ -1108,7 +1108,7 @@ function Inspector({
                     ],
                   })
                 }
-                className="text-[12px] text-brand hover:underline"
+                className="text-[13px] text-brand hover:underline"
               >
                 + add
               </button>
@@ -1159,7 +1159,7 @@ function Inspector({
             />
             <Hint label="What happens without one" className="mt-1">
               Without a prefix, columns that exist on both sides get{" "}
-              <code className="text-[11px]">_right</code> appended rather than overwriting the left
+              <code className="text-[12px]">_right</code> appended rather than overwriting the left
               value.
             </Hint>
           </>
@@ -1176,7 +1176,7 @@ function Inspector({
               placeholder="note.body"
               className={F}
             />
-            <p className="mt-1 text-[11px] leading-snug text-ink-faint">
+            <p className="mt-1 text-[12px] leading-snug text-ink-faint">
               Only needed when the column holds JSON rather than plain text.
             </p>
             <label className={L}>Write the text as</label>
@@ -1213,7 +1213,7 @@ function Inspector({
               onChange={(e) => onConfig({ acceptThreshold: Number(e.target.value) })}
               className={F}
             />
-            <label className="mt-2 flex items-center gap-1.5 text-[12px]">
+            <label className="mt-2 flex items-center gap-1.5 text-[13px]">
               <input
                 type="checkbox"
                 checked={cfg.withContexts !== false}
@@ -1252,17 +1252,17 @@ function Inspector({
               <option value="drop">discard it</option>
             </select>
             {cfg.onLow === "drop" ? (
-              <p className="mt-1 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">A discarded finding is gone with no record. Send it to the review queue to keep it.</p>
+              <p className="mt-1 rounded bg-warn-soft px-2 py-1.5 text-[12px] leading-snug text-warn-ink">A discarded finding is gone with no record. Send it to the review queue to keep it.</p>
             ) : null}
             <label className={L}>Treat as duplicate when these match</label>
             <div className="mt-1 max-h-32 space-y-0.5 overflow-y-auto rounded border border-line-soft p-1.5">
               {columns.length === 0 ? (
-                <p className="text-[11px] text-ink-faint">Preview to see the columns.</p>
+                <p className="text-[12px] text-ink-faint">Preview to see the columns.</p>
               ) : (
                 columns.map((c) => {
                   const list = (cfg.dedupeOn as string[] | undefined) ?? [];
                   return (
-                    <label key={c} className="flex items-center gap-1.5 text-[12px]">
+                    <label key={c} className="flex items-center gap-1.5 text-[13px]">
                       <input
                         type="checkbox"
                         checked={list.includes(c)}
@@ -1321,12 +1321,12 @@ function Inspector({
                 // visible and checked before any preview has run.
                 const listed = [...columns, ...ident.filter((c) => !columns.includes(c))];
                 return listed.length === 0 ? (
-                  <p className="text-[11px] text-ink-faint">
+                  <p className="text-[12px] text-ink-faint">
                     Preview to list the columns, then pick the key.
                   </p>
                 ) : (
                   listed.map((c) => (
-                    <label key={c} className="flex items-center gap-1.5 text-[12px]">
+                    <label key={c} className="flex items-center gap-1.5 text-[13px]">
                       <input
                         type="checkbox"
                         checked={ident.includes(c)}
@@ -1341,7 +1341,7 @@ function Inspector({
                       />
                       <span className="truncate">{c}</span>
                       {!columns.includes(c) && columns.length > 0 ? (
-                        <span className="shrink-0 text-[11px] text-warn-ink">not produced</span>
+                        <span className="shrink-0 text-[12px] text-warn-ink">not produced</span>
                       ) : null}
                     </label>
                   ))
@@ -1354,7 +1354,7 @@ function Inspector({
             </Hint>
             {/* An hourly count turned into instances only ever grows: a room
                 that drops from 54 stretchers to 50 keeps the last four. */}
-            <label className="mt-3 flex items-start gap-1.5 text-[12px] text-ink">
+            <label className="mt-3 flex items-start gap-1.5 text-[13px] text-ink">
               <input
                 type="checkbox"
                 checked={cfg.retireUnwritten === true}
@@ -1383,7 +1383,7 @@ function Inspector({
                         list[i] = { ...m, from: e.target.value };
                         onConfig({ columnMapping: list });
                       }}
-                      className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                      className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                     >
                       <option value="">column</option>
                       {columns.map((x) => (
@@ -1402,7 +1402,7 @@ function Inspector({
                         onConfig({ columnMapping: list });
                       }}
                       placeholder="property"
-                      className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                      className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                     />
                     <button
                       type="button"
@@ -1430,7 +1430,7 @@ function Inspector({
                     ],
                   })
                 }
-                className="text-[12px] text-brand hover:underline"
+                className="text-[13px] text-brand hover:underline"
               >
                 + add
               </button>
@@ -1452,7 +1452,7 @@ function Inspector({
                       <select
                         value={r.fromColumn ?? ""}
                         onChange={(e) => patch({ fromColumn: e.target.value })}
-                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                       >
                         <option value="">column</option>
                         {columns.map((c) => (
@@ -1477,19 +1477,19 @@ function Inspector({
                       </button>
                     </div>
                     <div className="mt-1 flex items-center gap-1">
-                      <span className="text-[11px] text-ink-faint">matches</span>
+                      <span className="text-[12px] text-ink-faint">matches</span>
                       <input
                         value={r.targetType ?? ""}
                         onChange={(e) => patch({ targetType: e.target.value })}
                         placeholder="OrgUnit"
-                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                       />
-                      <span className="text-[11px] text-ink-faint">.</span>
+                      <span className="text-[12px] text-ink-faint">.</span>
                       <input
                         value={r.targetProperty ?? ""}
                         onChange={(e) => patch({ targetProperty: e.target.value })}
                         placeholder="name"
-                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                       />
                     </div>
                     <div className="mt-1 flex items-center gap-1">
@@ -1498,7 +1498,7 @@ function Inspector({
                         onChange={(e) =>
                           patch({ direction: e.target.value as "out" | "in" })
                         }
-                        className="rounded border border-line px-1.5 py-1 text-[12px]"
+                        className="rounded border border-line px-1.5 py-1 text-[13px]"
                       >
                         <option value="out">this →</option>
                         <option value="in">← this</option>
@@ -1507,7 +1507,7 @@ function Inspector({
                         value={r.linkType ?? ""}
                         onChange={(e) => patch({ linkType: e.target.value })}
                         placeholder="located_in"
-                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[12px]"
+                        className="min-w-0 flex-1 rounded border border-line px-1.5 py-1 text-[13px]"
                       />
                     </div>
                   </div>
@@ -1529,7 +1529,7 @@ function Inspector({
                     ],
                   })
                 }
-                className="text-[12px] text-brand hover:underline"
+                className="text-[13px] text-brand hover:underline"
               >
                 + add link
               </button>
@@ -1544,20 +1544,20 @@ function Inspector({
 
       {stat ? (
         <div className="border-t border-line-soft px-3 py-2">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+          <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
             This run
           </p>
           <div className="mt-1 grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded bg-canvas-raised py-1">
-              <p className="text-[11px] text-ink-faint">in</p>
+              <p className="text-[12px] text-ink-faint">in</p>
               <p className="text-xs font-semibold">{stat.in.toLocaleString()}</p>
             </div>
             <div className="rounded bg-canvas-raised py-1">
-              <p className="text-[11px] text-ink-faint">out</p>
+              <p className="text-[12px] text-ink-faint">out</p>
               <p className="text-xs font-semibold">{stat.out.toLocaleString()}</p>
             </div>
             <div className="rounded bg-canvas-raised py-1">
-              <p className="text-[11px] text-ink-faint">dropped</p>
+              <p className="text-[12px] text-ink-faint">dropped</p>
               <p
                 className={cn(
                   "text-xs font-semibold",
@@ -1572,11 +1572,11 @@ function Inspector({
           {stat.linked !== undefined || stat.unresolved !== undefined ? (
             <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
               <div className="rounded bg-canvas-raised py-1">
-                <p className="text-[11px] text-ink-faint">links made</p>
+                <p className="text-[12px] text-ink-faint">links made</p>
                 <p className="text-xs font-semibold">{(stat.linked ?? 0).toLocaleString()}</p>
               </div>
               <div className="rounded bg-canvas-raised py-1">
-                <p className="text-[11px] text-ink-faint">no match</p>
+                <p className="text-[12px] text-ink-faint">no match</p>
                 <p
                   className={cn(
                     "text-xs font-semibold",
@@ -1589,7 +1589,7 @@ function Inspector({
             </div>
           ) : null}
           {(stat.unresolved ?? 0) > 0 ? (
-            <p className="mt-1.5 rounded bg-warn-soft px-2 py-1.5 text-[11px] leading-snug text-warn-ink">
+            <p className="mt-1.5 rounded bg-warn-soft px-2 py-1.5 text-[12px] leading-snug text-warn-ink">
               {stat.unresolved} row{stat.unresolved === 1 ? "" : "s"} named a target that does not
               exist in the ontology: written, but not linked, so the twin does not count {stat.unresolved === 1 ? "it" : "them"}.</p>
           ) : null}
@@ -1599,7 +1599,7 @@ function Inspector({
             the run still reported success.
           */}
           {(stat.ambiguous ?? 0) > 0 ? (
-            <p className="mt-1.5 rounded bg-danger-soft px-2 py-1.5 text-[11px] leading-snug text-danger-ink">
+            <p className="mt-1.5 rounded bg-danger-soft px-2 py-1.5 text-[12px] leading-snug text-danger-ink">
               {stat.ambiguous} key{stat.ambiguous === 1 ? "" : "s"} matched more than one instance: the oldest was linked, which may be the wrong one.
             {stat.ambiguousKeys?.length ? (
               <span className="mt-1 block text-danger-ink/80">
@@ -1613,18 +1613,18 @@ function Inspector({
 
       {sample ? (
         <div className="border-t border-line-soft px-3 py-2">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+          <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
             Output — first row
           </p>
-          <pre className="mt-1 max-h-48 overflow-auto rounded bg-canvas-raised p-1.5 font-mono text-[11px] leading-snug text-ink-body">
+          <pre className="mt-1 max-h-48 overflow-auto rounded bg-canvas-raised p-1.5 font-mono text-[12px] leading-snug text-ink-body">
             {JSON.stringify(sample, null, 1)}
           </pre>
           {inputSample && node.kind !== "dataset_input" ? (
             <>
-              <p className="mt-2 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+              <p className="mt-2 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
                 Input — first row
               </p>
-              <pre className="mt-1 max-h-32 overflow-auto rounded bg-canvas-raised p-1.5 font-mono text-[11px] leading-snug text-ink-faint">
+              <pre className="mt-1 max-h-32 overflow-auto rounded bg-canvas-raised p-1.5 font-mono text-[12px] leading-snug text-ink-faint">
                 {JSON.stringify(inputSample, null, 1)}
               </pre>
             </>
@@ -1633,7 +1633,7 @@ function Inspector({
       ) : null}
 
       {nodes.length > 0 && !run ? (
-        <p className="border-t border-line-soft px-3 py-2 text-[11px] leading-snug text-ink-faint">Run a preview to fill the column pickers.</p>
+        <p className="border-t border-line-soft px-3 py-2 text-[12px] leading-snug text-ink-faint">Run a preview to fill the column pickers.</p>
       ) : null}
     </aside>
   );

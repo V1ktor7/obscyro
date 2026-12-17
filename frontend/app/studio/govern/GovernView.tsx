@@ -122,18 +122,18 @@ export default function GovernView() {
             {view === "audit" ? "Audit log" : "Review queue"}
           </h1>
           {view === "audit" ? (
-            <span className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
+            <span className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
               <Lock className="h-3 w-3" />
               append-only
             </span>
           ) : (
-            <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
+            <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
               {pendingCount} pending
             </span>
           )}
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-faint" /> : null}
         </div>
-        <p className="mt-1 text-[12px] text-ink-faint">
+        <p className="mt-1 text-[13px] text-ink-faint">
           {view === "audit"
             ? "Every privileged action. Rows cannot be edited or deleted, including by an owner."
             : "Extractions the pipeline would not save on its own. Confirm to persist, reject to close."}
@@ -160,7 +160,7 @@ export default function GovernView() {
                 key={head}
                 type="button"
                 onClick={() => setFilter(head)}
-                className="rounded border border-line px-2 py-1 text-[11px] text-ink-muted hover:border-brand hover:text-brand-deep"
+                className="rounded border border-line px-2 py-1 text-[12px] text-ink-muted hover:border-brand hover:text-brand-deep"
               >
                 {head} · {n}
               </button>
@@ -175,7 +175,7 @@ export default function GovernView() {
           ) : (
             <div className="overflow-hidden rounded-md border border-line">
               <table className="w-full text-left text-xs">
-                <thead className="bg-canvas text-[11px] uppercase tracking-wide text-ink-faint">
+                <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
                   <tr>
                     <th className="px-3 py-1.5 font-medium">When</th>
                     <th className="px-3 py-1.5 font-medium">Actor</th>
@@ -187,18 +187,18 @@ export default function GovernView() {
                 <tbody>
                   {events.map((e) => (
                     <tr key={e.id} className="border-t border-line-soft">
-                      <td className="whitespace-nowrap px-3 py-1.5 text-[12px] text-ink-muted">
+                      <td className="whitespace-nowrap px-3 py-1.5 text-[13px] text-ink-muted">
                         {new Date(e.createdAt).toLocaleString("en-CA", { hour12: false })}
                       </td>
                       <td className="px-3 py-1.5 text-ink">{e.actorEmail ?? "—"}</td>
-                      <td className="px-3 py-1.5 text-[12px] text-brand-deep">{e.action}</td>
+                      <td className="px-3 py-1.5 text-[13px] text-brand-deep">{e.action}</td>
                       <td className="px-3 py-1.5 text-ink-muted">
                         {e.resourceType ?? "—"}
                       </td>
                       <td className="px-3 py-1.5">
                         <span
                           className={cn(
-                            "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                            "rounded px-1.5 py-0.5 text-[12px] font-medium",
                             OUTCOME_TONE[e.outcome] ?? "bg-canvas text-ink-muted",
                           )}
                         >
@@ -228,25 +228,25 @@ export default function GovernView() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-ink">{i.span}</p>
-                    <p className="truncate text-[12px] text-ink-faint">
+                    <p className="truncate text-[13px] text-ink-faint">
                       {i.channelName} · {i.objectType}
                       {i.code ? ` · ${i.code}` : ""}
                     </p>
                   </div>
-                  <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+                  <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-medium text-warn-ink">
                     {i.decision}
                   </span>
                   <button
                     type="button"
                     onClick={() => void resolve(i.id, "confirmed")}
-                    className="rounded border border-ok-line bg-ok-soft px-2 py-1 text-[12px] font-medium text-ok-ink"
+                    className="rounded border border-ok-line bg-ok-soft px-2 py-1 text-[13px] font-medium text-ok-ink"
                   >
                     Confirm
                   </button>
                   <button
                     type="button"
                     onClick={() => void resolve(i.id, "rejected")}
-                    className="rounded border border-line px-2 py-1 text-[12px] text-ink-muted"
+                    className="rounded border border-line px-2 py-1 text-[13px] text-ink-muted"
                   >
                     Reject
                   </button>

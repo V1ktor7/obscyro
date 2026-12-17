@@ -60,7 +60,7 @@ export default function EventPreview({ snapshot, event, onEdit }: { snapshot: Si
       <div className="mb-2 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-ink">{event.name}</h2>
-          {event.description ? <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">{event.description}</p> : null}
+          {event.description ? <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">{event.description}</p> : null}
         </div>
         <button type="button" className={BTN} onClick={onEdit}>Edit the event</button>
       </div>
@@ -71,31 +71,31 @@ export default function EventPreview({ snapshot, event, onEdit }: { snapshot: Si
               const line = seriesLine(s, tw, event.horizon);
               const c = colour(`daily-${s.acuity}`);
               return (
-                <li key={`daily-${s.acuity}`} className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-body">
+                <li key={`daily-${s.acuity}`} className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-body">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
                   <span className="min-w-0 flex-1">
                     <Rich text={line.sentence} />
-                    <span className="block text-[12px] text-ink-faint"><Rich text={line.truth} /></span>
+                    <span className="block text-[13px] text-ink-faint"><Rich text={line.truth} /></span>
                     <Sparkline values={s.perDay} colour={c} />
                   </span>
                 </li>
               );
             })}
             {items.map((it) => (
-              <li key={it.key} className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-body">
+              <li key={it.key} className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-body">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: colour(it.key) }} />
                 <span>
                   {sentenceOf(it, tw, ctx).map((p, k) => <Rich key={k} text={typeof p === "string" ? p : p.text} />)}
-                  <span className="block text-[12px] text-ink-faint"><Rich text={truthOf(it, tw, ctx).text} /></span>
+                  <span className="block text-[13px] text-ink-faint"><Rich text={truthOf(it, tw, ctx).text} /></span>
                 </span>
               </li>
             ))}
           </ul>
           <Timeline items={drawn} tw={tw} ctx={ctx} day={day} selected={null} colourOf={colour}
             onSelect={onEdit} onDay={setDay} change={() => onEdit()} />
-          <p className="mt-2 text-[12px] text-ink-faint">Dragging a bar opens the event for editing.</p>
+          <p className="mt-2 text-[13px] text-ink-faint">Dragging a bar opens the event for editing.</p>
         </>
-      ) : <p className="text-[12px] text-ink-faint">This event has no change yet.</p>}
+      ) : <p className="text-[13px] text-ink-faint">This event has no change yet.</p>}
     </section>
   );
 }

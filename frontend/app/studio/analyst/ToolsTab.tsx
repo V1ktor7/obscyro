@@ -28,7 +28,7 @@ import { fetchAnalystTools, offeredText, type AnalystToolLine } from "../analyst
 import { LABEL } from "./analyst-parts";
 import { Hint } from "../Hint";
 
-const EDIT = "m-1.5 shrink-0 rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand hover:text-ink";
+const EDIT = "m-1.5 shrink-0 rounded border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:border-brand hover:text-ink";
 
 const DOES: Record<string, { label: string; className: string }> = {
   reads: { label: "Reads", className: "bg-ok-soft text-ok-ink" },
@@ -83,12 +83,12 @@ export default function ToolsTab({
 
   if (problem) {
     return (
-      <p role="alert" className="m-3 rounded bg-danger-soft px-2 py-1.5 text-[12px] text-danger-ink">
+      <p role="alert" className="m-3 rounded bg-danger-soft px-2 py-1.5 text-[13px] text-danger-ink">
         {problem}
       </p>
     );
   }
-  if (!tools) return <p className="p-3 text-[12px] text-ink-muted">Reading what the analyst can use…</p>;
+  if (!tools) return <p className="p-3 text-[13px] text-ink-muted">Reading what the analyst can use…</p>;
 
   const off = tools.filter((t) => !t.on).length;
   const declared = tools.filter((t) => t.origin === "project").length;
@@ -120,18 +120,18 @@ export default function ToolsTab({
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <code className="text-[12px] font-semibold text-ink">{t.name}</code>
-                        <span className={cn("rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", does.className)}>{does.label}</span>
+                        <code className="text-[13px] font-semibold text-ink">{t.name}</code>
+                        <span className={cn("rounded px-1 py-px text-[12px] font-bold uppercase tracking-wide", does.className)}>{does.label}</span>
                         {t.origin === "project" ? (
-                          <span className="rounded bg-brand-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-brand-deep">Declared here</span>
+                          <span className="rounded bg-brand-soft px-1 py-px text-[12px] font-bold uppercase tracking-wide text-brand-deep">Declared here</span>
                         ) : (
-                          <span title="Written in the code: it can be switched off, not changed here" className="rounded border border-line px-1 text-[11px] font-bold uppercase tracking-wide text-ink-muted">Built in</span>
+                          <span title="Written in the code: it can be switched off, not changed here" className="rounded border border-line px-1 text-[12px] font-bold uppercase tracking-wide text-ink-muted">Built in</span>
                         )}
-                        {!t.on ? <span className="rounded bg-warn-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-warn-ink">Switched off</span> : null}
+                        {!t.on ? <span className="rounded bg-warn-soft px-1 py-px text-[12px] font-bold uppercase tracking-wide text-warn-ink">Switched off</span> : null}
                       </span>
-                      <span className="block text-[12px] leading-snug text-ink-body">{t.reads}</span>
+                      <span className="block text-[13px] leading-snug text-ink-body">{t.reads}</span>
                       {!here ? (
-                        <span className="block text-[11px] text-ink-faint">{offeredText(t)}</span>
+                        <span className="block text-[12px] text-ink-faint">{offeredText(t)}</span>
                       ) : null}
                     </span>
                     <ChevronRight className={cn("mt-0.5 h-3 w-3 shrink-0 text-ink-muted transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
@@ -149,7 +149,7 @@ export default function ToolsTab({
                   ) : null}
                   </div>
                   {isOpen ? (
-                    <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[12px]">
+                    <div className="flex flex-col gap-1.5 border-t border-line-soft px-2 py-2 text-[13px]">
                       <p className="text-ink-muted">
                         {offeredText(t)} {t.origin === "code" ? "Written in the code, and tested there." : "Declared in this project, from the Studio."}
                       </p>
@@ -188,7 +188,7 @@ export default function ToolsTab({
 
       <div className="flex flex-col gap-1">
         <span className={LABEL}>What it never does</span>
-        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-ink-body", wide ? "text-xs" : "text-[12px]")}>
+        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-ink-body", wide ? "text-xs" : "text-[13px]")}>
           <li>It writes nothing: an option, an event or a decision exists when a person clicks.</li>
           <li>It does not compute in its head: a derived figure comes from the calculation tool.</li>
           <li>It reads counts and capacities, never anything about a person.</li>

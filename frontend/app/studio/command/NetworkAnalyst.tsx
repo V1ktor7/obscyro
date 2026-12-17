@@ -87,7 +87,7 @@ export default function NetworkAnalyst({
       className={cn("max-h-none w-full", open ? "min-h-[12rem] shrink" : "shrink-0")}
     >
       {off ? (
-        <p className="p-3 text-[12px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
+        <p className="p-3 text-[13px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
       ) : (
         <>
           <div role="tablist" aria-label="Analyst" className="flex gap-1 border-b border-line-soft px-3 pt-2">
@@ -104,7 +104,7 @@ export default function NetworkAnalyst({
                   setTab(t.key);
                 }}
                 className={cn(
-                  "-mb-px border-b-2 px-2 pb-1.5 text-[12px]",
+                  "-mb-px border-b-2 px-2 pb-1.5 text-[13px]",
                   tab === t.key ? "border-brand font-semibold text-ink" : "border-transparent text-ink-muted hover:text-ink-body",
                 )}
               >

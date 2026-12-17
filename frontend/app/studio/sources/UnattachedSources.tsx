@@ -27,7 +27,7 @@ export default function UnattachedSources() {
 
   if (sources.length === 0) return null;
   return (
-    <section aria-label="Sources in no project" className="mb-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-[12px] text-warn-ink">
+    <section aria-label="Sources in no project" className="mb-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-[13px] text-warn-ink">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 text-left">
         <span className="font-medium">
           {sources.length} source{sources.length === 1 ? "" : "s"} in no project
@@ -40,8 +40,8 @@ export default function UnattachedSources() {
           {sources.map((s) => (
             <li key={s.id} aria-label={s.name} className="flex flex-wrap items-center gap-2 rounded border border-line bg-surface px-2 py-1 text-ink">
               <span className="font-medium">{s.name}</span>
-              <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] text-ink-muted">{s.type}</span>
-              <span className="text-[11px] text-ink-faint">created {s.createdAt.slice(0, 10)}</span>
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-[12px] text-ink-muted">{s.type}</span>
+              <span className="text-[12px] text-ink-faint">created {s.createdAt.slice(0, 10)}</span>
               <DeleteControl className="ml-auto" what="source" name={s.name} goes="The events it received are kept." onDelete={() => deleteIngestSource(s.id)} onDeleted={load} />
             </li>
           ))}

@@ -1,12 +1,11 @@
 "use client";
 
 /**
- * Global navigation (spec Part 3.1/3.2): a 56px icon rail for the sections,
- * and the pages of the section one is in.
+ * Global navigation (spec Part 3.1/3.2): the sections across the top of the
+ * screen, and the pages of the section one is in on the row under them.
  *
- * The pages are a row of tabs above the page, so the page keeps the whole
- * width: a map is the page, and a column of links beside it would take a fifth
- * of it for good. One section (Ontology) has more pages than a row can hold on
+ * Nothing runs down the side, so the page keeps the whole width: a map is the
+ * page, and a column of links beside it would take a part of it for good. One section (Ontology) has more pages than a row can hold on
  * a laptop; it alone keeps a list down the side, because a row that scrolls
  * hides the pages past its edge.
  *
@@ -59,21 +58,14 @@ const HERE = "bg-surface-hover text-ink";
 
 export default function PlatformRail({ capabilities }: { capabilities: string[] | null }) {
   const pathname = usePathname() ?? "";
-  const searchParams = useSearchParams();
   const active = sectionForPath(pathname);
-  // The section one is in, as this person sees it: only the groups they have.
-  const mine = active ? sectionFor(active, capabilities) : null;
 
   // Until identity resolves, show everything rather than flashing an empty
   // rail; the server rejects anything the role cannot actually reach.
   const visible = sectionsFor(capabilities);
 
   return (
-    <>
-      <nav
-        aria-label="Sections"
-        className="flex w-16 shrink-0 flex-col gap-1 overflow-y-auto bg-canvas px-1.5 py-2"
-      >
+      <nav aria-label="Sections" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
         {visible.map((s) => {
           const Icon = ICONS[s.icon] ?? Box;
           const on = active?.id === s.id;
@@ -83,20 +75,27 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
               href={s.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-lg py-2.5 transition-colors",
+                "flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] transition-colors",
                 on ? HERE : "text-ink-faint hover:bg-surface hover:text-ink",
               )}
             >
-              <Icon className="h-5 w-5" strokeWidth={1.75} />
-              <span className="text-[11px] leading-none tracking-[0.02em]">{s.label}</span>
+              {on ? <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" /> : null}
+              <span>{s.label}</span>
             </Link>
           );
         })}
       </nav>
-
-      {active && mine && !fitsInTabs(active) ? <SideList section={mine} pathname={pathname} params={searchParams} /> : null}
-    </>
   );
+}
+
+/** The pages of a section too long for a row, listed down the side. Nothing for any other section. */
+export function SectionList({ capabilities }: { capabilities: string[] | null }) {
+  const pathname = usePathname() ?? "";
+  const params = useSearchParams();
+  const active = sectionForPath(pathname);
+  // The section one is in, as this person sees it: only the groups they have.
+  const mine = active ? sectionFor(active, capabilities) : null;
+  return active && mine && !fitsInTabs(active) ? <SideList section={mine} pathname={pathname} params={params} /> : null;
 }
 
 /**
@@ -116,17 +115,16 @@ export function SectionTabs({ capabilities }: { capabilities: string[] | null })
   return (
     <nav
       aria-label={`${section.label} navigation`}
-      className="flex h-12 shrink-0 items-center overflow-x-auto bg-canvas pl-4 pr-4"
+      className="relative z-20 flex h-11 shrink-0 items-center overflow-x-auto px-5"
     >
-      <span className="mr-6 flex shrink-0 items-center text-[14px] font-semibold text-ink">{section.label}</span>
-      {section.groups.map((g, i) => (
+            {section.groups.map((g, i) => (
         // The line between two groups belongs to the group, not to its title:
         // a group of one page has no title, and is still set apart.
         <div key={g.title ?? i} className={cn("flex shrink-0 items-center gap-1", i > 0 && "ml-3 border-l border-line pl-3")}>
           {g.title ? (
             <span
               className={cn(
-                "flex items-center pr-1 text-[11px] uppercase tracking-[0.06em] text-ink-faint",
+                "flex items-center pr-1 text-[12px] uppercase tracking-[0.06em] text-ink-faint",
               )}
             >
               {g.title}
@@ -140,7 +138,7 @@ export function SectionTabs({ capabilities }: { capabilities: string[] | null })
                 href={item.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center whitespace-nowrap rounded-full px-4 text-[13px] transition-colors",
+                  "flex h-9 items-center whitespace-nowrap rounded-full px-4 text-[14px] transition-colors",
                   on
                     ? cn(HERE, "font-medium")
                     : "text-ink-muted hover:bg-surface hover:text-ink",
@@ -168,13 +166,13 @@ function SideList({
   return (
     <aside
       aria-label={`${section.label} navigation`}
-      className="w-[176px] shrink-0 overflow-y-auto bg-canvas px-2 pb-3"
+      className="mb-3 ml-3 w-[190px] shrink-0 overflow-y-auto rounded-xl bg-surface px-2 pb-3"
     >
       <p className="flex h-11 items-center px-3 text-[14px] font-semibold text-ink">{section.label}</p>
       {section.groups.map((g, i) => (
         <div key={g.title ?? i} className="pb-2">
           {g.title ? (
-            <p className="px-3 pb-1 pt-2 text-[11px] uppercase tracking-[0.06em] text-ink-faint">
+            <p className="px-3 pb-1 pt-2 text-[12px] uppercase tracking-[0.06em] text-ink-faint">
               {g.title}
             </p>
           ) : null}
@@ -186,7 +184,7 @@ function SideList({
                 href={item.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "block rounded-full px-3 py-1.5 text-[13px] transition-colors",
+                  "block rounded-full px-3 py-1.5 text-[14px] transition-colors",
                   on
                     ? cn(HERE, "font-medium")
                     : "text-ink-muted hover:bg-surface hover:text-ink",

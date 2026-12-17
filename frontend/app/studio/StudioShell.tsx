@@ -33,7 +33,7 @@ import {
   writeStoredEnv,
 } from "./env-persist";
 
-import { AlertTriangle, Building2, ChevronDown, Search } from "lucide-react";
+import { AlertTriangle, ChevronDown, Search } from "lucide-react";
 
 import {
   getHealth,
@@ -48,7 +48,7 @@ import { AlertPill, AlertStrip } from "./AlertBanner";
 import { AlertFeedProvider } from "./AlertFeed";
 import { AnalystDock, AnalystFocusProvider } from "./AnalystDock";
 import CommandPalette from "./CommandPalette";
-import PlatformRail, { SectionTabs } from "./PlatformRail";
+import PlatformRail, { SectionList, SectionTabs } from "./PlatformRail";
 
 type StudioContextValue = {
   hasKey: boolean;
@@ -96,9 +96,9 @@ function HealthPill({ health }: { health: HealthStatus | "checking" }) {
   };
   const { dot, label } = map[health];
   return (
-    <span className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-ink-muted lg:inline-flex">
+    <span title={label} className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted lg:inline-flex">
       <span className={cn("h-2 w-2 rounded-full", dot, health === "ok" && "shadow-[0_0_0_3px_rgb(var(--s-ok)/0.18)]")} />
-      {label}
+      <span className="sr-only 2xl:not-sr-only">{label}</span>
     </span>
   );
 }
@@ -321,40 +321,38 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         (`:root` in globals.css). The shell is the ground: panels sit one step
         lighter on it.
       */}
-      <div className="relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
-        <header className="flex h-12 shrink-0 items-center gap-3 bg-canvas px-4">
-          <Link href="/studio/home" className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] tracking-tight">
-            <span className="font-semibold text-ink">Obscyro</span>
-            <span className="font-light text-ink-faint">Studio</span>
+      <div className="studio relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
+        {/* Over a page that is a map, the bars have no ground of their own: the map runs under them. */}
+        <header className="pointer-events-none relative z-20 flex h-14 shrink-0 items-center gap-3 px-5 [&>*]:pointer-events-auto">
+          <Link href="/studio/home" aria-label="Obscyro Studio" className="mr-2 flex shrink-0 items-center">
+            <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" fill="none" strokeWidth="3.2" className="stroke-ink">
+              <circle cx="11" cy="11" r="8.4" />
+              <circle cx="22" cy="11" r="8.4" strokeOpacity="0.55" />
+            </svg>
           </Link>
-
-          {identity?.organizationName ? (
-            <>
-              <span className="hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
-              <span className="hidden items-center gap-2 whitespace-nowrap text-[13px] text-ink-muted sm:inline-flex">
-                <Building2 className="h-4 w-4" />
-                {identity.organizationName}
-              </span>
-            </>
-          ) : null}
+          <Suspense fallback={<div className="h-10 w-96" />}>
+            <PlatformRail capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
+          </Suspense>
 
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="mx-auto hidden h-8 w-[320px] items-center gap-2.5 rounded-full bg-surface px-4 text-[13px] text-ink-faint transition-colors hover:bg-surface-hover md:flex"
+            aria-label="Search or run a command"
+            title="Search or run a command"
+            className="ml-auto hidden h-9 items-center gap-2 rounded-full bg-surface-hover/80 px-3 text-[14px] text-ink-muted transition-colors hover:text-ink md:flex"
           >
             <Search className="h-4 w-4" />
-            Search or run a command
-            <kbd className="ml-auto rounded-sm border border-line-strong px-1 font-mono text-[12px]">
+            <span className="hidden 2xl:inline">Search or run a command</span>
+            <kbd className="ml-auto rounded-sm border border-line-strong px-1 font-mono text-[13px]">
               ⌘K
             </kbd>
           </button>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <AlertPill env={selectedEnv} />
             <EnvBadge env={currentEnv} />
             {currentEnv ? (
-              <span className="hidden items-center gap-1.5 text-[12px] sm:flex">
+              <span className="hidden items-center gap-1.5 text-[13px] sm:flex">
                 <Link href="/studio/home" className="text-ink-muted hover:text-ink">
                   Home
                 </Link>
@@ -366,7 +364,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
                 />
               </span>
             ) : (
-              <Link href="/studio/home" className="text-[12px] text-brand-deep hover:underline">
+              <Link href="/studio/home" className="text-[13px] text-brand-deep hover:underline">
                 Choose a project
               </Link>
             )}
@@ -374,7 +372,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={signOut}
-              className="h-8 whitespace-nowrap px-2 text-[12px] text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              className="h-8 whitespace-nowrap px-2 text-[13px] text-ink-muted transition-colors hover:bg-surface hover:text-ink"
             >
               Sign out
             </button>
@@ -384,11 +382,11 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         <AlertStrip env={selectedEnv} />
 
         <div className="flex min-h-0 flex-1">
-          <Suspense fallback={<div className="w-16 shrink-0 bg-canvas" />}>
-            <PlatformRail capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
+          <Suspense fallback={null}>
+            <SectionList capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
           </Suspense>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <Suspense fallback={<div className="h-12 shrink-0 bg-canvas" />}>
+            <Suspense fallback={<div className="h-11 shrink-0" />}>
               <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
             </Suspense>
             {/* A page says what is selected on it; the analyst below hears it. */}
@@ -399,7 +397,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <footer className="flex h-6 shrink-0 items-center gap-3 bg-canvas pl-4 pr-[120px] text-[12px] text-ink-faint">
+        <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 pl-5 pr-[120px] text-[12px] text-ink-faint">
+          {identity?.organizationName ? <span>{identity.organizationName} ·</span> : null}
           <span>{identity?.email ?? "—"}</span>
           {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}
           <span className="ml-auto">{selectedEnv ?? "no environment"}</span>
@@ -448,7 +447,7 @@ function EnvSwitcher({
         onChange={(e) => onSelect(e.target.value)}
         aria-label="Environment"
         title="Switch environment"
-        className="cursor-pointer appearance-none rounded border border-transparent bg-transparent py-0.5 pl-1 pr-5 text-[12px] font-medium text-ink hover:border-line hover:bg-surface-hover focus:border-brand focus:outline-none"
+        className="cursor-pointer appearance-none rounded border border-transparent bg-transparent py-0.5 pl-1 pr-5 text-[13px] font-medium text-ink hover:border-line hover:bg-surface-hover focus:border-brand focus:outline-none"
       >
         {environments.map((e) => (
           <option key={e.slug} value={e.slug}>
@@ -472,7 +471,7 @@ function EnvBadge({ env }: { env: EnvironmentSummary | undefined }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium tracking-[0.04em]",
+        "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[12px] font-medium tracking-[0.04em]",
         tone.bg,
         tone.text,
         tone.border,

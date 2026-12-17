@@ -25,7 +25,7 @@ function Big({ items }: { items: [string, string][] }) {
       {items.map(([b, s], k) => (
         <div key={k} className="flex flex-col">
           <b className="text-lg font-semibold tabular-nums leading-tight text-ink">{b}</b>
-          <span className="text-[12px] text-ink-muted">{s}</span>
+          <span className="text-[13px] text-ink-muted">{s}</span>
         </div>
       ))}
     </div>
@@ -34,7 +34,7 @@ function Big({ items }: { items: [string, string][] }) {
 
 export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: Item | null; items: Item[]; tw: BuilderTwin; ctx: Ctx; day: number; colour: string }) {
   if (!it) return <p className={HELP}>Select a change to see what it amounts to.</p>;
-  if (problemsOf(it, tw, ctx).length) return <p className="text-[12px] text-warn-ink">Nothing yet: this change still has something to fix.</p>;
+  if (problemsOf(it, tw, ctx).length) return <p className="text-[13px] text-warn-ink">Nothing yet: this change still has something to fix.</p>;
   const H = ctx.horizon;
 
   if (it.kind === "exposure") {
@@ -53,7 +53,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
           [fmt(sum(mid), 1), `over the run${ci ? ` · ${fmt(sum(lo!), 1)}–${fmt(sum(hi!), 1)}` : ""}`]]} />
         <MiniChart series={series} horizon={H} day={day} label="Arrivals this change adds, by step" />
         <Key items={[[colour, "this change"], ...(ci ? [[colour, rangeLabel(c), "band"] as [string, string, "band"]] : []), ...(showOther ? [["#a3aba6", "every other arrival change", "dash"] as [string, string, "dash"]] : [])]} />
-        <p className="mt-2 text-[12px] text-ink-body">On {u1(ctx)} {day}: {here.length ? here.map(([id, v], k) => <span key={id}>{k ? " · " : ""}{tw.popById.get(id)?.name ?? id} <b className="tabular-nums">{sign(v)}{sig(Math.abs(v))}</b></span>) : "nothing"}.</p>
+        <p className="mt-2 text-[13px] text-ink-body">On {u1(ctx)} {day}: {here.length ? here.map(([id, v], k) => <span key={id}>{k ? " · " : ""}{tw.popById.get(id)?.name ?? id} <b className="tabular-nums">{sign(v)}{sig(Math.abs(v))}</b></span>) : "nothing"}.</p>
         <p className={HELP}>{c.kind === "rr" ? `Usual rate × (${c.rr}^(rise ÷ ${c.per}) − 1), per territory and per ${u1(ctx)}, times its residents. ` : ""}Nothing is simulated: this is only what the change feeds in.{ci ? bandNote(c) : ""}</p>
       </div>
     );
@@ -78,7 +78,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
         <Big items={[[sig(peak), `arrivals a ${u1(ctx)} at the peak, ${u1(ctx)} ${at}`], [fmt(total), `over the ${H} ${uN(ctx)}`]]} />
         <MiniChart series={tw.severities.map((_, n) => ({ v: per[n]!, c: SEV_COLOURS[n % SEV_COLOURS.length]!, fill: true }))} horizon={H} day={day} label="Arrivals by step, by severity" />
         <Key items={tw.severities.map((a, n) => [SEV_COLOURS[n % SEV_COLOURS.length]!, a])} />
-        <p className="mt-2 text-[12px] text-ink-body">On {u1(ctx)} {day}: {now.map(([a, v], k) => <span key={a}>{k ? " · " : ""}<b className="tabular-nums">{sig(v)}</b> {a}</span>)}.</p>
+        <p className="mt-2 text-[13px] text-ink-body">On {u1(ctx)} {day}: {now.map(([a, v], k) => <span key={a}>{k ? " · " : ""}<b className="tabular-nums">{sig(v)}</b> {a}</span>)}.</p>
         <p className={HELP}>Every arrival change together. For scale, the network holds {tw.activities.map((a) => `${fmt(a.total)} ${a.id}`).join(" and ")}. Nothing here is simulated.</p>
       </div>
     );
@@ -87,7 +87,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
   if (f === "capacity") {
     const R = siteReach(ctx, tw, e).filter((r) => !r.out && !r.late);
     const acts = ((e.select.activity || []).length ? e.select.activity!.map((a) => tw.activityById.get(a)).filter((a): a is BActivity => !!a) : tw.activities).filter((a) => R.some((r) => (r.s.capacity[a.id] || 0) > 0));
-    if (!acts.length) return <p className="text-[12px] text-warn-ink">No site in range holds this resource.</p>;
+    if (!acts.length) return <p className="text-[13px] text-warn-ink">No site in range holds this resource.</p>;
     const capEffects = allEffects(items, tw, ctx).filter((x) => fam(x) === "capacity");
     return (
       <div className="flex flex-col gap-3">
@@ -103,7 +103,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
                 [`${ext >= base ? "+" : "−"}${sig((Math.abs(ext - base) / a.total) * 100)} %`, `of the network's ${fmt(a.total)}`]]} />
               <MiniChart zero={false} series={[{ v: alone.map(() => base), c: "#a3aba6", dash: true }, { v: alone, c: colour, fill: true }, ...(differs ? [{ v: every, c: "#f2f5f3", w: 1.2 }] : [])]} horizon={H} day={day} label={`Capacity of ${a.id} by step`} />
               <Key items={[["#a3aba6", "as it stands", "dash"], [colour, "with this change"], ...(differs ? [["#f2f5f3", "with every capacity change"] as [string, string]] : [])]} />
-              <p className="mt-2 text-[12px] text-ink-body">On {u1(ctx)} {day}: <b className="tabular-nums">{fmt(alone[day] ?? 0, 1)}</b> of {fmt(base)}.</p>
+              <p className="mt-2 text-[13px] text-ink-body">On {u1(ctx)} {day}: <b className="tabular-nums">{fmt(alone[day] ?? 0, 1)}</b> of {fmt(base)}.</p>
             </div>
           );
         })}
@@ -120,7 +120,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
       <div className="flex flex-col gap-1.5">
         {m.hits.slice(0, 8).map((o) => {
           const before = o.properties[e.property_key ?? ""], after = typeof before === "number" || e.op === "set" ? writtenValue(e, def, before) : before;
-          return <p key={o.id} className="text-[12px] text-ink-body"><b>{o.id.slice(0, 8)}</b> · <Rich text={`\`${e.property_key}\``} /> {say(before)} → {say(after)}</p>;
+          return <p key={o.id} className="text-[13px] text-ink-body"><b>{o.id.slice(0, 8)}</b> · <Rich text={`\`${e.property_key}\``} /> {say(before)} → {say(after)}</p>;
         })}
         {m.hits.length > 8 ? <p className={HELP}>and {m.hits.length - 8} more.</p> : null}
         <Hint label="How it applies">Written at full strength while the change is on, then back to the original value. These objects hang off no site, so distance cannot reach them.</Hint>
@@ -146,7 +146,7 @@ export default function ApplyPanel({ it, items, tw, ctx, day, colour }: { it: It
       <Big items={[[fmt(most), `of ${fmt(T.n)} written at the most`], ...(isStatus ? [[`${fmt(freeBase)} → ${fmt(ext!)}`, `free ${T.name} in the network`] as [string, string]] : [])]} />
       <MiniChart series={isStatus ? [{ v: free.map(() => freeBase), c: "#a3aba6", dash: true }, { v: free, c: "#f2f5f3", w: 1.3 }, { v: counts, c: colour, fill: true }] : [{ v: counts, c: colour, fill: true }]} horizon={H} day={day} label="Objects written by step" />
       <Key items={[[colour, "objects written"], ...(isStatus ? [["#f2f5f3", "free in the network"], ["#a3aba6", "free as it stands", "dash"]] as [string, string, "dash"?][] : [])] as [string, string, "dash"?][]} />
-      <p className="mt-2 text-[12px] text-ink-body">On {u1(ctx)} {day}: <b className="tabular-nums">{fmt(counts[day] ?? 0)}</b> written{isStatus ? <> · <b className="tabular-nums">{fmt(free[day] ?? 0)}</b> free</> : null}.</p>
+      <p className="mt-2 text-[13px] text-ink-body">On {u1(ctx)} {day}: <b className="tabular-nums">{fmt(counts[day] ?? 0)}</b> written{isStatus ? <> · <b className="tabular-nums">{fmt(free[day] ?? 0)}</b> free</> : null}.</p>
       <p className={HELP}>{isStatus && readsUnavailable(tw, key, e.value) ? `The twin read ${fmt(T.n - freeBase)} of ${fmt(T.n)} as already in use. Writing an object that is already out of service frees nothing and takes nothing.` : "An object is written or it is not: there is no partial switch."}</p>
     </div>
   );

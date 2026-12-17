@@ -268,7 +268,7 @@ export default function HomeView() {
           <Badge className="bg-brand-soft text-brand-deep">
             {org.kind === "network" ? "NETWORK" : "INSTITUTION"} · YOUR ORG
           </Badge>
-          <span className="ml-auto text-[11px] text-ink-faint">
+          <span className="ml-auto text-[12px] text-ink-faint">
             custodian of everything below
           </span>
         </div>
@@ -277,7 +277,7 @@ export default function HomeView() {
       {/* Projects */}
       <div className="mb-2 flex items-baseline gap-2">
         <h1 className="text-[15px] font-medium">Your projects</h1>
-        <span className="text-[12px] text-ink-faint">{data?.projects.length ?? 0}</span>
+        <span className="text-[13px] text-ink-faint">{data?.projects.length ?? 0}</span>
         {naming ? (
           <span className="ml-auto">
             <NameField
@@ -293,7 +293,7 @@ export default function HomeView() {
             type="button"
             onClick={() => setNaming(true)}
             disabled={creating}
-            className="ml-auto flex items-center gap-1 text-[12px] text-brand-deep hover:underline disabled:opacity-50"
+            className="ml-auto flex items-center gap-1 text-[13px] text-brand-deep hover:underline disabled:opacity-50"
           >
             {creating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
             New project
@@ -362,20 +362,20 @@ export default function HomeView() {
                 <Badge className={cn(tone.bg, tone.text)}>{tone.label}</Badge>
                 {empty ? (
                   <>
-                    <p className="mt-1.5 text-[12px] text-ink-faint">Nothing here yet.</p>
-                    <p className="mt-1 text-[12px] text-brand-deep">Import a dataset →</p>
+                    <p className="mt-1.5 text-[13px] text-ink-faint">Nothing here yet.</p>
+                    <p className="mt-1 text-[13px] text-brand-deep">Import a dataset →</p>
                   </>
                 ) : (
                   <>
-                    <p className="mt-1.5 text-[12px] text-ink-muted">
+                    <p className="mt-1.5 text-[13px] text-ink-muted">
                       {p.objectTypeCount} object types · {p.instanceCount.toLocaleString()}{" "}
                       instances
                     </p>
-                    <p className="text-[12px] text-ink-muted">
+                    <p className="text-[13px] text-ink-muted">
                       {p.datasetCount} dataset{p.datasetCount === 1 ? "" : "s"}
                       {p.liveChannelCount > 0 ? ` · ${p.liveChannelCount} channel live` : ""}
                     </p>
-                    <p className="mt-1 text-[11px] text-ink-faint">{ago(p.lastActivityAt)}</p>
+                    <p className="mt-1 text-[12px] text-ink-faint">{ago(p.lastActivityAt)}</p>
                   </>
                 )}
               </div>
@@ -394,7 +394,7 @@ export default function HomeView() {
       {/* Shared seam */}
       <div className="mb-2 mt-4 flex items-baseline gap-2">
         <h2 className="text-[15px] font-medium">Shared in this network</h2>
-        <span className="text-[12px] text-ink-faint">{data?.sharedProjects.length ?? 0}</span>
+        <span className="text-[13px] text-ink-faint">{data?.sharedProjects.length ?? 0}</span>
       </div>
       {data && data.sharedProjects.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
@@ -424,14 +424,14 @@ export default function HomeView() {
       {/* Activity + checklist */}
       <div className="mt-4 grid gap-3 md:grid-cols-[1.35fr_1fr]">
         <div>
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-faint">
+          <p className="mb-1.5 text-[12px] font-medium uppercase tracking-[0.05em] text-ink-faint">
             Recent activity
           </p>
           <div className="rounded-xl border border-line bg-surface px-3">
             {data && data.activity.length > 0 ? (
               <>
                 {data.pendingReviewCount > 0 ? (
-                  <div className="flex items-baseline gap-2 border-b border-line-soft py-1.5 text-[12px]">
+                  <div className="flex items-baseline gap-2 border-b border-line-soft py-1.5 text-[13px]">
                     <span className="flex-1 text-warn-ink">
                       {data.pendingReviewCount} item
                       {data.pendingReviewCount === 1 ? "" : "s"} awaiting review
@@ -441,23 +441,23 @@ export default function HomeView() {
                 {data.activity.map((a) => (
                   <div
                     key={a.id}
-                    className="flex items-baseline gap-2 border-b border-line-soft py-1.5 text-[12px] last:border-b-0"
+                    className="flex items-baseline gap-2 border-b border-line-soft py-1.5 text-[13px] last:border-b-0"
                   >
                     <Box className="h-3.5 w-3.5 shrink-0 self-center text-brand-deep" />
                     <span className="min-w-0 flex-1 truncate">
-                      <span className="text-[12px] text-brand-deep">{a.action}</span>
+                      <span className="text-[13px] text-brand-deep">{a.action}</span>
                       {a.resourceType ? (
                         <span className="text-ink-faint"> · {a.resourceType}</span>
                       ) : null}
                     </span>
-                    <span className="shrink-0 text-[11px] text-ink-faint">
+                    <span className="shrink-0 text-[12px] text-ink-faint">
                       {ago(a.createdAt)}
                     </span>
                   </div>
                 ))}
               </>
             ) : (
-              <p className="py-3 text-[12px] text-ink-faint">
+              <p className="py-3 text-[13px] text-ink-faint">
                 Actions appear here as soon as anyone changes something.
               </p>
             )}
@@ -465,12 +465,12 @@ export default function HomeView() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-faint">
+          <p className="mb-1.5 text-[12px] font-medium uppercase tracking-[0.05em] text-ink-faint">
             Next steps
           </p>
           <div className="rounded-xl border border-line bg-canvas px-3 py-2">
             {(data?.nextSteps ?? []).map((s) => (
-              <div key={s.id} className="flex items-center gap-1.5 py-0.5 text-[12px]">
+              <div key={s.id} className="flex items-center gap-1.5 py-0.5 text-[13px]">
                 {s.done ? (
                   <Check className="h-3.5 w-3.5 text-ok-ink" />
                 ) : (
@@ -490,7 +490,7 @@ function Badge({ children, className }: { children: React.ReactNode; className?:
   return (
     <span
       className={cn(
-        "inline-block rounded px-1.5 py-px text-[11px] font-medium tracking-[0.03em]",
+        "inline-block rounded px-1.5 py-px text-[12px] font-medium tracking-[0.03em]",
         className,
       )}
     >
@@ -580,7 +580,7 @@ export function DeleteProjectDialog({
           There is no undo, and nothing is exported first.
         </p>
 
-        <label className="mt-3 block text-[12px] text-ink-muted">
+        <label className="mt-3 block text-[13px] text-ink-muted">
           Type <strong className="font-medium text-ink">{project.name}</strong> to confirm
           <input
             autoFocus

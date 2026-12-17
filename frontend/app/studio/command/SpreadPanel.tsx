@@ -206,17 +206,17 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
   if (probeError) {
     return (
       <div className="flex flex-col gap-2 p-3">
-        <p className="text-[12px] leading-snug text-ink-body">
+        <p className="text-[13px] leading-snug text-ink-body">
           This twin describes no spreading process yet.
         </p>
-        <p className="text-[11px] leading-snug text-ink-faint">{probeError}</p>
+        <p className="text-[12px] leading-snug text-ink-faint">{probeError}</p>
       </div>
     );
   }
 
   if (!declared) {
     return (
-      <p className="p-3 text-[12px] text-ink-faint">
+      <p className="p-3 text-[13px] text-ink-faint">
         {busy === "probe" ? "Reading what the twin declared…" : "Nothing declared."}
       </p>
     );
@@ -229,7 +229,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="flex flex-col gap-1">
-        <span className="text-[11px] uppercase tracking-wide text-ink-faint">Where it starts</span>
+        <span className="text-[12px] uppercase tracking-wide text-ink-faint">Where it starts</span>
         <Hint label="Where a wave starts">
           Nothing is seeded for you — a wave starts where you say it started, and choosing
           that here would be the engine deciding the outbreak began in the biggest
@@ -239,7 +239,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
           <select
             value={seedPop}
             onChange={(e) => setSeedPop(e.target.value)}
-            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
           >
             {declared.populations.map((p) => (
               <option key={p.id} value={p.id}>
@@ -250,7 +250,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
           <select
             value={seedState}
             onChange={(e) => setSeedState(e.target.value)}
-            className="w-24 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+            className="w-24 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
           >
             {states.map((s) => (
               <option key={s} value={s}>
@@ -262,22 +262,22 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
             value={seedCount}
             onChange={(e) => setSeedCount(e.target.value)}
             inputMode="numeric"
-            className="w-14 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] tabular-nums text-ink"
+            className="w-14 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
           />
           <button
             type="button"
             onClick={addSeed}
-            className="rounded border border-line px-2 text-[12px] text-ink-body hover:border-ink-ghost"
+            className="rounded border border-line px-2 text-[13px] text-ink-body hover:border-ink-ghost"
           >
             Add
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <label className="text-[11px] text-ink-faint">Everyone else starts</label>
+          <label className="text-[12px] text-ink-faint">Everyone else starts</label>
           <select
             value={restState}
             onChange={(e) => setRestState(e.target.value)}
-            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
           >
             <option value="">nowhere — only what I typed</option>
             {states.map((s) => (
@@ -289,7 +289,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
         </div>
         {restState === "" && Object.keys(seeds).length > 0 ? (
           <>
-            <p className="text-[12px] leading-snug text-warn">Everyone else starts nowhere: the run will come back almost empty.</p>
+            <p className="text-[13px] leading-snug text-warn">Everyone else starts nowhere: the run will come back almost empty.</p>
             <Hint label="Why everyone else needs a state">
               A unit in no state cannot be reached by anything. Ten sick people in a
               catchment of 275,000 leave the other 274,990 nowhere: the result reads as a wave
@@ -298,7 +298,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
           </>
         ) : null}
         {Object.entries(resolved).map(([pop, byState]) => (
-          <div key={pop} className="flex items-baseline gap-2 text-[11px] text-ink-faint">
+          <div key={pop} className="flex items-baseline gap-2 text-[12px] text-ink-faint">
             <span className="flex-1 truncate">{nameOf(pop)}</span>
             <span className="tabular-nums">
               {Object.entries(byState)
@@ -323,7 +323,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
       </div>
 
       <div className="flex flex-col gap-1 border-t border-line pt-3">
-        <span className="text-[11px] uppercase tracking-wide text-ink-faint">Measures</span>
+        <span className="text-[12px] uppercase tracking-wide text-ink-faint">Measures</span>
         {couplings.length === 0 ? (
           <Hint label="Why there is no measure here">
             No transition travels a named coupling, so there is no layer a measure could
@@ -346,7 +346,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                       prev.map((x, j) => (i === j ? { ...x, layer: e.target.value } : x)),
                     )
                   }
-                  className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+                  className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
                 >
                   {couplings.map((l) => (
                     <option key={l} value={l}>
@@ -362,7 +362,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                     )
                   }
                   title="×0 removes the layer, ×0.5 halves it, ×1 changes nothing"
-                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] tabular-nums text-ink"
+                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
                 />
                 <input
                   value={c.fromStep}
@@ -372,7 +372,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                     )
                   }
                   title="From which step"
-                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] tabular-nums text-ink"
+                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
                 />
                 <input
                   value={c.toStep}
@@ -383,12 +383,12 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                   }
                   placeholder="end"
                   title="Until which step. Empty runs to the end."
-                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] tabular-nums text-ink"
+                  className="w-12 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
                 />
                 <button
                   type="button"
                   onClick={() => setChanges((prev) => prev.filter((_, j) => j !== i))}
-                  className="text-[12px] text-ink-ghost hover:text-danger"
+                  className="text-[13px] text-ink-ghost hover:text-danger"
                 >
                   ×
                 </button>
@@ -408,7 +408,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                   },
                 ])
               }
-              className="self-start rounded border border-dashed border-line px-2 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
+              className="self-start rounded border border-dashed border-line px-2 py-1 text-[13px] text-ink-body hover:border-ink-ghost"
             >
               Add a measure {run ? `from step ${step}` : ""}
             </button>
@@ -418,30 +418,30 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
 
       <div className="flex flex-col gap-1 border-t border-line pt-3">
         <div className="flex items-center gap-1">
-          <label className="text-[11px] uppercase tracking-wide text-ink-faint">Steps</label>
+          <label className="text-[12px] uppercase tracking-wide text-ink-faint">Steps</label>
           <input
             value={horizon}
             onChange={(e) => setHorizon(e.target.value)}
             inputMode="numeric"
-            className="w-14 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] tabular-nums text-ink"
+            className="w-14 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
           />
           <input
             value={saveAs}
             onChange={(e) => setSaveAs(e.target.value)}
             placeholder="keep as an event…"
             title="Saved, the run becomes an event the replay and the ranking can use."
-            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
           />
         </div>
         <button
           type="button"
           onClick={() => void go()}
           disabled={!!busy || seedTotal <= 0}
-          className="rounded border border-line px-2 py-1 text-[12px] text-ink-body hover:border-ink-ghost disabled:text-ink-ghost"
+          className="rounded border border-line px-2 py-1 text-[13px] text-ink-body hover:border-ink-ghost disabled:text-ink-ghost"
         >
           {busy === "run" ? `Running… ${elapsed}s` : seedTotal > 0 ? "Run the spread" : "Seed it first"}
         </button>
-        {error ? <p className="text-[11px] leading-snug text-danger">{error}</p> : null}
+        {error ? <p className="text-[12px] leading-snug text-danger">{error}</p> : null}
       </div>
 
       {run && wave ? (
@@ -450,11 +450,11 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
-              className="rounded border border-line px-2 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
+              className="rounded border border-line px-2 py-1 text-[13px] text-ink-body hover:border-ink-ghost"
             >
               {playing ? "Pause" : "Play"}
             </button>
-            <span className="text-[12px] tabular-nums text-ink-faint">
+            <span className="text-[13px] tabular-nums text-ink-faint">
               step {step} / {wave.frames.length - 1}
             </span>
             <select
@@ -465,7 +465,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                   v === "incidence" ? { kind: "incidence" } : { kind: "state", name: v.slice(6) },
                 );
               }}
-              className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[12px] text-ink"
+              className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
             >
               <option value="incidence">new demand</option>
               {states.map((s) => (
@@ -488,14 +488,14 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
           />
 
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+            <span className="text-[12px] uppercase tracking-wide text-ink-faint">
               Worst here, at this step
             </span>
             {top.length === 0 ? (
-              <p className="text-[11px] text-ink-faint">Nothing anywhere yet.</p>
+              <p className="text-[12px] text-ink-faint">Nothing anywhere yet.</p>
             ) : (
               top.map((t) => (
-                <div key={t.id} className="flex items-baseline gap-2 text-[11px]">
+                <div key={t.id} className="flex items-baseline gap-2 text-[12px]">
                   <span className="flex-1 truncate text-ink-body">{t.name}</span>
                   <span className="tabular-nums text-ink-faint">
                     {t.value >= 10 ? Math.round(t.value).toLocaleString("en-CA") : t.value.toFixed(1)}
@@ -503,25 +503,25 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
                 </div>
               ))
             )}
-            <span className="text-[11px] tabular-nums text-ink-faint">
+            <span className="text-[12px] tabular-nums text-ink-faint">
               deepest colour = {Math.round(wave.peak).toLocaleString("en-CA")}, the run&rsquo;s peak
             </span>
           </div>
 
           {run.saved ? (
-            <p className="text-[11px] leading-snug text-ok">
+            <p className="text-[12px] leading-snug text-ok">
               Kept as “{run.saved.name}”.</p>
           ) : null}
 
           {painted && painted.unmatched.length > 0 ? (
-            <p className="text-[11px] leading-snug text-warn">
+            <p className="text-[12px] leading-snug text-warn">
               {painted.unmatched.length} catchment(s) have no boundary on this map, so the
               wave in them is running and not drawn.
             </p>
           ) : null}
 
           {run.gaps.map((g) => (
-            <p key={g.code} className={cn("text-[11px] leading-snug", "text-warn")}>
+            <p key={g.code} className={cn("text-[12px] leading-snug", "text-warn")}>
               {g.message}
             </p>
           ))}

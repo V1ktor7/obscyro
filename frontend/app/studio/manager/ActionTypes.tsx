@@ -75,11 +75,11 @@ import {
 } from "./action-types";
 import { Hint } from "../Hint";
 
-const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
-const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
+const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:border-brand disabled:opacity-50";
 /** The heading of one part of the editor. */
-const SECTION = "text-[12px] font-semibold text-ink";
+const SECTION = "text-[13px] font-semibold text-ink";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
 type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: ActionTypeList; tools: AnalystToolLine[] };
@@ -178,8 +178,8 @@ export function ActionTypesPage({ env }: { env: string | null }) {
 
       <section aria-label="Action types" className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[13px] font-semibold text-ink">What may be done</h3>
-          <span className="rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{list.types.filter((t) => t.active).length} on</span>
+          <h3 className="text-[14px] font-semibold text-ink">What may be done</h3>
+          <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{list.types.filter((t) => t.active).length} on</span>
           <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
             <Plus className="h-3 w-3" aria-hidden="true" />
             Add an action type
@@ -222,10 +222,10 @@ export function ActionTypesPage({ env }: { env: string | null }) {
             ) : (
               <li key={t.key} aria-label={t.name} className={cn("rounded-md border bg-surface p-3", t.active ? "border-line" : "border-line-soft opacity-70")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-semibold text-ink">{t.name}</span>
-                  <span className="rounded bg-brand-soft px-1.5 py-px text-[11px] font-medium text-brand-deep">{effectLabel(t.effect)}</span>
-                  <span className="text-[11px] text-ink-faint">{standingOf(t)}</span>
-                  <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted" title="The name the analyst gives it in a test">{t.key}</code>
+                  <span className="text-[14px] font-semibold text-ink">{t.name}</span>
+                  <span className="rounded bg-brand-soft px-1.5 py-px text-[12px] font-medium text-brand-deep">{effectLabel(t.effect)}</span>
+                  <span className="text-[12px] text-ink-faint">{standingOf(t)}</span>
+                  <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The name the analyst gives it in a test">{t.key}</code>
                   <span className="ml-auto flex items-center gap-1.5">
                     <button
                       type="button"
@@ -238,7 +238,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                     >
                       <span className={cn("h-3.5 w-3.5 rounded-full", t.active ? "bg-brand" : "bg-ink-ghost")} />
                     </button>
-                    <span className="w-6 text-[11px] text-ink-muted">{busy === `toggle:${t.key}` ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.active ? "On" : "Off"}</span>
+                    <span className="w-6 text-[12px] text-ink-muted">{busy === `toggle:${t.key}` ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.active ? "On" : "Off"}</span>
                     <button type="button" disabled={editing !== null || busy !== null} onClick={() => setEditing(t.key)} className={BUTTON}>
                       <Pencil className="h-3 w-3" aria-hidden="true" />
                       Edit
@@ -254,9 +254,9 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                 {t.description ? <p className="mt-1 leading-relaxed text-ink-muted">{t.description}</p> : null}
                 <TypeLines t={t} offer={list.offer} />
                 <UsesLine uses={uses.filter((u) => u.key === t.key)} />
-                {!t.active ? <p className="mt-1 text-[12px] text-ink-muted">Switched off: it is not set against a forecast.</p> : null}
+                {!t.active ? <p className="mt-1 text-[13px] text-ink-muted">Switched off: it is not set against a forecast.</p> : null}
                 {t.missing ? (
-                  <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
+                  <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[13px] text-warn-ink">
                     {effectRuns(t.effect) ? "The simulation engine cannot run it on this twin." : "Points at something this project does not hold."} {t.missing}
                   </p>
                 ) : null}
@@ -284,7 +284,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
   );
 }
 
-const CHIP = "rounded bg-line-faint px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide text-ink-body";
+const CHIP = "rounded bg-line-faint px-1.5 py-px text-[12px] font-semibold uppercase tracking-wide text-ink-body";
 
 /**
  * What the hours of notice buy: the list set against a peak a person supposes,
@@ -298,8 +298,8 @@ function NoticeSection({ types }: { types: ActionType[] }) {
   return (
     <section aria-label="What the notice buys" className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[13px] font-semibold text-ink">What the notice buys</h3>
-        <span className="rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[11px] font-medium text-warn-ink">Peak supposed</span>
+        <h3 className="text-[14px] font-semibold text-ink">What the notice buys</h3>
+        <span className="rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] font-medium text-warn-ink">Peak supposed</span>
         <div role="group" aria-label="Hours of notice before the peak" className="ml-auto flex overflow-hidden rounded-md border border-line">
           {NOTICES.map((h) => (
             <button
@@ -307,7 +307,7 @@ function NoticeSection({ types }: { types: ActionType[] }) {
               type="button"
               aria-pressed={h === notice}
               onClick={() => setNotice(h)}
-              className={cn("border-r border-line px-2 py-1 text-[12px] tabular-nums last:border-r-0", h === notice ? "bg-brand-soft font-semibold text-brand-deep" : "bg-surface text-ink-muted hover:text-ink")}
+              className={cn("border-r border-line px-2 py-1 text-[13px] tabular-nums last:border-r-0", h === notice ? "bg-brand-soft font-semibold text-brand-deep" : "bg-surface text-ink-muted hover:text-ink")}
             >
               {h} h
             </button>
@@ -319,13 +319,13 @@ function NoticeSection({ types }: { types: ActionType[] }) {
         <p className="text-ink-muted">No action switched on declares a delay yet.</p>
       ) : (
         <>
-          <p className="text-[12px] font-medium text-ink">{noticeCount(board, notice)}</p>
+          <p className="text-[13px] font-medium text-ink">{noticeCount(board, notice)}</p>
           <ul className="flex flex-col">
             {board.rows.map((r) => (
               <li key={r.key} data-notice-row={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-faint py-1.5 last:border-0">
                 <div className="min-w-0 flex-[0_1_240px]">
-                  <p className={cn("m-0 truncate text-[12px]", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</p>
-                  <p className={cn("m-0 text-[11px]", r.inTime ? "text-ok-ink" : "text-ink-faint")}>
+                  <p className={cn("m-0 truncate text-[13px]", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</p>
+                  <p className={cn("m-0 text-[12px]", r.inTime ? "text-ok-ink" : "text-ink-faint")}>
                     {r.says}
                     {r.inTime ? "" : " · too late"}
                   </p>
@@ -339,10 +339,10 @@ function NoticeSection({ types }: { types: ActionType[] }) {
               </li>
             ))}
           </ul>
-          {allOpen ? <p className="text-[12px] text-ink-muted">{allOpen}</p> : null}
+          {allOpen ? <p className="text-[13px] text-ink-muted">{allOpen}</p> : null}
         </>
       )}
-      {board.undated.length > 0 && board.rows.length > 0 ? <p className="text-[12px] text-ink-faint">No delay declared: {board.undated.join(", ")}.</p> : null}
+      {board.undated.length > 0 && board.rows.length > 0 ? <p className="text-[13px] text-ink-faint">No delay declared: {board.undated.join(", ")}.</p> : null}
       <HowToRead about="what the notice buys">
         <p>
           Each bar runs from a decision taken now to the moment the action is in place. The yellow mark is a peak supposed so many hours
@@ -363,11 +363,11 @@ function NoticeSection({ types }: { types: ActionType[] }) {
 function UsesLine({ uses }: { uses: PastUses[] }) {
   if (uses.length === 0) return null;
   const read = uses.filter((u) => u.effect);
-  if (read.length === 0) return <p className="mt-1 text-[12px] text-ink-muted">Noted {uses[0]!.noted === 1 ? "once" : `${uses[0]!.noted} times`} on the Network page, no effect estimated yet.</p>;
+  if (read.length === 0) return <p className="mt-1 text-[13px] text-ink-muted">Noted {uses[0]!.noted === 1 ? "once" : `${uses[0]!.noted} times`} on the Network page, no effect estimated yet.</p>;
   return (
     <div className="mt-1.5 flex flex-col gap-0.5">
       {read.map((u) => (
-        <p key={u.metric} className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+        <p key={u.metric} className="flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
           <PastUsesChip uses={u} />
           {usesDetail(u)}
         </p>
@@ -383,25 +383,25 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
   return (
     <>
       {bounds.length ? (
-        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-ink-body">
+        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-ink-body">
           {bounds.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
       ) : null}
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         {delay ? <span className={CHIP}>{delay}</span> : <span className="text-ink-faint">No delay declared</span>}
         {size ? <span className="text-ink-muted">{size}</span> : null}
         <span className={t.approver ? "text-ink-muted" : "text-ink-faint"}>{t.approver ? `Can be approved by ${t.approver}` : "No approver declared"}</span>
       </p>
       {t.effect === "unmodelled" ? (
-        <p className="mt-1 text-[12px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
+        <p className="mt-1 text-[13px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
       ) : null}
       {t.effect === "measure" || t.effect === "response" ? (
-        <p className="mt-1 text-[12px] text-ink-muted">No figure on a forecast: only a run of the engine can say what it does.</p>
+        <p className="mt-1 text-[13px] text-ink-muted">No figure on a forecast: only a run of the engine can say what it does.</p>
       ) : null}
       {!effectRuns(t.effect) ? (
-        <p className="mt-1 text-[12px] text-ink-muted">
+        <p className="mt-1 text-[13px] text-ink-muted">
           {t.effect === "supply" ? "Counted against what will be missing, on the Network page. It leaves the occupancy as it is." : t.effect !== "release" ? "Never a figure: nothing in the twin says what it does." : t.bounds.measure ? "The simulation engine cannot run it." : "The simulation engine cannot run it, and no measure is chosen: it is not counted on a forecast."}
         </p>
       ) : null}
@@ -455,7 +455,7 @@ function PickMany({
             ))}
             {shown.length > 200 ? <span className="text-ink-faint">{shown.length - 200} more: filter to find them.</span> : null}
           </div>
-          <span className="text-[11px] text-ink-faint">{chosen.size} picked</span>
+          <span className="text-[12px] text-ink-faint">{chosen.size} picked</span>
         </>
       ) : null}
     </fieldset>
@@ -519,7 +519,7 @@ function TypeForm({
         void save();
       }}
     >
-      <p className="text-[13px] font-semibold text-ink">{title}</p>
+      <p className="text-[14px] font-semibold text-ink">{title}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <p className={cn(SECTION, "sm:col-span-2")}>What it is</p>
         <label className="flex flex-col gap-1">
@@ -553,7 +553,7 @@ function TypeForm({
             </optgroup>
           </select>
         </label>
-        <p className="self-end text-[11px] leading-snug text-ink-faint">{EFFECTS.find((e) => e.key === f.effect)!.says}</p>
+        <p className="self-end text-[12px] leading-snug text-ink-faint">{EFFECTS.find((e) => e.key === f.effect)!.says}</p>
       </div>
 
       <div className="grid gap-3 border-t border-line-soft pt-3 sm:grid-cols-2">
@@ -577,7 +577,7 @@ function TypeForm({
                 <span className={LABEL}>Patients, at most</span>
                 <input value={f.maxPatients} onChange={(e) => set("maxPatients", e.target.value)} inputMode="numeric" placeholder="no bound" className={cn(FIELD, "w-28")} />
               </label>
-              <span className="text-[11px] leading-snug text-ink-faint">The places it may free at once. Empty: no bound.</span>
+              <span className="text-[12px] leading-snug text-ink-faint">The places it may free at once. Empty: no bound.</span>
             </div>
             <PickMany label="Sites" any="Any site that provides the activity" options={sitesFor(f.activity)} value={f.sites} onChange={(v) => set("sites", v)} />
           </>
@@ -595,7 +595,7 @@ function TypeForm({
                   </option>
                 ))}
               </select>
-              {supplies.length === 0 ? <span className="text-[12px] leading-snug text-ink-muted">No formula is held against what a hospital has yet. That is set under Ontology, Functions.</span> : null}
+              {supplies.length === 0 ? <span className="text-[13px] leading-snug text-ink-muted">No formula is held against what a hospital has yet. That is set under Ontology, Functions.</span> : null}
             </label>
             <label className="flex flex-col gap-1">
               <span className={LABEL}>{addsStaff ? "People it adds" : "Quantity it brings"}</span>
@@ -647,7 +647,7 @@ function TypeForm({
                 <span className="text-ink-faint">to</span>
                 <input value={f.maxUnits} onChange={(e) => set("maxUnits", e.target.value)} inputMode="numeric" placeholder="no most" aria-label="Most units" className={cn(FIELD, "w-24")} />
               </div>
-              <span className="text-[11px] leading-snug text-ink-faint">A negative number closes units. Empty: no bound on that side.</span>
+              <span className="text-[12px] leading-snug text-ink-faint">A negative number closes units. Empty: no bound on that side.</span>
             </div>
             <PickMany label="Sites" any="Any site that provides the activity" options={sitesFor(f.activity)} value={f.sites} onChange={(v) => set("sites", v)} />
             <div className="flex flex-col gap-1">
@@ -663,7 +663,7 @@ function TypeForm({
                 {f.mode && !modes.some((m) => m.mode === f.mode) ? <option value={f.mode}>{f.mode} (not in the price list)</option> : null}
               </select>
               </label>
-              <span className="text-[11px] leading-snug text-ink-faint">
+              <span className="text-[12px] leading-snug text-ink-faint">
                 {modes.length ? "A mode has its price and takes its days: both come from the price list." : "The price list holds no mode for this: nothing is priced, and the type declares no price of its own."}
               </span>
             </div>
@@ -701,7 +701,7 @@ function TypeForm({
                   })
                 : null}
               {f.layers !== null && (offer?.layers ?? []).length === 0 ? <span className="text-ink-faint">The twin declares no contact layer.</span> : null}
-              <span className="text-[11px] leading-snug text-ink-faint">0 removes the contact, 0.5 halves it, above 1 increases it.</span>
+              <span className="text-[12px] leading-snug text-ink-faint">0 removes the contact, 0.5 halves it, above 1 increases it.</span>
             </fieldset>
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1">
@@ -846,8 +846,8 @@ function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystTo
   return (
     <section aria-label="The analyst's tools" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-[13px] font-semibold text-ink">What the analyst can use</h3>
-        <span className="rounded bg-line-faint px-1.5 text-[11px] text-ink-muted">{tools.filter((t) => t.on).length} of {tools.length} on</span>
+        <h3 className="text-[14px] font-semibold text-ink">What the analyst can use</h3>
+        <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{tools.filter((t) => t.on).length} of {tools.length} on</span>
       </div>
       <Hint label="What can be switched off">
         The analyst&apos;s own tools are code: each is tested, and every figure it returns is checked. A project can switch one off, and the
@@ -861,13 +861,13 @@ function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystTo
           <li key={t.name} aria-label={t.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-line-soft px-3 py-2 last:border-0">
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-1.5">
-                <code className="text-[12px] font-semibold text-ink">{t.name}</code>
+                <code className="text-[13px] font-semibold text-ink">{t.name}</code>
                 {tabsOf(t).map((w) => (
-                  <span key={w} className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{w}</span>
+                  <span key={w} className="rounded bg-canvas px-1 text-[12px] text-ink-muted">{w}</span>
                 ))}
               </p>
               <p className="leading-relaxed text-ink-muted">{t.reads}</p>
-              {t.why ? <p className="text-[11px] leading-snug text-ink-faint">{t.origin === "project" ? t.why : `Always on. ${t.why}`}</p> : null}
+              {t.why ? <p className="text-[12px] leading-snug text-ink-faint">{t.origin === "project" ? t.why : `Always on. ${t.why}`}</p> : null}
             </div>
             <div className="flex items-center gap-1.5 pt-0.5">
               <button
@@ -881,7 +881,7 @@ function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystTo
               >
                 <span className={cn("h-3.5 w-3.5 rounded-full", t.on ? "bg-brand" : "bg-ink-ghost")} />
               </button>
-              <span className="w-6 text-[11px] text-ink-muted">{busy === t.name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.on ? "On" : "Off"}</span>
+              <span className="w-6 text-[12px] text-ink-muted">{busy === t.name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.on ? "On" : "Off"}</span>
             </div>
           </li>
         ))}

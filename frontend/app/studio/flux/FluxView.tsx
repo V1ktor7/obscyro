@@ -212,8 +212,8 @@ export default function FluxView() {
             key={t.id}
             className="pointer-events-auto rounded-lg border border-line bg-surface px-3 py-2 shadow-md"
           >
-            <div className="text-[11px] font-medium text-ink">{t.title}</div>
-            <div className="text-[11px] text-ink-muted">{t.detail}</div>
+            <div className="text-[12px] font-medium text-ink">{t.title}</div>
+            <div className="text-[12px] text-ink-muted">{t.detail}</div>
           </div>
         ))}
       </div>
@@ -233,7 +233,7 @@ export default function FluxView() {
         >
           🔔
           {allDetections.length > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[11px] text-inverse">
+            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[12px] text-inverse">
               {Math.min(allDetections.length, 9)}
             </span>
           )}
@@ -245,7 +245,7 @@ export default function FluxView() {
         <aside className="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
           <PanelHead title={<MicroLabel>Sources</MicroLabel>} />
           {sources.length === 0 ? (
-            <p className="text-[11px] text-ink-faint">No ingest sources yet</p>
+            <p className="text-[12px] text-ink-faint">No ingest sources yet</p>
           ) : (
             sources.map((s) => {
               const st = sourceStats.get(s.id);
@@ -257,7 +257,7 @@ export default function FluxView() {
                     setSelectedSourceId((id) => (id === s.id ? null : s.id))
                   }
                   className={cn(
-                    "w-full rounded border px-2 py-1.5 text-left text-[11px]",
+                    "w-full rounded border px-2 py-1.5 text-left text-[12px]",
                     selectedSourceId === s.id
                       ? "border-indigo-400 bg-indigo-400/15"
                       : "border-line-soft hover:border-line",
@@ -279,10 +279,10 @@ export default function FluxView() {
                       {s.name}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-ink-faint">
+                  <div className="mt-0.5 text-[12px] text-ink-faint">
                     {s.type}/{s.method}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-ink-muted">
+                  <div className="mt-0.5 text-[12px] text-ink-muted">
                     Last{" "}
                     {st?.lastEventAt ? timeAgo(st.lastEventAt) : "—"} ·{" "}
                     {st?.eventsPerMin != null
@@ -303,7 +303,7 @@ export default function FluxView() {
           </div>
           <div className="max-h-36 overflow-y-auto rounded-lg border border-line bg-surface p-2">
             <PanelHead title={<MicroLabel>Ingest log</MicroLabel>} />
-            <div className="space-y-0.5 text-[11px]">
+            <div className="space-y-0.5 text-[12px]">
               {logLines.map((l, i) => (
                 <div
                   key={i}
@@ -337,7 +337,7 @@ export default function FluxView() {
                   {tier === "real" ? "Real (L4–6 + twin)" : "Client heuristics"}
                 </MicroLabel>
                 {items.length === 0 ? (
-                  <p className="text-[11px] text-ink-faint">None</p>
+                  <p className="text-[12px] text-ink-faint">None</p>
                 ) : (
                   items.map((d) => (
                     <DetectionCard
@@ -379,7 +379,7 @@ export default function FluxView() {
               />
             ))}
             {!allDetections.length && (
-              <p className="text-[11px] text-ink-faint">No detections</p>
+              <p className="text-[12px] text-ink-faint">No detections</p>
             )}
           </div>
         </div>
@@ -413,7 +413,7 @@ function DetectionCard({
         : SEV_HEX.info;
 
   return (
-    <div className="mb-2 rounded border border-line-soft p-2 text-[11px]">
+    <div className="mb-2 rounded border border-line-soft p-2 text-[12px]">
       <div className="flex items-start gap-1.5">
         <span
           className="mt-0.5 h-2 w-2 shrink-0 rounded-full"
@@ -421,10 +421,10 @@ function DetectionCard({
         />
         <div className="min-w-0 flex-1">
           <div className="font-medium text-ink">{d.title}</div>
-          <div className="text-[11px] text-ink-muted">{d.detail}</div>
+          <div className="text-[12px] text-ink-muted">{d.detail}</div>
           <span
             className={cn(
-              "mt-1 inline-block rounded px-1 text-[11px] uppercase",
+              "mt-1 inline-block rounded px-1 text-[12px] uppercase",
               d.tier === "real"
                 ? "bg-ok-soft text-ok-ink"
                 : d.tier === "heuristic"
@@ -437,8 +437,8 @@ function DetectionCard({
         </div>
       </div>
       {triage ? (
-        <div className="mt-2 rounded bg-canvas-raised p-1.5 text-[11px] text-ink-muted">
-          <span className="text-[11px] text-scenario">LLM · preview</span>
+        <div className="mt-2 rounded bg-canvas-raised p-1.5 text-[12px] text-ink-muted">
+          <span className="text-[12px] text-scenario">LLM · preview</span>
           <p>{triage.text}</p>
           <span className="text-ink-faint">
             confidence {(triage.confidence * 100).toFixed(0)}%
@@ -448,7 +448,7 @@ function DetectionCard({
         <button
           type="button"
           onClick={onTriage}
-          className="mt-1 text-[11px] text-indigo-300 hover:underline"
+          className="mt-1 text-[12px] text-indigo-300 hover:underline"
         >
           Preview triage
         </button>

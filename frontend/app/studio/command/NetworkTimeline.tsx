@@ -276,7 +276,7 @@ export default function NetworkTimeline({
           type="button"
           aria-expanded={open}
           onClick={() => onOpen(!open)}
-          className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink hover:text-brand"
+          className="flex shrink-0 items-center gap-1 text-[14px] font-semibold text-ink hover:text-brand"
         >
           Event timeline
           <ChevronDown className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open && "rotate-180")} aria-hidden="true" />
@@ -287,12 +287,12 @@ export default function NetworkTimeline({
             type="button"
             aria-pressed={windowHours === h}
             onClick={() => onWindow(h)}
-            className={cn("shrink-0 rounded px-2 py-0.5 text-[12px]", windowHours === h ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-muted")}
+            className={cn("shrink-0 rounded px-2 py-0.5 text-[13px]", windowHours === h ? "bg-brand-soft font-medium text-brand-deep" : "border border-line text-ink-muted")}
           >
             {label}
           </button>
         ))}
-        <span className="ml-auto truncate text-[12px] text-ink-muted">
+        <span className="ml-auto truncate text-[13px] text-ink-muted">
           {series ? `${series.unitName} · ${series.label} · ` : ""}
           {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} feed event{feeds.length === 1 ? "" : "s"}
           {investigation ? ` · ${investigation.compared.length} event${investigation.compared.length === 1 ? "" : "s"} of the investigation` : ""}
@@ -475,7 +475,7 @@ export default function NetworkTimeline({
             )}
           </svg>
 
-          <div className="mt-0.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[12px] leading-snug">
+          <div className="mt-0.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[13px] leading-snug">
           {/* The comparison drawn behind the series, in one line: the server's figures, written as they came. */}
           {series?.past ? (
             <p data-past-line="true" className="m-0 text-ink-muted">

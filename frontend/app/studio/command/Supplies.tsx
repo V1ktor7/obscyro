@@ -26,8 +26,8 @@ import { localField } from "./past-actions";
 import { whenText } from "./site-forecast";
 import { SHIFT_HOURS, SUPPLY, basisSaid, detailOf, headlineOf, fillChange, fillSaid, lackAt, mayLack, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
 
-const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
-const BUTTON = "rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand disabled:opacity-50";
+const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
+const BUTTON = "rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand disabled:opacity-50";
 const SHIFT_KEYS: readonly ShiftKey[] = ["night", "day", "evening"];
 
 export type SuppliesHeld = { state: "reading" } | { state: "failed" } | { state: "read"; list: SupplyRead[] };
@@ -80,13 +80,13 @@ export function Supplies({
   return (
     <section aria-label="Staff and supplies" className="border-t border-line-soft py-2">
       <div className="flex items-baseline gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Staff and supplies</span>
-        {short > 0 ? <span className="ml-auto text-[12px] font-semibold text-ink">{short} will be short</span> : null}
+        <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Staff and supplies</span>
+        {short > 0 ? <span className="ml-auto text-[13px] font-semibold text-ink">{short} will be short</span> : null}
       </div>
-      {held.state === "reading" ? <p className="m-0 mt-1 text-[12px] text-ink-muted">Counting what will be missing…</p> : null}
-      {held.state === "failed" ? <p className="m-0 mt-1 text-[12px] text-ink-muted">It could not be read. Nothing stands in for it.</p> : null}
+      {held.state === "reading" ? <p className="m-0 mt-1 text-[13px] text-ink-muted">Counting what will be missing…</p> : null}
+      {held.state === "failed" ? <p className="m-0 mt-1 text-[13px] text-ink-muted">It could not be read. Nothing stands in for it.</p> : null}
       {held.state === "read" && list.length === 0 ? (
-        <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">
+        <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">
           No formula is held against what a hospital has. Open one under{" "}
           <Link href="/studio/manager?view=functions" className="text-brand hover:underline">
             Ontology, Functions
@@ -121,29 +121,29 @@ function Supply({ supply: s, env, unitId, now, onChanged, onDecide, decidedAt }:
   const from = s.has ? basisSaid(s.has) : null;
   return (
     <li className="border-b border-line-faint py-2 last:border-0">
-      <p className="m-0 text-[12px] text-ink-muted">{s.label}</p>
-      <p className={cn("m-0 leading-snug", head.short ? "text-[15px] font-semibold text-ink" : "text-[13px] text-ink-body")}>{head.text}</p>
-      {detail ? <p className="m-0 text-[12px] leading-snug text-ink-muted">{detail}</p> : null}
-      {order ? <p className={cn("m-0 text-[12px] leading-snug", order.late ? "font-medium text-warn-ink" : "text-ink-body")}>{order.text}</p> : null}
+      <p className="m-0 text-[13px] text-ink-muted">{s.label}</p>
+      <p className={cn("m-0 leading-snug", head.short ? "text-[15px] font-semibold text-ink" : "text-[14px] text-ink-body")}>{head.text}</p>
+      {detail ? <p className="m-0 text-[13px] leading-snug text-ink-muted">{detail}</p> : null}
+      {order ? <p className={cn("m-0 text-[13px] leading-snug", order.late ? "font-medium text-warn-ink" : "text-ink-body")}>{order.text}</p> : null}
       {s.kind === "staff" && s.shifts.length > 0 ? <StaffDrawing supply={s} /> : null}
       {s.stock && s.stock.points.length > 0 ? <StockDrawing supply={s} now={now} /> : null}
       {s.stock && s.stock.gaps > 0 ? (
-        <p className="m-0 mt-0.5 text-[12px] leading-snug text-ink-muted">
+        <p className="m-0 mt-0.5 text-[13px] leading-snug text-ink-muted">
           {s.stock.gaps} hour{s.stock.gaps === 1 ? "" : "s"} since the count had no reading: what they used is not taken off.
         </p>
       ) : null}
       {mayLack(s) && s.fills ? <Fills supply={s} now={now} onDecide={onDecide} decidedAt={decidedAt} /> : null}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {from ? (
-          <span className={cn("rounded-sm border px-1.5 py-px text-[12px] leading-snug", from.example ? "border-warn-line bg-warn-soft text-warn-ink" : "border-line bg-canvas text-ink-body")}>{from.text}</span>
+          <span className={cn("rounded-sm border px-1.5 py-px text-[13px] leading-snug", from.example ? "border-warn-line bg-warn-soft text-warn-ink" : "border-line bg-canvas text-ink-body")}>{from.text}</span>
         ) : null}
         {s.assumed.map((a) => (
-          <span key={a} className="rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] leading-snug text-warn-ink">
+          <span key={a} className="rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[13px] leading-snug text-warn-ink">
             Assumed: {a}
           </span>
         ))}
       </div>
-      {s.has?.note ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">Note: {s.has.note}</p> : null}
+      {s.has?.note ? <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">Note: {s.has.note}</p> : null}
       {s.has?.basis === "measured" ? null : editing ? (
         <LevelForm
           supply={s}
@@ -169,9 +169,9 @@ function Fills({ supply: s, now, onDecide, decidedAt }: { supply: SupplyRead; no
   const fills = s.fills ?? [];
   return (
     <div role="group" aria-label={`What can add to it: ${s.label}`} className="mt-1.5 rounded border border-line bg-canvas px-2 py-1.5">
-      <p className="m-0 text-[12px] font-medium text-ink">What can be done</p>
+      <p className="m-0 text-[13px] font-medium text-ink">What can be done</p>
       {fills.length === 0 ? (
-        <p className="m-0 text-[12px] leading-snug text-ink-muted">
+        <p className="m-0 text-[13px] leading-snug text-ink-muted">
           No action adds to it. One is declared under{" "}
           <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
             Ontology, Action types
@@ -205,22 +205,22 @@ function Fill({ fill: f, supply: s, now, onDecide, decided }: { fill: SupplyFill
   };
   return (
     <li className="border-t border-line-faint py-1.5 first:border-0">
-      <p className="m-0 text-[12px] leading-snug text-ink">{f.name}</p>
-      <p className="m-0 text-[12px] leading-snug text-ink-muted">{fillSaid(f, s.kind)}</p>
+      <p className="m-0 text-[13px] leading-snug text-ink">{f.name}</p>
+      <p className="m-0 text-[13px] leading-snug text-ink-muted">{fillSaid(f, s.kind)}</p>
       {after ? (
-        <p className="m-0 text-[12px] leading-snug">
+        <p className="m-0 text-[13px] leading-snug">
           {change ? <span className="block font-medium tabular-nums text-ink">{change}</span> : null}
           <span className="text-ink-muted">{change ? "Then, overall: " : "With it: "}</span>
           <span className={after.short ? "text-ink-body" : "font-semibold text-ink"}>{after.text}</span>
         </p>
       ) : (
-        <p className="m-0 text-[12px] leading-snug text-ink-muted">{f.problem}</p>
+        <p className="m-0 text-[13px] leading-snug text-ink-muted">{f.problem}</p>
       )}
-      {f.assumed.length > 0 ? <p className="m-0 text-[12px] leading-snug text-warn-ink">Assumed: {f.assumed.join("; ")}</p> : null}
-      {f.approver ? <p className="m-0 text-[12px] text-ink-muted">Can be approved by {f.approver}.</p> : null}
+      {f.assumed.length > 0 ? <p className="m-0 text-[13px] leading-snug text-warn-ink">Assumed: {f.assumed.join("; ")}</p> : null}
+      {f.approver ? <p className="m-0 text-[13px] text-ink-muted">Can be approved by {f.approver}.</p> : null}
       {decided ? (
         // Nothing here knows whether people came: what there is stays as it was typed until a person changes it.
-        <p className="m-0 text-[12px] leading-snug text-scenario">Decided {whenText(decided)}. Once it is arranged, change what there is.</p>
+        <p className="m-0 text-[13px] leading-snug text-scenario">Decided {whenText(decided)}. Once it is arranged, change what there is.</p>
       ) : after && at && onDecide ? (
         state === "idle" ? (
           <button type="button" onClick={() => setState("asking")} className={cn(BUTTON, "mt-1")}>
@@ -229,18 +229,18 @@ function Fill({ fill: f, supply: s, now, onDecide, decided }: { fill: SupplyFill
           </button>
         ) : (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <button type="button" disabled={state === "recording"} onClick={record} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
+            <button type="button" disabled={state === "recording"} onClick={record} className="rounded bg-brand px-2.5 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
               {state === "recording" ? "Recording…" : "Record the decision"}
             </button>
             <button type="button" disabled={state === "recording"} onClick={() => setState("idle")} className={BUTTON}>
               Cancel
             </button>
-            <span className="w-full text-[12px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</span>
+            <span className="w-full text-[13px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</span>
           </div>
         )
       ) : null}
       {refused ? (
-        <p role="alert" className="m-0 mt-1 text-[12px] leading-snug text-ink">
+        <p role="alert" className="m-0 mt-1 text-[13px] leading-snug text-ink">
           <span className="font-medium">Not recorded.</span> {refused}
         </p>
       ) : null}
@@ -276,7 +276,7 @@ function StaffDrawing({ supply: s }: { supply: SupplyRead }) {
         ))}
         <line x1={SUPPLY.left} x2={SUPPLY.width - SUPPLY.right} y1={base} y2={base} className="stroke-line" strokeWidth="1" />
       </svg>
-      <ul aria-label="Key of the drawing" className="m-0 flex list-none flex-wrap gap-x-3 p-0 text-[12px] text-ink-muted">
+      <ul aria-label="Key of the drawing" className="m-0 flex list-none flex-wrap gap-x-3 p-0 text-[13px] text-ink-muted">
         <li className="flex items-center gap-1">
           <span aria-hidden="true" className="h-2.5 w-2.5 bg-current text-scenario opacity-30" />
           Needed
@@ -341,10 +341,10 @@ export function SuppliesCompared({ before, after, timeZone }: { before: readonly
   return (
     <ul aria-label="Staff and supplies" className="m-0 flex list-none flex-col gap-1 p-0">
       {rows.map((r) => (
-        <li key={r.key} className="text-[12px] leading-snug">
+        <li key={r.key} className="text-[13px] leading-snug">
           <span className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 text-ink-body">{r.label}</span>
-            {r.example ? <span className="shrink-0 rounded-sm border border-warn-line bg-warn-soft px-1 text-[11px] text-warn-ink">Example</span> : null}
+            {r.example ? <span className="shrink-0 rounded-sm border border-warn-line bg-warn-soft px-1 text-[12px] text-warn-ink">Example</span> : null}
           </span>
           <span className={cn(r.short ? "font-semibold text-ink" : "text-ink-body")}>
             {r.was !== r.is ? <span className="font-normal text-ink-muted">{r.was} → </span> : null}
@@ -393,31 +393,31 @@ function LevelForm({ supply: s, onCancel, onSave }: { supply: SupplyRead; onCanc
     >
       {s.kind === "staff" ? (
         <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-1 p-0 text-[12px] text-ink-muted">People planned on each shift</legend>
+          <legend className="mb-1 p-0 text-[13px] text-ink-muted">People planned on each shift</legend>
           <div className="grid grid-cols-3 gap-1.5">
             {SHIFT_KEYS.map((k) => (
-              <label key={k} className="flex flex-col gap-0.5 text-[12px] capitalize text-ink-body">
+              <label key={k} className="flex flex-col gap-0.5 text-[13px] capitalize text-ink-body">
                 {k}
                 <input type="number" min={0} step={1} value={staff[k]} onChange={(e) => setStaff((v) => ({ ...v, [k]: e.target.value }))} className={FIELD} />
-                <span className="text-[11px] lowercase text-ink-muted">{SHIFT_HOURS[k]}</span>
+                <span className="text-[12px] lowercase text-ink-muted">{SHIFT_HOURS[k]}</span>
               </label>
             ))}
           </div>
         </fieldset>
       ) : (
         <>
-          <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+          <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
             Quantity counted
             <input type="number" min={0} step="any" required value={quantity} onChange={(e) => setQuantity(e.target.value)} className={FIELD} />
           </label>
-          <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+          <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
             Counted at
             <input type="datetime-local" required value={counted} max={localField(Date.now())} onChange={(e) => setCounted(e.target.value)} className={FIELD} />
           </label>
         </>
       )}
-      <fieldset className="m-0 flex flex-wrap gap-x-3 gap-y-1 border-0 p-0 text-[12px] text-ink-body">
-        <legend className="mb-1 p-0 text-[12px] text-ink-muted">This figure is</legend>
+      <fieldset className="m-0 flex flex-wrap gap-x-3 gap-y-1 border-0 p-0 text-[13px] text-ink-body">
+        <legend className="mb-1 p-0 text-[13px] text-ink-muted">This figure is</legend>
         <label className="flex items-center gap-1">
           <input type="radio" name={`basis-${s.key}`} checked={basis === "reported"} onChange={() => setBasis("reported")} className="accent-brand" />
           Real
@@ -427,17 +427,17 @@ function LevelForm({ supply: s, onCancel, onSave }: { supply: SupplyRead; onCanc
           An example
         </label>
       </fieldset>
-      <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+      <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         Note, optional
         <input type="text" maxLength={500} value={note} placeholder="Where it comes from" onChange={(e) => setNote(e.target.value)} className={FIELD} />
       </label>
       {problem ? (
-        <p role="alert" className="m-0 text-[12px] leading-snug text-danger-ink">
+        <p role="alert" className="m-0 text-[13px] leading-snug text-danger-ink">
           {problem}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        <button type="submit" disabled={busy || !filled || !basis} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
+        <button type="submit" disabled={busy || !filled || !basis} className="rounded bg-brand px-2.5 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
           {busy ? "Saving…" : "Save"}
         </button>
         <button type="button" disabled={busy} onClick={onCancel} className={BUTTON}>

@@ -257,7 +257,7 @@ export default function ReplayPanel({
   return (
     <div className="flex flex-col gap-3 px-3 py-3">
       <label className="block">
-        <span className="mb-1 block text-[11px] uppercase tracking-wide text-ink-faint">Event</span>
+        <span className="mb-1 block text-[12px] uppercase tracking-wide text-ink-faint">Event</span>
         <select
           value={eventId}
           onChange={(e) => {
@@ -265,7 +265,7 @@ export default function ReplayPanel({
             setRuns([]);
           }}
           aria-label="Event to replay"
-          className="w-full rounded border border-line px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
+          className="w-full rounded border border-line px-2 py-1 text-[13px] text-ink focus:border-brand focus:outline-none"
         >
           {events.length === 0 ? <option value="">No events yet</option> : null}
           {events.map((e) => (
@@ -280,14 +280,14 @@ export default function ReplayPanel({
         type="button"
         onClick={() => void go("trunk")}
         disabled={!eventId || !!busy}
-        className="rounded-md bg-brand px-3 py-1.5 text-[12px] text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
+        className="rounded-md bg-brand px-3 py-1.5 text-[13px] text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
       >
         {busy === "trunk" ? `Running… ${elapsed}s` : runs.length ? "Start over" : "Run"}
       </button>
       {busy ? (
-        <p className="text-[11px] leading-snug text-ink-faint">About thirty seconds.</p>
+        <p className="text-[12px] leading-snug text-ink-faint">About thirty seconds.</p>
       ) : null}
-      {error ? <p className="text-[12px] leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="text-[13px] leading-snug text-danger">{error}</p> : null}
 
       {frames.length > 0 ? (
         <>
@@ -299,7 +299,7 @@ export default function ReplayPanel({
                   if (step >= last) setStep(0);
                   setPlaying((p) => !p);
                 }}
-                className="rounded border border-line px-2 py-1 text-[12px] text-ink-body hover:border-ink-ghost"
+                className="rounded border border-line px-2 py-1 text-[13px] text-ink-body hover:border-ink-ghost"
               >
                 {playing ? "Pause" : "Play"}
               </button>
@@ -307,7 +307,7 @@ export default function ReplayPanel({
                 value={speed}
                 onChange={(e) => setSpeed(Number(e.target.value))}
                 aria-label="Speed"
-                className="rounded border border-line px-1.5 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
+                className="rounded border border-line px-1.5 py-1 text-[13px] text-ink focus:border-brand focus:outline-none"
               >
                 {[2, 6, 15, 30].map((s) => (
                   <option key={s} value={s}>
@@ -315,7 +315,7 @@ export default function ReplayPanel({
                   </option>
                 ))}
               </select>
-              <span className="ml-auto text-[12px] tabular-nums text-ink-faint">
+              <span className="ml-auto text-[13px] tabular-nums text-ink-faint">
                 step {frame?.step ?? 0} of {last}
               </span>
             </div>
@@ -345,7 +345,7 @@ export default function ReplayPanel({
               assumptions that have since moved. */}
           {runs.length > 1 ? (
             <div className="flex flex-col gap-1 border-t border-line pt-3">
-              <span className="text-[11px] uppercase tracking-wide text-ink-faint">Lines</span>
+              <span className="text-[12px] uppercase tracking-wide text-ink-faint">Lines</span>
               {runs.map((r) => (
                 <label key={r.id} className="flex cursor-pointer items-start gap-2">
                   <input
@@ -355,7 +355,7 @@ export default function ReplayPanel({
                     onChange={() => setShowing(r.id)}
                     className="mt-0.5"
                   />
-                  <span className="flex-1 text-[12px] leading-snug text-ink">{r.label}</span>
+                  <span className="flex-1 text-[13px] leading-snug text-ink">{r.label}</span>
                 </label>
               ))}
               <QueueChart runs={runs} showing={current?.id ?? ""} step={step} />
@@ -372,14 +372,14 @@ export default function ReplayPanel({
               options nothing could justify. */}
           <div className="flex flex-col gap-2 border-t border-line pt-3">
             <div className="flex items-center gap-2">
-              <span className="flex-1 text-[11px] uppercase tracking-wide text-ink-faint">
+              <span className="flex-1 text-[12px] uppercase tracking-wide text-ink-faint">
                 Options from step {step}
               </span>
               <button
                 type="button"
                 onClick={() => void rank()}
                 disabled={!!busy || policies.length === 0}
-                className="rounded border border-line px-2 py-1 text-[12px] text-ink-body hover:border-ink-ghost disabled:text-ink-ghost"
+                className="rounded border border-line px-2 py-1 text-[13px] text-ink-body hover:border-ink-ghost disabled:text-ink-ghost"
               >
                 {busy === "options"
                   ? `Ranking ${candidateCount}… ${elapsed}s`
@@ -389,7 +389,7 @@ export default function ReplayPanel({
 
             {options ? (
               options.length === 0 ? (
-                <p className="text-[11px] leading-snug text-ink-faint">
+                <p className="text-[12px] leading-snug text-ink-faint">
                   Nothing to rank — the run came back without a baseline to measure
                   against.
                 </p>
@@ -406,17 +406,17 @@ export default function ReplayPanel({
                       <div className="flex items-baseline gap-2">
                         <span
                           className={cn(
-                            "flex-1 text-[12px] leading-snug",
+                            "flex-1 text-[13px] leading-snug",
                             o.dominated ? "text-ink-faint" : "text-ink",
                           )}
                         >
                           {o.label}
                         </span>
-                        <span className="text-[12px] tabular-nums text-ink-faint">
+                        <span className="text-[13px] tabular-nums text-ink-faint">
                           {o.cost > 0 ? `${Math.round(o.cost).toLocaleString("en-CA")} $` : "free"}
                         </span>
                       </div>
-                      <div className="text-[11px] tabular-nums text-ink-faint">
+                      <div className="text-[12px] tabular-nums text-ink-faint">
                         {o.avoidedDeaths > 0
                           ? `${Math.round(o.avoidedDeaths)} lives · `
                           : ""}
@@ -426,17 +426,17 @@ export default function ReplayPanel({
                           : ""}
                       </div>
                       {o.dominated ? (
-                        <div className="text-[11px] leading-snug text-warn">
+                        <div className="text-[12px] leading-snug text-warn">
                           Costs more and achieves less than “{o.dominatedBy}”. No price on a
                           patient-day makes this the answer.
                         </div>
                       ) : null}
                     </div>
                   ))}
-                  <p className="text-[11px] leading-snug text-ink-faint">
+                  <p className="text-[12px] leading-snug text-ink-faint">
                     {frontier(options).length} of {options.length} are real choices.</p>
                   {costSentence(options.map((o) => o.cost)) ? (
-                    <p className="text-[11px] leading-snug text-warn-ink">{costSentence(options.map((o) => o.cost))}</p>
+                    <p className="text-[12px] leading-snug text-warn-ink">{costSentence(options.map((o) => o.cost))}</p>
                   ) : null}
                 </>
               )
@@ -444,14 +444,14 @@ export default function ReplayPanel({
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-3">
-            <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+            <span className="text-[12px] uppercase tracking-wide text-ink-faint">
               What if, from step {step}
             </span>
             <select
               value={branchWith}
               onChange={(e) => setBranchWith(e.target.value)}
               aria-label="Response to branch with"
-              className="w-full rounded border border-line px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none"
+              className="w-full rounded border border-line px-2 py-1 text-[13px] text-ink focus:border-brand focus:outline-none"
             >
               {policies.length === 0 ? (
                 <option value="">Write a response on the Events screen first</option>
@@ -469,7 +469,7 @@ export default function ReplayPanel({
               if (stored === null) return null;
               return (
                 <label className="flex items-center gap-2">
-                  <span className="flex-1 text-[11px] leading-snug text-ink-faint">
+                  <span className="flex-1 text-[12px] leading-snug text-ink-faint">
                     Strength, per step
                   </span>
                   <input
@@ -478,7 +478,7 @@ export default function ReplayPanel({
                     value={strength}
                     placeholder={String(stored)}
                     onChange={(e) => setStrength(e.target.value)}
-                    className="w-20 rounded border border-line px-2 py-1 text-right text-[12px] text-ink focus:border-brand focus:outline-none"
+                    className="w-20 rounded border border-line px-2 py-1 text-right text-[13px] text-ink focus:border-brand focus:outline-none"
                   />
                 </label>
               );
@@ -487,11 +487,11 @@ export default function ReplayPanel({
               type="button"
               onClick={() => void go("branch")}
               disabled={!branchWith || !!busy}
-              className="rounded-md border border-brand px-3 py-1.5 text-[12px] text-brand hover:bg-brand hover:text-inverse disabled:border-line disabled:text-ink-ghost"
+              className="rounded-md border border-brand px-3 py-1.5 text-[13px] text-brand hover:bg-brand hover:text-inverse disabled:border-line disabled:text-ink-ghost"
             >
               {busy === "branch" ? `Running… ${elapsed}s` : "Branch here"}
             </button>
-            <p className="text-[11px] leading-snug text-ink-faint">
+            <p className="text-[12px] leading-snug text-ink-faint">
               The response is made to start at this step.</p>
           </div>
         </>
@@ -512,12 +512,12 @@ function Verdict({ trunk, branch }: { trunk: Run; branch: Run }) {
     // A response that changes nothing is a real answer, and has to read as one
     // rather than as a run that failed.
     return (
-      <p className="mt-1 text-[12px] leading-snug text-ink-faint">
+      <p className="mt-1 text-[13px] leading-snug text-ink-faint">
         Identical to doing nothing.</p>
     );
   }
   return (
-    <p className="mt-1 text-[12px] leading-snug text-ink-body">
+    <p className="mt-1 text-[13px] leading-snug text-ink-body">
       Parts from the trunk at step {at}.{" "}
       {saved > 0
         ? `${Math.round(saved).toLocaleString("en-CA")} fewer patient-days waiting.`
@@ -556,7 +556,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded border border-line bg-surface px-2 py-1.5">
       <div className="text-sm tabular-nums text-ink">{value.toLocaleString("en-CA")}</div>
-      <div className="text-[11px] text-ink-faint">{label}</div>
+      <div className="text-[12px] text-ink-faint">{label}</div>
     </div>
   );
 }

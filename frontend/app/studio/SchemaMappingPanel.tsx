@@ -89,7 +89,7 @@ export default function SchemaMappingPanel({
 
       {sourcePaths.length > 0 ? (
         <div>
-          <span className="mb-1 block text-[11px] uppercase tracking-wide text-ink-faint">
+          <span className="mb-1 block text-[12px] uppercase tracking-wide text-ink-faint">
             Source fields
           </span>
           <div className="flex flex-wrap gap-1">
@@ -101,7 +101,7 @@ export default function SchemaMappingPanel({
                   e.dataTransfer.setData(FIELD_PATH_MIME, path);
                   e.dataTransfer.effectAllowed = "copy";
                 }}
-                className="cursor-grab rounded border border-sky-400/40 bg-sky-400/15 px-1.5 py-0.5 text-[11px] text-sky-300 active:cursor-grabbing"
+                className="cursor-grab rounded border border-sky-400/40 bg-sky-400/15 px-1.5 py-0.5 text-[12px] text-sky-300 active:cursor-grabbing"
               >
                 {path}
               </span>
@@ -109,27 +109,27 @@ export default function SchemaMappingPanel({
           </div>
         </div>
       ) : (
-        <p className="text-[12px] text-warn-ink">Run the upstream nodes to find the source fields.</p>
+        <p className="text-[13px] text-warn-ink">Run the upstream nodes to find the source fields.</p>
       )}
 
       {selectedType ? (
         <>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+            <span className="text-[12px] uppercase tracking-wide text-ink-faint">
               Ontology properties
             </span>
             <button
               type="button"
               onClick={handleAutoMatch}
               disabled={sourcePaths.length === 0}
-              className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted hover:border-line-strong disabled:text-ink-ghost"
+              className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted hover:border-line-strong disabled:text-ink-ghost"
             >
               Auto-match
             </button>
           </div>
 
           {selectedType.propertySchema.length === 0 ? (
-            <p className="text-[12px] text-ink-faint">
+            <p className="text-[13px] text-ink-faint">
               This type has no properties. Add them in Ontology Manager.
             </p>
           ) : (
@@ -153,7 +153,7 @@ export default function SchemaMappingPanel({
           )}
         </>
       ) : (
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[13px] text-ink-faint">
           Select an object type to see its properties from the Ontology Manager.
         </p>
       )}
@@ -204,22 +204,22 @@ function PropertyDropRow({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <span className="text-xs font-medium text-ink">{propertyKey}</span>
-          <span className="ml-1.5 text-[11px] text-ink-faint">{propertyType}</span>
+          <span className="ml-1.5 text-[12px] text-ink-faint">{propertyType}</span>
           {label ? (
-            <span className="ml-1 text-[11px] text-ink-muted">· {label}</span>
+            <span className="ml-1 text-[12px] text-ink-muted">· {label}</span>
           ) : null}
         </div>
         {source ? (
           <button
             type="button"
             onClick={onClear}
-            className="shrink-0 text-[11px] text-ink-faint hover:text-danger"
+            className="shrink-0 text-[12px] text-ink-faint hover:text-danger"
           >
             clear
           </button>
         ) : null}
       </div>
-      <div className="mt-0.5 text-[11px] text-ink-muted">
+      <div className="mt-0.5 text-[12px] text-ink-muted">
         {source ? (
           <span className="text-ok-ink">← {source}</span>
         ) : (

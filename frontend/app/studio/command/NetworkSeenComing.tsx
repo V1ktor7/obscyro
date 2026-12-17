@@ -45,16 +45,16 @@ export default function NetworkSeenComing({ env, metric, rule, limit }: { env: s
   const mine = held && held.key === key ? held : null;
   if (!mine) return null;
   if (mine.state === "failed") {
-    return <p className="m-0 shrink-0 border-b border-line-faint px-3 py-1.5 text-[11px] leading-snug text-ink-faint">What was seen coming across the network could not be read.</p>;
+    return <p className="m-0 shrink-0 border-b border-line-faint px-3 py-1.5 text-[12px] leading-snug text-ink-faint">What was seen coming across the network could not be read.</p>;
   }
   if (!mine.replay) return null;
   const lines = networkReplayLines(mine.replay, limit);
   return (
     <section aria-label="Seen coming, across the network" data-network-replay="true" className="shrink-0 border-b border-line-faint px-3 pb-1.5 pt-2">
-      <p className="m-0 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Seen coming · {lines.over}</p>
-      {lines.nothing ? <p className="m-0 text-[11px] leading-snug text-ink-body">{lines.nothing}</p> : null}
+      <p className="m-0 text-[12px] font-medium uppercase tracking-wide text-ink-faint">Seen coming · {lines.over}</p>
+      {lines.nothing ? <p className="m-0 text-[12px] leading-snug text-ink-body">{lines.nothing}</p> : null}
       {lines.rows.map((r) => (
-        <div key={r.label} className="flex items-baseline justify-between gap-2 text-[11px]">
+        <div key={r.label} className="flex items-baseline justify-between gap-2 text-[12px]">
           <span className="shrink-0 text-ink-muted">{r.label}</span>
           <span className="min-w-0 text-right tabular-nums text-ink">{r.value}</span>
         </div>

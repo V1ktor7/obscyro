@@ -154,7 +154,7 @@ export default function DataView() {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[12px] text-ink hover:bg-surface-hover"
+            className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-ink hover:bg-surface-hover"
           >
             {expanded ? (
               <ChevronDown className="h-3 w-3" />
@@ -163,7 +163,7 @@ export default function DataView() {
             )}
             <Database className="h-3.5 w-3.5 text-ink-muted" />
             Datasets
-            <span className="ml-auto text-[11px] text-ink-faint">{datasets.length}</span>
+            <span className="ml-auto text-[12px] text-ink-faint">{datasets.length}</span>
           </button>
 
           {expanded
@@ -173,7 +173,7 @@ export default function DataView() {
                   type="button"
                   onClick={() => setSelected(d.id)}
                   className={cn(
-                    "ml-3 flex w-[calc(100%-0.75rem)] items-center gap-1.5 rounded px-2 py-1 text-left text-[12px]",
+                    "ml-3 flex w-[calc(100%-0.75rem)] items-center gap-1.5 rounded px-2 py-1 text-left text-[13px]",
                     d.id === selected
                       ? "bg-brand-soft font-medium text-brand-deep"
                       : "text-ink hover:bg-surface-hover",
@@ -190,7 +190,7 @@ export default function DataView() {
             : null}
 
           {datasets.length === 0 ? (
-            <p className="px-2 py-3 text-[12px] leading-relaxed text-ink-faint">
+            <p className="px-2 py-3 text-[13px] leading-relaxed text-ink-faint">
               No datasets yet. Upload a CSV to create your first one.
             </p>
           ) : null}
@@ -210,7 +210,7 @@ export default function DataView() {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy !== null}
-              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[12px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
+              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
             >
               {busy === "upload" ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -223,7 +223,7 @@ export default function DataView() {
               type="button"
               onClick={() => void handleNewStream()}
               disabled={busy !== null}
-              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[12px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
+              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
               New stream
@@ -282,7 +282,7 @@ export default function DataView() {
                 <h1 className="text-[15px] font-medium">{detail.dataset.name}</h1>
                 <span
                   className={cn(
-                    "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                    "rounded px-1.5 py-0.5 text-[12px] font-medium",
                     detail.dataset.kind === "stream"
                       ? "bg-ok-soft text-ok-ink"
                       : "bg-canvas text-ink-muted",
@@ -290,7 +290,7 @@ export default function DataView() {
                 >
                   {detail.dataset.kind}
                 </span>
-                <span className="text-[12px] text-ink-faint">
+                <span className="text-[13px] text-ink-faint">
                   {detail.dataset.rowCount.toLocaleString()} rows
                   {detail.dataset.kind === "stream"
                     ? ` · ${detail.dataset.retentionDays}d retention`
@@ -318,35 +318,35 @@ export default function DataView() {
                 />
               </div>
 
-              <p className="mt-3.5 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+              <p className="mt-3.5 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
                 Schema
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {detail.dataset.columnSchema.map((c) => (
                   <span
                     key={c.name}
-                    className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink"
+                    className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink"
                   >
                     {c.name}
                     <span className="ml-1 text-ink-faint">{c.type}</span>
                   </span>
                 ))}
                 {detail.dataset.columnSchema.length === 0 ? (
-                  <span className="text-[12px] text-ink-faint">
+                  <span className="text-[13px] text-ink-faint">
                     Inferred once the first rows arrive.
                   </span>
                 ) : null}
               </div>
 
-              <p className="mt-3.5 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+              <p className="mt-3.5 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
                 Preview
               </p>
               {detail.preview.length === 0 ? (
-                <p className="mt-1 text-[12px] text-ink-faint">No rows yet.</p>
+                <p className="mt-1 text-[13px] text-ink-faint">No rows yet.</p>
               ) : (
                 <div className="mt-1 overflow-x-auto rounded-md border border-line">
-                  <table className="w-full text-left text-[12px]">
-                    <thead className="bg-canvas text-[11px] uppercase tracking-wide text-ink-faint">
+                  <table className="w-full text-left text-[13px]">
+                    <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
                       <tr>
                         {Object.keys(detail.preview[0]).slice(0, 8).map((k) => (
                           <th key={k} className="whitespace-nowrap px-2.5 py-1.5 font-medium">

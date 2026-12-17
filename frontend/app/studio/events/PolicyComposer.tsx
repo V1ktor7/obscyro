@@ -141,7 +141,7 @@ export default function PolicyComposer({
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What it does, and why"
             aria-label="Description"
-            className="mt-1 w-full max-w-2xl border-0 bg-transparent p-0 text-[12px] text-ink-faint placeholder:text-ink-ghost focus:outline-none"
+            className="mt-1 w-full max-w-2xl border-0 bg-transparent p-0 text-[13px] text-ink-faint placeholder:text-ink-ghost focus:outline-none"
           />
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -200,7 +200,7 @@ export default function PolicyComposer({
                 <button
                   type="button"
                   onClick={() => setRules((p) => p.filter((_, j) => j !== i))}
-                  className="text-[12px] text-ink-faint hover:text-danger"
+                  className="text-[13px] text-ink-faint hover:text-danger"
                 >
                   Remove
                 </button>
@@ -353,13 +353,13 @@ export default function PolicyComposer({
                 />
               </Row>
 
-              <p className="mt-3 border-t border-line-soft pt-3 text-[12px] leading-relaxed text-ink-body">
+              <p className="mt-3 border-t border-line-soft pt-3 text-[13px] leading-relaxed text-ink-body">
                 {describeRule(rule, labelOf)}
               </p>
               {problems[i] ? (
-                <p className="mt-1 text-[12px] text-danger">{problems[i]}</p>
+                <p className="mt-1 text-[13px] text-danger">{problems[i]}</p>
               ) : null}
-              {warn ? <p className="mt-1 text-[12px] text-warn">{warn}</p> : null}
+              {warn ? <p className="mt-1 text-[13px] text-warn">{warn}</p> : null}
             </section>
           );
         })}
@@ -394,7 +394,7 @@ export default function PolicyComposer({
           </button>
         </div>
 
-        {blocked ? <p className="text-[12px] text-ink-faint">{blocked}</p> : null}
+        {blocked ? <p className="text-[13px] text-ink-faint">{blocked}</p> : null}
       </div>
     </div>
   );
@@ -426,7 +426,7 @@ function optionsFor(
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2">
-      <span className="w-14 shrink-0 text-[12px] uppercase tracking-wide text-ink-faint">
+      <span className="w-14 shrink-0 text-[13px] uppercase tracking-wide text-ink-faint">
         {label}
       </span>
       {children}
@@ -487,7 +487,7 @@ function Num({
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-24 rounded-md border border-line bg-surface px-2 py-1 text-right text-xs text-ink focus:border-brand focus:outline-none"
       />
-      {suffix ? <span className="text-[12px] text-ink-faint">{suffix}</span> : null}
+      {suffix ? <span className="text-[13px] text-ink-faint">{suffix}</span> : null}
     </span>
   );
 }

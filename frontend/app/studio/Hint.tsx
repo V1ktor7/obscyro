@@ -30,13 +30,13 @@ export function Hint({ label, children, className }: { label: string; children: 
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 text-left text-[12px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
+        className="flex items-center gap-1 text-left text-[13px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
       >
         <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {label}
         <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
       </button>
-      <div id={id} hidden={!open} className="mt-1 max-w-prose text-[12px] font-normal normal-case leading-relaxed tracking-normal text-ink-muted">
+      <div id={id} hidden={!open} className="mt-1 max-w-prose text-[13px] font-normal normal-case leading-relaxed tracking-normal text-ink-muted">
         {children}
       </div>
     </div>

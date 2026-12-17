@@ -116,7 +116,7 @@ export default function CoverageDialog({
         </div>
 
         {error ? (
-          <div className="border-b border-danger/20 bg-danger-soft px-4 py-1.5 text-[12px] text-danger">
+          <div className="border-b border-danger/20 bg-danger-soft px-4 py-1.5 text-[13px] text-danger">
             {error}
           </div>
         ) : null}
@@ -124,15 +124,15 @@ export default function CoverageDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {!available ? (
             <div className="rounded border border-warn-line bg-warn-soft p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-warn-ink">
+              <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-warn-ink">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Spatial queries are not available on this database
               </p>
-              <p className="text-[12px] leading-relaxed text-warn-ink/90">
+              <p className="text-[13px] leading-relaxed text-warn-ink/90">
                 {capability?.reason ??
                   "PostGIS is not installed, so shapes cannot be stored or intersected."}
               </p>
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-muted">
+              <p className="mt-2 text-[12px] leading-relaxed text-ink-muted">
                 Nothing else is affected — every other view works as usual.</p>
             </div>
           ) : (
@@ -154,14 +154,14 @@ export default function CoverageDialog({
                       className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-brand"
                     >
                       <Crosshair className="h-3 w-3 shrink-0 text-ink-faint" />
-                      <span className="min-w-0 flex-1 truncate text-[12px] text-ink">
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                         {s.instanceName}
                       </span>
                     </button>
-                    <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 text-[11px] text-ink-muted">
+                    <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 text-[12px] text-ink-muted">
                       {s.kind}
                     </span>
-                    <span className="w-20 shrink-0 text-right text-[12px] tabular-nums text-ink-body">
+                    <span className="w-20 shrink-0 text-right text-[13px] tabular-nums text-ink-body">
                       {formatArea(s.areaM2)}
                     </span>
                     <button
@@ -197,10 +197,10 @@ export default function CoverageDialog({
                     className="border-b border-line-faint py-1.5 last:border-0"
                   >
                     <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-[12px] text-ink">
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                         {o.aName} <span className="text-ink-faint">∩</span> {o.bName}
                       </span>
-                      <span className="shrink-0 text-[12px] tabular-nums text-ink-body">
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink-body">
                         {formatArea(o.sharedM2)}
                       </span>
                     </div>
@@ -211,7 +211,7 @@ export default function CoverageDialog({
                           style={{ width: `${Math.min(100, o.sharedOfSmaller * 100)}%` }}
                         />
                       </div>
-                      <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">
+                      <span className="shrink-0 text-[12px] tabular-nums text-ink-faint">
                         {Math.round(o.sharedOfSmaller * 100)}% of the smaller
                       </span>
                     </div>
@@ -231,8 +231,8 @@ export default function CoverageDialog({
                     key={u.instanceId}
                     className="flex items-center gap-2 border-b border-line-faint py-1.5 last:border-0"
                   >
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{u.name}</span>
-                    <span className="shrink-0 text-[11px] text-ink-faint">{u.objectType}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{u.name}</span>
+                    <span className="shrink-0 text-[12px] text-ink-faint">{u.objectType}</span>
                   </div>
                 ))}
               </Section>
@@ -262,12 +262,12 @@ function Section({
   return (
     <section className="mb-4 last:mb-0">
       <div className="mb-1 flex items-center gap-2">
-        <h3 className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+        <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">
           {title}
         </h3>
         <span
           className={cn(
-            "rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+            "rounded px-1.5 py-0.5 text-[12px] font-medium tabular-nums",
             count === 0
               ? "bg-canvas text-ink-faint"
               : tone === "warn"
@@ -280,9 +280,9 @@ function Section({
           {count}
         </span>
       </div>
-      {note ? <p className="mb-1 text-[11px] leading-relaxed text-ink-faint">{note}</p> : null}
+      {note ? <p className="mb-1 text-[12px] leading-relaxed text-ink-faint">{note}</p> : null}
       {count === 0 ? (
-        <p className="py-1 text-[12px] text-ink-faint">{empty}</p>
+        <p className="py-1 text-[13px] text-ink-faint">{empty}</p>
       ) : (
         <div>{children}</div>
       )}

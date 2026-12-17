@@ -111,14 +111,14 @@ export default function EventTimeline({
     <section className="rounded-lg border border-line bg-surface p-4">
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-xs font-medium text-ink">When each effect bites</h2>
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[13px] text-ink-faint">
           Drag an edge to change a step. Arrow keys move a focused bar; hold Alt
           for its end.
         </p>
       </div>
 
       {effects.length === 0 ? (
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[13px] text-ink-faint">
           No effects yet — add one below and it appears here.
         </p>
       ) : (
@@ -155,7 +155,7 @@ export default function EventTimeline({
                     }}
                   >
                     <Curve profile={effect.profile} />
-                    <span className="pointer-events-none absolute left-1.5 top-1 truncate text-[11px] text-ink">
+                    <span className="pointer-events-none absolute left-1.5 top-1 truncate text-[12px] text-ink">
                       {effect.id}
                     </span>
                     {clashes.length > 0 ? (
@@ -179,7 +179,7 @@ export default function EventTimeline({
             })}
           </div>
 
-          <div className="mt-1 flex justify-between text-[11px] text-ink-faint">
+          <div className="mt-1 flex justify-between text-[12px] text-ink-faint">
             {ticks.map((t) => (
               <span key={t}>{t}</span>
             ))}

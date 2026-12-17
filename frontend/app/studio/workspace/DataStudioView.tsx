@@ -506,15 +506,15 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-44 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px] font-semibold text-ink hover:border-line focus:border-brand focus:outline-none"
+          className="w-44 rounded border border-transparent bg-transparent px-1 py-0.5 text-[14px] font-semibold text-ink hover:border-line focus:border-brand focus:outline-none"
           aria-label="Flow name"
         />
-        <span className="flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[12px] text-ink-body">
+        <span className="flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[13px] text-ink-body">
           <GitBranch className="h-3 w-3 text-ink-faint" />
           local draft
         </span>
         {issues.length === 0 ? (
-          <span className="flex items-center gap-1 rounded bg-ok-soft px-2 py-0.5 text-[12px] font-medium text-ok-ink">
+          <span className="flex items-center gap-1 rounded bg-ok-soft px-2 py-0.5 text-[13px] font-medium text-ok-ink">
             <CheckCircle2 className="h-3 w-3" />
             no errors
           </span>
@@ -525,20 +525,20 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
               setSelectedId(issues[0].node.id);
               setInspectorOpen(true);
             }}
-            className="flex items-center gap-1 rounded bg-warn-soft px-2 py-0.5 text-[12px] font-medium text-warn-ink"
+            className="flex items-center gap-1 rounded bg-warn-soft px-2 py-0.5 text-[13px] font-medium text-warn-ink"
           >
             <AlertTriangle className="h-3 w-3" />
             {issues.length} node{issues.length === 1 ? "" : "s"} need config
           </button>
         )}
         {runStage ? (
-          <span className="text-[12px] text-ink-faint">running · {runStage}…</span>
+          <span className="text-[13px] text-ink-faint">running · {runStage}…</span>
         ) : null}
         <span className="flex-1" />
         <button
           type="button"
           onClick={onOpenLegacy}
-          className="text-[12px] text-ink-muted hover:text-brand hover:underline"
+          className="text-[13px] text-ink-muted hover:text-brand hover:underline"
         >
           legacy editor
         </button>
@@ -563,7 +563,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
       </div>
 
       {error ? (
-        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[12px] text-danger-ink">
+        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[13px] text-danger-ink">
           <span className="min-w-0 flex-1 truncate">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
             <X className="h-3 w-3" />
@@ -572,7 +572,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
       ) : null}
 
       {notice ? (
-        <div role="status" className="flex items-center gap-2 border-b border-line bg-canvas-raised px-4 py-1.5 text-[12px] text-ink-body">
+        <div role="status" className="flex items-center gap-2 border-b border-line bg-canvas-raised px-4 py-1.5 text-[13px] text-ink-body">
           <span className="min-w-0 flex-1">{notice}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notice">
             <X className="h-3 w-3" />
@@ -672,12 +672,12 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1 px-2 py-1.5">
-                  <span className="block truncate text-[12px] font-medium leading-tight text-ink">
+                  <span className="block truncate text-[13px] font-medium leading-tight text-ink">
                     {node.name}
                   </span>
                   <span
                     className={cn(
-                      "block truncate text-[11px] leading-tight",
+                      "block truncate text-[12px] leading-tight",
                       result?.status === "error"
                         ? "text-danger"
                         : issue
@@ -752,7 +752,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
               Preview{selected ? ` · ${selected.name}` : ""}
             </span>
             {selectedResult?.rows ? (
-              <span className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-faint">
+              <span className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-faint">
                 {Math.min(selectedResult.rows.length, 50)} of{" "}
                 {selectedResult.rows.length.toLocaleString()} rows
               </span>
@@ -760,15 +760,15 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {!selected ? (
-              <p className="p-3 text-[12px] text-ink-faint">
+              <p className="p-3 text-[13px] text-ink-faint">
                 Select a node, then Preview to see its output here.
               </p>
             ) : !selectedResult ? (
-              <p className="p-3 text-[12px] text-ink-faint">
+              <p className="p-3 text-[13px] text-ink-faint">
                 Not run yet — Preview executes the flow without writing anywhere.
               </p>
             ) : selectedResult.rows && selectedResult.rows.length > 0 ? (
-              <table className="w-full border-collapse text-left text-[11px]">
+              <table className="w-full border-collapse text-left text-[12px]">
                 <thead>
                   <tr>
                     {Object.keys(selectedResult.rows[0])
@@ -776,7 +776,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                       .map((h) => (
                         <th
                           key={h}
-                          className="border-b border-line px-2.5 py-1 font-sans text-[11px] font-medium uppercase tracking-wide text-ink-faint"
+                          className="border-b border-line px-2.5 py-1 font-sans text-[12px] font-medium uppercase tracking-wide text-ink-faint"
                         >
                           {h}
                         </th>
@@ -798,11 +798,11 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                 </tbody>
               </table>
             ) : selectedResult.text ? (
-              <pre className="whitespace-pre-wrap p-3 font-mono text-[11px] text-ink-body">
+              <pre className="whitespace-pre-wrap p-3 font-mono text-[12px] text-ink-body">
                 {selectedResult.text.slice(0, 2000)}
               </pre>
             ) : (
-              <p className={cn("p-3 text-[12px]", selectedResult.status === "error" ? "text-danger" : "text-ink-faint")}>
+              <p className={cn("p-3 text-[13px]", selectedResult.status === "error" ? "text-danger" : "text-ink-faint")}>
                 {selectedResult.summary}
               </p>
             )}
@@ -818,7 +818,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
               placeholder="Search transforms…"
               className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-ink-faint focus:outline-none"
             />
-            <span className="rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-faint">
+            <span className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-faint">
               add node
             </span>
           </div>
@@ -833,7 +833,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                     setMenuSearch("");
                   }}
                   className={cn(
-                    "rounded px-2 py-1 text-left text-[12px]",
+                    "rounded px-2 py-1 text-left text-[13px]",
                     menuCat === c && !menuSearch
                       ? "bg-brand-soft font-medium text-brand-deep"
                       : "text-ink-muted hover:bg-surface-hover",
@@ -852,18 +852,18 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                     key={t}
                     type="button"
                     onClick={() => addNode(t)}
-                    className="flex items-center gap-2 rounded px-2 py-1 text-left text-[12px] text-ink hover:bg-surface-hover"
+                    className="flex items-center gap-2 rounded px-2 py-1 text-left text-[13px] text-ink hover:bg-surface-hover"
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0 text-brand" />
                     <span className="truncate">{meta.label}</span>
-                    <span className="ml-auto shrink-0 truncate text-[11px] text-ink-faint">
+                    <span className="ml-auto shrink-0 truncate text-[12px] text-ink-faint">
                       {meta.menuHint}
                     </span>
                   </button>
                 );
               })}
               {menuItems.length === 0 ? (
-                <p className="px-2 py-1 text-[12px] text-ink-faint">No matching transforms.</p>
+                <p className="px-2 py-1 text-[13px] text-ink-faint">No matching transforms.</p>
               ) : null}
             </div>
           </div>
@@ -1312,7 +1312,7 @@ async function executeNode(
 
 const FIELD =
   "w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none";
-const LABEL = "mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "mb-1 block text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 
 function NodeInspector({
   node,
@@ -1350,7 +1350,7 @@ function NodeInspector({
         </span>
         <span className="text-xs font-semibold text-ink">{meta.label}</span>
         {meta.writes ? (
-          <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+          <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-medium text-warn-ink">
             writes on Run
           </span>
         ) : null}
@@ -1393,7 +1393,7 @@ function NodeInspector({
               <span className="text-xs font-medium text-ink">
                 {node.config.csvFileName || "Drop a CSV here, or click to browse"}
               </span>
-              <span className="text-[11px] text-ink-faint">first row = column names</span>
+              <span className="text-[12px] text-ink-faint">first row = column names</span>
               <input
                 ref={fileRef}
                 type="file"
@@ -1407,7 +1407,7 @@ function NodeInspector({
               />
             </div>
             {csvRows.length > 0 ? (
-              <p className="mb-2 text-[12px] text-ink-muted">
+              <p className="mb-2 text-[13px] text-ink-muted">
                 {csvRows.length.toLocaleString()} rows ·{" "}
                 {Object.keys(csvRows[0]).length} columns ·{" "}
                 {Object.keys(numericColumns(csvRows)).length} numeric
@@ -1595,7 +1595,7 @@ function NodeInspector({
                 value={node.config.expression}
                 onChange={(e) => onPatchConfig("expression", e.target.value)}
                 rows={3}
-                className={cn(FIELD, "resize-y text-[12px]")}
+                className={cn(FIELD, "resize-y text-[13px]")}
               />
             </label>
           </>
@@ -1618,7 +1618,7 @@ function NodeInspector({
                 value={node.config.metrics}
                 onChange={(e) => onPatchConfig("metrics", e.target.value)}
                 placeholder="sum:value, avg:confidence"
-                className={cn(FIELD, "text-[12px]")}
+                className={cn(FIELD, "text-[13px]")}
               />
             </label>
             <Hint label="What it gives" className="mt-2">
@@ -1695,7 +1695,7 @@ function NodeInspector({
                 </select>
               </label>
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">
               {(node.config.mode || "create") === "update"
                 ? "Update writes each row's properties onto the instance in its id column (rows without an id are skipped). Feed it from an Ontology source node."
                 : "Run creates up to 200 instances per execution (Preview only counts). Run a Data Flux quality scan afterwards to gate what came in."}
@@ -1724,7 +1724,7 @@ function NodeInspector({
                   value={node.config.url}
                   onChange={(e) => onPatchConfig("url", e.target.value)}
                   placeholder="https://api.example.com/import"
-                  className={cn(FIELD, "text-[12px]")}
+                  className={cn(FIELD, "text-[13px]")}
                 />
               </label>
             </div>
@@ -1746,7 +1746,7 @@ function NodeInspector({
                 onChange={(e) => onPatchConfig("headersJson", e.target.value)}
                 rows={3}
                 placeholder='{"Authorization": "Bearer …"}'
-                className={cn(FIELD, "resize-y text-[12px]")}
+                className={cn(FIELD, "resize-y text-[13px]")}
               />
             </label>
             <Hint label="What it sends" className="mt-2">

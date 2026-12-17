@@ -1087,7 +1087,7 @@ function NodeIcon({ type }: { type: NodeType }) {
 
 function Chip({ label, value }: { label: string; value: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-line-strong bg-canvas-raised px-1.5 py-0.5 text-[11px] text-ink-muted">
+    <span className="inline-flex items-center gap-1 rounded border border-line-strong bg-canvas-raised px-1.5 py-0.5 text-[12px] text-ink-muted">
       <span className="text-ink-faint">{label}</span>
       <span className="font-medium text-ink-body">{value}</span>
     </span>
@@ -1104,7 +1104,7 @@ function DecisionBadge({ decision }: { decision: DemoResult["decision"] }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide",
+        "inline-flex items-center rounded px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide",
         styles[decision],
       )}
     >
@@ -1146,7 +1146,7 @@ function Palette({
   const items = PALETTE.filter((item) => item.variants.includes(variant));
   return (
     <aside className="w-48 shrink-0 border-r border-line bg-surface p-3">
-      <div className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
+      <div className="mb-2 text-[12px] uppercase tracking-wide text-ink-faint">
         Nodes
       </div>
       <div className="flex flex-col gap-1.5">
@@ -1169,7 +1169,7 @@ function Palette({
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+      <p className="mt-3 text-[12px] leading-relaxed text-ink-faint">
         Click or drag a node onto the canvas.</p>
     </aside>
   );
@@ -2118,12 +2118,12 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
     <div className="flex min-h-0 flex-1 flex-col bg-surface text-ink">
       {/* Editor toolbar — Reset / Run for the current graph */}
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-line px-4">
-        <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+        <span className="text-[12px] uppercase tracking-wide text-ink-faint">
           {variant === "parser" ? "Ontology Parser" : "Data Studio"}
         </span>
         <div className="flex items-center gap-3">
           {runError ? (
-            <span className="hidden max-w-xs truncate text-[11px] text-danger sm:inline">
+            <span className="hidden max-w-xs truncate text-[12px] text-danger sm:inline">
               {runError}
             </span>
           ) : null}
@@ -2135,7 +2135,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
             Reset
           </button>
           {continuousRun ? (
-            <span className="hidden text-[11px] text-indigo-300 sm:inline">
+            <span className="hidden text-[12px] text-indigo-300 sm:inline">
               {running
                 ? "Continuous · running…"
                 : nextRunInSec != null
@@ -2148,7 +2148,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
             onChange={(e) => setContinuousIntervalMs(Number(e.target.value))}
             disabled={continuousRun}
             title="Continuous run interval"
-            className="hidden rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] text-ink-muted sm:block disabled:text-ink-ghost"
+            className="hidden rounded-md border border-line bg-surface px-2 py-1.5 text-[12px] text-ink-muted sm:block disabled:text-ink-ghost"
           >
             <option value={5000}>5s</option>
             <option value={10000}>10s</option>
@@ -2506,7 +2506,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                           return next;
                         });
                       }}
-                      className="absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded bg-surface text-[11px] text-ink-muted shadow-sm ring-1 ring-line hover:bg-danger-soft hover:text-danger"
+                      className="absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded bg-surface text-[12px] text-ink-muted shadow-sm ring-1 ring-line hover:bg-danger-soft hover:text-danger"
                     >
                       ×
                     </button>
@@ -2577,7 +2577,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                       {node.title}
                     </span>
                   </div>
-                  <div className="px-3 py-2 pl-4 text-[12px] text-ink-muted">
+                  <div className="px-3 py-2 pl-4 text-[13px] text-ink-muted">
                     {showResults ? (
                       <div className="flex flex-col gap-2">
                         {results!.map((r, i) => (
@@ -2586,12 +2586,12 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                             className="rounded-md border border-line bg-canvas-raised p-2"
                           >
                             <div className="mb-1 flex items-center justify-between gap-2">
-                              <code className="text-[12px] text-ink">
+                              <code className="text-[13px] text-ink">
                                 {r.code}
                               </code>
                               <DecisionBadge decision={r.decision} />
                             </div>
-                            <div className="mb-1 truncate text-[11px] text-ink-muted">
+                            <div className="mb-1 truncate text-[12px] text-ink-muted">
                               {r.display}
                             </div>
                             <div className="flex flex-wrap gap-1">
@@ -2604,26 +2604,26 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                       </div>
                     ) : webhookPayload ? (
                       <div>
-                        <span className="mb-1 block text-[11px] uppercase tracking-wide text-sky-300">
+                        <span className="mb-1 block text-[12px] uppercase tracking-wide text-sky-300">
                           Received
                         </span>
-                        <pre className="max-h-24 overflow-auto rounded border border-line bg-canvas-raised p-1.5 font-mono text-[11px] leading-snug text-ink-body">
+                        <pre className="max-h-24 overflow-auto rounded border border-line bg-canvas-raised p-1.5 font-mono text-[12px] leading-snug text-ink-body">
                           {JSON.stringify(node.config.lastEventPayload, null, 2)}
                         </pre>
                       </div>
                     ) : formatDetected ? (
                       <div>
-                        <span className="mb-1 block text-[11px] uppercase tracking-wide text-warn-ink">
+                        <span className="mb-1 block text-[12px] uppercase tracking-wide text-warn-ink">
                           Detected
                         </span>
-                        <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-warn-ink">
+                        <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[12px] font-medium uppercase tracking-wide text-warn-ink">
                           {formatDetected}
                         </span>
                       </div>
                     ) : node.type === "saveOntology" && saveGlance ? (
                       <span
                         className={cn(
-                          "text-[11px] leading-snug",
+                          "text-[12px] leading-snug",
                           saveGlance.kind === "error"
                             ? "text-danger"
                             : "text-ink-muted",
@@ -2636,7 +2636,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                         {FORMAT_BRANCHES.map((branch) => (
                           <li
                             key={branch}
-                            className="flex items-center justify-between text-[11px] uppercase tracking-wide text-ink-faint"
+                            className="flex items-center justify-between text-[12px] uppercase tracking-wide text-ink-faint"
                           >
                             <span>{branch}</span>
                             <span className="text-ink-ghost">→</span>
@@ -2644,26 +2644,26 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                         ))}
                       </ul>
                     ) : hasError ? (
-                      <span className="text-[11px] text-danger">
+                      <span className="text-[12px] text-danger">
                         {nodeErrors.get(node.id)}
                       </span>
                     ) : node.type === "transform" && nodeOut?.records?.length ? (
-                      <span className="text-[11px] text-teal">
+                      <span className="text-[12px] text-teal">
                         {nodeOut.records.length} record{nodeOut.records.length === 1 ? "" : "s"}
                       </span>
                     ) : node.type === "mapping" && nodeOut?.instances?.length ? (
-                      <span className="text-[11px] text-indigo-300">
+                      <span className="text-[12px] text-indigo-300">
                         {nodeOut.instances.length} → {node.config.objectType || "type"}
                       </span>
                     ) : node.type === "validation" && nodeOut?.validationReport ? (
-                      <span className="text-[11px] text-warn-ink">
+                      <span className="text-[12px] text-warn-ink">
                         {nodeOut.validationReport.valid} valid
                         {nodeOut.validationReport.invalid > 0
                           ? ` · ${nodeOut.validationReport.invalid} invalid`
                           : ""}
                       </span>
                     ) : (
-                      <span className="text-[11px] uppercase tracking-wide text-ink-faint">
+                      <span className="text-[12px] uppercase tracking-wide text-ink-faint">
                         {node.type}
                       </span>
                     )}
@@ -2705,7 +2705,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                 <p className="text-sm font-medium text-ink">
                   {selectedIds.size} nodes selected
                 </p>
-                <p className="mt-2 text-[12px] text-ink-muted">
+                <p className="mt-2 text-[13px] text-ink-muted">
                   Press Delete or Backspace to remove them.</p>
                 <button
                   type="button"
@@ -2828,7 +2828,7 @@ function Inspector({
           <Play className="h-3 w-3" />
           {running ? "Running…" : "Run this node"}
         </button>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+        <p className="mt-1.5 text-[12px] leading-relaxed text-ink-faint">
           Runs this node and everything it depends on upstream.
         </p>
       </div>
@@ -2840,7 +2840,7 @@ function Inspector({
             type="button"
             onClick={() => setIoTab(tab)}
             className={cn(
-              "flex-1 py-2 text-center text-[11px] uppercase tracking-[0.12em] transition-colors",
+              "flex-1 py-2 text-center text-[12px] uppercase tracking-[0.12em] transition-colors",
               ioTab === tab
                 ? "border-b-2 border-ink text-ink"
                 : "text-ink-faint hover:text-ink-muted",
@@ -2903,7 +2903,7 @@ function Inspector({
                   value={node.code}
                   onChange={(e) => onCode(e.target.value)}
                   spellCheck={false}
-                  className="h-72 w-full resize-none rounded-md border border-line bg-canvas-raised p-3 text-[12px] leading-relaxed text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
+                  className="h-72 w-full resize-none rounded-md border border-line bg-canvas-raised p-3 text-[13px] leading-relaxed text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
                 />
               </div>
             )}
@@ -2912,7 +2912,7 @@ function Inspector({
 
         {ioTab === "output" ? (
           error ? (
-            <div className="rounded-md border border-danger-line bg-danger-soft p-2.5 text-[12px] text-danger-ink">
+            <div className="rounded-md border border-danger-line bg-danger-soft p-2.5 text-[13px] text-danger-ink">
               {error}
             </div>
           ) : (
@@ -2989,7 +2989,7 @@ function DatasetNodeConfig({
           <span className="text-xs font-medium text-ink-body">
             {node.config.csvFileName || "Drop a CSV here, or click to browse"}
           </span>
-          <span className="text-[11px] text-ink-faint">
+          <span className="text-[12px] text-ink-faint">
             first row = column names · comma, semicolon, or tab delimited
           </span>
           <input
@@ -3006,7 +3006,7 @@ function DatasetNodeConfig({
         </div>
       </Field>
       {rows.length > 0 ? (
-        <div className="mb-4 rounded-md border border-line bg-surface px-2.5 py-2 text-[12px] text-ink-muted">
+        <div className="mb-4 rounded-md border border-line bg-surface px-2.5 py-2 text-[13px] text-ink-muted">
           <span className="font-medium text-ink">
             {rows.length.toLocaleString()} rows · {columns.length} columns
           </span>
@@ -3019,7 +3019,7 @@ function DatasetNodeConfig({
           onChange={(e) => onConfig({ csvText: e.target.value })}
           rows={5}
           placeholder={"mrn,ward,occupancy\n48-2210,ED,42"}
-          className="w-full resize-none rounded-md border border-line bg-canvas-raised p-2.5 text-[12px] text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
+          className="w-full resize-none rounded-md border border-line bg-canvas-raised p-2.5 text-[13px] text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
         />
       </Field>
     </>
@@ -3176,7 +3176,7 @@ function LowCodeForm({
           >
             POST to /v1/ingest
           </button>
-          {ingestMsg ? <p className="mt-2 text-[11px] text-ink-muted">{ingestMsg}</p> : null}
+          {ingestMsg ? <p className="mt-2 text-[12px] text-ink-muted">{ingestMsg}</p> : null}
         </>
       );
 
@@ -3212,7 +3212,7 @@ function LowCodeForm({
               value={node.config.recordsPath ?? ""}
               onChange={(e) => onConfig({ recordsPath: e.target.value })}
               placeholder="e.g. data.items — leave blank for top-level array"
-              className="w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 font-mono text-[12px] text-ink placeholder:text-ink-faint focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
+              className="w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 font-mono text-[13px] text-ink placeholder:text-ink-faint focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
             />
           </Field>
           <label className="mb-2 flex items-center gap-2 text-xs text-ink-body">
@@ -3330,7 +3330,7 @@ function LowCodeForm({
             {triggers.map((trig, i) => (
               <span
                 key={`${trig}-${i}`}
-                className="inline-flex items-center gap-1 rounded-md border border-line bg-canvas-raised px-2 py-1 text-[12px] text-ink-body"
+                className="inline-flex items-center gap-1 rounded-md border border-line bg-canvas-raised px-2 py-1 text-[13px] text-ink-body"
               >
                 {trig}
                 <button
@@ -3348,7 +3348,7 @@ function LowCodeForm({
               </span>
             ))}
             {triggers.length === 0 ? (
-              <span className="text-[12px] text-ink-faint">No triggers yet.</span>
+              <span className="text-[13px] text-ink-faint">No triggers yet.</span>
             ) : null}
           </div>
         </Field>
@@ -3434,7 +3434,7 @@ function LowCodeForm({
             </select>
           </Field>
           {entityEnvironments.length === 0 && environments.length > 0 ? (
-            <p className="text-[12px] text-warn-ink">
+            <p className="text-[13px] text-warn-ink">
               Only entity environments accept clinical findings. Create an entity
               environment in Ontology mode.
             </p>
@@ -3471,7 +3471,7 @@ function LowCodeForm({
             saved unlinked.
           </Hint>
           {envSlug ? (
-            <p className="text-[11px] text-ink-faint">
+            <p className="text-[12px] text-ink-faint">
               Writes real data to{" "}
               <span className="font-medium text-ink-muted">{envName}</span>
             </p>
@@ -3525,7 +3525,7 @@ function LowCodeForm({
               value={node.config.ontologyWhere ?? ""}
               onChange={(e) => onConfig({ ontologyWhere: e.target.value })}
               placeholder="assertion:affirmed,subject:patient"
-              className="w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 font-mono text-[12px] text-ink placeholder:text-ink-faint focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
+              className="w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 font-mono text-[13px] text-ink placeholder:text-ink-faint focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
             />
           </Field>
           <Field label="Limit">
@@ -3540,7 +3540,7 @@ function LowCodeForm({
               className="w-full rounded-md border border-line bg-canvas-raised px-2.5 py-2 text-xs text-ink focus:border-line-strong focus:outline-none focus:ring-2 focus:ring-line"
             />
           </Field>
-          <p className="text-[12px] leading-relaxed text-ink-faint">
+          <p className="text-[13px] leading-relaxed text-ink-faint">
             Reads instances from the ontology to feed downstream workflow nodes.
           </p>
         </>
@@ -3572,11 +3572,11 @@ function LowCodeForm({
                     </code>
                     <DecisionBadge decision={r.decision} />
                   </div>
-                  <div className="mb-1.5 text-[12px] text-ink-muted">
+                  <div className="mb-1.5 text-[13px] text-ink-muted">
                     {r.display} · &ldquo;{r.span}&rdquo;
                   </div>
                   {r.translation ? (
-                    <div className="mb-1.5 text-[11px] text-ink-muted">
+                    <div className="mb-1.5 text-[12px] text-ink-muted">
                       → {r.translation}
                     </div>
                   ) : null}
@@ -3589,7 +3589,7 @@ function LowCodeForm({
               ))}
             </div>
           ) : (
-            <p className="text-[12px] text-ink-faint">
+            <p className="text-[13px] text-ink-faint">
               Press Run to populate the enriched output.
             </p>
           )}
@@ -3599,7 +3599,7 @@ function LowCodeForm({
     case "custom":
     default:
       return (
-        <p className="text-[12px] leading-relaxed text-ink-faint">
+        <p className="text-[13px] leading-relaxed text-ink-faint">
           This node has no form fields. Switch to the Code tab to define its
           behavior.
         </p>

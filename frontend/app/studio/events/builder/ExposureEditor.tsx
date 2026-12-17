@@ -25,10 +25,10 @@ const toggle = (list: string[], v: string, on: boolean) => { const s = new Set(l
 function Choice({ on, onClick, children, note }: { on: boolean; onClick: () => void; children: React.ReactNode; note?: string }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn("flex flex-col items-start rounded border px-2 py-1 text-left text-[12px] leading-tight",
+      className={cn("flex flex-col items-start rounded border px-2 py-1 text-left text-[13px] leading-tight",
         on ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body hover:border-brand")}>
       {children}
-      {note ? <small className="text-[11px] text-ink-faint">{note}</small> : null}
+      {note ? <small className="text-[12px] text-ink-faint">{note}</small> : null}
     </button>
   );
 }
@@ -52,7 +52,7 @@ function CoefCard({ x, c, change }: { x: Exposure; c: Coef; change: (fn: () => v
         <Row label="Outcome"><Txt label="Outcome" width={260} value={u.outcome} placeholder="asthma ER visits" onChange={(v) => change(() => { u.outcome = v; })} /></Row>
         <Row label="Relative risk">
           <NumIn label="Relative risk" value={u.rr} min={0} onChange={(n) => change(() => { u.rr = n; })} /> per <NumIn label="Increment" value={u.per} min={0} onChange={(n) => change(() => { u.per = n; })} /> {u.unit}
-          <span className="text-[12px] text-ink-faint">95 % CI</span>
+          <span className="text-[13px] text-ink-faint">95 % CI</span>
           <NumIn label="Lower bound" value={u.lo} min={0} onChange={(n) => change(() => { u.lo = n; })} /> to <NumIn label="Upper bound" value={u.hi} min={0} onChange={(n) => change(() => { u.hi = n; })} />
         </Row>
         <Row label="Source"><Txt label="Source" width={360} value={u.source} placeholder="Authors, journal, year, setting" onChange={(v) => change(() => { u.source = v; })} /></Row>
@@ -115,14 +115,14 @@ function CurveEditor({ x, k, c, ctx, change, onOpenProfile }: { x: Exposure; k: 
           <Seg label="Version" value={x.version} onChange={(v) => change(() => { x.version = v; })}
             options={versions.map((v) => ({ v, label: `${v} · ${sig(c.totals?.[v] ?? 0)} per 1,000` }))} />
         </Row>
-        <Row label="Scale">× <NumIn label="Scale" value={x.scale} min={0} step={0.05} onChange={(n) => change(() => { if (n != null && n > 0) x.scale = n; })} /><span className="text-[12px] text-ink-faint">1 is the episode as it was</span></Row>
+        <Row label="Scale">× <NumIn label="Scale" value={x.scale} min={0} step={0.05} onChange={(n) => change(() => { if (n != null && n > 0) x.scale = n; })} /><span className="text-[13px] text-ink-faint">1 is the episode as it was</span></Row>
         <Hint label="When to scale it">{has ? "Low and high are the 10th and 90th percentile of the regions, day by day: the spread a territory can expect. " : ""}Scale it only with a reason (an older territory, a milder variant), and write the reason in the event’s description.</Hint>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-2">
-      <Row label="Starts on">{u1(ctx)} <NumIn label="Start" value={x.start} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.start = Math.round(n); })} /><span className="text-[12px] text-ink-faint">and lasts {c.days} {uN(ctx)}, as the episode did</span></Row>
+      <Row label="Starts on">{u1(ctx)} <NumIn label="Start" value={x.start} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.start = Math.round(n); })} /><span className="text-[13px] text-ink-faint">and lasts {c.days} {uN(ctx)}, as the episode did</span></Row>
       <Hint label="What day 0 is">Day 0 of the profile is {c.from ? `${c.from}, the start of the episode` : "the first row of the series"}. A territory far from where it began can be reached weeks later: move the start rather than the shape.</Hint>
     </div>
   );
@@ -175,7 +175,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
         body.push(
           <Row key="b" label="Rises by">
             <NumIn label="Rise" value={x.rise.value} onChange={(n) => change(() => { x.rise.value = n ?? 0; x.rise.usual = null; x.rise.episode = null; })} /> {c.unit}
-            <span className="text-[12px] text-ink-faint">above its usual level; negative for cleaner air</span>
+            <span className="text-[13px] text-ink-faint">above its usual level; negative for cleaner air</span>
           </Row>,
           <Row key="c" label="From readings">
             usual <NumIn label="Usual level" value={x.rise.usual} min={0} onChange={(n) => change(() => { x.rise.usual = n; if (x.rise.usual != null && x.rise.episode != null) x.rise.value = tidy(x.rise.episode - x.rise.usual); })} />
@@ -212,7 +212,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
       body.push(
         <div key="b" className="grid max-h-56 grid-cols-1 gap-x-3 overflow-y-auto rounded border border-line-soft bg-surface p-1.5 sm:grid-cols-2">
           {pops.map((p) => (
-            <label key={p.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[12px] hover:bg-surface-hover">
+            <label key={p.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[13px] hover:bg-surface-hover">
               <input type="checkbox" checked={x.where.pops.includes(p.id)} onChange={(ev) => change(() => { x.where.pops = toggle(x.where.pops, p.id, ev.target.checked); })} />
               <span className="min-w-0 flex-1 truncate text-ink-body" title={p.name}>{p.name}</span>
               <em className="not-italic tabular-nums text-ink-faint">{fmt(p.size)}</em>
@@ -226,7 +226,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
       body.push(
         <div key="b" className="grid max-h-72 grid-cols-1 gap-x-3 overflow-y-auto rounded border border-line-soft bg-surface p-1.5 sm:grid-cols-2">
           {pops.map((p) => (
-            <label key={p.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[12px]">
+            <label key={p.id} className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[13px]">
               <span className="min-w-0 flex-1 truncate text-ink-body" title={p.name}>{p.name}</span>
               <NumIn label={`Rise in ${p.name}`} width={64} value={x.where.each[p.id] ?? null} onChange={(n) => change(() => { if (n != null) x.where.each[p.id] = n; else delete x.where.each[p.id]; })} />
               <span className="text-ink-faint">{c.unit}</span>
@@ -249,7 +249,7 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
     if (c.kind === "attack") {
       body.push(
         <Row key="a" label="Contaminated on">{u1(ctx)} <NumIn label="Start" value={x.start} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.start = Math.round(n); })} /></Row>,
-        <Row key="b" label="Incubation"><NumIn label="Incubation" value={x.lag} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.lag = Math.round(n); })} /> {uN(ctx)} <span className="text-[12px] text-ink-faint">depends on the pathogen: from what was found</span></Row>,
+        <Row key="b" label="Incubation"><NumIn label="Incubation" value={x.lag} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.lag = Math.round(n); })} /> {uN(ctx)} <span className="text-[13px] text-ink-faint">depends on the pathogen: from what was found</span></Row>,
         <Row key="c" label="Arrivals spread over"><NumIn label="Spread" value={x.attack.spread} min={1} step={1} onChange={(n) => change(() => { if (n != null && n >= 1) x.attack.spread = Math.round(n); })} /> {uN(ctx)}</Row>,
       );
     } else {
@@ -258,10 +258,10 @@ export default function ExposureEditor({ x, k, tw, ctx, change, onOpenProfile }:
         <Row key="a" label="Starts on">
           {u1(ctx)} <NumIn label="Start" value={x.start} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.start = Math.round(n); })} />
           {series
-            ? <span className="text-[12px] text-ink-faint">and lasts {D} {D === 1 ? u1(ctx) : uN(ctx)}, one per value</span>
+            ? <span className="text-[13px] text-ink-faint">and lasts {D} {D === 1 ? u1(ctx) : uN(ctx)}, one per value</span>
             : <>for <NumIn label="Length" value={x.days} min={1} step={1} onChange={(n) => change(() => { if (n != null && n >= 1) x.days = Math.round(n); })} /> {uN(ctx)}</>}
         </Row>,
-        <Row key="b" label="Felt"><NumIn label="Lag" value={x.lag} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.lag = Math.round(n); })} /> {uN(ctx)} later <span className="text-[12px] text-ink-faint">{lagNote(x, c)}</span></Row>,
+        <Row key="b" label="Felt"><NumIn label="Lag" value={x.lag} min={0} step={1} onChange={(n) => change(() => { if (n != null && n >= 0) x.lag = Math.round(n); })} /> {uN(ctx)} later <span className="text-[13px] text-ink-faint">{lagNote(x, c)}</span></Row>,
       );
       if (x.coef === "custom") {
         body.push(

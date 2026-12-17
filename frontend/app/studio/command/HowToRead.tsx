@@ -47,7 +47,7 @@ export function HowToRead({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="group relative flex items-center gap-1 text-left text-[12px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
+        className="group relative flex items-center gap-1 text-left text-[13px] font-normal normal-case tracking-normal text-ink-muted hover:text-ink"
       >
         <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
         {label}
@@ -55,7 +55,7 @@ export function HowToRead({
         <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
       </button>
       {open ? (
-        <div id={id} className="mt-1 max-w-prose space-y-1 text-[12px] font-normal normal-case leading-relaxed tracking-normal text-ink-muted [&_p]:m-0">
+        <div id={id} className="mt-1 max-w-prose space-y-1 text-[13px] font-normal normal-case leading-relaxed tracking-normal text-ink-muted [&_p]:m-0">
           {children}
         </div>
       ) : null}

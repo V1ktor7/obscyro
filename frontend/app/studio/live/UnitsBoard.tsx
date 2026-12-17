@@ -78,12 +78,12 @@ export interface UnitsBoardProps {
 }
 
 const FIELD =
-  "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[13px] text-ink placeholder:text-ink-ghost";
+  "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[14px] text-ink placeholder:text-ink-ghost";
 /** Where the alert rules are set: a page of the ontology. */
 export const RULES_HREF = "/studio/manager?view=rules";
 
 const QUIET_BUTTON =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-hover";
+  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[14px] text-ink hover:bg-surface-hover";
 /** The mark of the line being read: the same blue edge as the page the rail is on. */
 const HERE = "shadow-[inset_3px_0_0_rgb(var(--s-brand-edge))]";
 const ROW_GRID =
@@ -256,7 +256,7 @@ export default function UnitsBoard({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas text-[13px] text-ink">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas text-[14px] text-ink">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 sm:px-6">
         <label className="flex min-w-0 items-center gap-2 text-xs text-ink-faint">
           Measure
@@ -279,7 +279,7 @@ export default function UnitsBoard({
                 aria-pressed={on}
                 onClick={() => setFilter(chip.filter)}
                 className={cn(
-                  "inline-flex h-8 items-center whitespace-nowrap border px-3 text-[13px]",
+                  "inline-flex h-8 items-center whitespace-nowrap border px-3 text-[14px]",
                   on
                     ? alarm
                       ? "border-danger bg-danger text-inverse"
@@ -411,7 +411,7 @@ function ViewButton({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex h-[30px] items-center gap-1.5 px-3 text-[13px]",
+        "inline-flex h-[30px] items-center gap-1.5 px-3 text-[14px]",
         divided && "border-l border-line-strong",
         on ? "bg-canvas-raised font-semibold text-ink" : "text-ink-muted hover:bg-surface-hover",
       )}
@@ -425,7 +425,7 @@ function ViewButton({
 
 function SectionHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <h3 className="sticky top-0 z-[1] m-0 flex min-h-8 items-center gap-2.5 border-b border-line bg-canvas px-4 py-1 text-[12px] font-normal uppercase tracking-[0.06em] text-ink-faint sm:pl-6">
+    <h3 className="sticky top-0 z-[1] m-0 flex min-h-8 items-center gap-2.5 border-b border-line bg-canvas px-4 py-1 text-[13px] font-normal uppercase tracking-[0.06em] text-ink-faint sm:pl-6">
       <span>{children}</span>
       {aside ? <span className="ml-auto normal-case tracking-normal">{aside}</span> : null}
     </h3>
@@ -481,7 +481,7 @@ function Flag({ row, below }: { row: UnitRow; below: boolean }) {
     return (
       <span
         className={cn(
-          "inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full px-2 text-[12px] font-semibold",
+          "inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full px-2 text-[13px] font-semibold",
           FLAG[row.severity ?? "critical"],
         )}
       >
@@ -493,7 +493,7 @@ function Flag({ row, below }: { row: UnitRow; below: boolean }) {
   if (below && row.alertsBelow > 0) {
     return (
       <span
-        className="inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full bg-canvas-raised px-2 text-[12px] font-semibold text-danger-ink"
+        className="inline-flex h-5 items-center justify-self-start whitespace-nowrap rounded-full bg-canvas-raised px-2 text-[13px] font-semibold text-danger-ink"
         title={`${row.alertsBelow} of the units under it have an open alert`}
       >
         {row.alertsBelow} in alert below
@@ -544,8 +544,8 @@ function Row({
             />
           ) : null}
           {/* Never cut: a name wraps onto a second line before it loses its end. */}
-          <span className="min-w-0 break-words text-[13px] leading-snug text-ink">{row.name}</span>
-          <span className="shrink-0 text-[12px] text-ink-faint">
+          <span className="min-w-0 break-words text-[14px] leading-snug text-ink">{row.name}</span>
+          <span className="shrink-0 text-[13px] text-ink-faint">
             {row.kind}
             {row.children > 0 ? ` · ${row.children} under it` : ""}
           </span>
@@ -554,7 +554,7 @@ function Row({
         <span
           className={cn(
             "whitespace-nowrap text-right tabular-nums",
-            row.value === null ? "text-[12px] text-ink-ghost" : "text-[13px] font-semibold text-ink",
+            row.value === null ? "text-[13px] text-ink-ghost" : "text-[14px] font-semibold text-ink",
           )}
         >
           {row.text}
@@ -658,7 +658,7 @@ function FlatList({
                   aria-expanded={showSilent}
                   onClick={onSilent}
                   disabled={searching}
-                  className="h-6 border border-line-strong px-2 text-[12px] text-ink hover:bg-surface-hover disabled:opacity-50"
+                  className="h-6 border border-line-strong px-2 text-[13px] text-ink hover:bg-surface-hover disabled:opacity-50"
                 >
                   {showSilent ? "Hide" : "Show"}
                 </button>
@@ -800,7 +800,7 @@ function Tiles({
             aria-current={row.id === selectedId ? "true" : undefined}
             onClick={() => onPick(row)}
             className={cn(
-              "h-11 overflow-hidden px-0.5 text-[13px] font-semibold tabular-nums",
+              "h-11 overflow-hidden px-0.5 text-[14px] font-semibold tabular-nums",
               HEAT[heatOf(row)],
               row.id === selectedId
                 ? "outline outline-2 -outline-offset-2 outline-ink"

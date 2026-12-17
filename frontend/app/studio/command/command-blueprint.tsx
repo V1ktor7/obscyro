@@ -21,7 +21,7 @@ export function MicroLabel({
   return (
     <span
       className={cn(
-        "text-[11px] font-medium uppercase tracking-wide text-ink-faint",
+        "text-[12px] font-medium uppercase tracking-wide text-ink-faint",
         className,
       )}
     >
@@ -62,7 +62,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2 py-0.5 text-[11px] text-ink-muted",
+        "inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2 py-0.5 text-[12px] text-ink-muted",
         className,
       )}
     >
@@ -132,7 +132,7 @@ export function KpiCell({
         {value}
       </span>
       {sub ? (
-        <span className="truncate text-[11px] text-ink-faint">{sub}</span>
+        <span className="truncate text-[12px] text-ink-faint">{sub}</span>
       ) : null}
       {spark && spark.length > 1 ? (
         <Sparkline
@@ -168,7 +168,7 @@ export function ModeToggle<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "px-3 py-1 text-[11px] font-medium uppercase tracking-wide transition-colors",
+            "px-3 py-1 text-[12px] font-medium uppercase tracking-wide transition-colors",
             value === o.value
               ? "bg-brand-soft text-brand-deep"
               : "text-ink-muted hover:text-ink",
@@ -231,7 +231,7 @@ export function GaugeArc({
         x={size / 2}
         y={size / 2 + 4}
         textAnchor="middle"
-        className="fill-ink text-[13px] font-semibold"
+        className="fill-ink text-[14px] font-semibold"
       >
         {pct == null ? "—" : `${Math.round(pct)}%`}
       </text>

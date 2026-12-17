@@ -26,7 +26,7 @@ export function DecisionSteps({ steps }: { steps: readonly DecisionStep[] }) {
   return (
     <ol className="m-0 flex list-none flex-col p-0" aria-label="What happens next">
       {steps.map((s, i) => (
-        <li key={s.key} data-state={s.state} className="relative flex items-baseline gap-2 pb-1.5 text-[12px] leading-snug last:pb-0">
+        <li key={s.key} data-state={s.state} className="relative flex items-baseline gap-2 pb-1.5 text-[13px] leading-snug last:pb-0">
           {i < steps.length - 1 ? <span aria-hidden="true" className="absolute bottom-0 left-[4px] top-3 w-px bg-line" /> : null}
           <span role="img" aria-label={saidOf(s)} title={saidOf(s)} className={cn("relative top-[1px] h-[10px] w-[10px] shrink-0 rounded-full border", DOT[s.state])} />
           <span className={cn("min-w-0 flex-1", s.state === "now" ? "font-semibold text-ink" : "text-ink-body")}>{s.label}</span>

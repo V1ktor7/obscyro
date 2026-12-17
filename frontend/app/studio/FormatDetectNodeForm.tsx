@@ -52,11 +52,11 @@ export default function FormatDetectNodeForm({
       <label className={labelCls}>Last detected format</label>
       <div className="mb-3 rounded-md border border-line bg-canvas-raised px-2.5 py-2">
         {lastDetectedFormat ? (
-          <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[12px] font-medium uppercase tracking-wide text-warn-ink">
+          <span className="inline-flex items-center rounded border border-warn-line bg-warn-soft px-2 py-0.5 text-[13px] font-medium uppercase tracking-wide text-warn-ink">
             {lastDetectedFormat}
           </span>
         ) : (
-          <span className="text-[12px] text-ink-faint">
+          <span className="text-[13px] text-ink-faint">
             Run the graph to detect the latest payload format.
           </span>
         )}
@@ -77,7 +77,7 @@ export default function FormatDetectNodeForm({
         {FORMAT_BRANCHES.map((branch) => (
           <li
             key={branch}
-            className="mb-1.5 flex items-start gap-2 text-[12px] last:mb-0"
+            className="mb-1.5 flex items-start gap-2 text-[13px] last:mb-0"
           >
             <span className="shrink-0 font-medium uppercase text-warn-ink">
               {branch}

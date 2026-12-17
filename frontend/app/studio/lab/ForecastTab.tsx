@@ -199,7 +199,7 @@ export default function ForecastTab({
           <Field label={`Explanatory series (${exog.length})`}>
             <div className="max-h-40 overflow-y-auto rounded border border-line">
               {columns.filter((c) => c !== timeColumn && c !== target).length === 0 ? (
-                <p className="px-2 py-3 text-center text-[12px] text-ink-faint">
+                <p className="px-2 py-3 text-center text-[13px] text-ink-faint">
                   No other columns.
                 </p>
               ) : (
@@ -220,13 +220,13 @@ export default function ForecastTab({
                           )
                         }
                       />
-                      <span className="truncate text-[12px] text-ink">{c}</span>
+                      <span className="truncate text-[13px] text-ink">{c}</span>
                     </label>
                   ))
               )}
             </div>
             {exog.length > 0 ? (
-              <p className="mt-1 text-[12px] leading-relaxed text-warn-ink">
+              <p className="mt-1 text-[13px] leading-relaxed text-warn-ink">
                 The model can be scored, but not extended past the data: nobody knows
                 the future values of these columns.
               </p>
@@ -312,11 +312,11 @@ export default function ForecastTab({
             Trained forecasts
           </div>
           {models.length === 0 ? (
-            <p className="px-3 py-8 text-center text-[12px] text-ink-faint">
+            <p className="px-3 py-8 text-center text-[13px] text-ink-faint">
               None yet. The panel on the left builds one.
             </p>
           ) : (
-            <table className="w-full text-left text-[12px]">
+            <table className="w-full text-left text-[13px]">
               <thead className="bg-canvas text-ink-muted">
                 <tr>
                   <th className="px-3 py-1.5 font-medium">Name</th>
@@ -381,7 +381,7 @@ function Result({
     <div className="rounded border border-line bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-3 py-2">
         <span className="text-xs font-medium text-ink">{model.name}</span>
-        <span className="text-[12px] text-ink-muted">
+        <span className="text-[13px] text-ink-muted">
           {model.estimator} · {model.timeLags} lags · horizon {model.horizon} ·{" "}
           {model.nTrain.toLocaleString("en-CA")} points
         </span>
@@ -390,7 +390,7 @@ function Result({
       {model.warnings.map((w) => (
         <div
           key={w}
-          className="flex items-start gap-2 border-b border-warn-line bg-warn-soft px-3 py-2 text-[12px] leading-relaxed text-warn-ink"
+          className="flex items-start gap-2 border-b border-warn-line bg-warn-soft px-3 py-2 text-[13px] leading-relaxed text-warn-ink"
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{w}</span>
@@ -399,7 +399,7 @@ function Result({
 
       <div className="grid gap-px bg-canvas-raised sm:grid-cols-3">
         <div className="bg-surface p-3">
-          <p className="text-[11px] uppercase tracking-wide text-ink-faint">MASE</p>
+          <p className="text-[12px] uppercase tracking-wide text-ink-faint">MASE</p>
           <p
             className={cn(
               "mt-1 text-2xl font-semibold tabular-nums",
@@ -414,16 +414,16 @@ function Result({
           </Hint>
         </div>
         <div className="bg-surface p-3">
-          <p className="text-[11px] uppercase tracking-wide text-ink-faint">MAE</p>
+          <p className="text-[12px] uppercase tracking-wide text-ink-faint">MAE</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">
             {model.metrics.mae ?? "—"}
           </p>
-          <p className="mt-1 text-[11px] text-ink-faint">
+          <p className="mt-1 text-[12px] text-ink-faint">
             naive: {model.metrics.naive_mae ?? "—"}
           </p>
         </div>
         <div className="bg-surface p-3">
-          <p className="text-[11px] uppercase tracking-wide text-ink-faint">RMSE</p>
+          <p className="text-[12px] uppercase tracking-wide text-ink-faint">RMSE</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">
             {model.metrics.rmse ?? "—"}
           </p>
@@ -432,10 +432,10 @@ function Result({
 
       {model.folds.length > 0 ? (
         <div className="border-t border-line">
-          <p className="px-3 pt-2 text-[11px] uppercase tracking-wide text-ink-faint">
+          <p className="px-3 pt-2 text-[12px] uppercase tracking-wide text-ink-faint">
             Every scoring origin
           </p>
-          <table className="w-full text-left text-[12px]">
+          <table className="w-full text-left text-[13px]">
             <thead className="text-ink-faint">
               <tr>
                 <th className="px-3 py-1 font-normal">Origin</th>
@@ -467,7 +467,7 @@ function Result({
 
       <div className="flex flex-wrap items-end gap-3 border-t border-line px-3 py-2">
         <label className="block">
-          <span className="mb-1 block text-[12px] text-ink-muted">Extend by</span>
+          <span className="mb-1 block text-[13px] text-ink-muted">Extend by</span>
           <input
             type="number"
             min={1}
@@ -503,7 +503,7 @@ function Result({
               strokeWidth={1.6}
             />
           </svg>
-          <p className="mt-2 text-[11px] leading-relaxed text-warn-ink">{curve.note}</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-warn-ink">{curve.note}</p>
         </div>
       ) : null}
     </div>
@@ -533,11 +533,11 @@ function Field({
   return (
     <div className="block">
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="mb-1 block text-[12px] text-ink-muted">
+        <label htmlFor={htmlFor} className="mb-1 block text-[13px] text-ink-muted">
           {label}
         </label>
       ) : (
-        <p className="mb-1 text-[12px] text-ink-muted">{label}</p>
+        <p className="mb-1 text-[13px] text-ink-muted">{label}</p>
       )}
       {children}
     </div>

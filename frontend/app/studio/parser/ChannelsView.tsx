@@ -422,15 +422,15 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
         <span className="flex h-6 w-6 items-center justify-center rounded bg-brand-soft text-brand">
           <Webhook className="h-3.5 w-3.5" />
         </span>
-        <span className="text-[13px] font-semibold text-ink">Data channels</span>
-        <span className="hidden rounded border border-line px-2 py-0.5 text-[12px] text-ink-body sm:inline">
+        <span className="text-[14px] font-semibold text-ink">Data channels</span>
+        <span className="hidden rounded border border-line px-2 py-0.5 text-[13px] text-ink-body sm:inline">
           {env ?? "no environment"}
         </span>
         <span className="flex-1" />
         <button
           type="button"
           onClick={onOpenGraph}
-          className="text-[12px] text-ink-muted hover:text-brand hover:underline"
+          className="text-[13px] text-ink-muted hover:text-brand hover:underline"
         >
           Advanced: graph editor
         </button>
@@ -446,7 +446,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
       </div>
 
       {error ? (
-        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[12px] text-danger-ink">
+        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[13px] text-danger-ink">
           <span className="min-w-0 flex-1 truncate">{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
             <X className="h-3 w-3" />
@@ -455,7 +455,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
       ) : null}
 
       {nlpDown && !nlpNoticeDismissed ? (
-        <div className="flex items-center gap-2 border-b border-warn-line bg-warn-soft px-4 py-1.5 text-[12px] text-warn-ink">
+        <div className="flex items-center gap-2 border-b border-warn-line bg-warn-soft px-4 py-1.5 text-[13px] text-warn-ink">
           <AlertTriangle className="h-3 w-3 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             Extraction service unreachable — incoming data is queued and will retry automatically.
@@ -473,7 +473,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
       <div className="flex min-h-0 flex-1">
         {/* Channel list rail */}
         <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface">
-          <div className="px-3 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+          <div className="px-3 pb-1 pt-2.5 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             Channels · {channels.length}
           </div>
           {showNewForm ? (
@@ -492,7 +492,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                 type="button"
                 disabled={!newName.trim() || busy}
                 onClick={() => void handleCreate()}
-                className="rounded bg-brand px-2 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
+                className="rounded bg-brand px-2 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
               >
                 Create channel
               </button>
@@ -500,7 +500,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
           ) : null}
           <div className="flex flex-col gap-0.5 px-2 pb-2">
             {channels.length === 0 ? (
-              <p className="px-2 py-1 text-[12px] text-ink-faint">
+              <p className="px-2 py-1 text-[13px] text-ink-faint">
                 {env ? "No channels yet — create one." : "Select an environment."}
               </p>
             ) : (
@@ -528,7 +528,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                         {c.name}
                       </span>
                     </span>
-                    <span className="ml-3 block text-[11px] text-ink-faint">
+                    <span className="ml-3 block text-[12px] text-ink-faint">
                       {c.status === "draft"
                         ? "draft"
                         : `${meta.label.toLowerCase()} · ${c.stats.runsToday} run${c.stats.runsToday === 1 ? "" : "s"} today`}
@@ -557,7 +557,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                 <h2 className="text-[15px] font-semibold text-ink">{selected.name}</h2>
                 <span
                   className={cn(
-                    "flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[12px] font-medium",
+                    "flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[13px] font-medium",
                     STATUS_META[selected.status].chip,
                   )}
                 >
@@ -683,7 +683,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
               </div>
 
               {/* Recent runs: click one to inspect each step input/output */}
-              <div className="flex flex-col gap-1 border-t border-line pt-2 text-[12px] text-ink-faint">
+              <div className="flex flex-col gap-1 border-t border-line pt-2 text-[13px] text-ink-faint">
                 {runs.length === 0 ? (
                   <span>No runs yet — try a test run.</span>
                 ) : (
@@ -724,7 +724,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                         r.stepIo.length > 0 ? (
                           <StepIoList entries={r.stepIo} />
                         ) : (
-                          <p className="px-1 py-1 text-[11px] text-ink-faint">
+                          <p className="px-1 py-1 text-[12px] text-ink-faint">
                             No step snapshots for this run (recorded before step
                             capture existed).
                           </p>
@@ -743,10 +743,10 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                     <span className="text-xs font-semibold text-ink">
                       Review queue
                     </span>
-                    <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[11px] font-semibold text-warn-ink">
+                    <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-semibold text-warn-ink">
                       {reviewPending} pending
                     </span>
-                    <span className="ml-auto text-[11px] text-ink-faint">
+                    <span className="ml-auto text-[12px] text-ink-faint">
                       flagged extractions are kept here, not discarded
                     </span>
                   </div>
@@ -762,13 +762,13 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                               {item.span}
                             </span>
                             {item.code ? (
-                              <span className="shrink-0 rounded bg-brand-soft px-1 py-0.5 text-[11px] text-brand-deep">
+                              <span className="shrink-0 rounded bg-brand-soft px-1 py-0.5 text-[12px] text-brand-deep">
                                 {item.code}
                               </span>
                             ) : null}
                             <span
                               className={cn(
-                                "shrink-0 rounded px-1 py-0.5 text-[11px] font-medium",
+                                "shrink-0 rounded px-1 py-0.5 text-[12px] font-medium",
                                 item.decision === "escalate"
                                   ? "bg-danger-soft text-danger-ink"
                                   : "bg-warn-soft text-warn-ink",
@@ -777,7 +777,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                               {item.decision}
                             </span>
                           </span>
-                          <span className="block truncate text-[11px] text-ink-faint">
+                          <span className="block truncate text-[12px] text-ink-faint">
                             {item.display ?? item.span}
                             {item.confidence !== null
                               ? ` · ${(item.confidence * 100).toFixed(0)}%`
@@ -789,7 +789,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                           type="button"
                           disabled={resolvingId !== null}
                           onClick={() => void handleResolveReview(item.id, "confirm")}
-                          className="shrink-0 rounded border border-ok-line bg-ok-soft px-2 py-1 text-[11px] font-medium text-ok-ink hover:bg-ok-soft disabled:opacity-50"
+                          className="shrink-0 rounded border border-ok-line bg-ok-soft px-2 py-1 text-[12px] font-medium text-ok-ink hover:bg-ok-soft disabled:opacity-50"
                         >
                           {resolvingId === item.id ? "…" : "Confirm & save"}
                         </button>
@@ -797,7 +797,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                           type="button"
                           disabled={resolvingId !== null}
                           onClick={() => void handleResolveReview(item.id, "reject")}
-                          className="shrink-0 rounded border border-line px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-surface-hover disabled:opacity-50"
+                          className="shrink-0 rounded border border-line px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-surface-hover disabled:opacity-50"
                         >
                           Reject
                         </button>
@@ -838,7 +838,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                 <button
                   type="button"
                   onClick={() => setTestText(SAMPLE_NOTE)}
-                  className="text-[12px] text-ink-muted hover:text-brand hover:underline"
+                  className="text-[13px] text-ink-muted hover:text-brand hover:underline"
                 >
                   use sample note
                 </button>
@@ -859,7 +859,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
               </div>
 
               {runError ? (
-                <p className="rounded border border-danger-line bg-danger-soft px-2 py-1.5 text-[12px] text-danger-ink">
+                <p className="rounded border border-danger-line bg-danger-soft px-2 py-1.5 text-[13px] text-danger-ink">
                   {runError}
                 </p>
               ) : null}
@@ -878,7 +878,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
 
               {outcome ? (
                 <>
-                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
                     <span>
                       {outcome.rows.length} concepts · {outcome.acceptedCount} accepted ·{" "}
                       {outcome.flaggedCount} flagged · {(outcome.durationMs / 1000).toFixed(1)}s
@@ -891,9 +891,9 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                     ) : null}
                   </div>
                   <div className="overflow-hidden rounded border border-line">
-                    <table className="w-full border-collapse text-left text-[12px]">
+                    <table className="w-full border-collapse text-left text-[13px]">
                       <thead>
-                        <tr className="text-[11px] uppercase tracking-wide text-ink-faint">
+                        <tr className="text-[12px] uppercase tracking-wide text-ink-faint">
                           <th className="border-b border-line px-2 py-1.5 font-medium">
                             Term
                           </th>
@@ -917,7 +917,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                             <td className="border-b border-line-soft px-2 py-1.5 font-medium text-ink">
                               {r.span}
                             </td>
-                            <td className="border-b border-line-soft px-2 py-1.5 text-[11px]">
+                            <td className="border-b border-line-soft px-2 py-1.5 text-[12px]">
                               {r.code ?? "—"}
                             </td>
                             <td className="border-b border-line-soft px-2 py-1.5">
@@ -938,7 +938,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                             <td className="border-b border-line-soft px-2 py-1.5">
                               <span
                                 className={cn(
-                                  "rounded px-1 py-0.5 text-[11px] font-medium",
+                                  "rounded px-1 py-0.5 text-[12px] font-medium",
                                   r.assertion === "negated"
                                     ? "bg-danger-soft text-danger-ink"
                                     : r.assertion === "affirmed"
@@ -952,7 +952,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                             <td className="border-b border-line-soft px-2 py-1.5">
                               <span
                                 className={cn(
-                                  "rounded px-1 py-0.5 text-[11px] font-medium",
+                                  "rounded px-1 py-0.5 text-[12px] font-medium",
                                   r.decision === "accept"
                                     ? "bg-ok-soft text-ok-ink"
                                     : r.decision === "duplicate"
@@ -994,7 +994,7 @@ function StatCard({ label, value, warn }: { label: string; value: string; warn?:
     <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
       <p
         className={cn(
-          "text-[11px] font-medium uppercase tracking-wide",
+          "text-[12px] font-medium uppercase tracking-wide",
           warn ? "text-warn-ink" : "text-ink-faint",
         )}
       >
@@ -1028,7 +1028,7 @@ function StepInserter({
                 onInsert(t);
                 setOpen(false);
               }}
-              className="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] text-ink-body hover:border-brand hover:text-brand"
+              className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink-body hover:border-brand hover:text-brand"
             >
               {STEP_LABELS[t]}
             </button>
@@ -1046,7 +1046,7 @@ function StepInserter({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-1 text-[11px] text-ink-faint hover:text-brand"
+          className="flex items-center gap-1 text-[12px] text-ink-faint hover:text-brand"
         >
           <Plus className="h-3 w-3" />
           add step
@@ -1086,21 +1086,21 @@ function StepIoList({ entries }: { entries: StepIoEntry[] }) {
                   <Icon className="h-2.5 w-2.5" />
                 </span>
               ) : null}
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+              <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
                 {e.type}
               </span>
-              {e.note ? <span className="text-[11px] text-ink-faint">{e.note}</span> : null}
+              {e.note ? <span className="text-[12px] text-ink-faint">{e.note}</span> : null}
             </span>
             <div className="grid grid-cols-2 gap-1">
               <div className="min-w-0">
-                <span className="block text-[11px] uppercase tracking-wide text-ink-faint">in</span>
-                <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-1 font-mono text-[11px] leading-snug text-ink-body ring-1 ring-line-soft">
+                <span className="block text-[12px] uppercase tracking-wide text-ink-faint">in</span>
+                <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-1 font-mono text-[12px] leading-snug text-ink-body ring-1 ring-line-soft">
                   {e.input || "—"}
                 </pre>
               </div>
               <div className="min-w-0">
-                <span className="block text-[11px] uppercase tracking-wide text-ink-faint">out</span>
-                <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-1 font-mono text-[11px] leading-snug text-ink-body ring-1 ring-line-soft">
+                <span className="block text-[12px] uppercase tracking-wide text-ink-faint">out</span>
+                <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-1 font-mono text-[12px] leading-snug text-ink-body ring-1 ring-line-soft">
                   {e.output || "—"}
                 </pre>
               </div>
@@ -1153,7 +1153,7 @@ function StepCard({
               type="button"
               onClick={onToggle}
               className={cn(
-                "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                "rounded px-1.5 py-0.5 text-[12px] font-medium",
                 step.enabled
                   ? "bg-ok-soft text-ok-ink"
                   : "bg-canvas-raised text-ink-faint",
@@ -1162,7 +1162,7 @@ function StepCard({
               {step.enabled ? "on" : "off"}
             </button>
           </span>
-          <span className="block truncate text-[11px] text-ink-faint">
+          <span className="block truncate text-[12px] text-ink-faint">
             {stepSummary(step)}
           </span>
         </span>
@@ -1216,7 +1216,7 @@ function StepCard({
 
 const FIELD =
   "w-full rounded border border-line bg-canvas px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none";
-const LABEL = "mb-0.5 block text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "mb-0.5 block text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 
 function StepConfigForm({
   step,
@@ -1309,14 +1309,14 @@ function StepConfigForm({
                   )}
                   Generate webhook URL
                 </button>
-                <span className="text-[11px] text-ink-faint">
+                <span className="text-[12px] text-ink-faint">
                   Creates a dedicated inbound webhook for this channel.
                 </span>
               </div>
             )
           ) : null}
           {mode === "source" && intake?.sourceId ? (
-            <p className="text-[11px] text-ink-faint">
+            <p className="text-[12px] text-ink-faint">
               New events on this source run the channel server-side while it is live.
             </p>
           ) : null}
@@ -1416,7 +1416,7 @@ function StepConfigForm({
             <button
               type="button"
               onClick={() => setRules([...rules, { from: "", to: "" }])}
-              className="self-start text-[12px] text-brand hover:underline"
+              className="self-start text-[13px] text-brand hover:underline"
             >
               + add mapping
             </button>
@@ -1527,7 +1527,7 @@ function WebhookUrlRow({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex gap-1.5">
-      <input readOnly value={url} className={cn(FIELD, "font-mono text-[11px]")} />
+      <input readOnly value={url} className={cn(FIELD, "font-mono text-[12px]")} />
       <button
         type="button"
         onClick={() => {
@@ -1567,7 +1567,7 @@ function StageProgress({
           <span
             key={t}
             className={cn(
-              "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]",
+              "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px]",
               done
                 ? "border-ok-line bg-ok-soft text-ok-ink"
                 : running

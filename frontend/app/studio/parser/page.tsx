@@ -20,11 +20,11 @@ export default function ParserPage() {
           <button
             type="button"
             onClick={() => setMode("channels")}
-            className="text-[12px] text-ink-muted hover:text-brand hover:underline"
+            className="text-[13px] text-ink-muted hover:text-brand hover:underline"
           >
             ← Back to data channels
           </button>
-          <span className="text-[12px] text-ink-faint">
+          <span className="text-[13px] text-ink-faint">
             Advanced graph editor — for branching or custom-code pipelines
           </span>
         </div>

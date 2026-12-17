@@ -90,7 +90,7 @@ export function ruleForMetric(
 
 const COLOURS: Record<MetricBand, string> = {
   absent: "#78807b",
-  calm: "#4fcb5c",
+  calm: "#f2f5f3",
   near: "#f5a04a",
   over: "#ff4a3d",
   // Deliberately not on the green–amber–red axis: a metric nobody thresholded

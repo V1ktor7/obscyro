@@ -28,8 +28,8 @@ import { HowToRead } from "./HowToRead";
 import { EFFECT, changeSaid, effectChart, estimateRows, localField, rangeSaid, spanSaid, usesDetail, usesSaid, verdictSaid } from "./past-actions";
 import { whenText } from "./site-forecast";
 
-const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
-const BUTTON = "rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand disabled:opacity-50";
+const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
+const BUTTON = "rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand disabled:opacity-50";
 const whyOf = (e: unknown): string => (e instanceof ApiError ? e.message : "Check the connection and try again.");
 
 /** A form opened with what is already known: the action and the hour of a recorded decision. */
@@ -107,7 +107,7 @@ export function PastActions({
   return (
     <section ref={box} aria-label="Past actions" className="border-t border-line-soft py-2">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Past actions{list && list.length > 0 ? ` · ${list.length}` : ""}</span>
+        <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Past actions{list && list.length > 0 ? ` · ${list.length}` : ""}</span>
         {form === null ? (
           <button type="button" onClick={() => setForm({ action: "", startedAt: "" })} className={cn(BUTTON, "ml-auto flex items-center gap-1")}>
             <Plus className="h-3 w-3" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function PastActions({
         />
       ) : null}
 
-      {list && list.length === 0 && !form ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">None noted here. Note what was done and when: its effect is estimated.</p> : null}
+      {list && list.length === 0 && !form ? <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">None noted here. Note what was done and when: its effect is estimated.</p> : null}
 
       {list && list.length > 0 ? (
         <ul className="m-0 mt-1 list-none p-0">
@@ -198,7 +198,7 @@ function NoteForm({ env, unitId, draft, onCancel, onNoted }: { env: string; unit
       }}
       className="mt-1.5 flex flex-col gap-2 rounded border border-line bg-surface p-2"
     >
-      <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+      <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         What was done
         <select value={action} onChange={(e) => setAction(e.target.value)} required disabled={!types} className={FIELD}>
           <option value="">{types ? "Pick an action" : problem ? "Not read" : "Reading the actions…"}</option>
@@ -209,25 +209,25 @@ function NoteForm({ env, unitId, draft, onCancel, onNoted }: { env: string; unit
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+      <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         Started
         <input type="datetime-local" value={start} max={latest} onChange={(e) => setStart(e.target.value)} required className={FIELD} />
       </label>
-      <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+      <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         Ended, if known
         <input type="datetime-local" value={end} min={start || undefined} max={latest} onChange={(e) => setEnd(e.target.value)} className={FIELD} />
       </label>
-      <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+      <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         Note, optional
         <input type="text" value={note} maxLength={1000} placeholder="Who reported it" onChange={(e) => setNote(e.target.value)} className={FIELD} />
       </label>
       {problem ? (
-        <p role="alert" className="m-0 text-[12px] leading-snug text-danger-ink">
+        <p role="alert" className="m-0 text-[13px] leading-snug text-danger-ink">
           {problem}
         </p>
       ) : null}
       <div className="flex gap-1.5">
-        <button type="submit" disabled={busy || !action || !start} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
+        <button type="submit" disabled={busy || !action || !start} className="rounded bg-brand px-2.5 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
           {busy ? "Noting…" : "Note it"}
         </button>
         <button type="button" onClick={onCancel} disabled={busy} className={BUTTON}>
@@ -261,20 +261,20 @@ function Past({
 }) {
   return (
     <li className="border-b border-line-faint py-2 last:border-0">
-      <p className="m-0 text-[13px] font-semibold leading-snug text-ink">{a.action.name}</p>
-      <p className="m-0 text-[12px] text-ink-muted">{spanSaid(a)}</p>
-      {a.note ? <p className="m-0 text-[12px] leading-snug text-ink-muted">Note: {a.note}</p> : null}
+      <p className="m-0 text-[14px] font-semibold leading-snug text-ink">{a.action.name}</p>
+      <p className="m-0 text-[13px] text-ink-muted">{spanSaid(a)}</p>
+      {a.note ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Note: {a.note}</p> : null}
       {e ? (
         <>
           <p className="m-0 mt-1 flex items-baseline gap-2">
             <span className="text-[22px] font-light leading-none tabular-nums text-ink">{changeSaid(e.effect, e.unit)}</span>
-            <span className="text-[12px] tabular-nums text-ink-muted">{rangeSaid(e, e.unit)}</span>
+            <span className="text-[13px] tabular-nums text-ink-muted">{rangeSaid(e, e.unit)}</span>
           </p>
-          <p className="m-0 text-[12px] text-ink-muted">Estimated effect on {metric.label}</p>
-          <span className={cn("mt-1 inline-block rounded-sm border px-1.5 py-px text-[12px] leading-snug", e.beyond ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-canvas text-ink-body")}>{verdictSaid(e)}</span>
+          <p className="m-0 text-[13px] text-ink-muted">Estimated effect on {metric.label}</p>
+          <span className={cn("mt-1 inline-block rounded-sm border px-1.5 py-px text-[13px] leading-snug", e.beyond ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-canvas text-ink-body")}>{verdictSaid(e)}</span>
           <EffectDrawing estimate={e} startedAt={a.startedAt} label={metric.label} />
           {estimateRows(e).map((r) => (
-            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[12px]">
+            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[13px]">
               <span className="min-w-0 text-ink-muted">{r.label}</span>
               <span className="shrink-0 tabular-nums text-ink">{r.value}</span>
             </div>
@@ -282,15 +282,15 @@ function Past({
         </>
       ) : null}
       {a.alongside.length > 0 ? (
-        <p className="m-0 mt-1 text-[12px] leading-snug text-warn-ink">At the same time: {a.alongside.join(", ")}. The effect is theirs together, and counts for neither.</p>
+        <p className="m-0 mt-1 text-[13px] leading-snug text-warn-ink">At the same time: {a.alongside.join(", ")}. The effect is theirs together, and counts for neither.</p>
       ) : null}
       {busy ? (
-        <p role="status" className="m-0 mt-1 flex items-center gap-1.5 text-[12px] text-ink-muted">
+        <p role="status" className="m-0 mt-1 flex items-center gap-1.5 text-[13px] text-ink-muted">
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
           Estimating its effect. It can take a minute.
         </p>
       ) : null}
-      {said ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-body">{said}</p> : null}
+      {said ? <p className="m-0 mt-1 text-[13px] leading-snug text-ink-body">{said}</p> : null}
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <button type="button" disabled={blocked} onClick={onEstimate} className={BUTTON}>
           {e ? "Estimate again" : "Estimate its effect"}
@@ -334,7 +334,7 @@ function EffectDrawing({ estimate: e, startedAt, label }: { estimate: PastEstima
           started
         </text>
       </svg>
-      <ul aria-label="Key of the drawing" className="m-0 mb-1 mt-0.5 flex list-none flex-wrap gap-x-3 p-0 text-[12px] text-ink-muted">
+      <ul aria-label="Key of the drawing" className="m-0 mb-1 mt-0.5 flex list-none flex-wrap gap-x-3 p-0 text-[13px] text-ink-muted">
         <li className="flex items-center gap-1">
           <span aria-hidden="true" className="h-0.5 w-3 bg-ink-body" />
           Measured
@@ -356,7 +356,7 @@ export function PastUsesChip({ uses, className }: { uses: PastUses | null | unde
   const text = usesSaid(uses);
   if (!uses || !text) return null;
   return (
-    <span title={usesDetail(uses)} className={cn("inline-block self-start rounded-sm border px-1.5 py-px text-[12px] leading-snug", uses.beyond ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-canvas text-ink-body", className)}>
+    <span title={usesDetail(uses)} className={cn("inline-block self-start rounded-sm border px-1.5 py-px text-[13px] leading-snug", uses.beyond ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-canvas text-ink-body", className)}>
       {text}
       <span className="sr-only">. {usesDetail(uses)}</span>
     </span>

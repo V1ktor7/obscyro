@@ -70,7 +70,7 @@ const CHIP: Record<"ready" | "later" | "late", string> = {
   late: "border-line text-ink-faint",
 };
 
-const NOTE = "m-0 text-[11px] leading-relaxed text-ink-faint";
+const NOTE = "m-0 text-[12px] leading-relaxed text-ink-faint";
 
 type FoldId = "now" | "ahead" | "around" | "options";
 
@@ -239,14 +239,14 @@ export default function AlertDetail({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </button>
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="m-0 text-[13px] font-semibold leading-snug text-ink">{alert.message}</h2>
+          <h2 className="m-0 text-[14px] font-semibold leading-snug text-ink">{alert.message}</h2>
           {head ? (
             <>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
-                <span className="rounded-sm border border-scenario-line bg-scenario-soft px-1.5 py-px text-[11px] font-semibold uppercase text-scenario">Raised ahead</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
+                <span className="rounded-sm border border-scenario-line bg-scenario-soft px-1.5 py-px text-[12px] font-semibold uppercase text-scenario">Raised ahead</span>
                 <span>{head.raised}</span>
               </div>
-              <p className="m-0 text-[12px] leading-snug tabular-nums text-scenario">
+              <p className="m-0 text-[13px] leading-snug tabular-nums text-scenario">
                 {head.crosses}: {head.value}
               </p>
               <p className={NOTE}>
@@ -254,21 +254,21 @@ export default function AlertDetail({
               </p>
             </>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
               <span>{openedText(alert, measure.label, now)}</span>
-              <span className={cn("rounded-sm border px-1.5 py-px text-[11px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.severity}</span>
+              <span className={cn("rounded-sm border px-1.5 py-px text-[12px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.severity}</span>
             </div>
           )}
         </div>
       </div>
 
       <Fold title="Now · measured" open={open.now} onToggle={() => toggle("now")}>
-        <p className="m-0 text-[12px] tabular-nums text-ink">
+        <p className="m-0 text-[13px] tabular-nums text-ink">
           {said.value ?? "No reading of it at this site"}
           {said.value && rule ? <span className="text-ink-muted"> · threshold {formatMetricValue(rule.threshold, unit)}</span> : null}
         </p>
-        {said.read || said.over ? <p className="m-0 text-[11px] leading-snug text-ink-muted">{[said.read, said.over].filter(Boolean).join(" · ")}</p> : null}
-        {alert.recommendation ? <p className="m-0 mt-1 text-[11px] leading-snug text-ink-body">{alert.recommendation}</p> : null}
+        {said.read || said.over ? <p className="m-0 text-[12px] leading-snug text-ink-muted">{[said.read, said.over].filter(Boolean).join(" · ")}</p> : null}
+        {alert.recommendation ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-body">{alert.recommendation}</p> : null}
       </Fold>
 
       <Fold title="Ahead · forecast" summary={unitRead && forecastsRead ? ahead.text : null} tone={ahead.past ? "forecast" : "plain"} open={open.ahead} onToggle={() => toggle("ahead")}>
@@ -280,9 +280,9 @@ export default function AlertDetail({
           <p className={NOTE}>No shown model forecasts “{measure.label}” at this unit. A model is shown once it has done better than the two simple rules, under Models.</p>
         ) : (
           <>
-            <p className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
+            <p className="m-0 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
             {peak ? (
-              <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[12px]">
+              <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[13px]">
                 <span className="min-w-0 text-ink-muted">
                   Likely {peak.atTheEnd ? "at its last step" : "at its peak"}, {when}
                   {aheadText(peak) ? `, ${aheadText(peak)}` : ""}
@@ -292,7 +292,7 @@ export default function AlertDetail({
                 </span>
               </div>
             ) : (
-              <p className="m-0 mt-0.5 text-[12px] leading-snug text-ink-body">
+              <p className="m-0 mt-0.5 text-[13px] leading-snug text-ink-body">
                 {rule ? "Its likely value stays under the threshold over all it forecasts: no shortage is forecast." : "No alert rule watches this measure, so nothing says when a forecast is a shortage."}
               </p>
             )}
@@ -317,11 +317,11 @@ export default function AlertDetail({
             <ul className="m-0 list-none p-0">
               {aroundRows(around.around, unit, when).map((r) => (
                 <li key={r.id} className="border-b border-line-faint py-1 last:border-0">
-                  <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                  <div className="flex items-baseline justify-between gap-2 text-[13px]">
                     <span className="min-w-0 text-ink">{r.name}</span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">{r.km}</span>
+                    <span className="shrink-0 text-[12px] tabular-nums text-ink-faint">{r.km}</span>
                   </div>
-                  <p className="m-0 text-[11px] tabular-nums">
+                  <p className="m-0 text-[12px] tabular-nums">
                     {r.value ? <span className={r.on === "forecast" ? "text-scenario" : "text-ink-body"}>{r.value}</span> : <span className="text-ink-faint">no value</span>}
                     {r.room ? <span className={r.hasRoom ? "text-ok-ink" : "text-ink-muted"}> · {r.room}</span> : null}
                     {r.on === "measured" && r.room ? <span className="text-ink-faint"> · read, not forecast</span> : null}
@@ -376,13 +376,13 @@ export default function AlertDetail({
                 const body = (
                   <>
                     <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className={cn("min-w-0 text-[12px] font-semibold", c.tone === "late" ? "text-ink-faint" : "text-ink")}>{c.name}</span>
-                      <span className={cn("shrink-0 rounded-sm border px-1.5 py-px text-[11px] font-semibold", CHIP[c.tone])}>{c.chip}</span>
+                      <span className={cn("min-w-0 text-[13px] font-semibold", c.tone === "late" ? "text-ink-faint" : "text-ink")}>{c.name}</span>
+                      <span className={cn("shrink-0 rounded-sm border px-1.5 py-px text-[12px] font-semibold", CHIP[c.tone])}>{c.chip}</span>
                     </span>
-                    {c.sent ? <span className="block text-[11px] leading-snug tabular-nums text-ink-body">{c.sent}</span> : null}
-                    {c.counted ? <span className="block text-[13px] font-medium leading-snug tabular-nums text-ink">{c.counted}</span> : null}
-                    {c.says ? <span className="block text-[11px] leading-snug text-ink-faint">{c.says}</span> : null}
-                    {c.decided ? <span className="block text-[11px] text-scenario">Already decided for this peak.</span> : null}
+                    {c.sent ? <span className="block text-[12px] leading-snug tabular-nums text-ink-body">{c.sent}</span> : null}
+                    {c.counted ? <span className="block text-[14px] font-medium leading-snug tabular-nums text-ink">{c.counted}</span> : null}
+                    {c.says ? <span className="block text-[12px] leading-snug text-ink-faint">{c.says}</span> : null}
+                    {c.decided ? <span className="block text-[12px] text-scenario">Already decided for this peak.</span> : null}
                   </>
                 );
                 return (
@@ -403,7 +403,7 @@ export default function AlertDetail({
                 );
               })}
             </ul>
-            {together ? <p className="m-0 mt-1.5 text-[11px] leading-snug text-ink-muted">{together} No option is ranked.</p> : null}
+            {together ? <p className="m-0 mt-1.5 text-[12px] leading-snug text-ink-muted">{together} No option is ranked.</p> : null}
             {board && board.undated.length > 0 ? <p className={cn(NOTE, "mt-1")}>No delay declared: {board.undated.join(", ")}.</p> : null}
             <><p className={cn(NOTE, "mt-1")}>
               A count on the forecast at its peak, not a run.</p><Hint label="What the count is"> {cards.some((c) => c.sent) ? "A transfer is counted to the nearest unit with room: where patients go is for a person to decide. " : ""}
@@ -427,21 +427,21 @@ export default function AlertDetail({
                   () => setDismissing("failed"),
                 );
               }}
-              className="rounded border border-line-strong px-2 py-1 text-[12px] font-medium text-ink-body hover:border-brand hover:text-ink disabled:opacity-50"
+              className="rounded border border-line-strong px-2 py-1 text-[13px] font-medium text-ink-body hover:border-brand hover:text-ink disabled:opacity-50"
             >
               {dismissing === "busy" ? "Dismissing…" : "Dismiss this alert"}
             </button>
-            <Link href={situationHref({ unit: alert.unitInstanceId }, env)} className="text-[11px] text-brand hover:underline">
+            <Link href={situationHref({ unit: alert.unitInstanceId }, env)} className="text-[12px] text-brand hover:underline">
               Situation
             </Link>
           </div>
-          {dismissing === "failed" ? <p className="m-0 text-[11px] leading-snug text-danger-ink">It could not be dismissed. It is still open.</p> : null}
+          {dismissing === "failed" ? <p className="m-0 text-[12px] leading-snug text-danger-ink">It could not be dismissed. It is still open.</p> : null}
           <Hint label="What dismissing does">Dismissed, it stays quiet for as long as the forecast passes the threshold. If the measure then passes it, its own alert opens all the same.</Hint>
         </div>
       ) : (
         <div className="mt-auto flex justify-end border-t border-line-soft px-2.5 py-1.5">
           {/* An alert raised ahead is not a measured alert: its card is read from its unit alone. */}
-          <Link href={situationHref(raisedAhead ? { unit: alert.unitInstanceId } : { unit: alert.unitInstanceId, alert: alert.id }, env)} className="text-[11px] text-brand hover:underline">
+          <Link href={situationHref(raisedAhead ? { unit: alert.unitInstanceId } : { unit: alert.unitInstanceId, alert: alert.id }, env)} className="text-[12px] text-brand hover:underline">
             Situation
           </Link>
         </div>
@@ -470,11 +470,11 @@ function Fold({
   const Icon = open ? ChevronDown : ChevronRight;
   return (
     <div className="border-t border-line-soft">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[34px] w-full items-center gap-2 bg-canvas-raised px-2.5 text-left text-[12px] font-semibold text-ink hover:bg-surface-hover">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[34px] w-full items-center gap-2 bg-canvas-raised px-2.5 text-left text-[13px] font-semibold text-ink hover:bg-surface-hover">
         <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0">{title}</span>
         {summary ? (
-          <span className={cn("ml-auto shrink-0 text-[11px] font-normal tabular-nums", tone === "forecast" ? "text-scenario" : tone === "room" ? "text-ok-ink" : "text-ink-faint")}>{summary}</span>
+          <span className={cn("ml-auto shrink-0 text-[12px] font-normal tabular-nums", tone === "forecast" ? "text-scenario" : tone === "room" ? "text-ok-ink" : "text-ink-faint")}>{summary}</span>
         ) : null}
       </button>
       {open ? <div className="flex flex-col gap-0.5 px-2.5 pb-2.5 pt-2">{children}</div> : null}

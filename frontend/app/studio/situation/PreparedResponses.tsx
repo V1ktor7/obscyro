@@ -31,7 +31,7 @@ import type { OptionFigures } from "../analyst-api";
 import { engageResponse, type Engaged, type PreparedResponseCard } from "../prepared-api";
 import { Hint } from "../Hint";
 
-const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[12px] font-semibold uppercase tracking-wide text-ink-faint";
 
 const whole = (n: number): string => (n > 0 && n < 1 ? "under 1" : Math.round(n).toLocaleString("en-CA"));
 
@@ -96,11 +96,11 @@ export default function PreparedResponses({
         return (
           <article key={r.id} aria-label={r.label} className="flex flex-col gap-1.5 rounded-md border border-line bg-canvas-raised p-2.5">
             <div className="flex flex-wrap items-start gap-2">
-              <h2 className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{r.label}</h2>
-              {r.approver ? <span className="rounded border border-line px-1.5 py-px text-[11px] text-ink-muted">Can be approved by: {r.approver}</span> : null}
+              <h2 className="min-w-0 flex-1 break-words text-[14px] font-semibold leading-snug text-ink">{r.label}</h2>
+              {r.approver ? <span className="rounded border border-line px-1.5 py-px text-[12px] text-ink-muted">Can be approved by: {r.approver}</span> : null}
             </div>
 
-            <p className="text-[12px] text-ink-muted">
+            <p className="text-[13px] text-ink-muted">
               {retest ? "Run" : `Tested ${r.standing.age} ago`} on “{r.scenarioName}” · {r.horizon} days · {r.activity}
               {retest ? ` · first tested ${r.standing.age} ago` : ""}
               {r.keptBy ? ` · kept by ${r.keptBy}` : ""}
@@ -110,7 +110,7 @@ export default function PreparedResponses({
               role="status"
               aria-label={`Test of “${r.label}” on the current state`}
               className={cn(
-                "flex items-start gap-1.5 rounded px-2 py-1.5 text-[12px]",
+                "flex items-start gap-1.5 rounded px-2 py-1.5 text-[13px]",
                 r.live.state === "testing" ? "bg-canvas text-ink-body" : retest && r.live.current ? "bg-ok-soft text-ok-ink" : retest || r.live.problem ? "bg-warn-soft text-warn-ink" : "bg-canvas text-ink-muted",
               )}
             >
@@ -129,7 +129,7 @@ export default function PreparedResponses({
             </p>
 
             {!retest && r.standing.stale ? (
-              <div role="note" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1.5 text-[12px] text-warn-ink">
+              <div role="note" className="flex items-start gap-1.5 rounded bg-warn-soft px-2 py-1.5 text-[13px] text-warn-ink">
                 <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Read this before engaging it.</p>
@@ -142,14 +142,14 @@ export default function PreparedResponses({
               </div>
             ) : null}
 
-            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[12px]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[13px]">
               <dt className="font-semibold text-ink">With it</dt>
               <dd className="text-ink-body">{runLine(shown.withIt)}</dd>
               <dt className="text-ink-muted">Without it</dt>
               <dd className="text-ink-muted">{runLine(shown.without)}</dd>
             </dl>
             {retest ? (
-              <p className="text-[12px] text-ink-faint">
+              <p className="text-[13px] text-ink-faint">
                 In the test it was kept from: {whole(r.withIt.waitingDays)} patient-days waiting with it, {whole(r.without.waitingDays)} without.
               </p>
             ) : null}
@@ -157,7 +157,7 @@ export default function PreparedResponses({
             {r.changes.length ? (
               <div>
                 <p className={LABEL}>What it changes</p>
-                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
+                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[13px] text-ink-body">
                   {r.changes.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
@@ -165,7 +165,7 @@ export default function PreparedResponses({
               </div>
             ) : null}
 
-            {r.mechanism ? <p className="text-[12px] text-ink-body">{r.mechanism}</p> : null}
+            {r.mechanism ? <p className="text-[13px] text-ink-body">{r.mechanism}</p> : null}
 
             <Hint label="What it rests on">
               {retest
@@ -179,7 +179,7 @@ export default function PreparedResponses({
             {r.notTested.length ? (
               <div>
                 <p className={LABEL}>What its test does not say</p>
-                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[12px] text-ink-body">
+                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-[13px] text-ink-body">
                   {r.notTested.map((t) => (
                     <li key={t}>{t}</li>
                   ))}
@@ -188,7 +188,7 @@ export default function PreparedResponses({
             ) : null}
 
             {engaged ? (
-              <p className="flex items-start gap-1.5 rounded bg-ok-soft px-2 py-1.5 text-[12px] text-ok-ink">
+              <p className="flex items-start gap-1.5 rounded bg-ok-soft px-2 py-1.5 text-[13px] text-ok-ink">
                 <Check className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   Engaged{engaged.by ? ` by ${engaged.by}` : ""}. The decision is recorded on this signal {recorded}, and the signal moved
@@ -205,13 +205,13 @@ export default function PreparedResponses({
                   onClick={() => void go(r)}
                   title={engage.why ?? undefined}
                   className={cn(
-                    "flex h-7 items-center gap-1 px-3 text-[12px] font-semibold text-white disabled:opacity-60",
+                    "flex h-7 items-center gap-1 px-3 text-[13px] font-semibold text-white disabled:opacity-60",
                     caution ? "bg-warn" : "bg-brand hover:bg-brand-deep",
                   )}
                 >
                   {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null} Engage
                 </button>
-                {!engage.possible && engage.why ? <span className="text-[12px] text-ink-muted">{engage.why}</span> : null}
+                {!engage.possible && engage.why ? <span className="text-[13px] text-ink-muted">{engage.why}</span> : null}
               </div>
             )}
           </article>
@@ -219,7 +219,7 @@ export default function PreparedResponses({
       })}
 
       {error ? (
-        <p role="alert" className="rounded bg-danger-soft px-2 py-1.5 text-[12px] text-danger-ink">
+        <p role="alert" className="rounded bg-danger-soft px-2 py-1.5 text-[13px] text-danger-ink">
           {error}
         </p>
       ) : null}

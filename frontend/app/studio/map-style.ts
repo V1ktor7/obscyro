@@ -11,7 +11,7 @@ export const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 // only saturated things on screen. Everything drawn on a map (ramps, halos,
 // outlines) is chosen for this ground: a light basemap would need them redone.
 export const STYLE_STANDARD = "mapbox://styles/mapbox/dark-v11";
-export const STYLE_SATELLITE = "mapbox://styles/mapbox/satellite-streets-v12";
+export const STYLE_SATELLITE = "mapbox://styles/mapbox/satellite-v9";
 
 /** A map opens on the whole globe, turned towards the network, and stays there. */
 export const GLOBE_ZOOM = 1.6;
@@ -32,8 +32,8 @@ export function darkenImagery(map: Pick<mapboxgl.Map, "getStyle" | "setPaintProp
       continue;
     }
     if (layer.type !== "raster") continue;
-    map.setPaintProperty(layer.id, "raster-saturation", -0.72);
-    map.setPaintProperty(layer.id, "raster-brightness-max", 0.5);
+    map.setPaintProperty(layer.id, "raster-saturation", -0.6);
+    map.setPaintProperty(layer.id, "raster-brightness-max", 0.52);
     map.setPaintProperty(layer.id, "raster-contrast", 0.18);
   }
 }

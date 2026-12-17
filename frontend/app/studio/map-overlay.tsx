@@ -50,7 +50,7 @@ export function OverlayPanel({
   return (
     <section
       className={cn(
-        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border border-line/70 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-xl",
+        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl bg-surface/85 shadow-lg shadow-black/30 backdrop-blur-xl",
         // Folded, a panel is its title bar and keeps its height. In a column
         // that runs out of room only the open panels give way, and scroll
         // inside themselves: otherwise a long answer in one panel squeezes the
@@ -63,10 +63,10 @@ export function OverlayPanel({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full shrink-0 items-center gap-2 px-3 py-2 text-left hover:bg-surface-hover"
+        className="flex w-full shrink-0 items-center gap-2 px-4 py-3 text-left hover:bg-surface-hover"
       >
-        <span className="shrink-0 text-[12px] font-semibold text-ink">{title}</span>
-        {meta ? <span className="min-w-0 truncate text-[12px] text-ink-muted">{meta}</span> : null}
+        <span className="shrink-0 text-[15px] font-medium text-ink">{title}</span>
+        {meta ? <span className="min-w-0 truncate text-[13px] text-ink-muted">{meta}</span> : null}
         <ChevronDown
           className={cn("ml-auto h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform", open && "rotate-180")}
           aria-hidden="true"
@@ -83,4 +83,4 @@ export function OverlayPanel({
 
 /** The same frame without a fold, for bars that are always there. */
 export const OVERLAY_BAR =
-  "pointer-events-auto rounded-lg border border-line/70 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-xl";
+  "pointer-events-auto rounded-xl bg-surface/85 shadow-lg shadow-black/30 backdrop-blur-xl";

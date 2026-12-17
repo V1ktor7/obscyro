@@ -139,8 +139,8 @@ export function AnalystDock({ env }: { env: string | null }) {
         >
           <div className="flex items-start gap-2 border-b border-line-soft px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-ink">Analyst</p>
-              <p className="text-[12px] text-ink-muted">
+              <p className="text-[14px] font-semibold text-ink">Analyst</p>
+              <p className="text-[13px] text-ink-muted">
                 Asked from this page{carried.length ? `, with ${carried.join(" and ")}` : ""}. It reads the network as it stands now.
               </p>
             </div>
@@ -155,7 +155,7 @@ export function AnalystDock({ env }: { env: string | null }) {
           </div>
           <div className="min-h-0 overflow-y-auto">
             {off ? (
-              <p className="p-3 text-[12px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
+              <p className="p-3 text-[13px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
             ) : (
               <AskTab
                 env={env}
@@ -176,7 +176,7 @@ export function AnalystDock({ env }: { env: string | null }) {
           setOpen((o) => !o);
         }}
         className={cn(
-          "pointer-events-auto flex h-6 items-center gap-1.5 border-x px-3 text-[12px] font-semibold",
+          "pointer-events-auto flex h-6 items-center gap-1.5 border-x px-3 text-[13px] font-semibold",
           open ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink hover:border-brand hover:bg-brand-soft",
         )}
       >

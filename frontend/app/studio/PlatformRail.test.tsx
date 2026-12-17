@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(where.search),
 }));
 
-import PlatformRail, { SectionTabs } from "./PlatformRail";
+import PlatformRail, { SectionList, SectionTabs } from "./PlatformRail";
 
 afterEach(cleanup);
 
@@ -65,7 +65,7 @@ describe("the rail of sections", () => {
   it("keeps the ontology's pages in a list down the side, in its three groups", () => {
     where.path = "/studio/manager";
     where.search = "view=actionTypes";
-    render(<PlatformRail capabilities={OWNER} />);
+    render(<SectionList capabilities={OWNER} />);
 
     const list = screen.getByRole("complementary", { name: "Ontology navigation" });
     expect(within(list).getByText("Objects")).toBeTruthy();
@@ -77,7 +77,7 @@ describe("the rail of sections", () => {
   it("lists the alert rules with the actions and the functions, and marks the page when one is on it", () => {
     where.path = "/studio/manager";
     where.search = "view=rules";
-    render(<PlatformRail capabilities={OWNER} />);
+    render(<SectionList capabilities={OWNER} />);
 
     const list = screen.getByRole("complementary", { name: "Ontology navigation" });
     expect(within(list).getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("/studio/manager?view=rules");

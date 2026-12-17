@@ -121,6 +121,7 @@ const config: Config = {
       },
       // Outfit is a variable face: a weight is picked for how it reads thin on a
       // dark ground, not for its name.
+      fontSize: { xs: ["13px", "18px"] },
       fontWeight: { light: "200", normal: "350", medium: "430", semibold: "500", bold: "600" },
       letterSpacing: {
         "widest-x": "0.2em",

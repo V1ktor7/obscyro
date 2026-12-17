@@ -212,10 +212,10 @@ export default function CommandTreemap({
                     style={{ background: severityHex(n.worstAlertSeverity) }}
                   />
                   <CellIcon kind={n.kind} className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
-                  <span className="truncate text-[12px] font-semibold text-ink">
+                  <span className="truncate text-[13px] font-semibold text-ink">
                     {n.name}
                   </span>
-                  <span className="ml-auto shrink-0 text-[11px] font-medium text-ink-faint">
+                  <span className="ml-auto shrink-0 text-[12px] font-medium text-ink-faint">
                     {node.children.length}
                   </span>
                 </button>
@@ -253,7 +253,7 @@ export default function CommandTreemap({
                   style={{ color: tone.text }}
                 />
                 <span
-                  className="truncate text-[12px] font-medium leading-tight"
+                  className="truncate text-[13px] font-medium leading-tight"
                   style={{ color: tone.text }}
                   title={n.name}
                 >
@@ -269,7 +269,7 @@ export default function CommandTreemap({
               ) : null}
               {n.openAlertCount > 0 && rect.w > 40 ? (
                 <span
-                  className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-inverse"
+                  className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[12px] font-bold text-inverse"
                   style={{
                     background:
                       n.worstAlertSeverity === "critical"
@@ -284,7 +284,7 @@ export default function CommandTreemap({
           );
         })}
       </div>
-      <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-faint">
+      <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-faint">
         <span>size = capacity</span>
         <span>·</span>
         <span>color = occupancy</span>

@@ -317,7 +317,7 @@ export default function ResponseView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+        <span className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
           Response
         </span>
         <div role="tablist" aria-label="Which signals" className="flex overflow-hidden rounded border border-line">
@@ -335,7 +335,7 @@ export default function ResponseView() {
               title={title}
               onClick={() => pickView(key)}
               className={cn(
-                "flex items-center gap-1.5 px-2 py-1 text-[12px]",
+                "flex items-center gap-1.5 px-2 py-1 text-[13px]",
                 key === "cleared" ? "border-l border-line" : "",
                 view === key ? "bg-brand-soft font-medium text-brand-deep" : "bg-surface text-ink-muted hover:bg-surface-hover",
               )}
@@ -345,30 +345,30 @@ export default function ResponseView() {
             </button>
           ))}
         </div>
-        <span className="text-[12px] text-ink-muted">
+        <span className="text-[13px] text-ink-muted">
           {board
             ? shownOfTotal(board.signals.filter((s) => !s.closedAt).length, board.total, boardView)
             : "…"}
         </span>
         {notice ? (
-          <span role="status" className="text-[12px] text-ok-ink">
+          <span role="status" className="text-[13px] text-ok-ink">
             {notice}
           </span>
         ) : null}
         {linkLost ? (
-          <span role="status" className="text-[12px] text-warn-ink">
+          <span role="status" className="text-[13px] text-warn-ink">
             The signal this link names is not in this project.
           </span>
         ) : null}
         {error ? (
-          <span className="max-w-[46ch] truncate text-[12px] text-danger-ink" title={error}>
+          <span className="max-w-[46ch] truncate text-[13px] text-danger-ink" title={error}>
             {error}
           </span>
         ) : null}
         <button
           type="button"
           onClick={() => void load()}
-          className="ml-auto flex items-center gap-1.5 rounded border border-line px-2 py-1 text-[12px] text-ink-body"
+          className="ml-auto flex items-center gap-1.5 rounded border border-line px-2 py-1 text-[13px] text-ink-body"
         >
           <RefreshCw className="h-3 w-3" /> Refresh
         </button>
@@ -378,7 +378,7 @@ export default function ResponseView() {
         {/* domaines */}
         <aside className="flex w-[190px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface">
           <div className="flex items-center gap-1 px-3 py-2">
-            <p className="flex-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+            <p className="flex-1 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
               Domaines
             </p>
             <button
@@ -401,7 +401,7 @@ export default function ResponseView() {
                   if (e.key === "Enter") void commitRename(d.domain, e.currentTarget.value);
                   if (e.key === "Escape") setRenaming(null);
                 }}
-                className="mx-2 my-0.5 rounded border border-brand px-2 py-1 text-[12px] focus:outline-none"
+                className="mx-2 my-0.5 rounded border border-brand px-2 py-1 text-[13px] focus:outline-none"
               />
             ) : (
               <div
@@ -421,7 +421,7 @@ export default function ResponseView() {
                   }}
                   className="min-w-0 flex-1 py-1.5 pl-3 text-left"
                 >
-                  <span className="block truncate text-[12px] font-medium text-ink">
+                  <span className="block truncate text-[13px] font-medium text-ink">
                     {d.domain}
                   </span>
                 </button>
@@ -434,9 +434,9 @@ export default function ResponseView() {
                   <Pencil className="h-3 w-3" />
                 </button>
                 {d.critical > 0 ? (
-                  <span className="shrink-0 text-[11px] font-bold text-danger">{d.critical}!</span>
+                  <span className="shrink-0 text-[12px] font-bold text-danger">{d.critical}!</span>
                 ) : null}
-                <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">{d.open}</span>
+                <span className="shrink-0 text-[12px] tabular-nums text-ink-faint">{d.open}</span>
               </div>
             ),
           )}
@@ -450,7 +450,7 @@ export default function ResponseView() {
         <section className="min-w-0 flex-1 overflow-auto bg-canvas p-3">
           {view === "cleared" && boardView === "cleared" ? (
             <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-3 py-2">
-              <><p className="min-w-0 flex-1 basis-[36ch] text-[12px] leading-snug text-ink-muted">
+              <><p className="min-w-0 flex-1 basis-[36ch] text-[13px] leading-snug text-ink-muted">
                 These signals were raised by an alert that has since cleared on its own, and nobody has acted on
                 them.</p><Hint label="What cleared means"> Cleared is not fixed: each one stays open until a person closes it.
               </Hint></>
@@ -458,7 +458,7 @@ export default function ResponseView() {
                 type="button"
                 disabled={busy !== null || setApartHere === 0}
                 onClick={() => setClosingCleared(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded border border-line px-2.5 py-1.5 text-[12px] font-medium text-ink hover:border-brand hover:bg-brand-soft disabled:opacity-40"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded border border-line px-2.5 py-1.5 text-[13px] font-medium text-ink hover:border-brand hover:bg-brand-soft disabled:opacity-40"
               >
                 {busy === "closeCleared" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                 {setApartHere === 0
@@ -469,14 +469,14 @@ export default function ResponseView() {
           ) : null}
           {workflowsHere.length > 1 ? (
             <div className="mb-2 flex items-center gap-1.5">
-              <span className="text-[11px] uppercase tracking-wide text-ink-faint">Flux</span>
+              <span className="text-[12px] uppercase tracking-wide text-ink-faint">Flux</span>
               {workflowsHere.map((w) => (
                 <button
                   key={w.id}
                   type="button"
                   onClick={() => setWorkflowId(w.id)}
                   className={cn(
-                    "rounded border px-2 py-0.5 text-[12px]",
+                    "rounded border px-2 py-0.5 text-[13px]",
                     workflowId === w.id
                       ? "border-brand bg-brand-soft font-medium text-brand-deep"
                       : "border-line bg-surface text-ink-muted",
@@ -505,24 +505,24 @@ export default function ResponseView() {
                     className="flex min-h-[240px] flex-col rounded-md border border-line bg-surface"
                   >
                     <div className="flex items-center gap-1.5 border-b border-line-soft px-2.5 py-1.5">
-                      <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+                      <span className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
                         {st.name}
                       </span>
                       {st.requiresApproval ? (
                         <span
                           title="Passing this stage requires a named approval"
-                          className="rounded bg-scenario-soft px-1 text-[11px] font-semibold text-scenario"
+                          className="rounded bg-scenario-soft px-1 text-[12px] font-semibold text-scenario"
                         >
                           ✓
                         </span>
                       ) : null}
-                      <span className="ml-auto rounded bg-canvas-raised px-1.5 text-[11px] font-semibold text-ink-muted">
+                      <span className="ml-auto rounded bg-canvas-raised px-1.5 text-[12px] font-semibold text-ink-muted">
                         {cards.length}
                       </span>
                     </div>
                     <div className="flex flex-1 flex-col gap-1.5 p-1.5">
                       {cards.length === 0 ? (
-                        <p className="py-3 text-center text-[11px] text-ink-faint">—</p>
+                        <p className="py-3 text-center text-[12px] text-ink-faint">—</p>
                       ) : (
                         cards.map((s) => <Card key={s.id} s={s} sel={sel} onPick={openDetail} />)
                       )}
@@ -612,7 +612,7 @@ function CloseClearedDialog({
           <p className="text-xs font-medium text-ink">
             Close {what} in {domain}
           </p>
-          <><p className="mt-1 text-[11px] leading-snug text-ink-faint">
+          <><p className="mt-1 text-[12px] leading-snug text-ink-faint">
             Each was raised by an alert that has since cleared, and nobody has acted on it.</p><Hint label="How they are recorded"> They are recorded as
             cleared on their own: not as resolved, and not as false positives. A signal somebody takes up before
             you confirm stays open.
@@ -620,7 +620,7 @@ function CloseClearedDialog({
         </div>
         <div className="px-4 py-3">
           <label className="block">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">Reason</span>
+            <span className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">Reason</span>
             <textarea
               autoFocus
               rows={3}
@@ -628,10 +628,10 @@ function CloseClearedDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Why none of them needed a response"
-              className="mt-1 w-full resize-none rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none"
+              className="mt-1 w-full resize-none rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none"
             />
           </label>
-          <p className="mt-1 text-[11px] leading-snug text-ink-faint">
+          <p className="mt-1 text-[12px] leading-snug text-ink-faint">
             Kept in the log of each signal, with your name.
           </p>
         </div>
@@ -639,7 +639,7 @@ function CloseClearedDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded border border-line px-3 py-1.5 text-[12px] text-ink-body"
+            className="rounded border border-line px-3 py-1.5 text-[13px] text-ink-body"
           >
             Cancel
           </button>
@@ -647,7 +647,7 @@ function CloseClearedDialog({
             type="button"
             disabled={!ready}
             onClick={() => onConfirm(reason.trim())}
-            className="rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
+            className="rounded border border-brand-deep bg-brand px-3 py-1.5 text-[13px] font-medium text-inverse disabled:opacity-40"
           >
             Close {what}
           </button>
@@ -694,15 +694,15 @@ function NewDomainDialog({
   const ready = domain.trim() !== "" && key !== "" && workflowId !== "" && !busy;
 
   const field =
-    "mt-1 w-full rounded border border-line px-2 py-1.5 text-[12px] focus:border-brand focus:outline-none";
-  const label = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+    "mt-1 w-full rounded border border-line px-2 py-1.5 text-[13px] focus:border-brand focus:outline-none";
+  const label = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[12vh]">
       <div className="w-[380px] rounded-md border border-line bg-surface shadow-lg">
         <div className="border-b border-line-soft px-4 py-2.5">
           <p className="text-xs font-medium text-ink">New domain</p>
-          <p className="mt-1 text-[11px] leading-snug text-ink-faint">
+          <p className="mt-1 text-[12px] leading-snug text-ink-faint">
             A domain is the name its signal types share.</p>
         </div>
         <div className="space-y-2.5 px-4 py-3">
@@ -724,7 +724,7 @@ function NewDomainDialog({
               placeholder="Room not released"
               className={field}
             />
-            {key ? <p className="mt-1 text-[11px] text-ink-faint">clé · {key}</p> : null}
+            {key ? <p className="mt-1 text-[12px] text-ink-faint">clé · {key}</p> : null}
           </div>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
@@ -759,7 +759,7 @@ function NewDomainDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded border border-line px-3 py-1.5 text-[12px] text-ink-body"
+            className="rounded border border-line px-3 py-1.5 text-[13px] text-ink-body"
           >
             Annuler
           </button>
@@ -775,7 +775,7 @@ function NewDomainDialog({
                 defaultSeverity: severity,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[13px] font-medium text-inverse disabled:opacity-40"
           >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
             Créer
@@ -806,9 +806,9 @@ function Card({
         sel === s.id ? "border-brand bg-brand-soft" : "border-line hover:border-brand",
       )}
     >
-      <p className="text-[12px] font-semibold leading-tight text-ink">{s.title}</p>
-      <p className="mt-0.5 text-[11px] text-ink-faint">{s.signalTypeName}</p>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
+      <p className="text-[13px] font-semibold leading-tight text-ink">{s.title}</p>
+      <p className="mt-0.5 text-[12px] text-ink-faint">{s.signalTypeName}</p>
+      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-faint">
         <span>{ago(s.detectedAt)}</span>
         {s.originKind === "twin_alert" ? <span>· auto</span> : null}
         {s.severity === "critical" ? (
@@ -849,11 +849,11 @@ function Detail({
       <div className="border-b border-line-soft px-3 py-2.5">
         <div className="flex items-center gap-2">
           <span className={cn("h-2 w-2 rounded-full", sv.dot)} />
-          <span className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+          <span className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
             {signal.signalTypeName}
           </span>
           {signal.originKind === "twin_alert" ? (
-            <span className="ml-auto rounded bg-canvas-raised px-1.5 py-0.5 text-[11px] text-ink-muted">
+            <span className="ml-auto rounded bg-canvas-raised px-1.5 py-0.5 text-[12px] text-ink-muted">
               raised automatically
             </span>
           ) : null}
@@ -869,29 +869,29 @@ function Detail({
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-        <p className="mt-1 text-[13px] font-semibold leading-snug text-ink">{signal.title}</p>
-        <p className="mt-0.5 text-[11px] text-ink-faint">
+        <p className="mt-1 text-[14px] font-semibold leading-snug text-ink">{signal.title}</p>
+        <p className="mt-0.5 text-[12px] text-ink-faint">
           détecté il y a {ago(signal.detectedAt)}
           {signal.closedAt ? ` · clos — ${signal.closedReason ?? ""}` : ""}
         </p>
         {signal.alert && !signal.closedAt ? (
-          <p className="mt-1 text-[11px] leading-snug text-ink-muted">{ALERT_LINE[signal.alert]}</p>
+          <p className="mt-1 text-[12px] leading-snug text-ink-muted">{ALERT_LINE[signal.alert]}</p>
         ) : null}
         {signal.detail ? (
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-body">{signal.detail}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-body">{signal.detail}</p>
         ) : null}
         {/* A signal leads to its situation card, and one about a unit to that unit as well. */}
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Link
             href={situationHref({ signal: signal.id, unit: signal.subjectKind === "object_instance" ? signal.subjectId : null }, env)}
-            className="inline-flex rounded border border-line bg-surface px-2 py-1 text-[12px] font-semibold text-ink hover:border-brand hover:bg-brand-soft"
+            className="inline-flex rounded border border-line bg-surface px-2 py-1 text-[13px] font-semibold text-ink hover:border-brand hover:bg-brand-soft"
           >
             Situation
           </Link>
           {signal.subjectKind === "object_instance" && signal.subjectId ? (
             <Link
               href={unitHref(signal.subjectId, env)}
-              className="inline-flex rounded border border-line bg-surface px-2 py-1 text-[12px] font-semibold text-ink hover:border-brand hover:bg-brand-soft"
+              className="inline-flex rounded border border-line bg-surface px-2 py-1 text-[13px] font-semibold text-ink hover:border-brand hover:bg-brand-soft"
             >
               Open unit
             </Link>
@@ -901,13 +901,13 @@ function Detail({
 
       {/* étapes */}
       <div className="border-b border-line-soft px-3 py-2.5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">Stage</p>
+        <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">Stage</p>
         <div className="mt-1.5 flex flex-wrap gap-1">
           {stages.map((s, i) => (
             <span
               key={s.id}
               className={cn(
-                "rounded px-1.5 py-0.5 text-[11px]",
+                "rounded px-1.5 py-0.5 text-[12px]",
                 s.id === signal.stageId
                   ? "bg-brand font-semibold text-inverse"
                   : i < idx
@@ -920,7 +920,7 @@ function Detail({
           ))}
         </div>
         {next?.requiresApproval ? (
-          <p className="mt-2 rounded bg-scenario-soft px-2 py-1.5 text-[11px] leading-snug text-scenario">
+          <p className="mt-2 rounded bg-scenario-soft px-2 py-1.5 text-[12px] leading-snug text-scenario">
             Franchir « {next.name} » vaut approbation. Ton nom sera inscrit au journal.
           </p>
         ) : null}
@@ -928,22 +928,22 @@ function Detail({
 
       {/* options: prepared in calm time, shown and engaged on the situation card */}
       <div className="border-b border-line-soft px-3 py-2.5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">Options</p>
-        <p className="mt-1 text-[11px] leading-snug text-ink-faint">
+        <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">Options</p>
+        <p className="mt-1 text-[12px] leading-snug text-ink-faint">
           A response prepared for this kind of signal, if there is one, is on its situation card and is engaged there.</p>
       </div>
 
       {/* journal */}
       <div className="border-b border-line-soft px-3 py-2.5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+        <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
           Decision log
         </p>
         {detail === null ? (
-          <p className="mt-1 text-[11px] text-ink-faint">…</p>
+          <p className="mt-1 text-[12px] text-ink-faint">…</p>
         ) : (
           <div className="mt-1 space-y-1">
             {detail.events.map((e) => (
-              <div key={e.id} className="text-[11px] leading-snug text-ink-muted">
+              <div key={e.id} className="text-[12px] leading-snug text-ink-muted">
                 <b className="font-semibold text-ink-body">{e.kind}</b>
                 {e.actorUserId ? "" : " · système"} · {ago(e.createdAt)}
                 {e.note ? <span className="block text-ink-faint">{e.note}</span> : null}
@@ -960,7 +960,7 @@ function Detail({
               type="button"
               disabled={busy !== null || idx <= 0}
               onClick={() => onMove("back")}
-              className="flex-1 rounded border border-line px-2 py-1.5 text-[12px] text-ink-body disabled:opacity-40"
+              className="flex-1 rounded border border-line px-2 py-1.5 text-[13px] text-ink-body disabled:opacity-40"
             >
               Reculer
             </button>
@@ -968,7 +968,7 @@ function Detail({
               type="button"
               disabled={busy !== null || !next}
               onClick={() => onMove("forward")}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded border border-brand-deep bg-brand px-2 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded border border-brand-deep bg-brand px-2 py-1.5 text-[13px] font-medium text-inverse disabled:opacity-40"
             >
               {busy === "forward" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               {next?.isTerminal ? `Clore — ${next.name}` : "Avancer →"}
@@ -983,7 +983,7 @@ function Detail({
               );
               if (reason?.trim()) onDismiss(reason.trim());
             }}
-            className="w-full rounded border border-line px-2 py-1.5 text-[12px] text-ink-muted disabled:opacity-40"
+            className="w-full rounded border border-line px-2 py-1.5 text-[13px] text-ink-muted disabled:opacity-40"
           >
             Faux positif
           </button>

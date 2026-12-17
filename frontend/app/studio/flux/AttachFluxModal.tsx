@@ -69,7 +69,7 @@ export default function AttachFluxModal({
             </p>
             {created.webhookUrl && (
               <div>
-                <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                <label className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-ink-muted">
                   Webhook URL
                 </label>
                 <div className="flex gap-1">

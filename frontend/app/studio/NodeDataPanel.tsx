@@ -38,7 +38,7 @@ export default function NodeDataPanel({
 
   if (!data || !hasNodeData(data)) {
     return (
-      <p className={cn("text-[12px] leading-relaxed text-ink-faint", className)}>
+      <p className={cn("text-[13px] leading-relaxed text-ink-faint", className)}>
         {emptyHint}
       </p>
     );
@@ -51,14 +51,14 @@ export default function NodeDataPanel({
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {recordCount > 0 ? (
-        <span className="self-start rounded-full bg-canvas-raised px-2 py-0.5 text-[11px] text-ink-muted">
+        <span className="self-start rounded-full bg-canvas-raised px-2 py-0.5 text-[12px] text-ink-muted">
           {recordCount} item{recordCount === 1 ? "" : "s"}
         </span>
       ) : null}
 
       {draggableFields && fieldPaths.length > 0 ? (
         <div>
-          <span className="mb-1 block text-[11px] uppercase tracking-wide text-ink-faint">
+          <span className="mb-1 block text-[12px] uppercase tracking-wide text-ink-faint">
             Fields (drag to map)
           </span>
           <div className="flex flex-wrap gap-1">
@@ -74,7 +74,7 @@ export default function NodeDataPanel({
                 onClick={() => void copyPath(path)}
                 title="Drag to map or click to copy"
                 className={cn(
-                  "cursor-grab rounded border border-sky-400/40 bg-sky-400/15 px-1.5 py-0.5 text-[11px] text-sky-300 active:cursor-grabbing",
+                  "cursor-grab rounded border border-sky-400/40 bg-sky-400/15 px-1.5 py-0.5 text-[12px] text-sky-300 active:cursor-grabbing",
                   copied === path && "border-ok-line bg-ok-soft text-ok-ink",
                 )}
               >
@@ -105,7 +105,7 @@ function JsonTree({
 }) {
   if (value === null || value === undefined) {
     return (
-      <span className="text-[11px] text-ink-faint">
+      <span className="text-[12px] text-ink-faint">
         {label ? `${label}: ` : ""}
         null
       </span>
@@ -118,7 +118,7 @@ function JsonTree({
         ? `${value.slice(0, 80)}…`
         : String(value);
     return (
-      <div className="text-[11px] text-ink-body">
+      <div className="text-[12px] text-ink-body">
         {label ? (
           <span className="text-scenario">{label}: </span>
         ) : null}
@@ -130,21 +130,21 @@ function JsonTree({
   if (Array.isArray(value)) {
     if (value.length === 0) {
       return (
-        <span className="text-[11px] text-ink-faint">
+        <span className="text-[12px] text-ink-faint">
           {label ? `${label}: ` : ""}[]
         </span>
       );
     }
     if (depth >= 2) {
       return (
-        <span className="text-[11px] text-ink-muted">
+        <span className="text-[12px] text-ink-muted">
           {label ? `${label}: ` : ""}[{value.length} items]
         </span>
       );
     }
     return (
       <details open={depth < 1} className="group">
-        <summary className="cursor-pointer text-[11px] text-ink-muted hover:text-ink">
+        <summary className="cursor-pointer text-[12px] text-ink-muted hover:text-ink">
           {label ?? "array"} [{value.length}]
         </summary>
         <div className="ml-3 border-l border-line pl-2">
@@ -159,7 +159,7 @@ function JsonTree({
             />
           ))}
           {value.length > 20 ? (
-            <span className="text-[11px] text-ink-faint">…{value.length - 20} more</span>
+            <span className="text-[12px] text-ink-faint">…{value.length - 20} more</span>
           ) : null}
         </div>
       </details>
@@ -169,7 +169,7 @@ function JsonTree({
   const entries = Object.entries(value as Record<string, unknown>);
   if (entries.length === 0) {
     return (
-      <span className="text-[11px] text-ink-faint">
+      <span className="text-[12px] text-ink-faint">
         {label ? `${label}: ` : ""}
         {"{}"}
       </span>
@@ -178,7 +178,7 @@ function JsonTree({
 
   return (
     <details open={depth < 1} className="group">
-      <summary className="cursor-pointer text-[11px] text-ink-muted hover:text-ink">
+      <summary className="cursor-pointer text-[12px] text-ink-muted hover:text-ink">
         {label ?? "object"} {"{"}
         {entries.length}
         {"}"}

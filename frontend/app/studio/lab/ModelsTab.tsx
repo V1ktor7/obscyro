@@ -195,7 +195,7 @@ export default function ModelsTab({
           <Field label={`Features (${features.length})`}>
             <div className="max-h-52 overflow-y-auto rounded border border-line">
               {columns.length === 0 ? (
-                <p className="px-2 py-3 text-center text-[12px] text-ink-faint">
+                <p className="px-2 py-3 text-center text-[13px] text-ink-faint">
                   Choose a dataset first.
                 </p>
               ) : (
@@ -216,7 +216,7 @@ export default function ModelsTab({
                           )
                         }
                       />
-                      <span className="truncate text-[12px] text-ink">{c}</span>
+                      <span className="truncate text-[13px] text-ink">{c}</span>
                     </label>
                   ))
               )}
@@ -252,7 +252,7 @@ export default function ModelsTab({
               </optgroup>
             </select>
             {chosen?.note ? (
-              <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">{chosen.note}</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{chosen.note}</p>
             ) : null}
           </Field>
 
@@ -261,7 +261,7 @@ export default function ModelsTab({
               <div className="flex flex-col gap-1.5">
                 {Object.entries(chosen?.params ?? {}).map(([key, def]) => (
                   <label key={key} className="flex items-center gap-2">
-                    <span className="w-32 shrink-0 truncate font-mono text-[12px] text-ink-muted">
+                    <span className="w-32 shrink-0 truncate font-mono text-[13px] text-ink-muted">
                       {key}
                     </span>
                     <input
@@ -275,7 +275,7 @@ export default function ModelsTab({
                           [key]: raw === "" ? null : Number.isFinite(num) ? num : raw,
                         }));
                       }}
-                      className="min-w-0 flex-1 rounded border border-line px-2 py-1 font-mono text-[12px]"
+                      className="min-w-0 flex-1 rounded border border-line px-2 py-1 font-mono text-[13px]"
                     />
                   </label>
                 ))}
@@ -332,7 +332,7 @@ export default function ModelsTab({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[12px] text-ink-faint">
+              <p className="mt-1 text-[13px] text-ink-faint">
                 Name one and the lab will warn you that a random split inflates the
                 score.
               </p>
@@ -383,11 +383,11 @@ export default function ModelsTab({
             Trained models
           </div>
           {models.length === 0 ? (
-            <p className="px-3 py-8 text-center text-[12px] text-ink-faint">
+            <p className="px-3 py-8 text-center text-[13px] text-ink-faint">
               No models yet. The panel on the left builds one.
             </p>
           ) : (
-            <table className="w-full text-left text-[12px]">
+            <table className="w-full text-left text-[13px]">
               <thead className="bg-canvas text-ink-muted">
                 <tr>
                   <th className="px-3 py-1.5 font-medium">Name</th>
@@ -461,7 +461,7 @@ function Result({ model }: { model: LabModel }) {
     <div className="rounded border border-line bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-3 py-2">
         <span className="text-xs font-medium text-ink">{model.name}</span>
-        <span className="text-[12px] text-ink-muted">
+        <span className="text-[13px] text-ink-muted">
           {model.estimator} · {model.task === "regression" ? "regression" : "classification"} ·{" "}
           {model.nTrain.toLocaleString("en-CA")} train /{" "}
           {model.nTest.toLocaleString("fr-CA")} test
@@ -474,7 +474,7 @@ function Result({ model }: { model: LabModel }) {
       {model.warnings.map((w) => (
         <div
           key={w}
-          className="flex items-start gap-2 border-b border-warn-line bg-warn-soft px-3 py-2 text-[12px] leading-relaxed text-warn-ink"
+          className="flex items-start gap-2 border-b border-warn-line bg-warn-soft px-3 py-2 text-[13px] leading-relaxed text-warn-ink"
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{w}</span>
@@ -483,7 +483,7 @@ function Result({ model }: { model: LabModel }) {
 
       <div className="grid gap-px bg-canvas-raised sm:grid-cols-3">
         <div className="bg-surface p-3">
-          <p className="text-[11px] uppercase tracking-wide text-ink-faint">
+          <p className="text-[12px] uppercase tracking-wide text-ink-faint">
             Lift over baseline
           </p>
           <p
@@ -501,11 +501,11 @@ function Result({ model }: { model: LabModel }) {
         </div>
         {keys.map((k) => (
           <div key={k} className="bg-surface p-3">
-            <p className="text-[11px] uppercase tracking-wide text-ink-faint">{k}</p>
+            <p className="text-[12px] uppercase tracking-wide text-ink-faint">{k}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">
               {model.metrics[k]}
             </p>
-            <p className="mt-1 text-[11px] text-ink-faint">
+            <p className="mt-1 text-[12px] text-ink-faint">
               baseline: {model.baseline[k] ?? "—"}
             </p>
           </div>
@@ -514,13 +514,13 @@ function Result({ model }: { model: LabModel }) {
 
       {model.importances.length > 0 ? (
         <div className="border-t border-line p-3">
-          <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
+          <p className="mb-2 text-[12px] uppercase tracking-wide text-ink-faint">
             What the model leans on
           </p>
           <div className="flex flex-col gap-1">
             {model.importances.slice(0, 12).map((i) => (
               <div key={i.feature} className="flex items-center gap-2">
-                <span className="w-52 shrink-0 truncate font-mono text-[11px] text-ink-muted">
+                <span className="w-52 shrink-0 truncate font-mono text-[12px] text-ink-muted">
                   {i.feature}
                 </span>
                 <span className="h-2 min-w-0 flex-1 bg-canvas-raised">
@@ -571,11 +571,11 @@ function Field({
   return (
     <div className="block">
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="mb-1 block text-[12px] text-ink-muted">
+        <label htmlFor={htmlFor} className="mb-1 block text-[13px] text-ink-muted">
           {label}
         </label>
       ) : (
-        <p className="mb-1 text-[12px] text-ink-muted">{label}</p>
+        <p className="mb-1 text-[13px] text-ink-muted">{label}</p>
       )}
       {children}
     </div>

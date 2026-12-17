@@ -54,7 +54,7 @@ function Source({ row }: { row: TwinPriceRow }) {
   return row.demo ? (
     <span
       title="This row names no source. It is a demo price, not what the institution pays."
-      className="rounded bg-warn-soft px-1 py-px text-[11px] font-bold uppercase tracking-wide text-warn-ink"
+      className="rounded bg-warn-soft px-1 py-px text-[12px] font-bold uppercase tracking-wide text-warn-ink"
     >
       demo price
     </span>
@@ -63,9 +63,9 @@ function Source({ row }: { row: TwinPriceRow }) {
   );
 }
 
-const TH = "border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+const TH = "border-b border-line px-3 py-2 text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const TD = "border-b border-line-soft px-3 py-2 align-top";
-const H3 = "text-[12px] font-semibold text-ink";
+const H3 = "text-[13px] font-semibold text-ink";
 
 /** The Functions page: the cost formulas the ontology declares, and the price list they belong to. */
 export function PriceListPage({ env }: { env: string | null }) {
@@ -92,7 +92,7 @@ export function PriceListPage({ env }: { env: string | null }) {
         <button
           type="button"
           onClick={reload}
-          className="flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand"
+          className="flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:border-brand"
         >
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
           Read again
@@ -132,14 +132,14 @@ export function PriceListPage({ env }: { env: string | null }) {
                     </span>
                     <Source row={r} />
                   </span>
-                  <code className="rounded bg-sunk px-2 py-1 font-mono text-[12px] text-ink">{r.formula}</code>
+                  <code className="rounded bg-sunk px-2 py-1 font-mono text-[13px] text-ink">{r.formula}</code>
                   <span className="flex flex-wrap items-center gap-1.5 text-ink-muted">
                     It can name
                     {r.canName.map((n) => (
                       <span
                         key={n.name}
                         title={n.of === "row" ? "A number of this price row." : "A quantity of the operation being priced."}
-                        className={cn("rounded border px-1.5 py-px font-mono text-[11px]", n.of === "row" ? "border-line text-ink-body" : "border-brand-soft text-brand-deep")}
+                        className={cn("rounded border px-1.5 py-px font-mono text-[12px]", n.of === "row" ? "border-line text-ink-body" : "border-brand-soft text-brand-deep")}
                       >
                         {n.value === null ? n.name : `${n.name} = ${n.value.toLocaleString("en-CA")}`}
                       </span>
@@ -225,24 +225,24 @@ export function PriceListPage({ env }: { env: string | null }) {
 /** In a type's panel: the rows of the price list that price this type's units. */
 export function TypePrices({ env, typeName }: { env: string; typeName: string }) {
   const { read } = usePriceList(env);
-  if (read.state === "loading") return <p className="text-[12px] text-ink-faint">Reading the price list…</p>;
-  if (read.state === "failed") return <p className="text-[12px] text-danger-ink">The price list could not be read: {read.why}</p>;
+  if (read.state === "loading") return <p className="text-[13px] text-ink-faint">Reading the price list…</p>;
+  if (read.state === "failed") return <p className="text-[13px] text-danger-ink">The price list could not be read: {read.why}</p>;
   const { list } = read;
   if (list.types.includes(typeName)) {
     return (
-      <p className="text-[12px] leading-snug text-ink-muted">
+      <p className="text-[13px] leading-snug text-ink-muted">
         This type is a price list: one instance, one price row. Rows set aside are listed under Functions.</p>
     );
   }
-  if (list.types.length === 0) return <p className="text-[12px] leading-snug text-ink-faint">The twin declares no price list, so a unit of this type has no price.</p>;
+  if (list.types.length === 0) return <p className="text-[13px] leading-snug text-ink-faint">The twin declares no price list, so a unit of this type has no price.</p>;
   const rows = pricesOfType(list, typeName);
   if (rows.length === 0) {
-    return <p className="text-[12px] leading-snug text-ink-faint">No price for this type: opening its units is unpriced, not free.</p>;
+    return <p className="text-[13px] leading-snug text-ink-faint">No price for this type: opening its units is unpriced, not free.</p>;
   }
   return (
     <ul aria-label={`Prices of ${typeName}`} className="flex flex-col gap-1.5">
       {rows.map((r) => (
-        <li key={r.id} className="flex flex-col gap-0.5 rounded-md border border-line-soft px-2 py-1.5 text-[12px] leading-snug text-ink-body">
+        <li key={r.id} className="flex flex-col gap-0.5 rounded-md border border-line-soft px-2 py-1.5 text-[13px] leading-snug text-ink-body">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold text-ink">Mode “{r.mode}”</span>
             <span className="text-ink-muted">

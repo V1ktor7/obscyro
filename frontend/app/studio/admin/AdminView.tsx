@@ -107,7 +107,7 @@ export default function AdminView() {
           </span>
           <h1 className="text-[15px] font-medium">{TITLE[view]}</h1>
           {orgName && view === "members" ? (
-            <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
+            <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
               {orgName}
             </span>
           ) : null}
@@ -134,7 +134,7 @@ export default function AdminView() {
         {view === "members" ? (
           <div className="overflow-hidden rounded-md border border-line">
             <table className="w-full text-left text-xs">
-              <thead className="bg-canvas text-[11px] uppercase tracking-wide text-ink-faint">
+              <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
                 <tr>
                   <th className="px-3 py-1.5 font-medium">Name</th>
                   <th className="px-3 py-1.5 font-medium">Email</th>
@@ -148,7 +148,7 @@ export default function AdminView() {
                     <td className="px-3 py-1.5">
                       <span className="font-medium text-ink">{m.name}</span>
                       {m.jobTitle ? (
-                        <span className="ml-1.5 text-[12px] text-ink-faint">{m.jobTitle}</span>
+                        <span className="ml-1.5 text-[13px] text-ink-faint">{m.jobTitle}</span>
                       ) : null}
                     </td>
                     <td className="px-3 py-1.5 text-ink-muted">{m.email}</td>
@@ -156,7 +156,7 @@ export default function AdminView() {
                       <select
                         value={m.role}
                         onChange={(e) => void changeRole(m.userId, e.target.value)}
-                        className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] focus:border-brand focus:outline-none"
+                        className="rounded border border-line bg-surface px-1.5 py-0.5 text-[13px] focus:border-brand focus:outline-none"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -165,7 +165,7 @@ export default function AdminView() {
                         ))}
                       </select>
                     </td>
-                    <td className="px-3 py-1.5 text-[12px] text-ink-faint">
+                    <td className="px-3 py-1.5 text-[13px] text-ink-faint">
                       {m.lastLoginAt
                         ? new Date(m.lastLoginAt).toLocaleDateString("en-CA")
                         : "never"}
@@ -186,9 +186,9 @@ export default function AdminView() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-ink">{e.name}</p>
-                  <p className="truncate text-[12px] text-ink-faint">{e.slug}</p>
+                  <p className="truncate text-[13px] text-ink-faint">{e.slug}</p>
                 </div>
-                <span className="rounded border border-line px-2 py-0.5 text-[11px] text-ink-muted">
+                <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
                   {e.type}
                 </span>
               </div>

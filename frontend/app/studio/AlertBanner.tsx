@@ -53,7 +53,7 @@ function ages(a: FeedAlert, serverNow: string): { text: string; why: string | un
 }
 
 function AlertLinks({ a, env, onGo }: { a: FeedAlert; env: string | null; onGo?: () => void }) {
-  const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
+  const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
   return (
     <span className="flex shrink-0 flex-wrap gap-1.5">
       {/* First, because it is the one that answers "what is going on there": figures, age, signal, analyst. */}
@@ -112,7 +112,7 @@ export function AlertPill({ env }: { env: string | null }) {
         aria-label={`Open alerts: ${said || "none"}${ahead.length ? `, ${ahead.length} raised ahead on a forecast` : ""}${stale ? ", not updating" : ""}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-1.5 rounded border px-2 py-1 text-[12px] font-semibold",
+          "flex items-center gap-1.5 rounded border px-2 py-1 text-[13px] font-semibold",
           stale
             ? "border-warn-line bg-warn-soft text-warn-ink"
             : critical
@@ -126,7 +126,7 @@ export function AlertPill({ env }: { env: string | null }) {
         {!critical && !warn && info ? <span className="tabular-nums font-normal">{info} info</span> : null}
         {total === 0 ? <span>Alerts</span> : null}
         {ahead.length ? <span className="tabular-nums font-normal text-scenario">{ahead.length} ahead</span> : null}
-        {news ? <span className={cn("rounded px-1 text-[11px]", measuredNews ? "bg-danger text-inverse" : "bg-scenario text-white")}>{news} new</span> : null}
+        {news ? <span className={cn("rounded px-1 text-[12px]", measuredNews ? "bg-danger text-inverse" : "bg-scenario text-white")}>{news} new</span> : null}
         {stale ? <span className="font-normal">· not updating</span> : null}
       </button>
 
@@ -140,15 +140,15 @@ export function AlertPill({ env }: { env: string | null }) {
             className="absolute right-0 top-full z-50 mt-1.5 flex max-h-[70vh] w-[440px] max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-lg"
           >
             <div className="flex flex-col gap-1 border-b border-line-soft px-3 py-2">
-              <p className="text-[13px] font-semibold text-ink">
+              <p className="text-[14px] font-semibold text-ink">
                 {total === 0 ? "No open alert" : `${total} open alert${total === 1 ? "" : "s"}`}
                 {said ? <span className="font-normal text-ink-muted"> · {said}</span> : null}
               </p>
               {stale ? (
-                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
+                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[13px] text-warn-ink">
                   Not updated for {behind ?? "a while"}: a newer alert would not be here.</p>
               ) : (
-                <p className="text-[12px] text-ink-muted">
+                <p className="text-[13px] text-ink-muted">
                   {feed.evaluation.lastAt
                     ? `Thresholds checked ${ago(feed.evaluation.lastAt, feed.at) ?? "recently"}${
                         feed.evaluation.everyMs ? `, every ${duration(feed.evaluation.everyMs)}` : ""
@@ -163,7 +163,7 @@ export function AlertPill({ env }: { env: string | null }) {
               {/* First, and apart: few, and the ones there is still time to act on. */}
               {ahead.length ? (
                 <section aria-label="Raised ahead" className="border-b border-line-soft">
-                  <p className="px-3 pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-scenario">
+                  <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">
                     Raised ahead · {ahead.length} · a forecast, not a measure
                   </p>
                   <ul className="flex flex-col">
@@ -173,7 +173,7 @@ export function AlertPill({ env }: { env: string | null }) {
                   </ul>
                 </section>
               ) : null}
-              {ahead.length && total > 0 ? <p className="px-3 pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
+              {ahead.length && total > 0 ? <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
               <ul className="flex flex-col">
                 {feed.alerts.slice(0, LISTED).map((a) => (
                   <AlertRow key={a.id} a={a} env={env} serverNow={feed.at} first={fresh[a.id]} onGo={() => setOpen(false)} />
@@ -182,7 +182,7 @@ export function AlertPill({ env }: { env: string | null }) {
             </div>
 
             {feed.alerts.length > LISTED || feed.omitted > 0 ? (
-              <p className="border-t border-line-soft px-3 py-1.5 text-[12px] text-ink-muted">
+              <p className="border-t border-line-soft px-3 py-1.5 text-[13px] text-ink-muted">
                 {Math.max(0, feed.alerts.length - LISTED) + feed.omitted} more open, not listed here. The response board has every signal.
               </p>
             ) : null}
@@ -199,11 +199,11 @@ function AlertRow({ a, env, serverNow, first, onGo }: { a: FeedAlert; env: strin
     <li className="flex flex-col gap-1 border-b border-line-soft px-3 py-2 last:border-b-0">
       <div className="flex items-start gap-2">
         <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", tone.dot)} title={tone.label} />
-        <p className="min-w-0 flex-1 break-words text-[12px] font-semibold leading-snug text-ink">{a.message}</p>
-        {first ? <span className="shrink-0 rounded bg-danger px-1 text-[11px] font-bold text-inverse">new</span> : null}
+        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{a.message}</p>
+        {first ? <span className="shrink-0 rounded bg-danger px-1 text-[12px] font-bold text-inverse">new</span> : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pl-4">
-        <span className="text-[12px] text-ink-muted" title={ages(a, serverNow).why}>
+        <span className="text-[13px] text-ink-muted" title={ages(a, serverNow).why}>
           {ages(a, serverNow).text}
           {first ? ` · on this screen ${duration(first.lagMs)} after it opened` : ""}
         </span>
@@ -219,11 +219,11 @@ function AheadRow({ a, env, serverNow, first, onGo }: { a: FeedAhead; env: strin
     <li className="flex flex-col gap-1 border-b border-line-soft px-3 py-2 last:border-b-0">
       <div className="flex items-start gap-2">
         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-scenario" title="Raised ahead, on a forecast" />
-        <p className="min-w-0 flex-1 break-words text-[12px] font-semibold leading-snug text-ink">{a.message}</p>
-        {first ? <span className="shrink-0 rounded bg-scenario px-1 text-[11px] font-bold text-white">new</span> : null}
+        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{a.message}</p>
+        {first ? <span className="shrink-0 rounded bg-scenario px-1 text-[12px] font-bold text-white">new</span> : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pl-4">
-        <span className="text-[12px] text-scenario">{aheadSaid(a, serverNow)}</span>
+        <span className="text-[13px] text-scenario">{aheadSaid(a, serverNow)}</span>
         <AheadLinks a={a} env={env} onGo={onGo} />
       </div>
     </li>
@@ -231,7 +231,7 @@ function AheadRow({ a, env, serverNow, first, onGo }: { a: FeedAhead; env: strin
 }
 
 function AheadLinks({ a, env, onGo }: { a: FeedAhead; env: string | null; onGo?: () => void }) {
-  const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
+  const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
   return (
     <span className="flex shrink-0 flex-wrap gap-1.5">
       {/* The map is where it is read with its forecast, the room around and what may be done before it. */}
@@ -268,9 +268,9 @@ export function AlertStrip({ env }: { env: string | null }) {
     >
       {shown.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
-          <span className={cn("rounded px-1 py-px text-[11px] font-bold uppercase tracking-wide", TONE[a.severity].chip)}>New · {TONE[a.severity].label}</span>
-          <span className="min-w-0 flex-1 break-words text-[12px] font-semibold text-ink">{a.message}</span>
-          <span className="text-[12px] text-ink-muted" title={ages(a, feed.at).why}>
+          <span className={cn("rounded px-1 py-px text-[12px] font-bold uppercase tracking-wide", TONE[a.severity].chip)}>New · {TONE[a.severity].label}</span>
+          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{a.message}</span>
+          <span className="text-[13px] text-ink-muted" title={ages(a, feed.at).why}>
             {ages(a, feed.at).text}
           </span>
           <AlertLinks a={a} env={env} />
@@ -287,9 +287,9 @@ export function AlertStrip({ env }: { env: string | null }) {
       ))}
       {aheadShown.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
-          <span className="rounded bg-scenario px-1 py-px text-[11px] font-bold uppercase tracking-wide text-white">New · Raised ahead</span>
-          <span className="min-w-0 flex-1 break-words text-[12px] font-semibold text-ink">{a.message}</span>
-          <span className="text-[12px] text-scenario">{aheadSaid(a, feed.at)}</span>
+          <span className="rounded bg-scenario px-1 py-px text-[12px] font-bold uppercase tracking-wide text-white">New · Raised ahead</span>
+          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{a.message}</span>
+          <span className="text-[13px] text-scenario">{aheadSaid(a, feed.at)}</span>
           <AheadLinks a={a} env={env} />
           <button
             type="button"
@@ -303,7 +303,7 @@ export function AlertStrip({ env }: { env: string | null }) {
         </div>
       ))}
       {news.length + aheadNews.length > shown.length + aheadShown.length ? (
-        <p className="py-0.5 text-[12px] text-ink-muted">
+        <p className="py-0.5 text-[13px] text-ink-muted">
           and {news.length + aheadNews.length - shown.length - aheadShown.length} more new alert
           {news.length + aheadNews.length - shown.length - aheadShown.length === 1 ? "" : "s"}, in the list at the top right.
         </p>

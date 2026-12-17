@@ -113,7 +113,7 @@ export interface UnitReading {
 
 type RuleRow = { metric: string; op: BandRule["op"]; threshold: number };
 
-const LABEL = "text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint";
+const LABEL = "text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint";
 const ACTION = "flex items-center gap-1.5 rounded border border-line px-2.5 py-1.5 text-xs text-ink-body hover:border-brand";
 
 export default function SiteInspector({
@@ -281,8 +281,8 @@ export default function SiteInspector({
           )}
         />
         <div className="min-w-0">
-          <p className="m-0 text-[13px] font-semibold leading-snug text-ink">{site.name}</p>
-          <p className="m-0 text-[11px] text-ink-faint">{site.kind}</p>
+          <p className="m-0 text-[14px] font-semibold leading-snug text-ink">{site.name}</p>
+          <p className="m-0 text-[12px] text-ink-faint">{site.kind}</p>
         </div>
         <div className="ml-auto flex shrink-0 gap-0.5">
           <button
@@ -320,15 +320,15 @@ export default function SiteInspector({
                       a.severity === "critical" ? "border-danger-line bg-danger-soft" : "border-warn-line bg-warn-soft",
                     )}
                   >
-                    <p className={cn("m-0 text-[11px] font-medium", a.severity === "critical" ? "text-danger-ink" : "text-warn-ink")}>
+                    <p className={cn("m-0 text-[12px] font-medium", a.severity === "critical" ? "text-danger-ink" : "text-warn-ink")}>
                       {a.message}
                     </p>
                   </div>
                 ))}
                 {alerts.length === 0 ? (
-                  <p className="m-0 text-[11px] text-ink-faint">Open, but not in the alerts fetched for this window.</p>
+                  <p className="m-0 text-[12px] text-ink-faint">Open, but not in the alerts fetched for this window.</p>
                 ) : alerts.length > 4 ? (
-                  <p className="m-0 text-[11px] text-ink-faint">{alerts.length - 4} more, not shown.</p>
+                  <p className="m-0 text-[12px] text-ink-faint">{alerts.length - 4} more, not shown.</p>
                 ) : null}
               </div>
             ) : null}
@@ -336,7 +336,7 @@ export default function SiteInspector({
             {/* The measure the map paints leads, because it is the one being asked about. */}
             {badgeDef ? (
               <div className="pb-2.5">
-                <div className="flex justify-between gap-2 text-[11px] text-ink-faint">
+                <div className="flex justify-between gap-2 text-[12px] text-ink-faint">
                   <span>{badgeDef.label}</span>
                   <span>{rule ? ruleInWords(rule, badgeDef) : "no alert threshold on this measure"}</span>
                 </div>
@@ -351,14 +351,14 @@ export default function SiteInspector({
                 {badgeValue !== null && rule && badgeDef.unit === "percent" ? <Gauge value={badgeValue} rule={rule} band={band} /> : null}
                 {badgeAge && badgeValue !== null ? (
                   <>
-                    <p className="m-0 text-[11px] text-ink-faint">{agePhrase(badgeAge, badgeDef.unit)}</p>
+                    <p className="m-0 text-[12px] text-ink-faint">{agePhrase(badgeAge, badgeDef.unit)}</p>
                     {badgeAge.basis !== "observed" ? (
-                      <p className="m-0 text-[11px] text-ink-faint">{explainFreshness(badgeAge.basis, "measure")}</p>
+                      <p className="m-0 text-[12px] text-ink-faint">{explainFreshness(badgeAge.basis, "measure")}</p>
                     ) : null}
                   </>
                 ) : null}
-                {badge?.change ? <p className="m-0 text-[11px] text-ink-faint">{badge.change.says}</p> : null}
-                {badge?.withheld ? <p className="m-0 text-[11px] text-ink-faint">{badge.withheld}</p> : null}
+                {badge?.change ? <p className="m-0 text-[12px] text-ink-faint">{badge.change.says}</p> : null}
+                {badge?.withheld ? <p className="m-0 text-[12px] text-ink-faint">{badge.withheld}</p> : null}
               </div>
             ) : null}
 
@@ -404,8 +404,8 @@ export default function SiteInspector({
                 {hourly.map((l) => (
                   <Row key={l.key} line={l} since={since} listAge={listAge} danger={bandFor(valueOf(m.values[l.key]), ruleForMetric(rules, l.key)) === "over"} />
                 ))}
-                {listAge ? <p className="m-0 mt-1.5 text-[11px] text-ink-faint">Values {listAge}.</p> : null}
-                {since ? <p className="m-0 text-[11px] text-ink-faint">Change since the reading of {since}.</p> : null}
+                {listAge ? <p className="m-0 mt-1.5 text-[12px] text-ink-faint">Values {listAge}.</p> : null}
+                {since ? <p className="m-0 text-[12px] text-ink-faint">Change since the reading of {since}.</p> : null}
               </Section>
             ) : null}
 
@@ -413,23 +413,23 @@ export default function SiteInspector({
               <Section title="Yesterday" meta="the day before the reading" open={!!open.daily} onToggle={() => toggle("daily")}>
                 {daily.map((l) => (
                   <div key={l.key} className="border-b border-line-faint py-1 last:border-0">
-                    <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                    <div className="flex items-baseline justify-between gap-2 text-[13px]">
                       <span className="min-w-0 text-ink-faint">{l.label}</span>
                       <span className={cn("shrink-0 font-medium tabular-nums", l.text === null ? "text-ink-faint" : "text-ink")}>
                         {l.text ?? "no value"}
                       </span>
                     </div>
-                    {l.age ? <p className="m-0 pl-2.5 text-[11px] text-ink-faint">{l.age}</p> : null}
+                    {l.age ? <p className="m-0 pl-2.5 text-[12px] text-ink-faint">{l.age}</p> : null}
                     {l.mean ? (
-                      <div className="flex items-baseline justify-between gap-2 pl-2.5 text-[11px] text-ink-faint">
+                      <div className="flex items-baseline justify-between gap-2 pl-2.5 text-[12px] text-ink-faint">
                         <span>{l.mean.label}</span>
                         <span className="shrink-0 tabular-nums text-ink-muted">{l.mean.text}</span>
                       </div>
                     ) : null}
-                    {l.withheld ? <p className="m-0 text-[11px] leading-relaxed text-ink-faint">{l.withheld}</p> : null}
+                    {l.withheld ? <p className="m-0 text-[12px] leading-relaxed text-ink-faint">{l.withheld}</p> : null}
                   </div>
                 ))}
-                <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+                <p className="m-0 mt-1.5 text-[12px] leading-relaxed text-ink-faint">
                   Figures of the day before, republished with each reading: not of the last hour. An average rests on the days
                   kept, and nothing before the first of them is known.
                 </p>
@@ -447,12 +447,12 @@ export default function SiteInspector({
             ) : null}
 
             {reading.state === "several" ? (
-              <p className="m-0 border-t border-line-soft py-2 text-[11px] leading-relaxed text-ink-faint">
+              <p className="m-0 border-t border-line-soft py-2 text-[12px] leading-relaxed text-ink-faint">
                 What a figure was earlier is kept unit by unit, and this site counts {site.contributingUnits.length}. Open the unit
                 canvas to read each one&apos;s change and history.
               </p>
             ) : reading.state === "failed" ? (
-              <p className="m-0 border-t border-line-soft py-2 text-[11px] leading-relaxed text-ink-faint">
+              <p className="m-0 border-t border-line-soft py-2 text-[12px] leading-relaxed text-ink-faint">
                 What was kept of these figures could not be read. The values above are the reading now.
               </p>
             ) : null}
@@ -472,17 +472,17 @@ export default function SiteInspector({
 
             <Section title={`Counted from · ${site.contributingUnits.length}`} open={!!open.from} onToggle={() => toggle("from")}>
               {site.contributingUnits.map((u) => (
-                <div key={u.id} className="flex items-center gap-1.5 border-b border-line-faint py-1 text-[12px] text-ink-body last:border-0">
+                <div key={u.id} className="flex items-center gap-1.5 border-b border-line-faint py-1 text-[13px] text-ink-body last:border-0">
                   <span className="h-1 w-1 shrink-0 rounded-full bg-ink-ghost" />
                   <span className="min-w-0">{u.name}</span>
                 </div>
               ))}
               {site.contributingUnits.length > 0 ? (
-                <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">
+                <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">
                   Units placed here. Anything inside one of them is already included.
                 </p>
               ) : (
-                <p className="m-0 text-[11px] leading-relaxed text-ink-faint">No unit is placed here: the site is its own reading.</p>
+                <p className="m-0 text-[12px] leading-relaxed text-ink-faint">No unit is placed here: the site is its own reading.</p>
               )}
               {flows.length === 0 ? <Fact label="Flows" value="none" /> : flows.map((f) => <Fact key={f.linkType} label={f.linkType} value={String(f.count)} />)}
             </Section>
@@ -492,7 +492,7 @@ export default function SiteInspector({
               <div className="border-t border-line-soft py-2">
                 <p className={cn(LABEL, "mb-1")}>About these figures</p>
                 {notes.map((n) => (
-                  <p key={n.type} className="m-0 text-[11px] leading-relaxed text-ink-faint">
+                  <p key={n.type} className="m-0 text-[12px] leading-relaxed text-ink-faint">
                     <span className="text-ink-muted">{n.type}</span> · {n.text}
                   </p>
                 ))}
@@ -631,7 +631,7 @@ function Forecast({
   const chart = forecastChart({ forecast: f, history, rule, mark: marked, now });
   return (
     <section aria-label={`Forecast of ${label}`} className="mb-2.5 rounded border border-scenario-line bg-scenario-soft px-2 py-2">
-      <p className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
+      <p className="m-0 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
       {chart ? (
         <>
           <svg
@@ -666,11 +666,11 @@ function Forecast({
             </g>
           </svg>
           {/* The span and the scale, as labels: the drawing has no axis of its own. The sentence is behind the fold, and in the drawing's label. */}
-          <p className="m-0 mt-0.5 text-[11px] tabular-nums text-ink-faint">{chartScale(chart, format)}</p>
+          <p className="m-0 mt-0.5 text-[12px] tabular-nums text-ink-faint">{chartScale(chart, format)}</p>
         </>
       ) : null}
       {peak ? (
-        <div className="mt-1 flex items-baseline justify-between gap-2 text-[11px]">
+        <div className="mt-1 flex items-baseline justify-between gap-2 text-[12px]">
           <span className="min-w-0 text-ink-muted">Likely {peak.atTheEnd ? "at its last step" : "at its peak"}, {atText(peak.point.at, f.step, now)}</span>
           <span className="shrink-0 font-medium tabular-nums text-ink">
             {format(peak.point.likely)} · {rangeText(peak.point, unit)}
@@ -679,12 +679,12 @@ function Forecast({
       ) : null}
       {aim ? (
         <>
-          <div className="mt-1 flex items-baseline justify-between gap-2 text-[11px] text-ink-muted">
+          <div className="mt-1 flex items-baseline justify-between gap-2 text-[12px] text-ink-muted">
             <span className="min-w-0">{label}</span>
             <span className="shrink-0">{whenText(aim.point.at, f.step)}</span>
           </div>
           <p className="m-0 text-[26px] font-light leading-[1.15] tabular-nums text-scenario">{formatMetricValue(aim.point.likely, unit)}</p>
-          <p className="m-0 text-[11px] text-ink-body">
+          <p className="m-0 text-[12px] text-ink-body">
             Likely value in {aim.label}. Range: {rangeText(aim.point, unit)}.
           </p>
           {aims.length > 1 ? (
@@ -696,7 +696,7 @@ function Forecast({
                   aria-pressed={a === aim}
                   onClick={() => setPicked(a.label)}
                   className={cn(
-                    "rounded border px-1.5 py-0.5 text-[11px] tabular-nums",
+                    "rounded border px-1.5 py-0.5 text-[12px] tabular-nums",
                     a === aim ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line-soft text-ink-muted hover:text-ink",
                   )}
                 >
@@ -705,10 +705,10 @@ function Forecast({
               ))}
             </div>
           ) : null}
-          {againstRule(aim.point, rule, { unit }) ? <p className="m-0 mt-1.5 text-[11px] leading-snug text-ink-body">{againstRule(aim.point, rule, { unit })}</p> : null}
+          {againstRule(aim.point, rule, { unit }) ? <p className="m-0 mt-1.5 text-[12px] leading-snug text-ink-body">{againstRule(aim.point, rule, { unit })}</p> : null}
         </>
       ) : (
-        <p className="m-0 mt-1 text-[11px] leading-snug text-ink-body">{overText(f)}</p>
+        <p className="m-0 mt-1 text-[12px] leading-snug text-ink-body">{overText(f)}</p>
       )}
 
       {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
@@ -731,13 +731,13 @@ function Forecast({
       ) : null}
 
       {/* Who made it and when stays on screen. What it was made from, and the version that answered, are behind the fold. */}
-      <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-ink-muted">{madeBy(f)}</p>
+      <p className="m-0 mt-1.5 text-[12px] leading-relaxed text-ink-muted">{madeBy(f)}</p>
 
-      <p className="m-0 mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Its record</p>
+      <p className="m-0 mt-1.5 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Its record</p>
       {readPast ? <HeldAgainst forecast={f} readPast={readPast} rule={rule} format={format} pickedLead={pickedLead} onPickLead={onPickLead} /> : null}
-      <p className="m-0 text-[11px] text-ink-muted">{record.over}</p>
+      <p className="m-0 text-[12px] text-ink-muted">{record.over}</p>
       {record.lines.map((l) => (
-        <div key={l.who} className="flex items-baseline justify-between gap-2 text-[11px]">
+        <div key={l.who} className="flex items-baseline justify-between gap-2 text-[12px]">
           <span className="min-w-0 text-ink-muted">{l.who}</span>
           <span className={cn("shrink-0 tabular-nums", l.best ? "font-medium text-ink" : "text-ink-muted")}>
             {l.value}
@@ -746,16 +746,16 @@ function Forecast({
         </div>
       ))}
       {record.inside ? (
-        <div className="flex items-baseline justify-between gap-2 text-[11px]">
+        <div className="flex items-baseline justify-between gap-2 text-[12px]">
           <span className="min-w-0 text-ink-muted">Steps inside its range</span>
           <span className="shrink-0 tabular-nums text-ink-muted">{record.inside}</span>
         </div>
       ) : null}
 
       {/* A limit is said: what the model was shown and what the twin does not hold stay on screen, each in a line. */}
-      <p className="m-0 mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
+      <p className="m-0 mt-1.5 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">What it does not see</p>
       {blindLines(f, label).map((line) => (
-        <p key={line} className="m-0 text-[11px] leading-relaxed text-ink-faint">
+        <p key={line} className="m-0 text-[12px] leading-relaxed text-ink-faint">
           {line}
         </p>
       ))}
@@ -850,7 +850,7 @@ function HeldAgainst({
   const labelEvery = chart && chart.days.length > 8 ? 2 : 1;
   return (
     <div role="group" aria-label="Held against what was measured" className="mb-1.5 mt-0.5">
-      <p className="m-0 text-[11px] text-ink-muted">
+      <p className="m-0 text-[12px] text-ink-muted">
         Held against what was measured
         {past ? <span className="text-ink-faint"> · {pastOver(past)}</span> : null}
       </p>
@@ -862,7 +862,7 @@ function HeldAgainst({
             aria-pressed={l === lead}
             onClick={() => onPickLead(l.hours)}
             className={cn(
-              "rounded border px-1.5 py-0.5 text-[11px] tabular-nums",
+              "rounded border px-1.5 py-0.5 text-[12px] tabular-nums",
               l === lead ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line-soft text-ink-muted hover:text-ink",
             )}
           >
@@ -870,8 +870,8 @@ function HeldAgainst({
           </button>
         ))}
       </div>
-      {shown.state === "reading" ? <p className="m-0 mt-1 text-[11px] text-ink-faint">Reading what it said…</p> : null}
-      {shown.state === "failed" ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">What it said in the past could not be read.</p> : null}
+      {shown.state === "reading" ? <p className="m-0 mt-1 text-[12px] text-ink-faint">Reading what it said…</p> : null}
+      {shown.state === "failed" ? <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">What it said in the past could not be read.</p> : null}
       {past && chart && says ? (
         <>
           <svg
@@ -943,7 +943,7 @@ function HeldAgainst({
             ) : null}
           </svg>
           {/* The key, as labels, each in the colour it is drawn in: ink for what was measured, the colour of a model for what it said. */}
-          <ul aria-label="Key of the drawing" className="m-0 mt-0.5 flex list-none flex-wrap gap-x-2.5 gap-y-0.5 p-0 text-[11px] text-ink-faint">
+          <ul aria-label="Key of the drawing" className="m-0 mt-0.5 flex list-none flex-wrap gap-x-2.5 gap-y-0.5 p-0 text-[12px] text-ink-faint">
             {chart.measured.length > 0 ? (
               <li className="flex items-center gap-1">
                 <span aria-hidden="true" className="h-0.5 w-3 bg-current text-ink-body" />
@@ -972,28 +972,28 @@ function HeldAgainst({
         </>
       ) : null}
       {limits.length > 0 ? (
-        <p data-past-limits="true" className="m-0 mt-0.5 text-[11px] leading-relaxed text-ink-faint">
+        <p data-past-limits="true" className="m-0 mt-0.5 text-[12px] leading-relaxed text-ink-faint">
           {limits.join(" ")}
         </p>
       ) : null}
-      {figures?.nothing ? <p className="m-0 mt-1 text-[11px] leading-snug text-ink-body">{NOTHING_YET}</p> : null}
+      {figures?.nothing ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-body">{NOTHING_YET}</p> : null}
       {figures && figures.rows.length > 0 ? (
         <div className="mt-1">
           {figures.rows.map((r) => (
-            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[11px]">
+            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[12px]">
               <span className="shrink-0 text-ink-muted">{r.label}</span>
               <span className="min-w-0 text-right tabular-nums text-ink">{r.value}</span>
             </div>
           ))}
         </div>
       ) : null}
-      {figures?.bias ? <p className="m-0 text-[11px] leading-snug text-ink-body">{figures.bias}</p> : null}
+      {figures?.bias ? <p className="m-0 text-[12px] leading-snug text-ink-body">{figures.bias}</p> : null}
       {replay && (replay.rows.length > 0 || replay.nothing) ? (
         <div data-past-replay="true" className="mt-1.5 border-t border-line-faint pt-1">
-          <p className="m-0 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Seen coming</p>
-          {replay.nothing ? <p className="m-0 text-[11px] leading-snug text-ink-body">{replay.nothing}</p> : null}
+          <p className="m-0 text-[12px] font-medium uppercase tracking-wide text-ink-faint">Seen coming</p>
+          {replay.nothing ? <p className="m-0 text-[12px] leading-snug text-ink-body">{replay.nothing}</p> : null}
           {replay.rows.map((r) => (
-            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[11px]">
+            <div key={r.label} className="flex items-baseline justify-between gap-2 text-[12px]">
               <span className="shrink-0 text-ink-muted">{r.label}</span>
               <span className="min-w-0 text-right tabular-nums text-ink">{r.value}</span>
             </div>
@@ -1036,14 +1036,14 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
     <div role="group" aria-label="What follows" className="mt-2 rounded border border-line-soft bg-surface px-2 py-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <p className={LABEL}>What follows</p>
-        <span className="shrink-0 text-[11px] text-ink-faint">{when}</span>
+        <span className="shrink-0 text-[12px] text-ink-faint">{when}</span>
       </div>
-      {held.state === "reading" ? <p className="m-0 mt-1 text-[11px] text-ink-faint">Computing what follows…</p> : null}
-      {held.state === "failed" ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">What follows could not be computed. Nothing stands in for it.</p> : null}
+      {held.state === "reading" ? <p className="m-0 mt-1 text-[12px] text-ink-faint">Computing what follows…</p> : null}
+      {held.state === "failed" ? <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">What follows could not be computed. Nothing stands in for it.</p> : null}
       {held.state === "read" && held.rows.length === 0 ? (
         <>
           {/* A limit a person can lift, with where: it stays on screen. What such a formula is, is behind the fold. */}
-          <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">No formula of this project follows this forecast. One is declared under {where}.</p>
+          <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">No formula of this project follows this forecast. One is declared under {where}.</p>
           <HowToRead about="what follows" className="mt-1">
             <p>
               No formula of this project follows this forecast. One is declared under {where}: a formula with a value that reads {label} as a shown model
@@ -1054,22 +1054,22 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
       ) : null}
       {held.state === "read" && held.rows.length > 0 ? (
         <>
-          <p className="m-0 mt-0.5 text-[11px] text-ink-faint">Computed by formulas, not forecast by a model.</p>
+          <p className="m-0 mt-0.5 text-[12px] text-ink-faint">Computed by formulas, not forecast by a model.</p>
           <ul className="m-0 mt-0.5 list-none p-0">
             {held.rows.map((r) => {
               const figure = followFigure(r);
               const tag = assumedText(r);
               return (
                 <li key={r.key} className="border-b border-line-faint py-1 last:border-0">
-                  <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                  <div className="flex items-baseline justify-between gap-2 text-[13px]">
                     <span className="min-w-0 text-ink-body">{r.label}</span>
-                    {figure ? <span className="shrink-0 font-medium tabular-nums text-ink">{figure}</span> : <span className="shrink-0 text-[11px] text-ink-faint">no figure</span>}
+                    {figure ? <span className="shrink-0 font-medium tabular-nums text-ink">{figure}</span> : <span className="shrink-0 text-[12px] text-ink-faint">no figure</span>}
                   </div>
                   {figure ? (
                     <>
                       <span
                         className={cn(
-                          "mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[11px] leading-snug",
+                          "mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[12px] leading-snug",
                           tag.assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-ok-line bg-ok-soft text-ok-ink",
                         )}
                       >
@@ -1077,7 +1077,7 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
                       </span>
                     </>
                   ) : (
-                    <p className="m-0 text-[11px] leading-relaxed text-ink-faint">{r.problem ?? "It returned no number."}</p>
+                    <p className="m-0 text-[12px] leading-relaxed text-ink-faint">{r.problem ?? "It returned no number."}</p>
                   )}
                 </li>
               );
@@ -1194,16 +1194,16 @@ function Levers({
   return (
     <div role="group" aria-label="What may be done before the peak" className="mt-2 rounded border border-line-soft bg-surface px-2 py-1.5">
       <p className={LABEL}>What may be done before the peak</p>
-      <p className="m-0 mt-0.5 text-[11px] leading-snug text-ink-body">{peakText(peak, f, unit, now)}</p>
-      {levers.state === "reading" ? <p className="m-0 mt-1 text-[11px] text-ink-faint">Reading what may be done…</p> : null}
-      {levers.state === "failed" ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">What may be done could not be read. It is listed under {where}.</p> : null}
+      <p className="m-0 mt-0.5 text-[12px] leading-snug text-ink-body">{peakText(peak, f, unit, now)}</p>
+      {levers.state === "reading" ? <p className="m-0 mt-1 text-[12px] text-ink-faint">Reading what may be done…</p> : null}
+      {levers.state === "failed" ? <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">What may be done could not be read. It is listed under {where}.</p> : null}
       {board && levers.types.length === 0 ? (
-        <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">No action type of this project applies at this site. They are set under {where}.</p>
+        <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">No action type of this project applies at this site. They are set under {where}.</p>
       ) : null}
       {board && levers.types.length > 0 && board.rows.length === 0 ? (
         <>
           {/* A limit a person can lift, with where: it stays on screen. What follows from it is behind the fold. */}
-          <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">No action type of this project declares a delay. Delays are set under {where}.</p>
+          <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">No action type of this project declares a delay. Delays are set under {where}.</p>
           <HowToRead about="what may be done" className="mt-1">
             <p>No action type of this project declares a delay, so none can be set against the peak. Delays are set under {where}.</p>
           </HowToRead>
@@ -1211,35 +1211,35 @@ function Levers({
       ) : null}
       {board && board.rows.length > 0 ? (
         <>
-          <p className="m-0 mt-1 text-[11px] font-medium leading-snug text-ink">{countText(board)}</p>
-          {counted?.state === "reading" && board.inTime > 0 ? <p className="m-0 mt-1 text-[11px] text-ink-faint">Counting them on the forecast…</p> : null}
+          <p className="m-0 mt-1 text-[12px] font-medium leading-snug text-ink">{countText(board)}</p>
+          {counted?.state === "reading" && board.inTime > 0 ? <p className="m-0 mt-1 text-[12px] text-ink-faint">Counting them on the forecast…</p> : null}
           {counted?.state === "failed" && board.inTime > 0 ? (
-            <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">What they would change could not be counted. Nothing stands in for it.</p>
+            <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">What they would change could not be counted. Nothing stands in for it.</p>
           ) : null}
-          {read && !before && board.inTime > 0 ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">{read.problem ?? "Nothing could be counted on this forecast."}</p> : null}
+          {read && !before && board.inTime > 0 ? <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">{read.problem ?? "Nothing could be counted on this forecast."}</p> : null}
           {before && board.inTime > 0 ? (
             <div role="group" aria-label="As forecast, with no action" className="mt-1 border-t border-line-faint pt-1">
-              <p className="m-0 text-[11px] text-ink-muted">As forecast at the peak, with no action</p>
+              <p className="m-0 text-[12px] text-ink-muted">As forecast at the peak, with no action</p>
               <Counted lines={countedLines(measure, before, before.follows)} />
             </div>
           ) : null}
           <ul className="m-0 mt-0.5 list-none p-0">
             {board.rows.map((r) => (
               <li key={r.key} className={cn("border-b border-line-faint py-1 last:border-0", pickedRow?.key === r.key && "-mx-1 rounded-sm bg-scenario-soft px-1")}>
-                <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                <div className="flex items-baseline justify-between gap-2 text-[13px]">
                   <span className={cn("min-w-0", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</span>
-                  <span className="shrink-0 text-[11px] text-ink-faint">{r.delay}</span>
+                  <span className="shrink-0 text-[12px] text-ink-faint">{r.delay}</span>
                 </div>
-                <p className={cn("m-0 text-[11px] tabular-nums", r.inTime ? "text-ink-muted" : "text-ink-faint")}>{r.says}</p>
+                <p className={cn("m-0 text-[12px] tabular-nums", r.inTime ? "text-ink-muted" : "text-ink-faint")}>{r.says}</p>
                 {/* From now to ready, with the peak marked on the same track. */}
                 <div className="relative my-1 h-1 bg-line" aria-hidden="true">
                   <span className={cn("absolute inset-y-0 left-0 min-w-[3px]", r.inTime ? "bg-brand" : "bg-ink-ghost")} style={{ width: `${100 * r.bar}%` }} />
                   <span className="absolute -bottom-[2px] -top-[2px] w-0 border-l-2 border-scenario" style={{ left: `${100 * board.peakAt}%` }} />
                 </div>
                 {r.inTime && before ? <Option option={optionOf(r.key)} before={before} measure={measure} /> : null}
-                {r.approver ? <p className="m-0 text-[11px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
+                {r.approver ? <p className="m-0 text-[12px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
                 {decidedOf(r.key) ? (
-                  <p className="m-0 text-[11px] leading-relaxed text-scenario">
+                  <p className="m-0 text-[12px] leading-relaxed text-scenario">
                     Decided {clockText(Date.parse(decidedOf(r.key)!.decidedAt), now)} for this peak
                     {onThisForecast(decidedOf(r.key)!) ? "." : ", on an earlier forecast."}
                   </p>
@@ -1250,7 +1250,7 @@ function Levers({
                     aria-pressed={pickedRow?.key === r.key}
                     onClick={() => onPick!(pickedRow?.key === r.key ? null : r.key)}
                     className={cn(
-                      "mt-1 rounded border px-1.5 py-0.5 text-[11px]",
+                      "mt-1 rounded border px-1.5 py-0.5 text-[12px]",
                       pickedRow?.key === r.key ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line text-ink-body hover:border-brand",
                     )}
                   >
@@ -1263,50 +1263,50 @@ function Levers({
           </ul>
           {pickedRow ? (
             <div role="group" aria-label="Decision" className="mt-1 rounded border border-scenario-line bg-scenario-soft px-2 py-1.5">
-              <p className="m-0 text-[11px] font-medium text-ink">Picked: {pickedRow.name}</p>
-              <p className="m-0 text-[12px] leading-snug text-ink-muted">Not recorded yet.</p>
+              <p className="m-0 text-[12px] font-medium text-ink">Picked: {pickedRow.name}</p>
+              <p className="m-0 text-[13px] leading-snug text-ink-muted">Not recorded yet.</p>
               {onRecord ? (
                 <>
                   <button
                     type="button"
                     disabled={recording.state === "recording"}
                     onClick={record}
-                    className="mt-1 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-60"
+                    className="mt-1 rounded bg-brand px-2.5 py-1 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-60"
                   >
                     {recording.state === "recording" ? "Recording…" : "Record the decision"}
                   </button>
                   {/* What the button does not do stays beside it. What recording keeps is behind the fold. */}
-                  <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
+                  <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
                 </>
               ) : null}
             </div>
           ) : null}
           {recording.state === "refused" ? (
             // In ink: in this block red is what a measure crossed, and a refusal crossed nothing.
-            <p role="alert" className="m-0 mt-1 text-[11px] leading-relaxed text-ink">
+            <p role="alert" className="m-0 mt-1 text-[12px] leading-relaxed text-ink">
               <span className="font-medium">Not recorded.</span> {recording.says}
               {recording.again ? " The page is reading them again now." : ""}
             </p>
           ) : null}
           {before && together ? (
             <div role="group" aria-label={togetherTitle(together.of)} className="mt-1 border-t border-line pt-1">
-              <p className="m-0 text-[11px] font-medium text-ink">{togetherTitle(together.of)}</p>
-              <p className="m-0 text-[11px] leading-relaxed text-ink-faint">{namesText(together.of.map(nameOf))}, counted at once.</p>
+              <p className="m-0 text-[12px] font-medium text-ink">{togetherTitle(together.of)}</p>
+              <p className="m-0 text-[12px] leading-relaxed text-ink-faint">{namesText(together.of.map(nameOf))}, counted at once.</p>
               <Counted lines={countedLines(measure, together.after, together.follows, before)} />
               {together.assumed.length > 0 ? (
-                <span className="mt-0.5 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[11px] leading-snug text-warn-ink">
+                <span className="mt-0.5 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] leading-snug text-warn-ink">
                   Assumed: {together.assumed.join("; ")}
                 </span>
               ) : null}
             </div>
           ) : null}
           {board.undated.length > 0 ? (
-            <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">
+            <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">
               No delay declared: {board.undated.join(", ")}. Delays are set under {where}.
             </p>
           ) : null}
           {/* What the figures are, and are not: a limit, said in one line. */}
-          <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">
+          <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">
             {anyFigure
               ? "Counted on the forecast, not a run. No option is ranked."
               : "What an action would change is not counted here."}
@@ -1356,19 +1356,19 @@ function Decisions({ decisions, label, now, onDone, apart = false }: { decisions
   return (
     <div role="group" aria-label={`Decisions recorded on the forecast of ${label}`} className={cn("rounded border border-line-soft bg-surface px-2 py-1.5", !apart && "mt-2")}>
       <p className={LABEL}>Decisions recorded</p>
-      {apart ? <p className="m-0 mt-0.5 text-[11px] leading-relaxed text-ink-faint">Taken on a forecast of {label}. No forecast of it is shown now.</p> : null}
+      {apart ? <p className="m-0 mt-0.5 text-[12px] leading-relaxed text-ink-faint">Taken on a forecast of {label}. No forecast of it is shown now.</p> : null}
       <ul className="m-0 list-none p-0">
         {shown.map((d) => (
           <li key={d.id} className="border-b border-line-faint py-2 last:border-0">
-            <p className="m-0 mb-1 text-[13px] font-semibold text-ink">{d.action.name}</p>
+            <p className="m-0 mb-1 text-[14px] font-semibold text-ink">{d.action.name}</p>
             <DecisionSteps steps={decisionSteps([d], now, { amongOthers: decisions.some((o) => o.id !== d.id && o.aimedAt === d.aimedAt) })} />
             {d.counted.option.assumed.length > 0 ? (
-              <span className="mt-1 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] leading-snug text-warn-ink">Assumed: {d.counted.option.assumed.join("; ")}</span>
+              <span className="mt-1 inline-block rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[13px] leading-snug text-warn-ink">Assumed: {d.counted.option.assumed.join("; ")}</span>
             ) : null}
-            {d.note ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">Note: {d.note}</p> : null}
+            {d.note ? <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">Note: {d.note}</p> : null}
             {/* Whether it was carried out is a person's to say, once it could have been. */}
             {onDone && !d.counted.option.adds && Date.parse(d.readyAt) <= now ? (
-              <button type="button" onClick={() => onDone(d)} className="mt-1 block rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand">
+              <button type="button" onClick={() => onDone(d)} className="mt-1 block rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand">
                 It was done: note it
                 <span className="sr-only">, {d.action.name}</span>
               </button>
@@ -1376,9 +1376,9 @@ function Decisions({ decisions, label, now, onDone, apart = false }: { decisions
           </li>
         ))}
       </ul>
-      {decisions.length > shown.length ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-ink-faint">Only the latest {DECISIONS_SHOWN} are listed here.</p> : null}
+      {decisions.length > shown.length ? <p className="m-0 mt-1 text-[12px] leading-relaxed text-ink-faint">Only the latest {DECISIONS_SHOWN} are listed here.</p> : null}
       {/* A recorded decision is not an order given, and a reading set beside what was expected is not its effect: both stay on screen. */}
-      <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">
+      <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">
         Nothing was sent to the hospital.{measured ? ` ${NOT_ITS_EFFECT}` : ""}
       </p>
       <HowToRead about="the decisions recorded" className="mt-0.5">
@@ -1395,7 +1395,7 @@ function Counted({ lines }: { lines: CountedLine[] }) {
   return (
     <div>
       {lines.map((l) => (
-        <p key={l.key} className="m-0 flex items-baseline justify-between gap-2 text-[11px]">
+        <p key={l.key} className="m-0 flex items-baseline justify-between gap-2 text-[12px]">
           <span className="min-w-0 text-ink-muted">{l.label}</span>
           {l.figure ? (
             <span className={cn("shrink-0 tabular-nums", l.unchanged ? "text-ink-faint" : "font-medium text-ink")}>
@@ -1403,7 +1403,7 @@ function Counted({ lines }: { lines: CountedLine[] }) {
               {l.unchanged ? " · unchanged" : ""}
             </span>
           ) : (
-            <span className="min-w-0 text-right text-[11px] text-ink-faint">{l.problem}</span>
+            <span className="min-w-0 text-right text-[12px] text-ink-faint">{l.problem}</span>
           )}
         </p>
       ))}
@@ -1426,16 +1426,16 @@ function Option({
   measure: { key: string; label: string; unit: TwinMetric["unit"] };
 }) {
   // The server lists what applies at the unit; a type it did not list is said so, never given a figure.
-  if (!o) return <p className="m-0 text-[11px] leading-relaxed text-ink-faint">Not counted on the forecast: the count did not list it for this site.</p>;
-  if (!o.after) return <p className="m-0 text-[11px] leading-relaxed text-ink-faint">Not counted on the forecast. {o.problem}</p>;
+  if (!o) return <p className="m-0 text-[12px] leading-relaxed text-ink-faint">Not counted on the forecast: the count did not list it for this site.</p>;
+  if (!o.after) return <p className="m-0 text-[12px] leading-relaxed text-ink-faint">Not counted on the forecast. {o.problem}</p>;
   const tag = optionTag(o);
   const change = changeText(o);
   return (
     <div role="group" aria-label={`${o.name}, counted on the forecast`} className="mb-0.5">
-      <p className="m-0 text-[11px] text-ink-muted">Counted on the forecast{change ? ` · ${change}` : ""}</p>
+      <p className="m-0 text-[12px] text-ink-muted">Counted on the forecast{change ? ` · ${change}` : ""}</p>
       <Counted lines={countedLines(measure, o.after, o.follows, before)} />
       <span
-        className={cn("mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[11px] leading-snug", tag.assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-ok-line bg-ok-soft text-ok-ink")}
+        className={cn("mt-0.5 inline-block rounded-sm border px-1.5 py-px text-[12px] leading-snug", tag.assumed ? "border-warn-line bg-warn-soft text-warn-ink" : "border-ok-line bg-ok-soft text-ok-ink")}
       >
         {tag.text}
       </span>
@@ -1475,7 +1475,7 @@ function Section({
     <section className="border-t border-line-soft">
       <button type="button" onClick={onToggle} aria-expanded={open} className="group flex w-full items-baseline gap-2 pb-1 pt-2 text-left">
         <span className={cn(LABEL, "group-hover:text-ink")}>{title}</span>
-        {meta ? <span className="ml-auto text-[11px] text-ink-faint">{meta}</span> : null}
+        {meta ? <span className="ml-auto text-[12px] text-ink-faint">{meta}</span> : null}
         <ChevronDown
           className={cn("h-3 w-3 shrink-0 self-center text-ink-faint transition-transform group-hover:text-ink", !meta && "ml-auto", !open && "-rotate-90")}
           aria-hidden="true"
@@ -1491,7 +1491,7 @@ function Row({ line, since, listAge, danger }: { line: ReportLine; since: string
   const c = line.change;
   return (
     <div className="border-b border-line-faint py-1 last:border-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-2 text-[12px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-2 text-[13px]">
         <span className="min-w-0 text-ink-faint">
           {line.label}
           {line.about.length > 0 ? <span className="text-ink-faint"> · {line.about.join(", ")}</span> : null}
@@ -1499,19 +1499,19 @@ function Row({ line, since, listAge, danger }: { line: ReportLine; since: string
         <span className={cn("font-medium tabular-nums", line.text === null ? "text-ink-faint" : danger ? "text-danger" : "text-ink")}>
           {line.text ?? "no value"}
         </span>
-        <span className="min-w-[58px] whitespace-nowrap text-right font-mono text-[11px] text-ink-muted" title={c?.says}>
+        <span className="min-w-[58px] whitespace-nowrap text-right font-mono text-[12px] text-ink-muted" title={c?.says}>
           {c ? (c.since && c.since !== since ? `${c.text} · ${c.since}` : c.text) : ""}
         </span>
       </div>
-      {line.age && line.age !== listAge ? <p className="m-0 text-[11px] text-ink-faint">{line.age}</p> : null}
-      {line.withheld ? <p className="m-0 text-[11px] leading-relaxed text-ink-faint">{line.withheld}</p> : null}
+      {line.age && line.age !== listAge ? <p className="m-0 text-[12px] text-ink-faint">{line.age}</p> : null}
+      {line.withheld ? <p className="m-0 text-[12px] leading-relaxed text-ink-faint">{line.withheld}</p> : null}
     </div>
   );
 }
 
 function Fact({ label, value, title, danger }: { label: string; value: string; title?: string; danger?: boolean }) {
   return (
-    <div title={title} className="flex items-center justify-between gap-2 border-b border-line-faint py-1 text-[12px] last:border-0">
+    <div title={title} className="flex items-center justify-between gap-2 border-b border-line-faint py-1 text-[13px] last:border-0">
       <span className="min-w-0 truncate text-ink-faint">{label}</span>
       <span className={cn("shrink-0 font-medium", danger ? "text-danger" : "text-ink")}>{value}</span>
     </div>
@@ -1524,11 +1524,11 @@ function Fact({ label, value, title, danger }: { label: string; value: string; t
  */
 function Kept({ state, format, label }: { state: HistoryState; format: (v: number) => string; label: string }) {
   if (state.state === "not_kept") {
-    return <p className="m-0 text-[11px] leading-relaxed text-ink-faint">This count is computed on the spot and is not kept over time.</p>;
+    return <p className="m-0 text-[12px] leading-relaxed text-ink-faint">This count is computed on the spot and is not kept over time.</p>;
   }
-  if (state.state === "reading") return <p className="m-0 text-[11px] text-ink-faint">Reading what was kept…</p>;
+  if (state.state === "reading") return <p className="m-0 text-[12px] text-ink-faint">Reading what was kept…</p>;
   if (state.state === "failed") {
-    return <p className="m-0 text-[11px] leading-relaxed text-ink-faint">The history of this value could not be read.</p>;
+    return <p className="m-0 text-[12px] leading-relaxed text-ink-faint">The history of this value could not be read.</p>;
   }
   const h = state.history;
   const view = historyView(h, format);
@@ -1548,16 +1548,16 @@ function Kept({ state, format, label }: { state: HistoryState; format: (v: numbe
             ))}
           </svg>
           {view.high !== null && view.low !== null && view.high > view.low ? (
-            <div className="flex flex-col justify-between text-[11px] tabular-nums text-ink-faint">
+            <div className="flex flex-col justify-between text-[12px] tabular-nums text-ink-faint">
               <span>{format(view.high)}</span>
               <span>{format(view.low)}</span>
             </div>
           ) : null}
         </div>
       ) : null}
-      <p className="m-0 mt-1 text-[11px] text-ink-faint">Last {windowLabel(h.hours)}.</p>
+      <p className="m-0 mt-1 text-[12px] text-ink-faint">Last {windowLabel(h.hours)}.</p>
       {view.lines.map((line) => (
-        <p key={line} className="m-0 text-[11px] leading-relaxed text-ink-faint">
+        <p key={line} className="m-0 text-[12px] leading-relaxed text-ink-faint">
           {line}
         </p>
       ))}

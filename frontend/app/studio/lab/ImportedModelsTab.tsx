@@ -58,9 +58,9 @@ import {
 } from "./imported-models";
 import { Hint } from "../Hint";
 
-const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
-const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
+const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:border-brand disabled:opacity-50";
 const PRIMARY = "flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-60";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 const RHYTHMS = [1, 3, 6, 12, 24];
@@ -146,7 +146,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-[15px] font-medium text-ink">
-            Models <span className="ml-1 rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{models.length}</span>
+            Models <span className="ml-1 rounded bg-line-faint px-1.5 text-[13px] text-ink-muted">{models.length}</span>
           </h1>
           <Hint label="What an imported model is" className="mt-1">
             A forecasting model that is already trained, plugged in. It is shown the history the platform keeps and gives back a forecast. Nothing is
@@ -201,8 +201,8 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
           return (
             <li key={model.key} id={`model-${model.key}`} aria-label={model.label} className="flex scroll-mt-4 flex-col gap-2 rounded-md border border-line bg-surface p-3 text-xs text-ink-body">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-semibold text-ink">{model.label}</span>
-                <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{model.key}</code>
+                <span className="text-[14px] font-semibold text-ink">{model.label}</span>
+                <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted">{model.key}</code>
                 <button type="button" disabled={busy !== null} onClick={() => void remove(model)} className={cn(BUTTON, "ml-auto")}>
                   {on("remove") ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Trash2 className="h-3 w-3" aria-hidden="true" />}
                   Remove
@@ -214,7 +214,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
                   <li
                     key={step.id}
                     aria-current={step.done ? "step" : undefined}
-                    className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]", step.done ? "bg-brand-soft text-brand-deep" : "bg-canvas text-ink-faint")}
+                    className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px]", step.done ? "bg-brand-soft text-brand-deep" : "bg-canvas text-ink-faint")}
                   >
                     {step.done ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
                     {step.label}
@@ -226,7 +226,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
               <p className="text-ink">{shapeText(model, measure?.label ?? null)}</p>
               {model.companions.length ? <p className="text-ink-muted">Shown beside it: {model.companions.map((c) => c.name).join(", ")}.</p> : null}
               {model.lastError ? (
-                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[12px] text-warn-ink">
+                <p role="alert" className="rounded bg-warn-soft px-2 py-1 text-[13px] text-warn-ink">
                   {model.lastError}
                 </p>
               ) : null}
@@ -281,7 +281,7 @@ const STATE_TONE: Record<ModelRow["state"], string> = {
 
 /** Every model of the project in one table, whatever its origin: the detail of each is its card, below. */
 function ModelList({ rows }: { rows: ModelRow[] }) {
-  const TH = "border-b border-line px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-ink-faint";
+  const TH = "border-b border-line px-3 py-2 text-left text-[12px] font-medium uppercase tracking-wide text-ink-faint";
   const TD = "border-b border-line-soft px-3 py-2 align-top";
   return (
     <section aria-label="Every model of the project" className="flex flex-col gap-1.5">
@@ -307,12 +307,12 @@ function ModelList({ rows }: { rows: ModelRow[] }) {
                   ) : (
                     <span className="font-semibold text-ink">{r.label}</span>
                   )}
-                  <span className="block text-[12px] text-ink-muted">{r.origin}</span>
+                  <span className="block text-[13px] text-ink-muted">{r.origin}</span>
                 </th>
                 <td className={TD}>{r.forecasts}</td>
                 <td className={TD}>{r.runs}</td>
                 <td className={TD}>
-                  <span className={cn("inline-block whitespace-nowrap rounded border px-1.5 text-[11px] font-medium uppercase", STATE_TONE[r.state])}>{r.state}</span>
+                  <span className={cn("inline-block whitespace-nowrap rounded border px-1.5 text-[12px] font-medium uppercase", STATE_TONE[r.state])}>{r.state}</span>
                 </td>
                 <td className={cn(TD, "tabular-nums")}>{r.record}</td>
               </tr>
@@ -333,9 +333,9 @@ function Errors({ score, unit, label }: { score: Score; unit: string | null; lab
     <ul aria-label="Mean error" className="flex flex-wrap gap-x-4 gap-y-1">
       {lines.map((l) => (
         <li key={l.who} className={cn("flex items-baseline gap-1.5", l.best ? "text-ink" : "text-ink-muted")}>
-          <span className={cn("text-[13px] font-semibold tabular-nums", l.best && "text-brand-deep")}>{l.value}</span>
+          <span className={cn("text-[14px] font-semibold tabular-nums", l.best && "text-brand-deep")}>{l.value}</span>
           <span>{l.who}</span>
-          {l.best ? <span className="rounded bg-brand-soft px-1 text-[11px] text-brand-deep">lowest</span> : null}
+          {l.best ? <span className="rounded bg-brand-soft px-1 text-[12px] text-brand-deep">lowest</span> : null}
         </li>
       ))}
     </ul>
@@ -377,7 +377,7 @@ function BacktestPanel({ model }: { model: ForecastModel }) {
       ))}
       <Errors score={b.overall} unit={b.unit} label={model.label} />
       {b.overall.n > 0 ? (
-        <table className="mt-1 w-full max-w-xl text-left text-[12px]">
+        <table className="mt-1 w-full max-w-xl text-left text-[13px]">
           <caption className="sr-only">Mean error by how far ahead the forecast looks</caption>
           <thead className="text-ink-faint">
             <tr>
@@ -416,7 +416,7 @@ function TrialControl({ model, disabled, busy, onSet }: { model: ForecastModel; 
   const ready = model.state === "tried";
   return (
     <span className="flex items-center gap-1.5">
-      <label className="flex items-center gap-1 text-[12px] text-ink-muted">
+      <label className="flex items-center gap-1 text-[13px] text-ink-muted">
         every
         <select aria-label="Trial rhythm" value={every} disabled={disabled || !ready} onChange={(e) => setEvery(Number(e.target.value))} className={FIELD}>
           {RHYTHMS.map((h) => (
@@ -517,7 +517,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
         void save();
       }}
     >
-      <p className="text-[13px] font-semibold text-ink">Import a model</p>
+      <p className="text-[14px] font-semibold text-ink">Import a model</p>
 
       <fieldset className="flex flex-col gap-2">
         <legend className={LABEL}>1 · Where it comes from</legend>
@@ -551,7 +551,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
             ) : (
               <input value={f.serviceModel} onChange={(e) => set("serviceModel", e.target.value)} className={cn(FIELD, "max-w-xs")} />
             )}
-            <span className="text-[11px] leading-snug text-ink-faint">
+            <span className="text-[12px] leading-snug text-ink-faint">
               {served
                 ? servedText(served)
                 : offer.service.models.length
@@ -576,7 +576,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
             </Hint>
           </div>
         ) : null}
-        <p role="note" className="rounded bg-canvas px-2 py-1 text-[12px] text-ink-body">
+        <p role="note" className="rounded bg-canvas px-2 py-1 text-[13px] text-ink-body">
           {leavesText(f, offer)}
         </p>
       </fieldset>
@@ -637,7 +637,7 @@ function ImportForm({ env, offer, onCancel, onImported }: { env: string; offer: 
               const choice = choices.find((x) => x.value === c.series);
               return (
                 <li key={c.name} aria-label={c.name} className="flex flex-wrap items-center gap-2">
-                  <code className="rounded bg-canvas px-1 text-[11px] text-ink-muted">{c.name}</code>
+                  <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted">{c.name}</code>
                   <span>{choice?.label ?? c.series}</span>
                   {choice && choice.entities.length ? (
                     <select

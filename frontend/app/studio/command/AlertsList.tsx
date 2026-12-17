@@ -62,19 +62,19 @@ export default function AlertsList({
   now?: number;
 }) {
   if (alerts.length === 0 && ahead.length === 0) {
-    return <p className="p-3 text-[12px] leading-snug text-ink-muted">No alert is open.</p>;
+    return <p className="p-3 text-[13px] leading-snug text-ink-muted">No alert is open.</p>;
   }
   const critical = alerts.filter((a) => a.severity === "critical").length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="px-3 pb-1.5 pt-2 text-[11px] text-ink-faint">
+      <p className="px-3 pb-1.5 pt-2 text-[12px] text-ink-faint">
         {alerts.length === 0 ? "No alert is open on a measure" : `${alerts.length} open${critical ? ` · ${critical} critical` : ""}`}.{" "}
         {onOpen ? "A click opens the alert and selects its site on the map." : "A click selects the site on the map."}
       </p>
       <div className="flex min-h-0 flex-col overflow-y-auto">
       {ahead.length > 0 ? (
         <section aria-label="Raised ahead" className="pb-1.5">
-          <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.12em] text-scenario">Raised ahead · {ahead.length} · forecast, not a measure</p>
+          <p className="px-3 pb-1 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">Raised ahead · {ahead.length} · forecast, not a measure</p>
           <ul className="flex flex-col gap-1 px-2">
             {ahead.map((a) => {
               const site = siteOf(a.unitId);
@@ -94,8 +94,8 @@ export default function AlertsList({
                   >
                     <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full bg-scenario" aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block text-[12px] leading-snug text-ink">{a.message}</span>
-                      <span className="block text-[11px] tabular-nums text-scenario">
+                      <span className="block text-[13px] leading-snug text-ink">{a.message}</span>
+                      <span className="block text-[12px] tabular-nums text-scenario">
                         {aheadLine(a, now)}
                         {site ? "" : " · its unit has no site on the map"}
                       </span>
@@ -105,7 +105,7 @@ export default function AlertsList({
               );
             })}
           </ul>
-          {alerts.length > 0 ? <p className="px-3 pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
+          {alerts.length > 0 ? <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
         </section>
       ) : null}
       <ul className="flex flex-col gap-1 px-2 pb-2">
@@ -129,15 +129,15 @@ export default function AlertsList({
               >
                 <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", DOT[a.severity] ?? "bg-ink-ghost")} aria-hidden="true" />
                 <span className="min-w-0">
-                  <span className="block text-[12px] leading-snug text-ink">{a.message}</span>
-                  <span className="block text-[11px] text-ink-faint">
+                  <span className="block text-[13px] leading-snug text-ink">{a.message}</span>
+                  <span className="block text-[12px] text-ink-faint">
                     {a.severity} · {since}
                     {site ? "" : " · its unit has no site on the map"}
                   </span>
                 </span>
               </button>
               <div className="flex justify-end border-t border-line-faint px-2 py-1">
-                <Link href={situationHref({ unit: a.unitInstanceId, alert: a.id }, env)} className="text-[11px] text-brand hover:underline">
+                <Link href={situationHref({ unit: a.unitInstanceId, alert: a.id }, env)} className="text-[12px] text-brand hover:underline">
                   Situation
                 </Link>
               </div>
