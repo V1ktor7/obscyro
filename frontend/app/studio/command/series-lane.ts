@@ -59,6 +59,8 @@ export interface SeriesLane {
   forecast: { range: string; likely: string } | null;
   /** A scenario counted on that forecast: one line over the steps ahead. Null when there is none. */
   scenario: string | null;
+  /** The forecast once events have hit it, drawn the same way. Null when there is none. */
+  hit: string | null;
   /**
    * What a model had forecast for the steps behind now: one closed range and
    * one likely line per stretch of steps that have a forecast. Null when no
@@ -99,6 +101,8 @@ export function seriesLane(input: {
   past?: LanePastSteps | null;
   /** The forecast with the actions of a scenario counted: one value per step, drawn only with a forecast. */
   scenario?: { stepMs: number; points: readonly { at: number; value: number }[] } | null;
+  /** The forecast once the events a person set on it have hit: one value per step. */
+  hit?: { stepMs: number; points: readonly { at: number; value: number }[] } | null;
   /** The scenario stands on what was measured, behind now: it is drawn over the readings, with no forecast. */
   onMeasured?: boolean;
 }): SeriesLane {
@@ -130,8 +134,9 @@ export function seriesLane(input: {
   // A scenario is drawn against a forecast, never alone: without one there is nothing to hold it against.
   // Behind now it is held against the readings themselves.
   const since = input.onMeasured ? start : now;
-  const counted = ahead.length > 0 || input.onMeasured ? (input.scenario?.points ?? []).filter((s) => Number.isFinite(s.value) && s.at + (input.scenario?.stepMs ?? 0) > since && s.at < end) : [];
-  const drawn = [...valued, ...ahead.flatMap((p) => [p.low, p.high]), ...behind.flatMap((s) => [s.low, s.high]), ...counted.map((s) => s.value)];
+  const within = (line: typeof input.scenario) => (ahead.length > 0 || input.onMeasured ? (line?.points ?? []).filter((s) => Number.isFinite(s.value) && s.at + (line?.stepMs ?? 0) > since && s.at < end) : []);
+  const [counted, struck] = [within(input.scenario), within(input.hit)];
+  const drawn = [...valued, ...ahead.flatMap((p) => [p.low, p.high]), ...behind.flatMap((s) => [s.low, s.high]), ...counted.map((s) => s.value), ...struck.map((s) => s.value)];
   const lowest = drawn.length ? Math.min(...drawn) : null;
   const highest = drawn.length ? Math.max(...drawn) : null;
 
@@ -178,16 +183,18 @@ export function seriesLane(input: {
   }
 
   // The scenario: a staircase, since an action counts from the step it is ready at and not between two.
-  let scenario: SeriesLane["scenario"] = null;
-  if (counted.length > 0 && input.scenario) {
+  const stairsOf = (points: typeof counted, stepMs: number): string | null => {
+    if (points.length === 0) return null;
     const stairs: string[] = [];
-    counted.forEach((s, i) => {
+    points.forEach((s, i) => {
       const from = x(Math.max(since, s.at));
-      const to = x(i + 1 < counted.length ? counted[i + 1]!.at : s.at + input.scenario!.stepMs);
+      const to = x(i + 1 < points.length ? points[i + 1]!.at : s.at + stepMs);
       stairs.push(p(from, y(s.value)), p(to, y(s.value)));
     });
-    scenario = stairs.join(" ");
-  }
+    return stairs.join(" ");
+  };
+  const scenario = stairsOf(counted, input.scenario?.stepMs ?? 0);
+  const hit = stairsOf(struck, input.hit?.stepMs ?? 0);
 
   // What was forecast for the steps behind now: a point where each step starts,
   // the last of a stretch held to its end, and never past now.
@@ -233,5 +240,5 @@ export function seriesLane(input: {
     return [{ ref: e.ref, title: e.title, day: e.startsOn, x: x(at), from: e.from, pairing: pairingOf(e) }];
   });
 
-  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, bands, marks, marksOutside, nowX: x(now), forecast, scenario, past };
+  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, bands, marks, marksOutside, nowX: x(now), forecast, scenario, hit, past };
 }

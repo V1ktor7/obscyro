@@ -421,6 +421,31 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(drawn(plan({ scenario: "A", curve: null })).querySelector("[data-scenario-curve]")).toBeNull();
   });
 
+  it("draws the events written down, says what was measured while one lasted, and lets one that is tried be moved", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const now = new Date(NOW).getTime();
+    const onPlaceEvent = vi.fn();
+    const events = [
+      { id: "o1", title: "Works", change: "6 fewer “Places”", about: "North wing", tried: false, from: now - 10 * HOUR, until: now - 4 * HOUR },
+      { id: "far", title: "Long ago", change: null, tried: false, from: now - 900 * HOUR, until: now - 800 * HOUR },
+      { id: "e1", title: "Wave", change: "20% more “Patients”", tried: true, from: now + 5 * HOUR, until: now + 9 * HOUR },
+    ];
+    const hit = { stepMs: HOUR, points: [{ at: now + 5 * HOUR, value: 150 }, { at: now + 6 * HOUR, value: 160 }] };
+    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={plan({ scenario: "A", others: [], hit })} events={events} onPlaceEvent={onPlaceEvent} onDropEvent={() => {}} />);
+    expect(Array.from(container.querySelectorAll("[data-event]")).map((g) => g.getAttribute("data-event"))).toEqual(["written", "tried"]);
+    expect(container.querySelector('[data-hit-curve="true"] title')!.textContent).toContain("A supposition, not a measurement.");
+    // What is tried covers its hours at once; what was written down does when it is pointed at.
+    expect(Array.from(container.querySelectorAll("[data-covers]")).map((r) => r.getAttribute("data-covers"))).toEqual(["e1"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Works, / }));
+    expect(container.querySelector("[data-event-line]")!.textContent).toMatch(/^Works · .* · 6 fewer “Places”\. North wing/);
+    const block = screen.getByRole("button", { name: /^Wave: 20% more “Patients”, .*A supposition\. Arrow keys move it, Delete takes it out\.$/ });
+    fireEvent.keyDown(block, { key: "ArrowRight" });
+    expect(onPlaceEvent).toHaveBeenLastCalledWith("e1", { from: now + 6 * HOUR, until: now + 10 * HOUR });
+    fireEvent.keyDown(block, { key: "Delete" });
+    expect(onPlaceEvent).toHaveBeenLastCalledWith("e1", null);
+  });
+
   it("framed on a moment behind now, draws the plan over what was measured, and says which is which", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

@@ -56,7 +56,9 @@ import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
 import { PlanBlocks } from "./PlanBlocks";
 import { TimeCursor } from "./TimeCursor";
+import { eventFigures, rowsOf, spanSaid } from "./events-ahead";
 import type { Place } from "./forecast-scenario";
+import type { BandRule } from "./site-metric";
 import { pastSaid } from "./map-past";
 import { dragged, useDrop } from "./drag";
 import { formatMetricValue } from "../twin-ui";
@@ -136,6 +138,7 @@ const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number
   other: { rect: "fill-ink", text: "fill-ink-body", opacity: 0.1 },
   // A scenario is not a decision: teal, the colour of the copy, and never the purple of what is retained.
   scenario: { rect: "fill-teal", text: "fill-ink", opacity: 0.28 },
+  event: { rect: "fill-warn", text: "fill-ink", opacity: 0.32 },
 };
 const MARK: Record<Pairing, string> = { before: "stroke-brand fill-brand", inside: "stroke-warn fill-warn", none: "stroke-ink-ghost fill-ink-ghost", unplaced: "stroke-ink-ghost fill-ink-ghost" };
 
@@ -146,8 +149,26 @@ export interface DoneMark {
   startedAt: string;
   endedAt: string | null;
 }
+/** An event on the timeline: one somebody wrote down, or one a person tries on the forecast. */
+export interface TimelineEvent extends Place {
+  id: string;
+  title: string;
+  /** What it changes, and how much. Null: nobody said. */
+  change: string | null;
+  about?: string | null;
+  tried: boolean;
+}
+const NO_EVENTS: readonly TimelineEvent[] = [];
+/** The rows given to events. What does not fit is counted under the drawing. */
+const EVENT_ROWS = 4;
 const NONE_DONE: readonly DoneMark[] = [];
 const noReach = () => {};
+const noDrop = () => {};
+const takesNone = () => false;
+
+/** Where the next event of the same row starts: the name of this one is not written over it. */
+const nextOn = (placed: readonly { event: TimelineEvent; row: number }[], e: TimelineEvent, row: number, at: (t: number) => number, right: number): number =>
+  Math.min(right, ...placed.filter((o) => o.row === row && o.event.from > e.from).map((o) => at(o.event.from) - 4));
 
 export default function NetworkTimeline({
   alerts,
@@ -164,6 +185,10 @@ export default function NetworkTimeline({
   onPlace,
   onDropAction,
   takesAction,
+  events = NO_EVENTS,
+  onPlaceEvent,
+  onDropEvent,
+  rule = null,
   frame = null,
   cursor = null,
   onCursor,
@@ -198,6 +223,14 @@ export default function NetworkTimeline({
   /** An action let go over the hours of the plan: its key, and the hour it was dropped at. */
   onDropAction?: (key: string, at: number) => void;
   takesAction?: (key: string) => boolean;
+  /** The events written down that strike the unit, and those tried in the scenario on screen. */
+  events?: readonly TimelineEvent[];
+  /** Moves an event that is tried. Null: takes it out. */
+  onPlaceEvent?: (id: string, place: Place | null) => void;
+  /** An event let go over the hours ahead: what was dragged, and the hour. */
+  onDropEvent?: (ref: string, at: number) => void;
+  /** The threshold of the measure drawn: which way is worse. */
+  rule?: BandRule | null;
   /** The moment the page is shown at. Null: now. */
   cursor?: number | null;
   /** Moves the page to a moment of the window. Left out, the timeline is only read. */
@@ -221,6 +254,7 @@ export default function NetworkTimeline({
     const t = new Date(iso).getTime();
     return LEFT + (RIGHT - LEFT) * Math.max(0, Math.min(1, (t - start) / (end - start)));
   };
+  const at = (t: number) => LEFT + (RIGHT - LEFT) * Math.max(0, Math.min(1, (t - start) / (end - start)));
   const nowX = LEFT + (RIGHT - LEFT) * ((now - start) / (end - start));
 
   const alertEvents = alerts.filter((a) => a.createdAt && new Date(a.createdAt).getTime() >= start && new Date(a.createdAt).getTime() <= Math.max(end, now)).slice(0, 60);
@@ -232,11 +266,20 @@ export default function NetworkTimeline({
   const y0 = feedsLane ? FEEDS_Y + 22 : ALERTS_Y + 24;
   const BOX = { x0: LEFT, x1: RIGHT, y0, y1: y0 + SERIES_H };
   const EVENTS_Y = BOX.y1 + 16;
-  const PICK_Y = (eventsLane ? EVENTS_Y : BOX.y1) + 14;
+  // The events of the window, each on a row that is free: what was written down, then what is tried, which never shares a row.
+  const here = series ? events.filter((e) => e.from < end && (e.until === null || e.until > start)) : [];
+  const real = rowsOf(here.filter((e) => !e.tried), end);
+  const realRows = real.reduce((n, r) => Math.max(n, r.row + 1), 0);
+  const tried = here.filter((e) => e.tried);
+  const placedEvents = [...real, ...tried.map((event, i) => ({ event, row: realRows + i }))].filter((r) => r.row < EVENT_ROWS);
+  const eventRows = placedEvents.reduce((n, r) => Math.max(n, r.row + 1), 0);
+  const eventsCut = here.length - placedEvents.length;
+  const HIT_Y = (eventsLane ? EVENTS_Y : BOX.y1) + 14;
+  const PICK_Y = HIT_Y + eventRows * OTHER_ROW;
 
   const readings = series?.history?.readings;
   // Built again at each render by the page: compared by what it holds, so that the lane follows the scenario and nothing else.
-  const curve = JSON.stringify(plan?.curve ?? null);
+  const curve = JSON.stringify([plan?.curve ?? null, plan?.hit ?? null]);
   // What the model had forecast for the hours behind now, once read. Held against the measure, never in its place.
   const behind = series?.past?.state === "read" ? series.past.past : null;
   const lane = useMemo(
@@ -255,6 +298,7 @@ export default function NetworkTimeline({
             forecast,
             past: behind ? laneSteps(behind) : null,
             scenario: plan?.curve ?? null,
+            hit: plan?.hit ?? null,
           })
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
@@ -274,8 +318,13 @@ export default function NetworkTimeline({
   const pickLane = !lanes?.scenario || lanes.picked.length > 0;
   const OTHER_Y = PICK_Y + (pickLane ? OTHER_ROW : 0);
   // A plan with nothing in it yet keeps its lane: it is where the first action is dropped.
-  const emptyPlan = !!series && !!onDropAction && !!plan?.scenario && !lanes;
-  const height = axisH + (!series ? FEEDS_Y + 8 : emptyPlan ? PICK_Y + BAR_H + 4 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
+  const emptyPlan = !!series && !!(onDropAction || onDropEvent) && !!plan?.scenario && !lanes && !(tried.length > 0 && !onDropAction);
+  const height = axisH + (!series ? FEEDS_Y + 8 : emptyPlan ? PICK_Y + BAR_H + 4 : !lanes ? (eventRows > 0 ? PICK_Y - (OTHER_ROW - BAR_H) + 4 : (eventsLane ? EVENTS_Y : BOX.y1) + 10) : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
+  // An event is read by pointing at it, and kept on screen by a click.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
+  const read = here.find((e) => e.id === (pointed ?? kept)) ?? null;
+  const readFigures = read && !read.tried && series ? eventFigures({ readings: readings ?? [], place: read, now: Date.now(), unit: series.unit, rule }) : null;
   // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
   // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
   const said: string[] = [];
@@ -303,6 +352,9 @@ export default function NetworkTimeline({
       how.push("Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.");
       if (lane && lane.marksOutside > 0) said.push(`${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.`);
     }
+    if (eventsCut > 0) said.push(`${eventsCut} more event${eventsCut === 1 ? "" : "s"} in this window ${eventsCut === 1 ? "is" : "are"} not drawn.`);
+    if (real.length > 0) how.push("Grey bars are events written down in the Ontology, from their start to their end.");
+    if (lane?.hit) how.push("The orange line is the forecast once the events you set on it have hit, with nothing done.");
     if (doneHere.length > 0) how.push("A solid line with a name marks when a past action started, as a person noted it.");
     if (lanes) {
       how.push(lanesText(lanes).trim());
@@ -472,6 +524,40 @@ export default function NetworkTimeline({
                     </title>
                   </polyline>
                 ) : null}
+                {/* What an event covers of the series: always for one that is tried, when it is pointed at for one written down. */}
+                {placedEvents
+                  .filter(({ event: e }) => e.tried || e.id === read?.id)
+                  .map(({ event: e }) => {
+                    const [a, b] = [at(e.from), at(e.until ?? end)];
+                    return <rect key={e.id} data-covers={e.id} x={a} y={BOX.y0 - 4} width={Math.max(1, b - a)} height={BOX.y1 - BOX.y0 + 8} className={e.tried ? "fill-warn" : "fill-ink"} opacity="0.08" />;
+                  })}
+                {(forecast || frame) && lane?.hit ? (
+                  <polyline data-hit-curve="true" points={lane.hit} fill="none" className="stroke-warn" strokeWidth="1.5" strokeLinejoin="round">
+                    <title>The forecast once the events set on it have hit, with nothing done. A supposition, not a measurement.</title>
+                  </polyline>
+                ) : null}
+                {eventRows > 0 ? (
+                  <text x={0} y={HIT_Y + 14} fontSize="12" className={tried.length > 0 ? "fill-warn-ink" : "fill-ink-muted"}>
+                    Events
+                  </text>
+                ) : null}
+                {placedEvents.map(({ event: e, row }) => {
+                  const [a, b] = [at(e.from), at(e.until ?? end)];
+                  const wide = Math.max(e.tried ? 28 : 6, b - a);
+                  const y = HIT_Y + row * OTHER_ROW;
+                  const name = e.change ? `${e.title} · ${e.change}` : e.title;
+                  const room = Math.floor((Math.max(wide, e.tried ? 0 : Math.min(RIGHT - a, nextOn(real, e, row, at, RIGHT) - a)) - 22) / 6.4);
+                  return (
+                    <g key={e.id} data-event={e.tried ? "tried" : "written"}>
+                      <rect x={a} y={y} width={wide} height={BAR_H} rx={Math.min(BAR_H, wide) / 2} className={e.tried ? "fill-warn" : "fill-ink"} fillOpacity={e.tried ? 0.32 : e.id === read?.id ? 0.3 : 0.16} />
+                      {room > 2 ? (
+                        <text x={a + 11} y={y + BAR_H - 6.5} fontSize="12" className="fill-ink">
+                          {name.length > room ? `${name.slice(0, room - 1)}…` : name}
+                        </text>
+                      ) : null}
+                    </g>
+                  );
+                })}
                 {/* What was done, at the hour it started: over the series it was done about. */}
                 {doneHere.map((d) => (
                   <g key={d.id} data-done="true">
@@ -565,8 +651,42 @@ export default function NetworkTimeline({
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
           {onCursor ? <TimeCursor at={cursor} start={start} end={frame ? end : now} now={Date.now()} x0={LEFT} x1={frame ? RIGHT : nowX} ends={frame ? DATE_W : undefined} top={height - axisH} onMove={onCursor} onHold={onHold} onReach={onReach ?? noReach} /> : null}
           {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} last={frame?.last} past={frame !== null} onPlace={onPlace} /> : null}
-          {series && plan?.scenario && onDropAction ? (
+          {placedEvents
+            .filter(({ event: e }) => !e.tried)
+            .map(({ event: e, row }) => (
+              <button
+                key={e.id}
+                type="button"
+                aria-pressed={kept === e.id}
+                aria-label={`${e.title}, ${spanSaid(e, Date.now())}${e.change ? `, ${e.change}` : ""}`}
+                onPointerEnter={() => setPointed(e.id)}
+                onPointerLeave={() => setPointed(null)}
+                onFocus={() => setPointed(e.id)}
+                onBlur={() => setPointed(null)}
+                onClick={() => setKept((k) => (k === e.id ? null : e.id))}
+                style={{ left: at(e.from), top: HIT_Y + row * OTHER_ROW, width: Math.max(12, at(e.until ?? end) - at(e.from)), height: BAR_H }}
+                className="absolute rounded-full hover:bg-ink/10"
+              />
+            ))}
+          {tried.length > 0 && onPlaceEvent ? (
+            <PlanBlocks
+              blocks={tried.slice(0, Math.max(0, EVENT_ROWS - realRows)).map((e) => ({ key: e.id, title: `${e.title}: ${e.change ?? "nobody said how much"}, ${spanSaid(e, now)}. A supposition.`, at: { from: e.from, until: e.until } }))}
+              top={HIT_Y + realRows * OTHER_ROW}
+              row={OTHER_ROW}
+              height={BAR_H}
+              now={now}
+              start={start}
+              end={end}
+              x0={LEFT}
+              x1={RIGHT}
+              last={frame?.last}
+              onPlace={onPlaceEvent}
+            />
+          ) : null}
+          {series && plan?.scenario && (onDropAction || onDropEvent) ? (
             <PlanDrop
+              says={onDropAction && onDropEvent ? "Drag an event or an action here from the panel, at the hour it should start" : onDropEvent ? "Drag an event here from the panel, at the hour it should hit" : "Drag an action here from the panel, at the hour it should start"}
+              onDropEvent={onDropEvent}
               letter={plan.scenario}
               empty={emptyPlan}
               x0={nowX}
@@ -576,8 +696,8 @@ export default function NetworkTimeline({
               top={BOX.y0 - 4}
               laneY={PICK_Y}
               bottom={height - axisH}
-              takes={takesAction}
-              onDrop={onDropAction}
+              takes={onDropAction ? takesAction : takesNone}
+              onDrop={onDropAction ?? noDrop}
             />
           ) : null}
           </div>
@@ -596,6 +716,14 @@ export default function NetworkTimeline({
                   <span className="tabular-nums text-ink-body">{figures.figures.map((f) => ` · ${f}`).join("")}</span>
                 </>
               ) : null}
+            </p>
+          ) : null}
+          {read ? (
+            <p data-event-line="true" className="m-0 w-full text-ink-body">
+              {read.title} · {spanSaid(read, Date.now())}
+              {read.change ? ` · ${read.change}` : ""}
+              {read.about ? `. ${read.about}` : ""}
+              {readFigures ? <span className="text-ink-muted">{` · Measured while it lasted: ${readFigures} Close in time, and nothing more.`}</span> : null}
             </p>
           ) : null}
           {series ? (
@@ -660,11 +788,14 @@ function PickByHand({ lanes, from, to, pickY, otherY, onPick }: { lanes: Decisio
  * The hours of a plan as a place to drop an action: dragged from the panel, it
  * starts at the hour it is let go over. The hour is said while it is in the air.
  */
-function PlanDrop({ letter, empty, x0, x1, from, to, top, laneY, bottom, takes, onDrop }: { letter: string; empty: boolean; x0: number; x1: number; from: number; to: number; top: number; laneY: number; bottom: number; takes?: (key: string) => boolean; onDrop: (key: string, at: number) => void }) {
+function PlanDrop({ says, letter, empty, x0, x1, from, to, top, laneY, bottom, takes, onDrop, onDropEvent }: { says: string; letter: string; empty: boolean; x0: number; x1: number; from: number; to: number; top: number; laneY: number; bottom: number; takes?: (key: string) => boolean; onDrop: (key: string, at: number) => void; onDropEvent?: (ref: string, at: number) => void }) {
   const [x, setX] = useState<number | null>(null);
   const width = Math.max(0, x1 - x0);
   const hour = (px: number) => from + (Math.max(0, Math.min(width, px)) / Math.max(1, width)) * (to - from);
-  const drop = useDrop((d) => d.kind === "action" && (takes?.(d.id) ?? true), (d) => onDrop(d.id, hour(x ?? 0)));
+  const drop = useDrop(
+    (d) => (d.kind === "event" ? !!onDropEvent : d.kind === "action" && (takes?.(d.id) ?? true)),
+    (d) => (d.kind === "event" ? onDropEvent?.(d.id, hour(x ?? 0)) : onDrop(d.id, hour(x ?? 0))),
+  );
   return (
     <>
       {empty ? (
@@ -673,7 +804,7 @@ function PlanDrop({ letter, empty, x0, x1, from, to, top, laneY, bottom, takes, 
             In {letter}
           </span>
           <span style={{ left: x0, top: laneY, width, height: BAR_H }} className="pointer-events-none absolute flex items-center overflow-hidden whitespace-nowrap rounded-full bg-ink/5 px-3 text-[12px] text-ink-faint">
-            Drag an action here from the panel, at the hour it should start
+            {says}
           </span>
         </>
       ) : null}

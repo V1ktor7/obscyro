@@ -38,8 +38,16 @@ export function movedTo(at: Place, earliest: number, end: number, by: number, pa
   return { from, until: until !== null && until >= end ? null : until };
 }
 
+/** A block that is not an action: an event. It has no delay, and Delete takes it out. */
+export interface Block {
+  key: string;
+  title: string;
+  at: Place;
+}
+
 export function PlanBlocks({
   lanes,
+  blocks,
   top,
   row,
   height,
@@ -52,7 +60,9 @@ export function PlanBlocks({
   past = false,
   onPlace,
 }: {
-  lanes: DecisionLanes;
+  lanes?: DecisionLanes;
+  /** Events, in the place of the actions of a plan. */
+  blocks?: readonly Block[];
   /** The first row, the height of a row, and of a block. */
   top: number;
   row: number;
@@ -67,7 +77,7 @@ export function PlanBlocks({
   last?: number;
   /** The plan starts from a moment behind now. */
   past?: boolean;
-  /** Null: back to as soon as it can be ready. */
+  /** Null: back to as soon as it can be ready. For an event: taken out. */
   onPlace: (key: string, place: Place | null) => void;
 }) {
   const [held, setHeld] = useState<{ key: string; part: "start" | "end"; x: number; was: Place; place: Place } | null>(null);
@@ -79,7 +89,7 @@ export function PlanBlocks({
 
   return (
     <>
-      {lanes.others.map((b, i) => {
+      {(blocks ? blocks.map((b): LaneBar => ({ key: b.key, kind: "event", x: 0, width: 0, label: "", title: b.title, at: { ...b.at, leadMs: 0 } })) : (lanes?.others ?? [])).map((b, i) => {
         if (!b.at) return null;
         const key = keyOf(b);
         const { leadMs } = b.at;
@@ -91,7 +101,7 @@ export function PlanBlocks({
         const stop = Math.min(end, last ?? end);
         const right = x(Math.min(p.until ?? stop, stop));
         const hours = `${bare(p.from)} to ${p.until === null ? "the end" : bare(p.until)}`;
-        const by = decideSaid(p.from - leadMs, now, past);
+        const by = blocks ? null : decideSaid(p.from - leadMs, now, past);
         const down = (part: "start" | "end") => (e: PointerEvent<HTMLElement>) => {
           if (e.button !== 0) return;
           e.stopPropagation();
@@ -118,18 +128,19 @@ export function PlanBlocks({
           <div key={b.key} style={{ left, top: top + i * row, width: Math.max(28, right - left), height }} className="absolute">
             <button
               type="button"
-              title={on ? undefined : `${b.title} Drag it to choose when it starts.`}
-              aria-label={`${b.title} In place ${hours}, ${by}. Arrow keys move it.`}
+              title={on ? undefined : `${b.title} Drag it to choose when it ${blocks ? "hits" : "starts"}.`}
+              aria-label={blocks ? `${b.title} Arrow keys move it, Delete takes it out.` : `${b.title} In place ${hours}, ${by}. Arrow keys move it.`}
               onPointerDown={down("start")}
               onPointerMove={move}
               onPointerUp={up}
               onPointerCancel={() => setHeld(null)}
               onKeyDown={press}
-              className={cn("absolute inset-0 touch-none select-none overflow-hidden rounded-full text-left text-[12px]", on ? "cursor-grabbing bg-teal px-3 text-inverse" : "cursor-grab hover:bg-ink/10")}
+              className={cn("absolute inset-0 touch-none select-none overflow-hidden rounded-full text-left text-[12px]", on ? cn("cursor-grabbing px-3 text-inverse", blocks ? "bg-warn" : "bg-teal") : "cursor-grab hover:bg-ink/10")}
             >
               {on ? (
                 <span className="whitespace-nowrap">
-                  {hours} · {by}
+                  {hours}
+                  {by ? ` · ${by}` : ""}
                 </span>
               ) : null}
             </button>

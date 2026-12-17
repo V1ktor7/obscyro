@@ -1,5 +1,6 @@
 import type { ForecastDecision, ShownForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
+import { pointsAhead } from "./site-forecast";
 import { clockText, leverBoard, peakAhead, type SiteLevers } from "./site-levers";
 import type { BandRule } from "./site-metric";
 
@@ -238,6 +239,8 @@ export interface TimelinePlan {
   scenario?: string | null;
   /** In Scenario mode, the measure with the actions of that scenario counted, step by step. Null when it counts none. */
   curve?: { stepMs: number; points: { at: number; value: number }[] } | null;
+  /** In Scenario mode, the forecast once the events set on it have hit, step by step, before any action. */
+  hit?: { stepMs: number; points: { at: number; value: number }[] } | null;
   /** The plan starts from a moment behind now: what had to be decided is said as over. */
   past?: boolean;
 }
@@ -263,6 +266,8 @@ export function timelinePlan(a: {
   decisions: readonly ForecastDecision[];
   /** In Scenario mode: the scenario on screen, by its letter and the keys of its actions. */
   scenario?: { letter: string; actions: readonly string[]; placed?: Record<string, { from: number; until: number | null }>; short?: readonly string[]; counted?: { of: readonly string[]; placed?: readonly unknown[]; steps: readonly { at: string; after: { value: number } }[] } | null } | null;
+  /** In Scenario mode: the forecast given is the one events have hit. */
+  hit?: boolean;
   now: number;
 }): TimelinePlan {
   const peak = a.forecast ? peakAhead(a.forecast, a.rule, a.now) : null;
@@ -289,6 +294,7 @@ export function timelinePlan(a: {
       others: chosen,
       decisions: a.decisions,
       scenario: a.scenario.letter,
+      hit: a.hit && a.forecast ? { stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000, points: pointsAhead(a.forecast, a.now).map((p) => ({ at: p.at, value: p.likely })) } : null,
       // Only a scenario that counts an action has a line of its own: an empty one is the forecast itself.
       curve:
         a.forecast && a.scenario.counted && (a.scenario.counted.of.length > 0 || (a.scenario.counted.placed?.length ?? 0) > 0)
@@ -306,7 +312,7 @@ export function timelinePlan(a: {
 
 export interface LaneBar {
   key: string;
-  kind: "picked" | "decided" | "review" | "other" | "scenario";
+  kind: "picked" | "decided" | "review" | "other" | "scenario" | "event";
   x: number;
   width: number;
   /** What is written on the bar, cut to what the lane has room for. */

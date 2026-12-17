@@ -141,6 +141,10 @@ export function WhatIfPanel({
   now,
   end = null,
   past = false,
+  events = null,
+  eventsMeta,
+  calm = false,
+  calmValue,
   onToggleAction,
   onPlace,
   takesSite,
@@ -172,6 +176,13 @@ export function WhatIfPanel({
   end?: number | null;
   /** The scenario starts from a moment behind now, and is held against what was measured after it. */
   past?: boolean;
+  /** What hits: the events set on the forecast, and those that can be. Null: the section is not drawn. */
+  events?: ReactNode;
+  eventsMeta?: string;
+  /** The forecast passes no threshold here: there is nothing to answer, and an event can still be tried. */
+  calm?: boolean;
+  /** The forecast with no event on it, at the instant compared. Left out: no event is set. */
+  calmValue?: number | null;
   onToggleAction: (key: string) => void;
   /** Puts an action back to as soon as it can be ready. Its hours are chosen on the timeline. */
   onPlace?: (key: string, place: null) => void;
@@ -187,7 +198,7 @@ export function WhatIfPanel({
   /** A kept scenario was removed: the list is to be read again. */
   onKeptChanged?: () => void;
 }) {
-  const [show, setShow] = useState({ actions: true, compare: true, kept: true });
+  const [show, setShow] = useState({ events: true, actions: true, compare: true, kept: true });
   // The list is open while the scenario holds nothing: it is the first thing to do. After that, as the person leaves it.
   const [adding, setAdding] = useState<boolean | null>(null);
   const [showCannot, setShowCannot] = useState(false);
@@ -199,7 +210,13 @@ export function WhatIfPanel({
   const rows = counted ? scenarioActions(draft, options, shownCount, now, timeZone) : [];
   const canAdd = counted ? offered(draft, options, now, end) : [];
   const cannot = counted ? notOffered(draft, options, now, timeZone, end) : [];
-  const compared = counted ? compareRows(whatIf, counted, unit, past) : [];
+  const compared = counted ? compareRows(whatIf, counted, unit, past, calmValue) : [];
+  const hit = calmValue !== undefined;
+  const eventsHere = events ? (
+    <Section title="Events" meta={eventsMeta} open={show.events} onToggle={() => setShow((s) => ({ ...s, events: !s.events }))}>
+      {events}
+    </Section>
+  ) : null;
   const most = Math.max(0, ...compared.map((r) => r.amount ?? 0));
   const site = useDrop((d) => d.kind === "site" && !!takesSite?.(d.id), (d) => onPickSite(d.id));
   const action = useDrop((d) => d.kind === "action" && !draft.actions.includes(d.id) && canAdd.some((o) => o.key === d.id), (d) => onToggleAction(d.id));
@@ -208,8 +225,10 @@ export function WhatIfPanel({
     <div {...site.props} className={cn("contents", site.ready && "[&>section]:ring-1 [&>section]:ring-teal/60", site.over && "[&>section]:ring-2 [&>section]:ring-teal")}>
     <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={className}>
       {blocked ? (
-        <div className="flex flex-col gap-2 px-5 py-3">
-          <p className="text-[14px] leading-snug text-ink-body">{blocked}</p>
+        <>
+        <p className="px-5 pb-1 pt-3 text-[14px] leading-snug text-ink-body">{blocked}</p>
+        {calm ? eventsHere : null}
+        <div className="flex flex-col gap-2 px-5 pb-3 pt-1">
           {candidates.length > 0 ? (
             <>
               <p className="text-[13px] font-semibold text-ink-muted">{past ? "Went past the threshold after that" : "Forecast past its threshold"}</p>
@@ -227,9 +246,11 @@ export function WhatIfPanel({
             </>
           ) : null}
         </div>
+        </>
       ) : (
         <>
           {head ? <p className="px-5 pb-1 pt-2 text-[13px] text-ink-muted">{head}</p> : null}
+          {eventsHere}
           {failed ? (
             <p role="alert" className="px-3 pb-2 text-[14px] leading-snug text-ink">
               Not counted: the server did not answer.
@@ -327,23 +348,23 @@ export function WhatIfPanel({
                 {compared.map((row) => {
                   const shown = row.id === draft.id;
                   return (
-                    <div key={row.id ?? "forecast"} data-shown={shown || undefined} className="flex flex-col gap-1">
+                    <div key={row.id ?? (row.hit ? "hit" : "forecast")} data-shown={shown || undefined} className="flex flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className={cn("min-w-0 truncate text-[13px]", row.id === null ? (past ? "text-ink" : "text-scenario") : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
+                        <span className={cn("min-w-0 truncate text-[13px]", row.hit ? "text-warn-ink" : row.id === null ? (past ? "text-ink" : "text-scenario") : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
                           {row.label}
                         </span>
                         <span className="shrink-0 text-[22px] font-light leading-none tabular-nums text-ink">{row.value}</span>
                       </span>
                       {row.amount !== null && most > 0 ? (
                         <span aria-hidden="true" className="h-1.5 w-full rounded-full bg-line-strong">
-                          <span className={cn("block h-full rounded-full", row.id === null ? (past ? "bg-ink-muted" : "bg-scenario") : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
+                          <span className={cn("block h-full rounded-full", row.hit ? "bg-warn" : row.id === null ? (past ? "bg-ink-muted" : "bg-scenario") : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
                         </span>
                       ) : null}
                       {row.note ? <span className="text-[13px] leading-snug text-ink-muted">{row.note}</span> : null}
                     </div>
                   );
                 })}
-                <p className="text-[13px] text-ink-muted">{past ? "What happened was measured. A scenario is an estimate: it did not happen." : "Expected, not measured."}</p>
+                <p className="text-[13px] text-ink-muted">{past ? "What happened was measured. A scenario is an estimate: it did not happen." : hit ? "Expected, not measured. The event is a supposition." : "Expected, not measured."}</p>
               </Section>
               {kept.length > 0 ? (
                 <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
@@ -434,12 +455,15 @@ export function ScenarioResult({
   onDiscard,
   keep,
   past = false,
+  hit = false,
 }: {
   className?: string;
   open: boolean;
   onToggle: () => void;
   /** The scenario starts from a moment behind now, and is held against what was measured after it. */
   past?: boolean;
+  /** Events are set on the forecast: the scenario is held against what they leave. */
+  hit?: boolean;
   letter: string;
   /** "Hôpital général juif · at 15:00, in 5 h 45 min". */
   where: string;
@@ -476,7 +500,7 @@ export function ScenarioResult({
   const { left } = applying;
   const recorded = applying.recorded.length;
   return (
-    <OverlayPanel title={`Scenario ${letter}, against ${past ? "what happened" : "the forecast"}`} open={open} onToggle={onToggle} className={className}>
+    <OverlayPanel title={`Scenario ${letter}, against ${hit ? "the event" : past ? "what happened" : "the forecast"}`} open={open} onToggle={onToggle} className={className}>
       <div className="flex flex-col gap-3 px-5 py-3">
         <p className="text-[13px] text-ink-muted">{where}</p>
         {!before ? (
@@ -489,15 +513,15 @@ export function ScenarioResult({
           <p className="text-[14px] leading-snug text-ink-body">Decided now, none of its actions would be ready in time. What was recorded is below.</p>
         ) : !counted.after ? (
           <p className="text-[14px] leading-snug text-ink-body">
-            {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is {past ? "what happened" : "the forecast"}, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
+            {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is {hit ? "what the event leaves" : past ? "what happened" : "the forecast"}, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
           </p>
         ) : (
           <>
             {/* The one thing to read: the peak without the scenario, and with it. */}
-            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} ${past ? "measured" : "as forecast"}, ${fmt(counted.after.value)} in scenario ${letter}. ${past ? "An estimate: it did not happen." : "Expected, not a measurement."}`} className="flex flex-wrap items-end gap-x-3 gap-y-1">
+            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} ${hit ? "with the event" : past ? "measured" : "as forecast"}, ${fmt(counted.after.value)} in scenario ${letter}. ${past ? "An estimate: it did not happen." : "Expected, not a measurement."}`} className="flex flex-wrap items-end gap-x-3 gap-y-1">
               <span className="flex flex-col gap-1">
-                <span className="text-[13px] text-ink-muted">{past ? "Measured" : "Forecast"}</span>
-                <span className={cn("text-[40px] font-light leading-none tabular-nums", past ? "text-ink" : "text-scenario")}>{fmt(before.value)}</span>
+                <span className="text-[13px] text-ink-muted">{hit ? "With the event" : past ? "Measured" : "Forecast"}</span>
+                <span className={cn("text-[40px] font-light leading-none tabular-nums", hit ? "text-warn-ink" : past ? "text-ink" : "text-scenario")}>{fmt(before.value)}</span>
               </span>
               <span aria-hidden="true" className="pb-0.5 text-[16px] text-ink-faint">
                 →
@@ -526,7 +550,7 @@ export function ScenarioResult({
             {chart ? (
               <svg
                 role="img"
-                aria-label={`${past ? "From that moment on, two lines: what was measured" : "From now to the end of the forecast, two lines: the forecast as the model gave it"}, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
+                aria-label={`${past ? "From that moment on, two lines: what was measured" : "From now to the end of the forecast, two lines: the forecast as the model gave it"}${hit ? " once the event has hit" : ""}, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
                 className="block h-auto w-full rounded-lg bg-canvas/60"
               >
@@ -549,7 +573,7 @@ export function ScenarioResult({
                     )}
                   </g>
                 ))}
-                <polyline fill="none" points={chart.before} className={past ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.6" strokeDasharray="5 3" />
+                <polyline fill="none" points={chart.before} className={hit ? "stroke-warn" : past ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.6" strokeDasharray="5 3" />
                 <polyline fill="none" points={chart.after} className="stroke-teal" strokeWidth="2" />
                 {chart.aim ? (
                   <>

@@ -1,6 +1,7 @@
 import type { CountedFollow, CountedScenario, ForecastOption, ForecastOptions, PlacedAction } from "../forecast-models-api";
 import type { SupplyRead } from "../supplies-api";
 import { formatMetricValue } from "../twin-ui";
+import type { TriedEvent } from "./events-ahead";
 import { clockText } from "./site-levers";
 import { wouldFire, type BandRule } from "./site-metric";
 
@@ -38,6 +39,8 @@ export interface Place {
 export interface WhatIf {
   drafts: ScenarioDraft[];
   shown: string;
+  /** What hits: the same for every scenario, so that each is an answer to the same thing. */
+  events?: TriedEvent[];
 }
 
 /** As many as the server counts in one request. */
@@ -98,16 +101,16 @@ export function dropIn(w: WhatIf, key: string, at: number, options: readonly Pic
 export function addScenario(w: WhatIf): WhatIf {
   if (w.drafts.length >= SCENARIOS_MOST) return w;
   const id = nextId(w);
-  return { drafts: [...w.drafts, { ...shownDraft(w), id, actions: [...shownDraft(w).actions] }], shown: id };
+  return { ...w, drafts: [...w.drafts, { ...shownDraft(w), id, actions: [...shownDraft(w).actions] }], shown: id };
 }
 
 /** Drops a scenario. The last one left is emptied instead: the mode always has one to build. */
 export function discardScenario(w: WhatIf, id: string): WhatIf {
-  if (w.drafts.length <= 1) return startWhatIf();
+  if (w.drafts.length <= 1) return { ...startWhatIf(), ...(w.events ? { events: w.events } : {}) };
   const at = w.drafts.findIndex((d) => d.id === id);
   if (at < 0) return w;
   const drafts = w.drafts.filter((d) => d.id !== id);
-  return { drafts, shown: w.shown === id ? drafts[Math.max(0, at - 1)]!.id : w.shown };
+  return { ...w, drafts, shown: w.shown === id ? drafts[Math.max(0, at - 1)]!.id : w.shown };
 }
 
 export const showScenario = (w: WhatIf, id: string): WhatIf => (w.drafts.some((d) => d.id === id) ? { ...w, shown: id } : w);
@@ -299,6 +302,8 @@ export function notOffered(draft: ScenarioDraft, options: readonly ForecastOptio
 export interface CompareRow {
   /** The scenario's id. Null for the forecast with nothing done. */
   id: string | null;
+  /** The forecast once events hit it, and nothing is done. */
+  hit?: true;
   label: string;
   /** The forecast measure at the instant. */
   value: string;
@@ -317,11 +322,14 @@ const followsSaid = (follows: readonly CountedFollow[]): { label: string; value:
  * The forecast with nothing done, then each scenario, in the order they were
  * built. Nothing is ranked: which is better is the person's to say.
  */
-export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit, past = false): CompareRow[] {
-  const is = past ? "what happened" : "the forecast";
+export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit, past = false, calm?: number | null): CompareRow[] {
+  // With events on it, what every scenario is held against is the forecast they hit. The forecast itself is given first.
+  const hit = calm !== undefined;
+  const is = hit ? "what the event leaves" : past ? "what happened" : "the forecast";
   if (!counted.before) return [];
-  const before: CompareRow = { id: null, label: past ? "What happened" : "Nothing done", value: formatMetricValue(counted.before.value, unit), amount: counted.before.value, follows: followsSaid(counted.before.follows), note: null };
+  const before: CompareRow = { id: null, ...(hit ? { hit: true as const } : {}), label: hit ? "With the event, nothing done" : past ? "What happened" : "Nothing done", value: formatMetricValue(counted.before.value, unit), amount: counted.before.value, follows: followsSaid(counted.before.follows), note: null };
   return [
+    ...(typeof calm === "number" ? [{ id: null, label: past ? "What happened" : "The forecast, without it", value: formatMetricValue(calm, unit), amount: calm, follows: [], note: null }] : []),
     before,
     ...w.drafts.map((d, i): CompareRow => {
       const s = counted.scenarios?.[i] ?? null;
@@ -458,7 +466,7 @@ export function openKept(w: WhatIf, keys: readonly string[]): WhatIf {
   const shown = shownDraft(w);
   if (shown.actions.length === 0 || w.drafts.length >= SCENARIOS_MOST) return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, actions: [...keys] } : d)) };
   const id = nextId(w);
-  return { drafts: [...w.drafts, { id, actions: [...keys] }], shown: id };
+  return { ...w, drafts: [...w.drafts, { id, actions: [...keys] }], shown: id };
 }
 
 /** The kept scenario that holds exactly the actions of a scenario, in their order. Null when none does. */

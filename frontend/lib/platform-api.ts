@@ -18,6 +18,7 @@ import type {
   PropertyDefinition,
   PropertyType,
 } from "./property-schema";
+import type { EventCapability } from "@/app/studio/events-api";
 
 export interface LoginUser {
   id: string;
@@ -490,6 +491,8 @@ export interface EnvObjectType {
   nature: ObjectNature | null;
   simRole: SimRole | null;
   propertySchema: PropertyDefinition[];
+  /** Which properties make its objects events (`events-api.ts`). Null or absent: they are not. */
+  event?: EventCapability | null;
   createdAt: string;
 }
 

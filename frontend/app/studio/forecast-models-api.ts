@@ -396,13 +396,15 @@ export async function fetchForecastOptions(
   only?: readonly string[] | null,
   /** A moment behind now: the actions are counted as if they were decided then, on what was measured after it. */
   asOf?: string | null,
+  /** Events set on the forecast first (`events-ahead.ts`): the actions are counted on what they leave. */
+  events?: string | null,
 ): Promise<ForecastOptions> {
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out, not sent to fail.
   const site = siteId && siteId !== unitId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteId) ? `&site=${enc(siteId)}` : "";
   // With scenarios, what will be missing is counted too: a shift is read on the clock of the person looking.
   const asked = sets ? `&sets=${enc(sets.map((s) => s.join(",")).join("|"))}&zone=${enc(myZone())}` : "";
   const listed = only && only.length > 0 ? `&only=${enc(only.join(","))}` : "";
-  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}${listed}${asOf ? `&asOf=${enc(asOf)}` : ""}`);
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}${listed}${asOf ? `&asOf=${enc(asOf)}` : ""}${events ? `&events=${enc(events)}` : ""}`);
 }
 
 /**

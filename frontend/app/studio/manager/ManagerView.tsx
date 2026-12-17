@@ -106,6 +106,8 @@ import { ActionTypesPage } from "./ActionTypes";
 import { AlertRulesPage } from "./AlertRules";
 import { FunctionTypesPage } from "./FunctionTypes";
 import { PriceListPage, TypePrices } from "./PriceList";
+import { EventCapabilityEditor, fromLocalInput, toLocalInput } from "./EventCapability";
+import { setTypeEvent, type EventCapability } from "../events-api";
 import { forgetPriceLists } from "./price-list";
 import SchemaGraphCanvas from "./SchemaGraphCanvas";
 import { TypeCarries } from "./TypeCarries";
@@ -842,11 +844,12 @@ export default function ManagerView() {
       {panel === "newType" ? (
         <TypeEditorPanel
           mode="create"
+          env={env}
           onClose={() => {
             setPanel("none");
             setPendingTypePos(null);
           }}
-          onSubmit={async (name, description, schema, nature, simRole) => {
+          onSubmit={async (name, description, schema, nature, simRole, event) => {
             if (!env) return;
             await createEnvType(env, {
               name,
@@ -855,6 +858,7 @@ export default function ManagerView() {
               simRole,
               propertySchema: schema,
             });
+            if (event) await setTypeEvent(env, name, event);
             if (pendingTypePos) {
               const next = { ...savedLayout, [name]: pendingTypePos };
               setSavedLayout(next);
@@ -927,7 +931,7 @@ export default function ManagerView() {
           env={env}
           initial={selectedTypeDef}
           onClose={() => setSelectedType(null)}
-          onSubmit={async (_name, description, schema, nature, simRole) => {
+          onSubmit={async (_name, description, schema, nature, simRole, event) => {
             if (!env) return;
             await updateEnvType(env, selectedTypeDef.name, {
               description,
@@ -935,6 +939,7 @@ export default function ManagerView() {
               simRole,
               propertySchema: schema,
             });
+            if (JSON.stringify(event) !== JSON.stringify(selectedTypeDef.event ?? null)) await setTypeEvent(env, selectedTypeDef.name, event);
             await loadTypes();
             notifyChanged();
           }}
@@ -2376,6 +2381,7 @@ function TypeEditorPanel({
     schema: PropertyDefinition[],
     nature: ObjectNature | null,
     simRole: SimRole | null,
+    event: EventCapability | null,
   ) => Promise<void>;
   onDelete?: () => Promise<void>;
   onError: (msg: string) => void;
@@ -2387,6 +2393,7 @@ function TypeEditorPanel({
   const [rows, setRows] = useState<PropertyDefinition[]>(
     (initial?.propertySchema as PropertyDefinition[]) ?? [],
   );
+  const [event, setEvent] = useState<EventCapability | null>(initial?.event ?? null);
   const [busy, setBusy] = useState(false);
 
   async function save() {
@@ -2405,6 +2412,10 @@ function TypeEditorPanel({
       onError(problems.values().next().value as string);
       return;
     }
+    if (event && !event.start) {
+      onError("An event needs a start: pick the property that holds it, or untick “Its objects are events”.");
+      return;
+    }
     setBusy(true);
     try {
       await onSubmit(
@@ -2413,6 +2424,7 @@ function TypeEditorPanel({
         kept,
         nature === "" ? null : nature,
         simRole === "" ? null : simRole,
+        event,
       );
     } catch (err) {
       onError((err as Error).message);
@@ -2476,6 +2488,12 @@ function TypeEditorPanel({
         <Labelled label="Properties">
           <PropertyRowsEditor rows={rows} onChange={setRows} />
         </Labelled>
+        <div className="mb-3">
+          <SectionLabel>Event</SectionLabel>
+          <div className="mt-1">
+            <EventCapabilityEditor env={env ?? null} rows={rows} value={event} onChange={setEvent} onAddProperties={(more) => setRows((r) => [...r.filter((x) => x.key.trim()), ...more])} />
+          </div>
+        </div>
         {/* What the twin's price list says a unit of this type costs. Read only: a price is corrected under Instances. */}
         {mode === "edit" && initial && env ? (
           <div className="mb-3">
@@ -2681,6 +2699,8 @@ function InstanceEditorPanel({
     return v;
   });
   const [busy, setBusy] = useState(false);
+  // The start and the end of an event are picked on a calendar, and kept with their clock.
+  const isMoment = (key: string) => !!typeDef.event && (key === typeDef.event.start || key === typeDef.event.end);
 
   async function save() {
     if (busy) return;
@@ -2722,6 +2742,14 @@ function InstanceEditorPanel({
                   <option value="true">true</option>
                   <option value="false">false</option>
                 </select>
+              ) : isMoment(p.key) ? (
+                <input
+                  type="datetime-local"
+                  aria-label={p.label ?? p.key}
+                  value={toLocalInput(values[p.key] ?? "")}
+                  onChange={(e) => setValues((v) => ({ ...v, [p.key]: fromLocalInput(e.target.value) }))}
+                  className="w-full rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-brand focus:outline-none"
+                />
               ) : (
                 <input
                   type={p.type === "number" ? "number" : "text"}
