@@ -144,7 +144,7 @@ export default function SiteInspector({
   moment = 0,
   onClose,
   onEditLocation,
-  onDrillIn,
+  unitHref,
   folded: foldedBy,
   onFolded,
   className,
@@ -224,7 +224,8 @@ export default function SiteInspector({
   moment?: Moment;
   onClose: () => void;
   onEditLocation: () => void;
-  onDrillIn: () => void;
+  /** Where the units of the site are read one by one: the Units page, on the unit the figures come from. */
+  unitHref: string;
   /** Folded or not, when the page decides: it folds the inspector to make room for the analyst. */
   folded?: boolean;
   onFolded?: (folded: boolean) => void;
@@ -507,14 +508,13 @@ export default function SiteInspector({
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Edit location
             </button>
-            <button
-              type="button"
-              onClick={onDrillIn}
+            <Link
+              href={unitHref}
               className="flex items-center gap-1.5 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
             >
               <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Open unit canvas
-            </button>
+              Open in Units
+            </Link>
             <Link href="/studio/flux" className={ACTION}>
               <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
               Data health

@@ -17,6 +17,8 @@ const nextConfig = {
       // The Scenarios page is gone: a scenario is a mode of the network map.
       // Next carries the query along, so a saved link keeps its project.
       { source: "/studio/simulation", destination: "/studio/command", permanent: false },
+      // The old flow canvas is gone: data is prepared in Data, Builder.
+      { source: "/studio/workspace", destination: "/studio/pipelines", permanent: false },
     ];
   },
 };

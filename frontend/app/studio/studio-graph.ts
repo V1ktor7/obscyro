@@ -1,21 +1,4 @@
-/**
- * Shared graph geometry for the Studio canvas: curves, sizing and accents.
- *
- * Written for the pipeline editor and an ontology schema view that no longer
- * exists; StudioEditor is now its only consumer, and it goes when the channels
- * do.
- */
-
-export const NODE_W = 216;
-export const NODE_H = 96;
-
-export const INPUT_PORT_ID = "in";
-export const DEFAULT_INPUT_MAX_CONNECTIONS = 1;
-export const ZOOM_MIN = 0.25;
-export const ZOOM_MAX = 2;
-
-export const ACCENT_HEX = "#b8b0e0"; // indigo — active edges / travelling token
-export const EDGE_HEX = "#454d48"; // slate-300 — idle edges
+/** The line between two boxes of the schema graph: where it bends, and its path. */
 
 export type Point = { x: number; y: number };
 
@@ -25,41 +8,6 @@ export type Geom = {
   c1: Point;
   c2: Point;
 };
-
-/** Y coordinate for the center of an output port on a multi-branch router node. */
-export function outputPortY(
-  nodeY: number,
-  portIndex: number,
-  portCount: number,
-  nodeHeight: number = NODE_H,
-): number {
-  const slot = nodeHeight / (portCount + 1);
-  return nodeY + slot * (portIndex + 1);
-}
-
-/** Taller card height when a node exposes multiple output ports. */
-export function routerNodeHeight(portCount: number): number {
-  return Math.max(NODE_H, 28 * portCount + 36);
-}
-
-/** Edge geometry between two node boxes (left input → right output ports). */
-export function geom(
-  s: Point,
-  t: Point,
-  opts?: {
-    sourceY?: number;
-    targetY?: number;
-    sourceHeight?: number;
-    targetHeight?: number;
-  },
-): Geom {
-  const sh = opts?.sourceHeight ?? NODE_H;
-  const th = opts?.targetHeight ?? NODE_H;
-  const a = { x: s.x + NODE_W, y: opts?.sourceY ?? s.y + sh / 2 };
-  const b = { x: t.x, y: opts?.targetY ?? t.y + th / 2 };
-  const dx = Math.max(50, (b.x - a.x) / 2);
-  return { a, b, c1: { x: a.x + dx, y: a.y }, c2: { x: b.x - dx, y: b.y } };
-}
 
 /** Edge geometry between two explicit points. */
 export function pointGeom(a: Point, b: Point): Geom {
@@ -112,28 +60,4 @@ export function pathD(g: Geom): string {
   }
   d += ` L ${pts[pts.length - 1].x},${pts[pts.length - 1].y}`;
   return d;
-}
-
-/** Point at fraction t along the orthogonal route (name kept for callers). */
-export function bezierPoint(g: Geom, t: number): Point {
-  const pts = orthoPoints(g);
-  let total = 0;
-  const lens: number[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-    lens.push(l);
-    total += l;
-  }
-  let remain = Math.max(0, Math.min(1, t)) * total;
-  for (let i = 0; i < lens.length; i++) {
-    if (remain <= lens[i] || i === lens.length - 1) {
-      const f = lens[i] === 0 ? 0 : remain / lens[i];
-      return {
-        x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,
-        y: pts[i].y + (pts[i + 1].y - pts[i].y) * f,
-      };
-    }
-    remain -= lens[i];
-  }
-  return pts[pts.length - 1];
 }

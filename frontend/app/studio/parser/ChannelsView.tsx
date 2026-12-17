@@ -7,7 +7,6 @@
  * validate → save) edited as a vertical step list: no canvas, no wiring.
  * Test runs execute the enabled steps in order against the live /v1 API
  * (see channels-api.ts) and are recorded server-side for the stats strip.
- * The old node canvas remains available via the "Graph editor" link.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -95,7 +94,7 @@ const SAMPLE_NOTE =
 // are singletons in the catalog once present.
 const SINGLETON_TYPES: ChannelStepType[] = ["intake", "map", "extract", "save"];
 
-export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void }) {
+export default function ChannelsView() {
   const { hasKey, selectedEnv } = useStudio();
   const env = selectedEnv;
 
@@ -427,13 +426,6 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
           {env ?? "no environment"}
         </span>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onOpenGraph}
-          className="text-[13px] text-ink-muted hover:text-brand hover:underline"
-        >
-          Advanced: graph editor
-        </button>
         <button
           type="button"
           disabled={!env}

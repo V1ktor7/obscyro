@@ -7,7 +7,7 @@
  * ontology links between sites render as flow arcs, one layer per link type —
  * the map's legend is the institution's ontology, not a fixed list. Layers
  * panel with saved views, globe ↔ flat toggle, 3D standard ↔ satellite styles,
- * an inspector with drill-in to the unit command canvas, and a multi-lane
+ * an inspector with a way to the Units page, and a multi-lane
  * event timeline (alerts + feed activity).
  *
  * Requires NEXT_PUBLIC_MAPBOX_TOKEN; without it the view renders setup steps.
@@ -395,7 +395,7 @@ const NO_WHAT_IF = startWhatIf();
 /** A round control laid on the map. */
 const ROUND = "flex h-10 w-10 items-center justify-center rounded-full bg-surface-hover/85 text-ink-body backdrop-blur hover:text-ink disabled:text-ink-ghost";
 
-export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }) {
+export default function NetworkTwinView() {
   const { hasKey, selectedEnv } = useStudio();
   const env = selectedEnv;
 
@@ -3504,7 +3504,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               setSelectedId(null);
             }}
             onEditLocation={() => setPlacing({ mode: "move", siteId: selected.id })}
-            onDrillIn={onDrillIn}
+            unitHref={readUnitId ? `/studio/live?unit=${encodeURIComponent(readUnitId)}` : "/studio/live"}
           />
         ) : null}
         {env ? (

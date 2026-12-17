@@ -327,7 +327,7 @@ export default function InvestigateTab({
 
   const blocked = !unit
     ? several
-      ? "This site counts several units, and what a figure was earlier is kept unit by unit. Open the unit canvas and pick one to investigate its series."
+      ? "This site counts several units, and what a figure was earlier is kept unit by unit. Open the site in Units and pick one to investigate its series."
       : "Select a site on the map. Its series over the span is what the events are set beside."
     : !kept
       ? `${metric.label} is counted on the spot and not kept over time, so there is no series to investigate. Paint the map with a measure the organisation defined.`

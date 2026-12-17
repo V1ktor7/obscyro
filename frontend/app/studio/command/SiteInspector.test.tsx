@@ -112,7 +112,7 @@ function inspector(props: Partial<Parameters<typeof SiteInspector>[0]> = {}) {
     reading: READ,
     onClose: vi.fn(),
     onEditLocation: vi.fn(),
-    onDrillIn: vi.fn(),
+    unitHref: "/studio/live?unit=u1",
     ...props,
   };
   return { props: all, ...render(<SiteInspector {...all} />) };
@@ -191,10 +191,10 @@ describe("the inspector of a site on the network map", () => {
   it("folds to its title, and closes", () => {
     const { props } = inspector();
     fireEvent.click(screen.getByRole("button", { name: "Fold the inspector" }));
-    expect(screen.queryByText("Open unit canvas")).toBeNull();
+    expect(screen.queryByText("Open in Units")).toBeNull();
     expect(screen.getByText("Hôpital Général Juif")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Unfold the inspector" }));
-    expect(screen.getByText("Open unit canvas")).toBeTruthy();
+    expect(screen.getByText("Open in Units")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close inspector" }));
     expect(props.onClose).toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe("the inspector of a site on the network map", () => {
     inspector({ folded: true, onFolded });
     // Folded from outside: the title stays, the body is gone.
     expect(screen.getByText("Hôpital Général Juif")).toBeTruthy();
-    expect(screen.queryByText("Open unit canvas")).toBeNull();
+    expect(screen.queryByText("Open in Units")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Unfold the inspector" }));
     expect(onFolded).toHaveBeenCalledWith(false);
   });

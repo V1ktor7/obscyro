@@ -350,7 +350,6 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/parser": "data",
     "/studio/data": "data",
     "/studio/sources": "data",
-    "/studio/workspace": "data",
     "/studio/lineage": "data",
     "/studio/pipelines": "data",
     "/studio/flux": "data",

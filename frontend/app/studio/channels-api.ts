@@ -2,8 +2,8 @@
  * Data channels — saved linear parse pipelines.
  *
  * CRUD talks to /v1/ontology/:env/channels. `executeChannel` runs a channel's
- * enabled steps in order against the existing extract/persist endpoints (the
- * same calls the graph editor nodes make), then records the run server-side.
+ * enabled steps in order against the existing extract/persist endpoints and
+ * records the run server-side.
  */
 
 import { API_BASE, apiFetch } from "@/lib/auth";
@@ -20,7 +20,20 @@ import {
   type PersistedSummary,
   type PipelineResult,
 } from "@/lib/platform-api";
-import { readPath } from "./studio-data";
+
+/** Read a dotted path out of a record. */
+function readPath(rec: Record<string, unknown>, path: string): unknown {
+  if (!path.includes(".")) return rec[path];
+  let cur: unknown = rec;
+  for (const seg of path.split(".")) {
+    if (cur && typeof cur === "object") {
+      cur = (cur as Record<string, unknown>)[seg];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
+}
 
 export type ChannelStepType = "intake" | "transform" | "map" | "extract" | "validate" | "save";
 export type ChannelStatus = "draft" | "live" | "paused";

@@ -537,7 +537,7 @@ export default function EventsView() {
                 {twinScenarioId === LIVE
                   ? scenarios.length > 0
                     ? "Pick a scenario instead to test the event against a plan."
-                    : "No scenario yet. One is a set of proposed edits to the twin, built on the unit canvas of a site: Network, Open unit canvas, + Scenario."
+                    : "No modified copy of the twin is kept in this project: the event runs on the network as it is."
                   : "Everything below runs against this scenario's version of the network, not today's."}
               </p>
             </Card>
