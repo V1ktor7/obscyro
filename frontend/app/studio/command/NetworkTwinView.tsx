@@ -137,7 +137,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleIn, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -2621,7 +2621,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                   key={d.id}
                   shown={d.id === draftShown.id}
                   takes={(key) => !d.actions.includes(key)}
-                  onTake={(key) => changeWhatIf((w) => toggleAction(showScenario(w, d.id), key))}
+                  onTake={(key) => changeWhatIf((w) => toggleIn(showScenario(w, d.id), key, scenarioCounted?.options ?? [], scenarioNow))}
                   onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
                   title={title}
                 >
@@ -2811,7 +2811,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               unit={badgeUnit ?? "number"}
               peakSaid={peakSaid}
               now={scenarioNow}
-              onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
+              end={scenarioForecast ? Date.parse(scenarioForecast.origin) + scenarioForecast.likely.length * (scenarioForecast.step === "day" ? 86_400_000 : 3_600_000) : null}
+              onToggleAction={(key) => changeWhatIf((w) => toggleIn(w, key, scenarioCounted?.options ?? [], scenarioNow))}
               onPlace={placeShown}
               decided={decidedHere.map((d) => d.action.key)}
               kept={keptRows(keptHere, draftShown, scenarioNow)}

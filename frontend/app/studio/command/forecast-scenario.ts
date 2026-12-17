@@ -248,14 +248,26 @@ export function firstToDecide(placed: readonly PlacedAction[] | undefined, now: 
   return by - now < MINUTE ? `${first.name}: to be decided now` : `${first.name}: decide by ${clockText(by, now, timeZone).replace(/^at /, "")}`;
 }
 
-/** The actions that can still be added to a scenario: each has a figure and would be ready by the peak. */
-export const offered = (draft: ScenarioDraft, options: readonly ForecastOption[]): ForecastOption[] =>
-  options.filter((o) => o.problem === null && o.inTime === true && !draft.actions.includes(o.key));
+/**
+ * Whether an action can be put in a scenario: it has a figure, and it can be ready by the peak or, with the hours the
+ * forecast still covers (`end`), before they are over. Too slow for this peak, it can answer the next one.
+ */
+const canServe = (o: ForecastOption, now: number, end: number | null): boolean => o.problem === null && (o.inTime === true || (end !== null && o.leadHours !== null && now + o.leadHours * 3_600_000 < end));
+
+/** The actions that can still be added to a scenario. */
+export const offered = (draft: ScenarioDraft, options: readonly ForecastOption[], now = 0, end: number | null = null): ForecastOption[] => options.filter((o) => canServe(o, now, end) && !draft.actions.includes(o.key));
+
+/** Adds an action, or takes it out. One too slow for the peak is placed at the first hour it can be ready: left unplaced, it would answer nothing. */
+export function toggleIn(w: WhatIf, key: string, options: readonly Pick<ForecastOption, "key" | "inTime" | "leadHours">[], now: number): WhatIf {
+  const next = toggleAction(w, key);
+  const o = options.find((x) => x.key === key);
+  return o && o.inTime === false && o.leadHours !== null && shownDraft(next).actions.includes(key) ? placeAction(next, key, { from: now + o.leadHours * 3_600_000, until: null }) : next;
+}
 
 /** The actions of the list that cannot be added, each with why: too late for the peak, no delay declared, or no figure. */
-export function notOffered(draft: ScenarioDraft, options: readonly ForecastOption[], now: number, timeZone?: string): { key: string; name: string; why: string }[] {
+export function notOffered(draft: ScenarioDraft, options: readonly ForecastOption[], now: number, timeZone?: string, end: number | null = null): { key: string; name: string; why: string }[] {
   return options
-    .filter((o) => !draft.actions.includes(o.key) && !(o.problem === null && o.inTime === true))
+    .filter((o) => !draft.actions.includes(o.key) && !canServe(o, now, end))
     .map((o) => ({
       key: o.key,
       name: o.name,

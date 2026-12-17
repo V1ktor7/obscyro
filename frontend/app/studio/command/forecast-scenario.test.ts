@@ -30,6 +30,7 @@ import {
   placeAction,
   planSummary,
   staffSaid,
+  toggleIn,
 } from "./forecast-scenario";
 
 const TZ = "America/Toronto";
@@ -337,6 +338,16 @@ describe("a plan placed in time", () => {
     expect(setsOf(toggleAction(toggleAction(w, "open"), "open"))).toEqual([["divert", "open"]]);
     // Only an action of the scenario can be placed.
     expect(placeAction(w, "gone", { from: 0, until: null })).toBe(w);
+  });
+  it("takes an action too slow for the peak when the forecast goes further, and places it where it can be ready", () => {
+    const slow = { key: "ward", name: "Open a ward", problem: null, inTime: false, leadHours: 8 } as unknown as ForecastOption;
+    const draft = { id: "s1", actions: [] };
+    expect([offered(draft, [slow]).length, offered(draft, [slow], NOW, NOW + 24 * H).length, offered(draft, [slow], NOW, NOW + 6 * H).length]).toEqual([0, 1, 0]);
+    expect([notOffered(draft, [slow], NOW, TZ).length, notOffered(draft, [slow], NOW, TZ, NOW + 24 * H).length]).toEqual([1, 0]);
+    const w = toggleIn(startWhatIf(), "ward", [slow], NOW);
+    expect(shownDraft(w).placed).toEqual({ ward: { from: NOW + 8 * H, until: null } });
+    expect(shownDraft(toggleIn(w, "ward", [slow], NOW)).actions).toEqual([]);
+    expect(shownDraft(toggleIn(startWhatIf(), "ward", [{ ...slow, inTime: true }], NOW)).placed).toBeUndefined();
   });
   it("is summed over every hour ahead: the time past the threshold, and the worst hour left", () => {
     expect(planSummary(steps, { op: ">", threshold: 100 })).toEqual({ past: { before: 3, after: 1 }, worst: { before: { at: NOW + H, value: 130 }, after: { at: NOW, value: 120 } } });

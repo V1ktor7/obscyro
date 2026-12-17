@@ -139,6 +139,7 @@ export function WhatIfPanel({
   unit,
   peakSaid,
   now,
+  end = null,
   onToggleAction,
   onPlace,
   takesSite,
@@ -166,6 +167,8 @@ export function WhatIfPanel({
   /** "at 15:00": the instant the scenarios are compared at. */
   peakSaid: string;
   now: number;
+  /** Where the forecast ends: an action too slow for the peak can answer the hours left. Left out, only those ready by the peak are offered. */
+  end?: number | null;
   onToggleAction: (key: string) => void;
   /** Puts an action back to as soon as it can be ready. Its hours are chosen on the timeline. */
   onPlace?: (key: string, place: null) => void;
@@ -189,8 +192,8 @@ export function WhatIfPanel({
   const options = counted?.options ?? [];
   const shownCount = counted?.scenarios?.[whatIf.drafts.indexOf(draft)] ?? null;
   const rows = counted ? scenarioActions(draft, options, shownCount, now, timeZone) : [];
-  const canAdd = counted ? offered(draft, options) : [];
-  const cannot = counted ? notOffered(draft, options, now, timeZone) : [];
+  const canAdd = counted ? offered(draft, options, now, end) : [];
+  const cannot = counted ? notOffered(draft, options, now, timeZone, end) : [];
   const compared = counted ? compareRows(whatIf, counted, unit) : [];
   const most = Math.max(0, ...compared.map((r) => r.amount ?? 0));
   const site = useDrop((d) => d.kind === "site" && !!takesSite?.(d.id), (d) => onPickSite(d.id));
@@ -287,7 +290,7 @@ export function WhatIfPanel({
                               className="flex w-full items-baseline justify-between gap-2 rounded-lg bg-surface-hover px-3 py-2 text-left text-[14px] text-ink hover:bg-line-strong"
                             >
                               <span className="min-w-0">{o.name}</span>
-                              <span className="shrink-0 text-[13px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h`}</span>
+                              <span className="shrink-0 text-[13px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h${o.inTime ? "" : ", after the peak"}`}</span>
                             </button>
                           </li>
                         ))}
@@ -618,6 +621,7 @@ export function ScenarioResult({
             ))}
           </div>
         ) : null}
+        {counted && recorded === 0 && many === 0 && (counted.placed?.length ?? 0) > 0 ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Nothing of this plan is in place at the peak, so there is no decision to record for it.</p> : null}
         {keep?.says ? (
           <p role="alert" className="text-[14px] leading-snug text-danger-ink">
             {keep.says}

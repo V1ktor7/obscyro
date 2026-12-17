@@ -415,19 +415,24 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
   const bare = (t: number) => clock(t).replace(/^at /, "");
   /** "decide by 09:20", or that it is now. */
   const by = (o: PlanItem): string => (o.decideBy === undefined ? `ready ${clock(o.readyAt)}` : o.decideBy - now < 60_000 ? "decide now" : `decide by ${bare(o.decideBy)}`);
-  const mark = (o: PlanItem) => (o.decideBy !== undefined && o.decideBy - now >= 60_000 && o.decideBy < end ? { decideX: x(o.decideBy) } : {});
+  // The mark is left out where it would stand on the words: they say the hour already.
+  const mark = (o: PlanItem, b: LaneBar) => {
+    if (o.decideBy === undefined || o.decideBy - now < 60_000 || o.decideBy >= end) return {};
+    const at = x(o.decideBy);
+    return at > b.x - 5 && at < b.x + 16 + b.label.length * CHAR ? {} : { decideX: at };
+  };
+  const marked = (o: PlanItem, b: LaneBar): LaneBar => ({ ...b, ...mark(o, b) });
   const scenario = a.scenario ?? null;
   const others = listed
     .slice(0, scenario ? PLAN_ROWS : OTHER_ROWS)
     .map((o) =>
       scenario
         ? {
-            ...bar(`scenario:${o.key}`, "scenario", o.readyAt, Math.min(end, o.until ?? end), `${o.name} · ${by(o)}`, `${o.name}: in scenario ${scenario}, not decided. In place from ${bare(o.readyAt)}${o.until ? ` to ${bare(o.until)}` : ""}: ${by(o)}.`, 28),
-            ...mark(o),
+            ...marked(o, bar(`scenario:${o.key}`, "scenario", o.readyAt, Math.min(end, o.until ?? end), `${o.name} · ${by(o)}`, `${o.name}: in scenario ${scenario}, not decided. In place from ${bare(o.readyAt)}${o.until ? ` to ${bare(o.until)}` : ""}: ${by(o)}.`, 28)),
             at: { from: o.readyAt, until: o.until ?? null, leadMs: o.leadMs ?? Math.max(0, o.readyAt - now) },
             ...(o.short ? { short: true } : {}),
           }
-        : { ...bar(`other:${o.key}`, "other", o.readyAt, end, `${o.name} · ${by(o)}`, `${o.name}: not picked. Ready ${clock(o.readyAt)} if it were decided now; ${by(o)} to be in place at the peak.`, 3), ...mark(o) },
+        : marked(o, bar(`other:${o.key}`, "other", o.readyAt, end, `${o.name} · ${by(o)}`, `${o.name}: not picked. Ready ${clock(o.readyAt)} if it were decided now; ${by(o)} to be in place at the peak.`, 3)),
     );
 
   if (picked.length === 0 && others.length === 0) return null;

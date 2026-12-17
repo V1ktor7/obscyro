@@ -34,7 +34,7 @@ export function movedTo(at: Place, earliest: number, end: number, by: number, pa
   const long = at.until === null ? null : at.until - at.from;
   const wished = snap(at.from + by);
   const from = Math.max(earliest, Math.min(wished, end - LEAST));
-  const until = long === null ? null : from + long;
+  const until = long === null ? null : snap(from + long);
   return { from, until: until !== null && until >= end ? null : until };
 }
 
