@@ -797,10 +797,17 @@ function TypeForm({
               Add staff
             </button>
           ) : null}
-          <Hint label="What it is checked against">
-            The staff planned at each hospital, entered on its panel. Where nobody entered it, a plan says that it is not checked.
-            {staff.length === 0 ? " No formula of this project is held against the staff a hospital plans yet: that is set on a formula, under Ontology, Functions." : ""}
-          </Hint>
+          {staff.length === 0 ? (
+            <p className="text-[13px] leading-snug text-ink-muted">
+              No formula counts staff yet. On a formula that says how many people are needed, answer “Yes: it counts staff” to “Hold it against what each hospital has”, under{" "}
+              <a href="/studio/manager?view=functions" className="text-brand hover:underline">
+                Functions
+              </a>
+              . It can then be picked here.
+            </p>
+          ) : (
+            <Hint label="What it is checked against">The staff planned at each hospital, entered on its panel. Where nobody entered it, a plan says that it is not checked.</Hint>
+          )}
         </div>
         {SIZED.includes(f.effect) ? (
           <div className="flex flex-col gap-1 sm:col-span-2">
