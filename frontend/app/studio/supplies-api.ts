@@ -106,5 +106,5 @@ export interface LevelDraft {
 }
 
 export async function setLevel(env: string, body: LevelDraft): Promise<void> {
-  await apiFetch(`/v1/ontology/${enc(env)}/supplies/levels`, { method: "POST", body });
+  await apiFetch(`/v1/ontology/${enc(env)}/supplies/levels`, { method: "POST", body: { ...body, zone: myZone() } });
 }

@@ -114,6 +114,8 @@ import NetworkAnalyst from "./NetworkAnalyst";
 import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
 import type { TimelineSeries } from "./NetworkTimeline";
+import { watchesFormula } from "../manager/alert-rules";
+import { FormulaAlert } from "./FormulaAlert";
 import { PastActions, usePastActions, type NoteDraft } from "./PastActions";
 import { Supplies, useSupplies } from "./Supplies";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
@@ -2255,8 +2257,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const alertMeasure = useMemo(() => {
     if (!alertShown) return null;
     const def = twinMetrics.find((m) => m.key === alertShown.metric);
-    return { key: alertShown.metric, label: def?.label ?? alertShown.metric, unit: def?.unit ?? ("number" as const) };
-  }, [alertShown, twinMetrics]);
+    return { key: alertShown.metric, label: def?.label ?? aheadShown?.formula ?? alertShown.metric, unit: def?.unit ?? ("number" as const) };
+  }, [alertShown, aheadShown, twinMetrics]);
 
   // What the opened alert says of the units around it, where those units are.
   // A unit is drawn at the site that counts it. The tags go in the markers,
@@ -2662,7 +2664,25 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             </button>
           </div>
 
-          {panelTab === "alerts" && alertShown && alertMeasure ? (
+          {panelTab === "alerts" && alertShown && alertMeasure && watchesFormula(alertShown.metric) ? (
+            <FormulaAlert
+              key={alertShown.id}
+              alert={alertShown}
+              ahead={aheadShown}
+              unitName={aheadShown?.unitName ?? selected?.name ?? ""}
+              onDismiss={
+                aheadShown && env
+                  ? async () => {
+                      await dismissAheadAlert(env, aheadShown.id);
+                      await alertFeed.refresh();
+                      setAlertOpen(null);
+                    }
+                  : undefined
+              }
+              onBack={() => setAlertOpen(null)}
+              onSite={() => setInspectorFolded(false)}
+            />
+          ) : panelTab === "alerts" && alertShown && alertMeasure ? (
             <AlertDetail
               key={alertShown.id}
               alert={alertShown}

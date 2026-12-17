@@ -16,11 +16,12 @@ import {
   type TwinAlertRuleInput,
   type TwinAlertSeverity,
   type TwinMetric,
+  type WatchedFormula,
 } from "@/lib/platform-api";
 
 import { fetchDeclaredActionTypes, type ActionType } from "../analyst-api";
 import { getCommandBoard, setSignalTypeAlertMetric, signalTypeForMetric, type SignalType } from "../signals-api";
-import { aheadTag, blankRule, draftOfRule, listedNames, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
+import { aheadTag, blankRule, draftOfRule, listedNames, onFormula, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
 import { Hint } from "../Hint";
 
 // ---------------------------------------------------------------------------
@@ -77,7 +78,7 @@ type Read =
   | { state: "loading" }
   | { state: "failed"; why: string }
   /** `actionTypes` is null when they could not be read: the rules are listed all the same. */
-  | { state: "read"; rules: TwinAlertRule[]; metrics: TwinMetric[]; signalTypes: SignalType[]; actionTypes: ActionType[] | null };
+  | { state: "read"; rules: TwinAlertRule[]; metrics: TwinMetric[]; formulas: WatchedFormula[]; signalTypes: SignalType[]; actionTypes: ActionType[] | null };
 
 export function AlertRulesPage({ env }: { env: string | null }) {
   const [read, setRead] = useState<Read>({ state: "loading" });
@@ -98,7 +99,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
       fetchDeclaredActionTypes(env).catch(() => null),
     ]).then(
       ([r, m, board, types]) => {
-        if (!stale) setRead({ state: "read", rules: r.rules ?? [], metrics: m.metrics ?? [], signalTypes: board.signalTypes ?? [], actionTypes: types });
+        if (!stale) setRead({ state: "read", rules: r.rules ?? [], metrics: m.metrics ?? [], formulas: r.formulas ?? [], signalTypes: board.signalTypes ?? [], actionTypes: types });
       },
       (e: unknown) => {
         if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
@@ -119,8 +120,9 @@ export function AlertRulesPage({ env }: { env: string | null }) {
       </p>
     );
   }
-  const { rules, metrics, signalTypes, actionTypes } = read;
-  const measureOf = (key: string): TwinMetric | null => metrics.find((m) => m.key === key) ?? null;
+  const { rules, metrics, formulas, signalTypes, actionTypes } = read;
+  /** What a rule watches, by its key: a measure, or a formula of the project. */
+  const measureOf = (key: string): { label: string; objectType: string } | null => metrics.find((m) => m.key === key) ?? (formulas.some((f) => f.metric === key) ? { label: formulas.find((f) => f.metric === key)!.label, objectType: "a formula" } : null);
   const edited = editing ? (rules.find((r) => r.id === editing) ?? null) : null;
 
   const remove = async (r: TwinAlertRule) => {
@@ -277,6 +279,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
             title={edited ? ruleTitle(edited, measureOf(edited.metric)?.label ?? null) : "New rule"}
             initial={edited ? draftOfRule(edited) : blankRule(metrics[0]?.key ?? "")}
             metrics={metrics}
+            formulas={formulas}
             signalTypes={signalTypes}
             actionTypes={actionTypes}
             onCancel={() => setEditing(null)}
@@ -310,6 +313,7 @@ function RuleForm({
   title,
   initial,
   metrics,
+  formulas,
   signalTypes,
   actionTypes,
   onCancel,
@@ -321,6 +325,8 @@ function RuleForm({
   title: string;
   initial: RuleDraft;
   metrics: TwinMetric[];
+  /** The formulas of the project a rule may watch instead. */
+  formulas: WatchedFormula[];
   signalTypes: SignalType[];
   /** The project's action types, or null when they could not be read. */
   actionTypes: ActionType[] | null;
@@ -338,6 +344,7 @@ function RuleForm({
   const set = <K extends keyof RuleDraft>(key: K, value: RuleDraft[K]) => setD((prev) => ({ ...prev, [key]: value }));
 
   const measure = metrics.find((m) => m.key === d.metric) ?? null;
+  const formula = formulas.find((f) => f.metric === d.metric) ?? null;
   const claimedBy = signalTypeForMetric(signalTypes, d.metric);
 
   async function save() {
@@ -393,16 +400,35 @@ function RuleForm({
       <p className={PART}>When</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-[2_1_200px] flex-col gap-1">
-          <span className={LABEL}>Measure</span>
-          <select value={d.metric} onChange={(e) => set("metric", e.target.value)} className={FIELD}>
+          <span className={LABEL}>Measure or formula</span>
+          <select
+            value={d.metric}
+            onChange={(e) => {
+              const f = formulas.find((x) => x.metric === e.target.value);
+              if (f) setD((prev) => onFormula(prev, f));
+              else set("metric", e.target.value);
+            }}
+            className={FIELD}
+          >
             {metrics.length === 0 ? <option value="">no measure defined</option> : null}
             {/* A rule whose measure the project no longer defines keeps naming it, and says so. */}
-            {d.metric && !measure ? <option value={d.metric}>{d.metric} (no longer defined)</option> : null}
-            {metrics.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
-              </option>
-            ))}
+            {d.metric && !measure && !formula ? <option value={d.metric}>{d.metric} (no longer defined)</option> : null}
+            <optgroup label="Measures">
+              {metrics.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </optgroup>
+            {formulas.length > 0 ? (
+              <optgroup label="Formulas of this project">
+                {formulas.map((f) => (
+                  <option key={f.metric} value={f.metric}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
           </select>
         </label>
         <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-1">
@@ -431,18 +457,18 @@ function RuleForm({
         </label>
       </div>
       <p className="text-[11px] text-ink-faint">
-        {measure ? `Read on ${measure.objectType}. ` : ""}Key <code className="rounded bg-canvas px-1 text-ink-muted">{d.metric || "none"}</code>: a rule names a measure by its key, not
+        {measure ? `Read on ${measure.objectType}. ` : formula ? (formula.looks === "ahead" ? "Rests on a forecast: looked at ahead only. " : "Reads measures: looked at as measured only. ") : ""}Key <code className="rounded bg-canvas px-1 text-ink-muted">{d.metric || "none"}</code>: a rule names a measure by its key, not
         its label.
       </p>
 
       <div role="group" aria-label="Looked at" className="flex flex-col gap-1.5">
         <p className={PART}>Looked at</p>
         <label className="flex items-start gap-2 leading-snug text-ink">
-          <input type="checkbox" checked={d.asMeasured} onChange={(e) => set("asMeasured", e.target.checked)} className="mt-0.5" />
+          <input type="checkbox" checked={d.asMeasured} disabled={formula !== null} onChange={(e) => set("asMeasured", e.target.checked)} className="mt-0.5" />
           <span>As measured: an alert opens when the measure passes the threshold.</span>
         </label>
         <label className="flex items-start gap-2 leading-snug text-ink">
-          <input type="checkbox" checked={d.lookAhead} onChange={(e) => set("lookAhead", e.target.checked)} className="mt-1.5" />
+          <input type="checkbox" checked={d.lookAhead} disabled={formula !== null} onChange={(e) => set("lookAhead", e.target.checked)} className="mt-1.5" />
           <span>
             Ahead, when a shown forecast is likely to cross it, at least{" "}
             <input

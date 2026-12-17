@@ -259,7 +259,7 @@ const AHEAD: FeedAhead = {
   unitId: "u2",
   unitName: "Urgence — Hôpital B",
   severity: "critical",
-  metric: "occupancy",
+  metric: "occupancy", formula: null,
   op: ">",
   threshold: 100,
   crossesAt: "2026-11-19T21:00:00.000Z",

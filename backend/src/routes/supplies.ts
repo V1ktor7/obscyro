@@ -91,6 +91,7 @@ const supplyRoutes: FastifyPluginAsync = async (fastify) => {
       const [tree, { types }] = await Promise.all([getUnitTree(req.db, env.id), listFunctionTypes(req.db, env.id)]);
       const node = tree.nodes.find((n) => n.id === req.body.unit);
       if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      clockNamed(req.body.zone);
       const { type, countedAt } = checkLevel(req.body, types, new Date());
       const id = await saveLevel(req.db, { projectId: env.id, userId, unit: { id: node.id, name: node.name }, type, draft: req.body, countedAt });
       await recordAudit(req.db, { actorUserId: userId, projectId: env.id, action: "supply_level.set", resourceType: "supply_level", resourceId: id, metadata: { unit: node.id, function: type.key, basis: req.body.basis, level: req.body.level } });

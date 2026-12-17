@@ -1,6 +1,8 @@
 import type { DbClient } from "../lib/db.js";
 
 import { AHEAD_EVERY_MS, evaluateAhead, type AheadResult } from "./alert-ahead.js";
+import { shownForecastsOfMetric } from "./forecast-trial.js";
+import { addFormulaValues, formulaForecasts, typesFor, watchedOf } from "./formula-rules.js";
 import {
   compareOp,
   evaluateAlerts,
@@ -208,7 +210,7 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
     db,
     projectId,
     undefined,
-    rules.map((r) => r.metric),
+    rules.map((r) => r.metric).filter((m) => !watchedOf(m)),
   );
 
   // The tree, for the same reason the read path builds one: a unit's kind is
@@ -220,6 +222,10 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
   const { nodes } = await getUnitTree(db, projectId);
   const unitKinds = new Map(nodes.map((n) => [n.id, n.kind]));
   const unitNames = new Map(nodes.map((n) => [n.id, n.name]));
+
+  // A rule may name a formula instead of a measure: its value now joins the measures, and what it gives ahead is read as a forecast.
+  const types = await typesFor(db, projectId, rules);
+  await addFormulaValues(rules, types, metricsByUnit, unitNames);
 
   const firing = await evaluateAlerts(db, projectId, metricsByUnit, unitKinds, unitNames, rules);
   const opened = firing.filter((a) => a.isNew).length;
@@ -238,7 +244,9 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
   // already opened and resolved.
   let ahead: EvalResult["ahead"];
   if (aheadIsDue(projectId, Date.now())) {
-    ahead = await evaluateAhead(db, projectId, rules, metricsByUnit, unitKinds, unitNames).catch(() => "failed" as const);
+    const now = new Date();
+    const forecastsOf = (metric: string) => (watchedOf(metric) ? formulaForecasts(db, projectId, metric, types, metricsByUnit, unitNames, now) : shownForecastsOfMetric(db, { id: projectId }, metric, now));
+    ahead = await evaluateAhead(db, projectId, rules, metricsByUnit, unitKinds, unitNames, now, forecastsOf).catch(() => "failed" as const);
   }
 
   return { projectId, opened, resolved: resolve.length, unreadable: unreadable.length, ...(ahead ? { ahead } : {}) };

@@ -11,6 +11,8 @@ import { readAlertFeed } from "../services/alert-feed.js";
 import { ruleOutcomes } from "../services/signals.js";
 import { readUnitHistory, readUnitTrends } from "../services/twin-history.js";
 import { recordAudit } from "../services/audit.js";
+import { listFunctionTypes } from "../services/function-types.js";
+import { checkFormulaRule, typesFor, watchables } from "../services/formula-rules.js";
 import {
   assertEventMatchesWorld,
   createSimEvent,
@@ -1004,6 +1006,7 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
                 unitName: z.string(),
                 severity: z.enum(["info", "warn", "critical"]),
                 metric: z.string(),
+                formula: z.string().nullable(),
                 op: z.string(),
                 threshold: z.number(),
                 crossesAt: z.string(),
@@ -1452,6 +1455,7 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
+      checkFormulaRule({ metric: req.body.metric, asMeasured: req.body.asMeasured ?? true, aheadHours: req.body.aheadHours ?? null }, await typesFor(req.db, env.id, [req.body]));
       const rule = await createAlertRule(req.db, env.id, userId, env.organizationId, req.body);
       return reply.code(201).send(serializeAlertRule(rule));
     },
@@ -1475,16 +1479,19 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "the measure passed the threshold itself (`measured`), the forecast no longer passed it (`cleared`), no shown " +
           "model forecast the measure any more (`notShown`), or the rule stopped looking ahead or covering the unit " +
           "(`rule`). `cleared` is not a false alarm: nothing says whether the forecast was wrong or whether something " +
-          "was done in time. A rule that raised none ahead has zeros.",
+          "was done in time. A rule that raised none ahead has zeros. `formulas` are the formulas of the project a rule " +
+          "may watch in place of a measure, by the key to give as `metric`: the result of a formula (`fn:`), the people " +
+          "short on a shift (`short:`) or the quantity left of a stock (`left:`). `looks` says how: one that rests on a " +
+          "forecast is watched ahead only, one that reads measures alone as measured only.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
-        response: { 200: z.object({ rules: z.array(z.record(z.unknown())) }) },
+        response: { 200: z.object({ rules: z.array(z.record(z.unknown())), formulas: z.array(z.object({ metric: z.string(), label: z.string(), looks: z.enum(["ahead", "measured"]) })) }) },
       },
     },
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const [rules, outcomes, raisedAhead] = await Promise.all([listAlertRules(req.db, env.id), ruleOutcomes(req.db, env.id), aheadOutcomes(req.db, env.id)]);
+      const [rules, outcomes, raisedAhead, { types }] = await Promise.all([listAlertRules(req.db, env.id), ruleOutcomes(req.db, env.id), aheadOutcomes(req.db, env.id), listFunctionTypes(req.db, env.id)]);
       const byRule = new Map(outcomes.map((o) => [o.ruleId, o]));
       const aheadByRule = new Map(raisedAhead.map((o) => [o.ruleId, o]));
       return {
@@ -1502,6 +1509,7 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
             ahead: aheadSaid(aheadByRule.get(r.id)),
           };
         }),
+        formulas: watchables(types),
       };
     },
   );
@@ -1526,6 +1534,11 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const was = (await listAlertRules(req.db, env.id)).find((r) => r.id === req.params.id);
+      if (was) {
+        const next = { metric: req.body.metric ?? was.metric, asMeasured: req.body.asMeasured ?? was.asMeasured, aheadHours: req.body.aheadHours === undefined ? was.aheadHours : req.body.aheadHours };
+        checkFormulaRule(next, await typesFor(req.db, env.id, [next]));
+      }
       return serializeAlertRule(await updateAlertRule(req.db, env.id, req.params.id, req.body));
     },
   );

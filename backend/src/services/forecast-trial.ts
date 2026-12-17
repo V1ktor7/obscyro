@@ -348,6 +348,8 @@ export interface UnitForecast {
   low: Cell[];
   likely: Cell[];
   high: Cell[];
+  /** What an alert raised on it has to say with its figure: that it rests on an example. Absent for a model's own forecast. */
+  note?: string;
 }
 
 /** How far back a frozen forecast is looked for. An older one has no step left ahead of now. */

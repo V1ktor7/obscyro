@@ -49,6 +49,8 @@ export const levelDraft = z.object({
   basis: z.enum(["reported", "example"]),
   countedAt: z.string().datetime().nullable().default(null),
   note: z.string().trim().max(500).nullable().default(null),
+  /** The clock its shifts are said on: an IANA name. */
+  zone: z.string().trim().min(1).max(64).nullable().default(null),
 });
 export type LevelDraft = z.infer<typeof levelDraft>;
 
@@ -60,12 +62,14 @@ interface LevelRow {
   note: string | null;
   recorded_by_name: string | null;
   recorded_at: Date;
+  /** The clock its shifts are said on. Null for one typed before it was kept. */
+  zone?: string | null;
 }
 
 /** What was last typed at a unit, by the key of the formula. */
 export async function levelsAt(db: DbClient, projectId: string, unitId: string): Promise<Map<string, LevelRow>> {
   const { rows } = await db.query<LevelRow>(
-    `SELECT DISTINCT ON (l.function_key) l.function_key, l.level, l.basis, l.counted_at, l.note, u.name AS recorded_by_name, l.recorded_at
+    `SELECT DISTINCT ON (l.function_key) l.function_key, l.level, l.basis, l.counted_at, l.note, u.name AS recorded_by_name, l.recorded_at, l.zone
        FROM app.supply_level l
        LEFT JOIN app.users u ON u.id = l.recorded_by
       WHERE l.project_id = $1 AND l.unit_instance_id = $2
@@ -73,6 +77,18 @@ export async function levelsAt(db: DbClient, projectId: string, unitId: string):
     [projectId, unitId],
   );
   return new Map(rows.map((r) => [r.function_key, r]));
+}
+
+/** What was last typed for one formula, at every unit of the project. */
+export async function levelsOf(db: DbClient, projectId: string, key: string): Promise<Map<string, LevelRow>> {
+  const { rows } = await db.query<LevelRow & { unit: string }>(
+    `SELECT DISTINCT ON (l.unit_instance_id) l.unit_instance_id AS unit, l.function_key, l.level, l.basis, l.counted_at, l.note, NULL AS recorded_by_name, l.recorded_at, l.zone
+       FROM app.supply_level l
+      WHERE l.project_id = $1 AND l.function_key = $2
+      ORDER BY l.unit_instance_id, l.recorded_at DESC`,
+    [projectId, key],
+  );
+  return new Map(rows.map((r) => [r.unit, r]));
 }
 
 /** The formula a level is typed for: one of the project's, that says it counts staff or a stock. */
@@ -95,10 +111,10 @@ export function checkLevel(draft: LevelDraft, types: readonly FunctionType[], no
 
 export async function saveLevel(db: DbClient, row: { projectId: string; userId: string; unit: { id: string; name: string }; type: FunctionType; draft: LevelDraft; countedAt: Date }): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO app.supply_level (project_id, unit_instance_id, unit_name, function_key, function_label, level, basis, counted_at, note, recorded_by)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10)
+    `INSERT INTO app.supply_level (project_id, unit_instance_id, unit_name, function_key, function_label, level, basis, counted_at, note, recorded_by, zone)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11)
      RETURNING id`,
-    [row.projectId, row.unit.id, row.unit.name, row.type.key, row.type.label, row.draft.level === null ? null : JSON.stringify(row.draft.level), row.draft.basis, row.countedAt.toISOString(), row.draft.note || null, row.userId],
+    [row.projectId, row.unit.id, row.unit.name, row.type.key, row.type.label, row.draft.level === null ? null : JSON.stringify(row.draft.level), row.draft.basis, row.countedAt.toISOString(), row.draft.note || null, row.userId, row.draft.zone],
   );
   return rows[0]!.id;
 }
@@ -286,7 +302,7 @@ export async function suppliesOf(a: {
     }
     if (h.kind === "staff") {
       const n = await needsOver(t, unit, hours, ahead, now);
-      const shifts = shiftsOf(n.hours, has?.staff ?? null, zone, adds);
+      const shifts = shiftsOf(n.hours, has?.staff ?? null, a.levels.get(t.key)?.zone ?? zone, adds);
       out.push({ ...base, assumed: n.assumed, shifts, worst: worstShift(shifts), problem: n.problem });
       continue;
     }

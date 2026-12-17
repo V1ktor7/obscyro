@@ -100,6 +100,22 @@ export function ruleAheadLines(ahead: RuleAhead | undefined | null, looksAhead: 
 /** The least and the most hours of notice a rule may ask for. */
 export const AHEAD_HOURS = { min: 1, max: 336 } as const;
 
+/**
+ * What a formula makes of a rule: what rests on a forecast is looked at ahead
+ * only, what reads measures alone as measured only. A shortage starts at one
+ * person missing; a stock, at a quantity under what is left.
+ */
+export function onFormula(d: RuleDraft, f: { metric: string; looks: "ahead" | "measured" }): RuleDraft {
+  const ahead = f.looks === "ahead";
+  const next = { ...d, metric: f.metric, asMeasured: !ahead, lookAhead: ahead };
+  if (f.metric.startsWith("short:")) return { ...next, op: ">=", threshold: "1", message: "{unit}: {value} short" };
+  if (f.metric.startsWith("left:")) return { ...next, op: "<=", threshold: "0", message: "{unit}: {value} left" };
+  return next;
+}
+
+/** A rule that watches a formula, and not a measure. */
+export const watchesFormula = (metric: string): boolean => /^(fn|short|left):/.test(metric);
+
 type Looks = { asMeasured?: boolean; aheadHours?: number | null };
 
 const hours = (n: number): string => (n === 1 ? "1 hour" : `${n} hours`);
@@ -178,8 +194,9 @@ export function listedNames(keys: readonly string[], types: readonly { key: stri
  * every action that fits". `objectType` is the type of object its measure
  * reads; null when the measure is no longer defined.
  */
-export function ruleScope(rule: Looks & Lists & { unitKind: string | null }, objectType: string | null): string {
-  const on = objectType ? `On ${objectType}` : "On a measure this project no longer defines";
+export function ruleScope(rule: Looks & Lists & { unitKind: string | null; metric?: string }, objectType: string | null): string {
+  const formula = rule.metric !== undefined && watchesFormula(rule.metric);
+  const on = formula ? (objectType ? "On a formula" : "On a formula this project no longer has") : objectType ? `On ${objectType}` : "On a measure this project no longer defines";
   return `${on}${rule.unitKind ? `, units of kind ${rule.unitKind} only` : ""} · ${lookedAt(rule)} · ${listsSaid(rule)}`;
 }
 

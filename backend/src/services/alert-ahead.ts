@@ -191,7 +191,7 @@ export async function evaluateAhead(
         forecast.model.key,
         forecast.model.label,
         forecast.issuedAt,
-        AHEAD_PREFIX + fillTemplate(rule.messageTemplate, ctx),
+        AHEAD_PREFIX + fillTemplate(rule.messageTemplate, ctx) + (forecast.note ? ` (${forecast.note})` : ""),
         fillTemplate(rule.recommendationTemplate, ctx),
       ];
 
@@ -263,6 +263,8 @@ export interface FeedAhead {
   unitName: string;
   severity: TwinAlertSeverity;
   metric: string;
+  /** The formula's name, when the rule watches a formula and not a measure. */
+  formula: string | null;
   op: string;
   threshold: number;
   /** The start of the first step whose likely value passes the threshold. */
@@ -290,6 +292,7 @@ export interface FeedAheadRow {
   unit_name: string;
   severity: TwinAlertSeverity;
   metric: string;
+  formula?: string | null;
   op: string;
   threshold: string;
   crosses_at: Date;
@@ -314,6 +317,7 @@ export function feedAheadOf(r: FeedAheadRow): FeedAhead {
     unitName: r.unit_name,
     severity: r.severity,
     metric: r.metric,
+    formula: r.formula ?? null,
     op: r.op,
     threshold: Number(r.threshold),
     crossesAt: r.crosses_at.toISOString(),
@@ -336,11 +340,12 @@ export async function listOpenAhead(db: DbClient, projectId: string, limit = AHE
     // Named the way the twin's tree names a unit, as the measured alerts are.
     `SELECT a.id, a.rule_id, a.unit_instance_id, a.severity, a.metric, a.op, a.threshold::text AS threshold, a.crosses_at, a.step,
             a.low, a.likely, a.high, a.model_key, a.model_label, a.issued_at, a.message, a.recommendation,
-            a.created_at, a.notice_hours,
+            a.created_at, a.notice_hours, ft.label AS formula,
             COALESCE(NULLIF(oi.properties ->> 'name', ''), NULLIF(oi.properties ->> 'code', ''),
                      left(a.unit_instance_id::text, 8)) AS unit_name
        FROM app.twin_alert_ahead a
        LEFT JOIN app.ontology_object_instances oi ON oi.id = a.unit_instance_id
+       LEFT JOIN app.function_type ft ON ft.project_id = a.project_id AND a.metric LIKE '%:%' AND ft.key = split_part(a.metric, ':', 2)
       WHERE a.project_id = $1 AND a.status = 'open'
       ORDER BY a.crosses_at ASC, a.created_at DESC
       LIMIT $2`,

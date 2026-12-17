@@ -1053,7 +1053,14 @@ export interface TwinAlertRuleInput {
   actionKeys?: string[] | null;
 }
 
-export async function listTwinAlertRules(env: string): Promise<{ rules: TwinAlertRule[] }> {
+/** A formula of the project a rule may watch in place of a measure: by `metric`, ahead when it rests on a forecast, as measured when it reads measures alone. */
+export interface WatchedFormula {
+  metric: string;
+  label: string;
+  looks: "ahead" | "measured";
+}
+
+export async function listTwinAlertRules(env: string): Promise<{ rules: TwinAlertRule[]; formulas?: WatchedFormula[] }> {
   return apiFetch(`/v1/ontology/${encEnv(env)}/twin/alert-rules`);
 }
 
@@ -1510,6 +1517,8 @@ export interface FeedAhead {
   unitName: string;
   severity: TwinAlertSeverity;
   metric: string;
+  /** The formula's name, when the rule watches a formula and not a measure. */
+  formula?: string | null;
   op: TwinAlertOp;
   threshold: number;
   /** The start of the first step whose likely value passes the threshold. */

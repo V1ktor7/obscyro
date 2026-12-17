@@ -266,7 +266,7 @@ describe("changing a rule", () => {
 
     expect(screen.getByRole("form", { name: "The rule: Occupation des civières over 100" })).toBeTruthy();
     expect(card("Occupation des civières over 100").getByText("Being edited")).toBeTruthy();
-    expect((form().getByLabelText("Measure") as HTMLSelectElement).value).toBe("occupancy");
+    expect((form().getByLabelText("Measure or formula") as HTMLSelectElement).value).toBe("occupancy");
     expect((form().getByLabelText("is") as HTMLSelectElement).value).toBe(">");
     expect((form().getByLabelText("Threshold") as HTMLInputElement).value).toBe("100");
     expect((form().getByLabelText("Hours of notice") as HTMLInputElement).value).toBe("6");
@@ -274,6 +274,19 @@ describe("changing a rule", () => {
     expect((form().getByLabelText(/^Ahead, when a shown forecast/) as HTMLInputElement).checked).toBe(true);
     // Read on the object type its measure reads.
     expect(form().getByText(/Read on Installation\./)).toBeTruthy();
+  });
+
+  it("watches a formula in place of a measure, only the way it can be looked at", async () => {
+    served([rule("r1")]);
+    api.listTwinAlertRules.mockResolvedValue({ rules: [rule("r1")], formulas: [{ metric: "short:nurses", label: "Nurses needed: people short", looks: "ahead" }] });
+    render(<AlertRulesPage env="demo" />);
+    await screen.findByText("Choose a rule to change it, or add one.");
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+    fireEvent.change(form().getByLabelText("Measure or formula"), { target: { value: "short:nurses" } });
+    const [measured, ahead] = [form().getByLabelText(/^As measured/), form().getByLabelText(/^Ahead, when a shown forecast/)] as HTMLInputElement[];
+    expect([measured!.checked, measured!.disabled, ahead!.checked, ahead!.disabled]).toEqual([false, true, true, true]);
+    expect((form().getByLabelText("Threshold") as HTMLInputElement).value).toBe("1");
+    expect(form().getByText(/Rests on a forecast: looked at ahead only/)).toBeTruthy();
   });
 
   it("offers the comparison in words", async () => {

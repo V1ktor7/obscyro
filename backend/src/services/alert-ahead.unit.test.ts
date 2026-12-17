@@ -291,6 +291,7 @@ describe("what a screen is given, and what a person may do", () => {
       recommendation: "",
       openedAt: "2026-12-04T09:06:00.000Z",
       noticeHours: 5.9,
+      formula: null,
     });
   });
 
