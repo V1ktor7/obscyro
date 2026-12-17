@@ -19,10 +19,18 @@ export const GLOBE_ZOOM = 1.6;
 /**
  * The satellite imagery at night: nearly grey, and dark enough for the panels
  * and the marks laid on it to be what one reads. Called each time a style is
- * loaded; the street style has no imagery, and nothing is changed on it.
+ * loaded; the dark street style has neither imagery nor bright roads, and is left
+ * as it is.
  */
 export function darkenImagery(map: Pick<mapboxgl.Map, "getStyle" | "setPaintProperty">): void {
-  for (const layer of map.getStyle()?.layers ?? []) {
+  const layers = map.getStyle()?.layers ?? [];
+  if (!layers.some((l) => l.type === "raster")) return;
+  for (const layer of layers) {
+    // Roads come in orange and yellow, the colours of an alert: here they are grey.
+    if (layer.type === "line" && /road|bridge|tunnel|motorway/.test(layer.id)) {
+      map.setPaintProperty(layer.id, "line-color", /case/.test(layer.id) ? "#0b0d0c" : /motorway|trunk|major/.test(layer.id) ? "#8c9590" : "#5a635e");
+      continue;
+    }
     if (layer.type !== "raster") continue;
     map.setPaintProperty(layer.id, "raster-saturation", -0.72);
     map.setPaintProperty(layer.id, "raster-brightness-max", 0.5);
