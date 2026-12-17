@@ -283,7 +283,7 @@ function Choice<T extends string | number>({ label, value, options, onPick }: { 
 
 function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { card: SiteCard; measure: Measure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void }) {
   const past = !rule || rule.op.startsWith(">") ? "Over" : "Under";
-  const said = c.over ? `${past} now` : c.crossesAt !== null ? `${past} ${clockText(c.crossesAt, now)}` : c.peak !== null ? `Peak ${formatMetricValue(c.peak, measure.unit)}` : c.value === null ? "No reading" : "";
+  const said = c.over ? `${past} now` : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `Peak ${formatMetricValue(c.peak, measure.unit)}` : c.value === null ? "No reading" : "";
   const read = ageNote(c.age);
   return (
     <button

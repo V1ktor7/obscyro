@@ -105,6 +105,12 @@ describe("the cards, as a widget", () => {
     render(<Cards onPick={onPick} />);
     expect(screen.getByText("bars: forecast peak by shift")).toBeTruthy();
     expect(cards()[2]!.getAttribute("aria-pressed")).toBe("true");
+    // The hour under way is not given as an hour to come.
+    cleanup();
+    render(<SiteCards env={null} sites={[SITES[0]!]} map={{ measure: { key: "occ", label: "Occupancy", unit: "percent" }, rule: RULE, forecasts: new Map([["A", forecast([112, 90])]]) }} measures={[]} rules={[]} widgets={[newWidget()]} onWidgets={vi.fn()} selectedId={null} now={NOW} onPick={vi.fn()} />);
+    expect(screen.getByText("Over this hour")).toBeTruthy();
+    cleanup();
+    render(<Cards onPick={onPick} />);
     fireEvent.click(cards()[0]!);
     expect(onPick).toHaveBeenCalledWith("A");
   });

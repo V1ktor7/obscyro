@@ -74,7 +74,7 @@ describe("the card", () => {
     const { unmount } = render(<SiteHover map={map} at={[-73.5, 45.5]} size={20} name={SITE.name} capacity={270} lines={lines} />);
     const card = screen.getByRole("tooltip");
     expect(card.className).toContain("pointer-events-none");
-    for (const said of ["Hôpital Notre-Dame", "Forecast, at 15:00", "131%", "98% now, read", "Patients waiting", "12", "Capacity 270"]) expect(card.textContent).toContain(said);
+    for (const said of ["Hôpital Notre-Dame", "Forecast, at 15:00", "131%", "98% now, read", "Patients waiting", "12", "270 beds and places in all"]) expect(card.textContent).toContain(said);
     unmount();
     expect(map.off).toHaveBeenCalled();
   });

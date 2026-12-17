@@ -144,7 +144,7 @@ export function SiteHover({
         </div>
       ))}
       {plan ? <span className="text-[14px] leading-snug text-teal">{plan}</span> : null}
-      {capacity > 0 ? <span className="text-[13px] leading-none text-ink-muted">Capacity {capacity.toLocaleString("en-CA")}</span> : null}
+      {capacity > 0 ? <span className="text-[13px] leading-none text-ink-muted">{capacity.toLocaleString("en-CA")} beds and places in all</span> : null}
     </div>
   );
 }
