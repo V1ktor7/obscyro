@@ -72,7 +72,7 @@ describe("a moment behind now", () => {
 
 describe("the cursor", () => {
   const cursor = (at: number | null, onMove = vi.fn()) => {
-    const { container } = render(<div><TimeCursor at={at} start={FROM} now={NOW} x0={70} nowX={790} top={100} onMove={onMove} onReach={vi.fn()} /></div>);
+    const { container } = render(<div><TimeCursor at={at} start={FROM} end={NOW} now={NOW} x0={70} x1={790} top={100} onMove={onMove} onReach={vi.fn()} /></div>);
     container.firstElementChild!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 124 }) as DOMRect;
     return { onMove, strip: container.querySelector("[data-past-strip]")!, slider: screen.getByRole("slider") };
   };
@@ -157,5 +157,20 @@ describe("a plan from a moment behind now", () => {
   });
   it("can start at the sites read through one unit", () => {
     expect(Array.from(followedAt(SITES, READ, "occ", ago(20), NOW).keys())).toEqual(["A", "B"]);
+  });
+});
+
+describe("the cursor over an axis drawn around a past moment", () => {
+  it("runs past the moment, to where the axis stops, and says when the hand takes it and lets it go", () => {
+    const [onMove, onHold] = [vi.fn(), vi.fn()];
+    const { container } = render(<div><TimeCursor at={ago(30)} start={ago(50)} end={ago(10)} now={NOW} x0={0} x1={400} top={100} onMove={onMove} onHold={onHold} onReach={vi.fn()} /></div>);
+    container.firstElementChild!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 124 }) as DOMRect;
+    const strip = container.querySelector("[data-past-strip]")!;
+    // Forty hours over 400 pixels: ten pixels an hour.
+    fireEvent.pointerDown(strip, { button: 0, clientX: 300 });
+    expect(onMove).toHaveBeenLastCalledWith(ago(20));
+    expect(onHold).toHaveBeenLastCalledWith(true);
+    fireEvent.pointerUp(strip);
+    expect(onHold).toHaveBeenLastCalledWith(false);
   });
 });

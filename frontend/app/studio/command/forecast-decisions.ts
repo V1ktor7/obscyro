@@ -355,7 +355,7 @@ const cut = (text: string, room: number): string => {
  * what was expected. Another action runs, in grey, from when it would be ready
  * to the end of the axis.
  */
-export function decisionLanes(a: TimelinePlan & { start: number; end: number; now: number; x0: number; x1: number; timeZone?: string }): DecisionLanes | null {
+export function decisionLanes(a: TimelinePlan & { /** Where the plan stops, when the axis goes further. */ last?: number; start: number; end: number; now: number; x0: number; x1: number; timeZone?: string }): DecisionLanes | null {
   const { start, end, now, x0, x1 } = a;
   if (end <= start) return null;
   const x = (t: number) => x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - start) / (end - start)));
@@ -437,7 +437,7 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
     .map((o) =>
       scenario
         ? {
-            ...marked(o, bar(`scenario:${o.key}`, "scenario", o.readyAt, Math.min(end, o.until ?? end), `${o.name} · ${by(o)}`, `${o.name}: in scenario ${scenario}, not decided. In place from ${bare(o.readyAt)}${o.until ? ` to ${bare(o.until)}` : ""}: ${by(o)}.`, 28)),
+            ...marked(o, bar(`scenario:${o.key}`, "scenario", o.readyAt, Math.min(end, o.until ?? a.last ?? end), `${o.name} · ${by(o)}`, `${o.name}: in scenario ${scenario}, not decided. In place from ${bare(o.readyAt)}${o.until ? ` to ${bare(o.until)}` : ""}: ${by(o)}.`, 28)),
             at: { from: o.readyAt, until: o.until ?? null, leadMs: o.leadMs ?? Math.max(0, o.readyAt - now) },
             ...(o.short ? { short: true } : {}),
           }

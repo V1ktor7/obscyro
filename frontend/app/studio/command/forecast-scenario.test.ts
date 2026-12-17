@@ -4,6 +4,7 @@ import type { CountedScenario, ForecastOption, ForecastOptions, PlacedAction } f
 import type { SupplyRead } from "../supplies-api";
 import { refusalOf } from "./forecast-decisions";
 import {
+  dropIn,
   SCENARIOS_MOST,
   addScenario,
   applyScenario,
@@ -372,5 +373,22 @@ describe("a plan placed in time", () => {
     // With no figure there is nothing to check, and it is not said to be fine.
     for (const none of [undefined, supply([shift(0, 0)], null)]) expect(say(none)[0]).toEqual(["unchecked", expect.stringMatching(/Not checked: nobody said how many are planned\.$/)]);
     expect(staffSaid(placed({ uses: [] }), undefined, NOW)).toEqual([]);
+  });
+});
+
+describe("an action let go over the timeline", () => {
+  const HOUR = 3_600_000;
+  const options = [{ key: "open", leadHours: 3 }];
+  it("is added at the hour it is dropped at, on the quarter hour, never before it can be ready", () => {
+    const w = dropIn(startWhatIf(), "open", NOW + 10 * HOUR + 4 * 60_000, options, NOW);
+    expect(shownDraft(w).actions).toEqual(["open"]);
+    expect(shownDraft(w).placed!.open).toEqual({ from: Math.round((NOW + 10 * HOUR + 4 * 60_000) / 900_000) * 900_000, until: null });
+    expect(shownDraft(dropIn(startWhatIf(), "open", NOW, options, NOW)).placed!.open!.from).toBe(NOW + 3 * HOUR);
+  });
+  it("moves one that is there already, and keeps its end while it still comes after", () => {
+    const w = placeAction(toggleAction(startWhatIf(), "open"), "open", { from: NOW + 4 * HOUR, until: NOW + 12 * HOUR });
+    expect(shownDraft(dropIn(w, "open", NOW + 6 * HOUR, options, NOW)).placed!.open!.until).toBe(NOW + 12 * HOUR);
+    expect(shownDraft(dropIn(w, "open", NOW + 20 * HOUR, options, NOW)).placed!.open!.until).toBeNull();
+    expect(shownDraft(dropIn(w, "open", NOW + 6 * HOUR, options, NOW)).actions).toEqual(["open"]);
   });
 });

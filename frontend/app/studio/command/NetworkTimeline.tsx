@@ -160,9 +160,13 @@ export default function NetworkTimeline({
   done = NONE_DONE,
   onPick,
   onPlace,
+  onDropAction,
+  takesAction,
   frame = null,
   cursor = null,
   onCursor,
+  onHold,
+  onAround,
   onReach,
   className,
 }: {
@@ -188,11 +192,17 @@ export default function NetworkTimeline({
    * A plan built from a moment behind now: the axis then runs around that moment, over what was measured, and the
    * plan stands after it. Null: the window runs to now and to what is forecast.
    */
-  frame?: { start: number; at: number; end: number } | null;
+  frame?: { start: number; at: number; end: number; /** Where the plan itself stops, when the axis goes further. */ last?: number; /** The axis is the window picked, and not the hours around the moment. */ wide?: boolean } | null;
+  /** An action let go over the hours of the plan: its key, and the hour it was dropped at. */
+  onDropAction?: (key: string, at: number) => void;
+  takesAction?: (key: string) => boolean;
   /** The moment the page is shown at. Null: now. */
   cursor?: number | null;
   /** Moves the page to a moment of the window. Left out, the timeline is only read. */
   onCursor?: (at: number | null) => void;
+  onHold?: (held: boolean) => void;
+  /** Back to the hours around the moment, when the axis is a window. */
+  onAround?: () => void;
   /** The pointer is on the cursor: the past may be read before it is asked for. */
   onReach?: () => void;
   className?: string;
@@ -255,13 +265,15 @@ export default function NetworkTimeline({
   const figures = behind ? laneFigures(behind) : null;
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   // What was picked and decided stands on the same axis as the series it was decided on.
-  const lanes = series && plan ? decisionLanes({ ...plan, past: frame !== null, start, end, now, x0: LEFT, x1: RIGHT }) : null;
+  const lanes = series && plan ? decisionLanes({ ...plan, past: frame !== null, last: frame?.last, start, end, now, x0: LEFT, x1: RIGHT }) : null;
   // Where the cursor is held, the row of the axis is as high as a thumb.
   const axisH = onCursor ? 24 : AXIS_H;
   // A scenario has nothing to pick: its blocks take the lane, unless a decision stands there.
   const pickLane = !lanes?.scenario || lanes.picked.length > 0;
   const OTHER_Y = PICK_Y + (pickLane ? OTHER_ROW : 0);
-  const height = axisH + (!series ? FEEDS_Y + 8 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
+  // A plan with nothing in it yet keeps its lane: it is where the first action is dropped.
+  const emptyPlan = !!series && !!onDropAction && !!plan?.scenario && !lanes;
+  const height = axisH + (!series ? FEEDS_Y + 8 : emptyPlan ? PICK_Y + BAR_H + 4 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
   // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
   // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
   const said: string[] = [];
@@ -326,14 +338,18 @@ export default function NetworkTimeline({
           Event timeline
           <ChevronDown className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open && "rotate-180")} aria-hidden="true" />
         </button>
-        {frame ? <span className="text-[13px] text-ink-muted">a day before the moment, and up to three after</span> : null}
-        {(frame ? [] : SPANS).map(({ hours: h, label }) => (
+        {frame && onAround ? (
+          <button type="button" aria-pressed={!frame.wide} onClick={onAround} title="A day before the moment, and up to three after" className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", !frame.wide ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}>
+            Around it
+          </button>
+        ) : null}
+        {(frame && !onAround ? [] : SPANS).map(({ hours: h, label }) => (
           <button
             key={h}
             type="button"
-            aria-pressed={windowHours === h}
+            aria-pressed={windowHours === h && !(frame && !frame.wide)}
             onClick={() => onWindow(h)}
-            className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", windowHours === h ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}
+            className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", windowHours === h && !(frame && !frame.wide) ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}
           >
             {label}
           </button>
@@ -514,10 +530,12 @@ export default function NetworkTimeline({
               <>
                 {/* Where the plan starts. On both sides of it, what was measured. */}
                 <line x1={nowX} y1={6} x2={nowX} y2={height - axisH} className="stroke-ink" strokeWidth="1" />
-                <text x={nowX} y={height - 3} textAnchor="middle" fontSize="12" className="fill-ink">
-                  {pastSaid(now)}
-                </text>
-                <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="12" className="fill-ink-muted">
+                {onCursor ? null : (
+                  <text x={nowX} y={height - 3} textAnchor="middle" fontSize="12" className="fill-ink">
+                    {pastSaid(now)}
+                  </text>
+                )}
+                <text x={RIGHT} y={height - (onCursor ? 8 : 3)} textAnchor="end" fontSize="12" className="fill-ink-muted">
                   {pastSaid(end)}
                 </text>
               </>
@@ -543,8 +561,23 @@ export default function NetworkTimeline({
             )}
           </svg>
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
-          {onCursor ? <TimeCursor at={cursor} start={start} now={now} x0={LEFT} nowX={nowX} top={height - axisH} onMove={onCursor} onReach={onReach ?? noReach} /> : null}
-          {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} past={frame !== null} onPlace={onPlace} /> : null}
+          {onCursor ? <TimeCursor at={cursor} start={start} end={frame ? end : now} now={Date.now()} x0={LEFT} x1={frame ? RIGHT : nowX} top={height - axisH} onMove={onCursor} onHold={onHold} onReach={onReach ?? noReach} /> : null}
+          {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} last={frame?.last} past={frame !== null} onPlace={onPlace} /> : null}
+          {series && plan?.scenario && onDropAction ? (
+            <PlanDrop
+              letter={plan.scenario}
+              empty={emptyPlan}
+              x0={nowX}
+              x1={LEFT + ((RIGHT - LEFT) * (Math.min(end, frame?.last ?? end) - start)) / (end - start)}
+              from={now}
+              to={Math.min(end, frame?.last ?? end)}
+              top={BOX.y0 - 4}
+              laneY={PICK_Y}
+              bottom={height - axisH}
+              takes={takesAction}
+              onDrop={onDropAction}
+            />
+          ) : null}
           </div>
 
           <div className="mt-2.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[13px] leading-snug">
@@ -617,6 +650,50 @@ function PickByHand({ lanes, from, to, pickY, otherY, onPick }: { lanes: Decisio
       {drop.ready ? <div data-drop="unpick" style={{ left: from, top: otherY, width: Math.max(0, to - from), height: Math.max(1, lanes.others.length) * OTHER_ROW }} className={cn("absolute rounded-xl", drop.over ? "bg-ink/10" : "bg-ink/5")} {...drop.props} /> : null}
       {picked ? hand(picked, pickY, picked.key.replace(/^pick:/, ""), "picked") : null}
       {drop.ready ? null : lanes.others.map((b, i) => hand(b, otherY + i * OTHER_ROW, b.key.replace(/^other:/, ""), "timeline"))}
+    </>
+  );
+}
+
+/**
+ * The hours of a plan as a place to drop an action: dragged from the panel, it
+ * starts at the hour it is let go over. The hour is said while it is in the air.
+ */
+function PlanDrop({ letter, empty, x0, x1, from, to, top, laneY, bottom, takes, onDrop }: { letter: string; empty: boolean; x0: number; x1: number; from: number; to: number; top: number; laneY: number; bottom: number; takes?: (key: string) => boolean; onDrop: (key: string, at: number) => void }) {
+  const [x, setX] = useState<number | null>(null);
+  const width = Math.max(0, x1 - x0);
+  const hour = (px: number) => from + (Math.max(0, Math.min(width, px)) / Math.max(1, width)) * (to - from);
+  const drop = useDrop((d) => d.kind === "action" && (takes?.(d.id) ?? true), (d) => onDrop(d.id, hour(x ?? 0)));
+  return (
+    <>
+      {empty ? (
+        <>
+          <span style={{ left: 0, top: laneY + 2 }} className="absolute text-[12px] text-teal">
+            In {letter}
+          </span>
+          <span style={{ left: x0, top: laneY, width, height: BAR_H }} className="pointer-events-none absolute flex items-center overflow-hidden whitespace-nowrap rounded-full bg-ink/5 px-3 text-[12px] text-ink-faint">
+            Drag an action here from the panel, at the hour it should start
+          </span>
+        </>
+      ) : null}
+      <div
+        data-drop="plan"
+        style={{ left: x0, top, width, height: Math.max(0, bottom - top) }}
+        className={cn("absolute rounded-lg transition-colors", drop.ready ? (drop.over ? "bg-teal/15" : "bg-teal/5 ring-1 ring-teal/40") : "pointer-events-none")}
+        {...drop.props}
+        onDragOver={(e) => {
+          drop.props.onDragOver(e);
+          setX(e.clientX - e.currentTarget.getBoundingClientRect().left);
+        }}
+      >
+        {drop.over && x !== null ? (
+          <>
+            <span style={{ left: Math.max(0, Math.min(width, x)) }} className="pointer-events-none absolute inset-y-0 w-px bg-teal" />
+            <span style={{ left: Math.max(0, Math.min(width - 90, x + 6)) }} className="pointer-events-none absolute top-1 whitespace-nowrap rounded-full bg-teal px-2.5 text-[12px] leading-5 text-inverse">
+              {pastSaid(Math.round(hour(x) / 900_000) * 900_000)}
+            </span>
+          </>
+        ) : null}
+      </div>
     </>
   );
 }

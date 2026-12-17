@@ -137,7 +137,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleIn, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, dropIn, offered, toggleIn, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -1230,6 +1230,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // The live network, or its copy a scenario is built on.
   const [world, setWorld] = useState<World>("live");
   const [playing, setPlaying] = useState(false);
+  // While the hand holds the cursor the axis stays where it is and nothing is counted. Let go, a plan on the past is drawn
+  // around the moment, unless the person asked for a whole window.
+  const [scrubbing, setScrubbing] = useState(false);
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [wideAxis, setWideAxis] = useState(false);
   const [reached, setReached] = useState(false);
   const [mapForecastsHeld, setMapForecastsHeld] = useState<{ key: string; forecasts: UnitForecast[] } | null>(null);
   // The instant "ahead" is counted from. It moves with each read, so a map left
@@ -2129,7 +2134,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioIssued = scenarioForecast?.issuedAt ?? null;
   const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|${scenarioIssued}|` : null;
   useEffect(() => {
-    if (!inScenario || !env || !readUnitId || !scenarioAt) return;
+    if (!inScenario || !env || !readUnitId || !scenarioAt || scrubbing) return;
     const key = `${whatIfKey}|${scenarioAt}|${scenarioIssued}|${setsKey}`;
     let cancelled = false;
     const read = () =>
@@ -2144,7 +2149,10 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       cancelled = true;
       if (again) clearInterval(again);
     };
-  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, scenarioPast, whatIfKey, setsKey, selectedSiteId]);
+  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, scenarioPast, scrubbing, whatIfKey, setsKey, selectedSiteId]);
+  useEffect(() => {
+    if (!scrubbing) setAnchor(scenarioPast ? pastShown : null);
+  }, [scrubbing, scenarioPast, pastShown]);
   // The scenarios kept on the server for this unit and measure: read on entering the mode, and again after one is kept or removed.
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !whatIfKey) return;
@@ -2217,6 +2225,15 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               : !scenarioPeak
                 ? `The forecast of “${badgeLabel}” at ${selected.name} does not pass its threshold: there is nothing to answer.`
                 : null;
+  const forecastEnd = scenarioForecast ? Date.parse(scenarioForecast.origin) + scenarioForecast.likely.length * (scenarioForecast.step === "day" ? 86_400_000 : 3_600_000) : null;
+  // What can be let go over the timeline: what can still be added, and what is there already and can be moved.
+  const planKeys = new Set([...offered(draftShown, scenarioCounted?.options ?? [], scenarioNow, forecastEnd).map((o) => o.key), ...draftShown.actions]);
+  // The axis of a plan on the past: around the moment it was let go at, or the window the person picked.
+  const pastFrame = scenarioPast
+    ? wideAxis || anchor === null
+      ? { start: hourNow - windowHours * 3_600_000, at: pastShown, end: Math.max(hourNow, pastShown), last: followedTo(pastShown, hourNow), wide: true }
+      : { start: anchor - LEAD_IN_HOURS * 3_600_000, at: pastShown, end: Math.max(followedTo(anchor, hourNow), anchor + 3_600_000), last: followedTo(pastShown, hourNow), wide: false }
+    : null;
   // Where a scenario can start: the sites whose forecast passes the threshold, furthest past it first.
   const scenarioCandidates: ScenarioCandidate[] = useMemo(() => {
     if (!inScenario || !badgeRule || !network) return [];
@@ -2836,7 +2853,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               peakSaid={peakSaid}
               now={scenarioNow}
               past={scenarioPast}
-              end={scenarioForecast ? Date.parse(scenarioForecast.origin) + scenarioForecast.likely.length * (scenarioForecast.step === "day" ? 86_400_000 : 3_600_000) : null}
+              end={forecastEnd}
               onToggleAction={(key) => changeWhatIf((w) => toggleIn(w, key, scenarioCounted?.options ?? [], scenarioNow))}
               onPlace={placeShown}
               decided={decidedHere.map((d) => d.action.key)}
@@ -3586,10 +3603,16 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           alerts={alerts}
           feedEvents={feedEvents}
           windowHours={windowHours}
-          onWindow={setWindowHours}
+          onWindow={(h) => {
+            setWindowHours(h);
+            setWideAxis(true);
+          }}
+          onAround={scenarioPast ? () => setWideAxis(false) : undefined}
           open={timelineOpen}
           onOpen={setTimelineOpen}
-          onPlace={inScenario && !scenarioBlocked ? placeShown : undefined}
+          onPlace={inScenario && !scenarioBlocked && !scrubbing ? placeShown : undefined}
+          onDropAction={inScenario && !scenarioBlocked && !scrubbing ? (key, at) => changeWhatIf((w) => dropIn(w, key, at, scenarioCounted?.options ?? [], scenarioNow)) : undefined}
+          takesAction={(key) => planKeys.has(key)}
           onPick={
             readUnitId && !inScenario
               ? (key) => {
@@ -3599,13 +3622,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 }
               : undefined
           }
-          frame={scenarioPast && readUnitId && !scenarioBlocked ? { start: pastShown - LEAD_IN_HOURS * 3_600_000, at: pastShown, end: followedTo(pastShown, hourNow) } : null}
+          frame={pastFrame}
           cursor={pastShown}
-          onCursor={inScenario || replayFrame ? undefined : goPast}
+          onCursor={replayFrame ? undefined : goPast}
+          onHold={setScrubbing}
           onReach={reach}
           series={timelineSeries}
           investigation={investigationHere}
-          plan={planHere}
+          plan={scenarioPast && scrubbing ? null : planHere}
           done={doneMarks}
         />
         </div>

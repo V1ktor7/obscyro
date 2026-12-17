@@ -48,6 +48,7 @@ export function PlanBlocks({
   x0,
   x1,
   start,
+  last,
   past = false,
   onPlace,
 }: {
@@ -62,6 +63,8 @@ export function PlanBlocks({
   end: number;
   x0: number;
   x1: number;
+  /** Where the plan stops, when the axis goes further. */
+  last?: number;
   /** The plan starts from a moment behind now. */
   past?: boolean;
   /** Null: back to as soon as it can be ready. */
@@ -85,7 +88,8 @@ export function PlanBlocks({
         const on = held?.key === key ? held.place : null;
         const p = on ?? was;
         const left = x(p.from);
-        const right = p.until === null ? x1 : x(Math.min(p.until, end));
+        const stop = Math.min(end, last ?? end);
+        const right = x(Math.min(p.until ?? stop, stop));
         const hours = `${bare(p.from)} to ${p.until === null ? "the end" : bare(p.until)}`;
         const by = decideSaid(p.from - leadMs, now, past);
         const down = (part: "start" | "end") => (e: PointerEvent<HTMLElement>) => {
@@ -98,7 +102,7 @@ export function PlanBlocks({
         const move = (e: PointerEvent<HTMLElement>) => {
           if (!held || held.key !== key) return;
           if (Math.abs(e.clientX - held.x) > 2) moved.current = true;
-          setHeld({ ...held, place: movedTo(held.was, earliest, end, (e.clientX - held.x) * perPx, held.part) });
+          setHeld({ ...held, place: movedTo(held.was, earliest, stop, (e.clientX - held.x) * perPx, held.part) });
         };
         const up = () => {
           if (held?.key === key && moved.current) onPlace(key, held.place);
@@ -106,7 +110,7 @@ export function PlanBlocks({
         };
         const press = (e: KeyboardEvent) => {
           if (e.key === "Delete" || e.key === "Backspace") onPlace(key, null);
-          else if (e.key === "ArrowLeft" || e.key === "ArrowRight") onPlace(key, movedTo(was, earliest, end, e.key === "ArrowLeft" ? -HOUR : HOUR, e.shiftKey ? "end" : "start"));
+          else if (e.key === "ArrowLeft" || e.key === "ArrowRight") onPlace(key, movedTo(was, earliest, stop, e.key === "ArrowLeft" ? -HOUR : HOUR, e.shiftKey ? "end" : "start"));
           else return;
           e.preventDefault();
         };

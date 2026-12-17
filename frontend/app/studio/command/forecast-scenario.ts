@@ -80,6 +80,20 @@ export function placeAction(w: WhatIf, key: string, place: Place | null): WhatIf
   return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, placed: place ? { ...others, [key]: place } : others } : d)) };
 }
 
+/**
+ * An action let go over an hour of the timeline: added if it is not there, and
+ * started at that hour, never before it can be ready. One that was already
+ * placed keeps its end when it still comes after.
+ */
+export function dropIn(w: WhatIf, key: string, at: number, options: readonly Pick<ForecastOption, "key" | "leadHours">[], now: number): WhatIf {
+  const was = shownDraft(w);
+  const next = was.actions.includes(key) ? w : toggleAction(w, key);
+  const earliest = now + (options.find((o) => o.key === key)?.leadHours ?? 0) * 3_600_000;
+  const from = Math.max(earliest, Math.round(at / (15 * MINUTE)) * 15 * MINUTE);
+  const until = was.placed?.[key]?.until ?? null;
+  return placeAction(next, key, { from, until: until !== null && until > from ? until : null });
+}
+
 /** A new scenario that starts from the one on screen: "the same, and one more thing" is how two are compared. */
 export function addScenario(w: WhatIf): WhatIf {
   if (w.drafts.length >= SCENARIOS_MOST) return w;

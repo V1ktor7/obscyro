@@ -21,7 +21,7 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { GripVertical, Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
@@ -188,9 +188,11 @@ export function WhatIfPanel({
   onKeptChanged?: () => void;
 }) {
   const [show, setShow] = useState({ actions: true, compare: true, kept: true });
-  const [adding, setAdding] = useState(false);
+  // The list is open while the scenario holds nothing: it is the first thing to do. After that, as the person leaves it.
+  const [adding, setAdding] = useState<boolean | null>(null);
   const [showCannot, setShowCannot] = useState(false);
   const draft = shownDraft(whatIf);
+  const listing = adding ?? draft.actions.length === 0;
   const letter = letterOf(Math.max(0, whatIf.drafts.indexOf(draft)));
   const options = counted?.options ?? [];
   const shownCount = counted?.scenarios?.[whatIf.drafts.indexOf(draft)] ?? null;
@@ -276,23 +278,22 @@ export function WhatIfPanel({
                 ))}
                 {canAdd.length > 0 ? (
                   <>
-                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-[14px] text-ink">
+                    <button type="button" aria-expanded={listing} onClick={() => setAdding(!listing)} className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-[14px] text-ink">
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add an action
                     </button>
-                    {adding ? (
+                    {listing ? <p className="m-0 text-[13px] text-ink-muted">Drag one onto the timeline, at the hour it should start. A click adds it as soon as it can be ready.</p> : null}
+                    {listing ? (
                       <ul className="flex flex-col gap-1">
                         {canAdd.map((o) => (
                           <li key={o.key} {...dragged({ kind: "action", id: o.key, label: o.name })} className="cursor-grab">
                             <button
                               type="button"
-                              onClick={() => {
-                                onToggleAction(o.key);
-                                setAdding(false);
-                              }}
-                              className="flex w-full items-baseline justify-between gap-2 rounded-lg bg-surface-hover px-3 py-2 text-left text-[14px] text-ink hover:bg-line-strong"
+                              onClick={() => onToggleAction(o.key)}
+                              className="flex w-full cursor-grab items-baseline gap-2 rounded-lg bg-surface-hover py-2 pl-2 pr-3 text-left text-[14px] text-ink hover:bg-line-strong"
                             >
-                              <span className="min-w-0">{o.name}</span>
+                              <GripVertical className="h-4 w-4 shrink-0 self-center text-ink-faint" aria-hidden="true" />
+                              <span className="min-w-0 flex-1">{o.name}</span>
                               <span className="shrink-0 text-[13px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h${o.inTime ? "" : ", after the peak"}`}</span>
                             </button>
                           </li>
