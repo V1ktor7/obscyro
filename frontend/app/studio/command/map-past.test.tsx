@@ -124,6 +124,7 @@ describe("on the page", () => {
     expect(screen.getByText("of 2 sites past 100% then")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Sites measured past the threshold, hour by hour. Thu, Dec 17, 06:00: 2 of 2." })).toBeTruthy();
     expect(screen.getByText("bars: measured peak by shift, before")).toBeTruthy();
+    expect(screen.getByText("Furthest past the threshold")).toBeTruthy();
     const card = screen.getByRole("button", { name: /Hospital A/ });
     expect(card.textContent).toMatch(/Read at .*Over then120%/);
     expect(document.body.textContent).not.toMatch(/forecast/i);

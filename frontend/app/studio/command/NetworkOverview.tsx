@@ -61,7 +61,7 @@ export function NetworkOverview({
             <span className="text-[14px] text-ink-muted">of {tally.over + tally.under} sites past {limit} {past ? "then" : "now"}</span>
           </p>
           {past ? (
-            past.counts.length > 1 ? <Hours hours={past.counts} at={nearest(past.counts, past.at)} now={now} measured said={past.said} /> : <p className="mt-2 text-[13px] text-ink-muted">Reading the past…</p>
+            past.counts.length > 1 ? <Hours {...withMoment(past.counts, { at: past.at, over: tally.over, of: tally.over + tally.under })} now={now} measured said={past.said} /> : <p className="mt-2 text-[13px] text-ink-muted">Reading the past…</p>
           ) : hours.length > 1 && top ? <Hours hours={hours} at={top} now={now} /> : <p className="mt-2 text-[13px] text-ink-muted">No shown model forecasts this measure.</p>}
         </section>
       ) : (
@@ -96,7 +96,11 @@ function Tile({ icon, label, value }: { icon: "ok" | "over"; label: string; valu
 const W = 300;
 const H = 78;
 
-const nearest = (hours: readonly HourCount[], at: number): HourCount => hours.reduce((m, h) => (Math.abs(h.at - at) < Math.abs(m.at - at) ? h : m));
+/** The hours, with the one nearest to the moment on screen replaced by that moment: the mark and the figure above it are the same count. */
+function withMoment(hours: readonly HourCount[], moment: HourCount): { hours: readonly HourCount[]; at: HourCount } {
+  const nearest = hours.reduce((m, h) => (Math.abs(h.at - moment.at) < Math.abs(m.at - moment.at) ? h : m));
+  return { hours: hours.map((h) => (h === nearest ? moment : h)), at: moment };
+}
 
 /**
  * Sites past the threshold, hour by hour. Ahead, a count on the forecasts with

@@ -2477,7 +2477,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         {hoveredSite && hovered && mapRef.current ? (
           <SiteHover
             map={mapRef.current as unknown as HoverMap}
-            pad={mapPad}
+            // The buttons of the map stand over the timeline: the card stays above them too.
+            pad={{ ...mapPad, bottom: mapPad.bottom + 75 }}
             at={positions.get(hoveredSite.id)!}
             size={hovered.size}
             name={hoveredSite.name}

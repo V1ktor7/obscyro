@@ -22,7 +22,7 @@ import { useForecastsOfMeasures } from "./SiteHover";
 import { forecastBySite } from "./map-moment";
 import { dragged, putOn, useDrop } from "./drag";
 import { calmName, cardsOf, type ShiftBar, type SiteCard } from "./network-overview";
-import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, canTake, newWidget, orderLabel, placeSite, readWidgets, type CardsWidget } from "./site-cards";
+import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, canTake, newWidget, orderLabel, orderLabelThen, placeSite, readWidgets, type CardsWidget } from "./site-cards";
 import { computedNow, figureText, nowhereText, pastWord, ruleOf, type Figure } from "./site-figures";
 import { clockText } from "./site-levers";
 import { siteValue, wouldFire, type BandRule } from "./site-metric";
@@ -155,7 +155,7 @@ function Widget({
         {onGroup ? <GripVertical className="-mr-1 h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" /> : null}
         <span className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-[14px] leading-tight text-ink">
-            {orderLabel(w.order)}
+            {past ? orderLabelThen(w.order) : orderLabel(w.order)}
             {own ? ` · ${own.label}` : ""}
           </h2>
           <span className="truncate text-[12px] text-ink-muted">{[drawnAs, note].filter(Boolean).join(" · ")}</span>

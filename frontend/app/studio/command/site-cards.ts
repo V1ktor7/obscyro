@@ -31,6 +31,10 @@ export const WIDGETS_MOST = 4;
 
 export const orderLabel = (o: CardOrder): string => ORDERS.find((x) => x.key === o)!.label;
 
+/** The same order at a moment behind now, where nothing is still to come. */
+const THEN: Partial<Record<CardOrder, string>> = { soonest: "Furthest past the threshold", peak: "Highest peak before", highest: "Highest then", lowest: "Lowest then" };
+export const orderLabelThen = (o: CardOrder): string => THEN[o] ?? orderLabel(o);
+
 export const newWidget = (id = "first"): CardsWidget => ({ id, order: "soonest", ids: [], metric: null, most: 4, draw: "shifts" });
 
 /** The widgets kept for a project. Anything unreadable is left out, and one widget always stands. */
