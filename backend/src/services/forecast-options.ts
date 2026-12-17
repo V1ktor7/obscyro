@@ -39,6 +39,8 @@ export type Def = Pick<MetricDef, "key" | "label" | "unit" | "numerator" | "deno
 export interface MeasureChange {
   measure: string;
   by: number;
+  /** What the measure is multiplied by first: an event that brings a fifth more patients. Absent: by nothing. */
+  times?: number;
 }
 
 const text = (v: string | null | undefined): string => (v ?? "").trim().toLowerCase();
@@ -110,9 +112,10 @@ export async function countedOver(reads: Pick<FunctionReads, "measureNow">, defs
  * value and at both ends of its range. Everything else is read as it is.
  */
 export function changedReads(reads: FunctionReads, defs: readonly Def[], unit: { id: string; name: string }, changes: readonly MeasureChange[]): FunctionReads {
-  const live = changes.filter((c) => c.by !== 0);
+  const live = changes.filter((c) => c.by !== 0 || (c.times !== undefined && c.times !== 1));
   if (live.length === 0) return reads;
   const sum = (metric: string, part: Part): number => live.reduce((n, c) => (partOf(defs, c.measure, metric) === part ? n + c.by : n), 0);
+  const factor = (metric: string, part: Part): number => live.reduce((n, c) => (partOf(defs, c.measure, metric) === part ? n * (c.times ?? 1) : n), 1);
   const bases = new Map<string, Promise<number>>();
 
   // What a ratio is counted over at this unit, as the twin reads it now.
@@ -130,16 +133,18 @@ export function changedReads(reads: FunctionReads, defs: readonly Def[], unit: {
     const def = defs.find((d) => d.key === metric);
     if (!def) return null;
     if (!def.denominator) {
-      const by = sum(metric, "itself");
+      const [by, times] = [sum(metric, "itself"), factor(metric, "itself")];
       // A count does not go under zero: more cannot be taken than there is.
-      return by === 0 ? null : (v) => Math.max(0, v + by);
+      return by === 0 && times === 1 ? null : (v) => Math.max(0, v * times + by);
     }
     const [from, over] = [sum(metric, "numerator"), sum(metric, "denominator")];
-    if (from === 0 && over === 0) return null;
+    const [fromTimes, overTimes] = [factor(metric, "numerator"), factor(metric, "denominator")];
+    if (from === 0 && over === 0 && fromTimes === 1 && overTimes === 1) return null;
     const basis = await basisOf(def);
-    if (basis + over <= 0) throw new ToolError(`It would leave nothing for “${def.label}” to be counted over at ${unit.name}.`);
+    const left = basis * overTimes + over;
+    if (left <= 0) throw new ToolError(`It would leave nothing for “${def.label}” to be counted over at ${unit.name}.`);
     const scale = def.unit === "percent" ? 100 : 1;
-    return (v) => (Math.max(0, (v * basis) / scale + from) / (basis + over)) * scale;
+    return (v) => (Math.max(0, ((v * basis) / scale) * fromTimes + from) / left) * scale;
   };
 
   return {

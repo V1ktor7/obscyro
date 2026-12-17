@@ -661,8 +661,9 @@ export async function importEnvironment(
     description: string | null;
     nature: "physical" | "conceptual" | null;
     property_schema: PropertyDef[];
+    event: unknown;
   }>(
-    `SELECT id, name, description, nature, property_schema
+    `SELECT id, name, description, nature, property_schema, event
        FROM app.ontology_object_types
       WHERE organization_id = (SELECT organization_id FROM app.project WHERE id = $1)`,
     [sourceEnvId],
@@ -682,6 +683,9 @@ export async function importEnvironment(
         `UPDATE app.ontology_object_types SET nature = COALESCE(nature, $2) WHERE id = $1`,
         [targetTypeId, t.nature],
       );
+    }
+    if (t.event) {
+      await db.query(`UPDATE app.ontology_object_types SET event = COALESCE(event, $2::jsonb) WHERE id = $1`, [targetTypeId, JSON.stringify(t.event)]);
     }
     typeMap.set(t.id, targetTypeId);
   }

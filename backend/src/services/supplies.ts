@@ -338,18 +338,21 @@ export async function suppliesOf(a: {
 }
 
 /** The reads of a scenario at an hour: the forecast with the actions in place then counted on it. */
-export function scenarioReads(a: { options: readonly ForecastOption[]; placed: readonly Placed[]; reads: FunctionReads; defs: readonly Def[]; unit: { id: string; name: string }; now: Date }): (at: number) => FunctionReads {
+export function scenarioReads(a: { options: readonly ForecastOption[]; placed: readonly Placed[]; reads: FunctionReads; /** The reads that hold at an hour, when events strike the forecast. */ readsAt?: (at: number) => FunctionReads; defs: readonly Def[]; unit: { id: string; name: string }; now: Date }): (at: number) => FunctionReads {
   const now = a.now.getTime();
   const kept = a.placed.flatMap((p) => {
     const o = a.options.find((x) => x.key === p.key);
     return o?.changes ? [{ ...p, change: { measure: o.changes.measure, by: o.changes.by } }] : [];
   });
-  const held = new Map<string, FunctionReads>();
+  const held = new Map<FunctionReads, Map<string, FunctionReads>>();
   return (at) => {
+    const base = a.readsAt?.(at) ?? a.reads;
+    const here = held.get(base) ?? new Map<string, FunctionReads>();
+    held.set(base, here);
     const ready = kept.filter((k) => inPlace(k, at, now));
     const id = ready.map((k) => k.key).join(",");
-    let r = held.get(id);
-    if (!r) held.set(id, (r = changedReads(a.reads, a.defs, a.unit, ready.map((k) => k.change))));
+    let r = here.get(id);
+    if (!r) here.set(id, (r = changedReads(base, a.defs, a.unit, ready.map((k) => k.change))));
     return r;
   };
 }

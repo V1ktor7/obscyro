@@ -140,9 +140,12 @@ export async function scenarioOf(a: {
   metric: string;
   at: Date;
   reads: FunctionReads;
+  /** The reads that hold at an hour, when events strike the forecast (event-types.ts): the actions are counted on what they leave. */
+  readsAt?: (at: number) => FunctionReads;
   now?: Date;
 }): Promise<CountedScenario> {
-  const { options, functions, defs, unit, metric, at, reads } = a;
+  const { options, functions, defs, unit, metric, at } = a;
+  const readsAt = a.readsAt ?? (() => a.reads);
   const now = (a.now ?? new Date()).getTime();
   const none = (problem: string | null, left: CountedScenario["left"] = []): CountedScenario => ({ of: [], left, placed: [], after: null, follows: [], assumed: [], steps: [], problem });
   if (!options.before) return none(options.problem);
@@ -171,9 +174,9 @@ export async function scenarioOf(a: {
   // A scenario with nothing counted is the forecast itself: there is no figure of its own to give.
   if (kept.length === 0) return none(null, left);
 
-  const through = (keys: readonly string[]) =>
+  const through = (keys: readonly string[], hour: number) =>
     changedReads(
-      reads,
+      readsAt(hour),
       defs,
       unit,
       kept.flatMap((k) => (keys.includes(k.key) && k.change ? [k.change] : [])),
@@ -181,8 +184,8 @@ export async function scenarioOf(a: {
   try {
     // What adds staff or supplies answers the hours ahead and not the instant alone: it is counted wherever it stands.
     const there = kept.filter((k) => k.change === null || inPlace(k, at.getTime(), now));
-    const all = through(there.map((k) => k.key));
-    const [base, changed] = await Promise.all([reads.forecast(unit.id, metric), all.forecast(unit.id, metric)]);
+    const all = through(there.map((k) => k.key), at.getTime());
+    const [base, changed] = await Promise.all([readsAt(at.getTime()).forecast(unit.id, metric), all.forecast(unit.id, metric)]);
     const aimed = changed ? stepAt(changed, at.getTime()) : null;
     if (!base || !aimed) return none("The forecast gives no value for that instant.", left);
     const follows = await followsOf(functions, unit, metric, at, all, new Date(now));
@@ -190,7 +193,8 @@ export async function scenarioOf(a: {
     // Step by step: an action changes nothing while it is not in place.
     const stepMs = base.step === "day" ? 86_400_000 : 3_600_000;
     const origin = Date.parse(base.origin);
-    const forecasts = new Map<string, ForecastRead | null>();
+    // By the reads of the hour, then by the actions there: with no event, the reads are the same at every hour.
+    const forecasts = new Map<FunctionReads, Map<string, ForecastRead | null>>();
     const steps: ScenarioStep[] = [];
     for (let h = 0; h < base.likely.length; h += 1) {
       const start = origin + h * stepMs;
@@ -203,8 +207,11 @@ export async function scenarioOf(a: {
       let after: ReturnType<typeof stepAt> = before;
       if (ready.length > 0) {
         const id = ready.join(",");
-        if (!forecasts.has(id)) forecasts.set(id, await through(ready).forecast(unit.id, metric));
-        const f = forecasts.get(id);
+        const hour = readsAt(start);
+        const held = forecasts.get(hour) ?? new Map<string, ForecastRead | null>();
+        forecasts.set(hour, held);
+        if (!held.has(id)) held.set(id, await through(ready, start).forecast(unit.id, metric));
+        const f = held.get(id);
         after = f ? stepAt(f, start) : null;
         if (!after) continue;
       }

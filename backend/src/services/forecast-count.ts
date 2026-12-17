@@ -1,5 +1,6 @@
 import type { DbClient } from "../lib/db.js";
 import { listActionTypes } from "./action-types.js";
+import { listEventTypes, struckOf, struckReads, type Struck } from "./event-types.js";
 import { aroundOf } from "./forecast-around.js";
 import { optionsOf, unitsAround, type ForecastOptions, type Receiver } from "./forecast-options.js";
 import { scenarioOf, type Asked, type CountedScenario } from "./forecast-scenario.js";
@@ -125,12 +126,14 @@ export async function countOnForecast(a: {
    * will be missing is not counted: the staff planned at a hospital is not kept over time.
    */
   asOf?: Date;
+  /** Events a person set on the forecast: everything is then counted on the forecast they strike. */
+  events?: readonly Struck[];
   now?: Date;
 }): Promise<{ unit: { id: string; name: string }; options: ForecastOptions; scenarios: CountedScenario[]; supplies: SupplyRead[] } | null> {
   const { db, env, metric, at } = a;
   const clock = a.now ?? new Date();
   const now = a.asOf ?? clock;
-  const reads = a.asOf ? pastReads(db, env.id, functionReads(db, env), a.asOf, pastEnd(a.asOf, clock)) : functionReads(db, env);
+  const unstruck = a.asOf ? pastReads(db, env.id, functionReads(db, env), a.asOf, pastEnd(a.asOf, clock)) : functionReads(db, env);
   const zone = a.asOf ? undefined : a.zone;
   const [tree, actions, functions, defs, noted] = await Promise.all([
     getUnitTree(db, env.id),
@@ -143,6 +146,9 @@ export async function countOnForecast(a: {
   const node = tree.nodes.find((n) => n.id === a.unitId);
   if (!node) return null;
   const unit = { id: node.id, name: node.name };
+  const struck = a.events?.length ? struckOf(a.events, await listEventTypes(db, env.id), defs, metric).placed : [];
+  const readsAt = struckReads({ reads: unstruck, defs, unit, placed: struck, now });
+  const reads = readsAt(at.getTime());
   // A map shows a site, which counts the unit and may be another object: a type bounded to either applies.
   const around = unitsAround(tree.nodes, unit.id);
   const site = a.site === undefined ? placedOn(await getTwinNetwork(db, env.id), metric).siteOf.get(unit.id) : a.site;
@@ -157,15 +163,15 @@ export async function countOnForecast(a: {
   }
   // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
   const scenarios: CountedScenario[] = [];
-  for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, now }));
+  for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, readsAt, now }));
   // What will be missing as forecast, then with each scenario: the same read, through the reads of its actions.
   let supplies: SupplyRead[] = [];
   if (zone && suppliedBy(functions, metric).length > 0) {
     const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone, now };
-    supplies = (await suppliesOf(base)).map(inShort);
+    supplies = (await suppliesOf({ ...base, readsAt })).map(inShort);
     for (const s of scenarios) {
       const placed = s.placed.map((p) => ({ key: p.key, from: Date.parse(p.from), until: p.until === null ? null : Date.parse(p.until) }));
-      if (placed.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, placed, reads, defs, unit, now }), adds: addedBy(options.options, placed), busy: busyBy(options.options, placed) })).map(inShort);
+      if (placed.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, placed, reads, readsAt, defs, unit, now }), adds: addedBy(options.options, placed), busy: busyBy(options.options, placed) })).map(inShort);
     }
   }
   return { unit, options, scenarios, supplies };

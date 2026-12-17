@@ -1,0 +1,35 @@
+-- ============================================================================
+-- Un événement est un objet de l'ontologie, avec un début et une fin.
+-- Migration 086 : app.ontology_object_types (event)
+-- ============================================================================
+--
+-- Une vague de grippe, une panne, une fermeture de civières : ce qui frappe un
+-- réseau a un début et une fin, et l'établissement le connaît par son nom. Un
+-- type d'objet peut maintenant le dire. Rien n'est déclaré ici : aucun type
+-- d'événement n'est livré avec le logiciel, et aucun n'est inventé.
+--
+-- app.ontology_object_types
+--   event    vide : les objets de ce type ne sont pas des événements. Sinon,
+--            quelles propriétés du type le disent :
+--              title, about   le nom et la description ;
+--              start, end     quand il commence et quand il finit. Un objet
+--                             sans fin dure encore ;
+--              where          l'unité ou le site qu'il touche, par son nom ou
+--                             son identifiant. Sans lieu, il touche tout le
+--                             réseau ;
+--              changes        ce qu'il change, quand on le sait : une mesure du
+--                             jumeau qui est un compte (des civières, des
+--                             patients), en plus ou en moins (`way`), en nombre
+--                             ou en pourcentage (`in`), et la propriété qui
+--                             porte la quantité (`amount`). Vide : l'événement
+--                             se voit sur la frise, et ne se compte pas ;
+--              stated         d'où viennent ces quantités : 'example' ou
+--                             'establishment', ou vide quand personne ne l'a
+--                             dit.
+--
+-- Un événement essayé dans un scénario n'est pas écrit ici, ni ailleurs : il
+-- vit dans la page, le temps de l'essai.
+-- ============================================================================
+
+ALTER TABLE app.ontology_object_types
+    ADD COLUMN IF NOT EXISTS event JSONB NULL;

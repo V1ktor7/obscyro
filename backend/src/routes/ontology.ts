@@ -6,6 +6,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, Conflict, NotFound } from "../lib/errors.js";
 import { parseWhere } from "../lib/where-filter.js";
 import { recordAudit } from "../services/audit.js";
+import { capabilityOf, eventCapability } from "../services/event-types.js";
 import {
   clearIdentityProperties,
   identityReadiness,
@@ -641,6 +642,8 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
     propertySchema: z.array(propertyDefOut),
     /** Empty means nothing identifies an instance of this type — see migration 043. */
     identityProperties: z.array(z.string()).default([]),
+    /** Which properties make its objects events, and what they change (`PUT /types/:name/event`). Null: they are not events. */
+    event: eventCapability.nullable().default(null),
     createdAt: z.string(),
   });
 
@@ -716,9 +719,10 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         sim_role: string | null;
         property_schema: unknown;
         identity_properties: string[] | null;
+        event: unknown;
         created_at: Date;
       }>(
-        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, created_at
+        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, event, created_at
            FROM app.ontology_object_types
           WHERE organization_id = (SELECT organization_id FROM app.project WHERE id = $1)
           ORDER BY name ASC`,
@@ -752,6 +756,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         simRole: (r.sim_role ?? null) as "space"|"staff"|"stuff"|"systems"|"demand"|null,
           propertySchema: r.property_schema as z.infer<typeof propertyDefOut>[],
         identityProperties: r.identity_properties ?? [],
+        event: capabilityOf(r.event),
           createdAt: r.created_at.toISOString(),
         })),
         linkTypes: links.rows.map((r) => ({
@@ -1056,9 +1061,10 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         sim_role: string | null;
         property_schema: unknown;
         identity_properties: string[] | null;
+        event: unknown;
         created_at: Date;
       }>(
-        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, created_at
+        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, event, created_at
            FROM app.ontology_object_types
           WHERE organization_id = (SELECT organization_id FROM app.project WHERE id = $1) AND name = $2`,
         [env.id, req.params.name],
@@ -1073,6 +1079,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         simRole: (r.sim_role ?? null) as "space"|"staff"|"stuff"|"systems"|"demand"|null,
         propertySchema: r.property_schema as z.infer<typeof propertyDefOut>[],
         identityProperties: r.identity_properties ?? [],
+        event: capabilityOf(r.event),
         createdAt: r.created_at.toISOString(),
       };
     },
@@ -1421,9 +1428,10 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         sim_role: string | null;
         property_schema: unknown;
         identity_properties: string[] | null;
+        event: unknown;
         created_at: Date;
       }>(
-        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, created_at
+        `SELECT id, name, description, nature, sim_role, property_schema, identity_properties, event, created_at
            FROM app.ontology_object_types WHERE id = $1`,
         [typeId],
       );
@@ -1436,6 +1444,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         simRole: (r.sim_role ?? null) as "space"|"staff"|"stuff"|"systems"|"demand"|null,
         propertySchema: r.property_schema as z.infer<typeof propertyDefOut>[],
         identityProperties: r.identity_properties ?? [],
+        event: capabilityOf(r.event),
         createdAt: r.created_at.toISOString(),
       });
     },
@@ -1468,6 +1477,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         sim_role: string | null;
         property_schema: unknown;
         identity_properties: string[] | null;
+        event: unknown;
         created_at: Date;
       }>(
         `UPDATE app.ontology_object_types
@@ -1481,7 +1491,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
                 sim_role = CASE WHEN $7::boolean THEN $8 ELSE sim_role END
           WHERE project_id = $1 AND name = $2
           RETURNING id, name, description, nature, sim_role, property_schema,
-                    identity_properties, created_at`,
+                    identity_properties, event, created_at`,
         [
           env.id,
           req.params.name,
@@ -1503,6 +1513,7 @@ const ontologyRoutes: FastifyPluginAsync = async (fastify) => {
         simRole: (r.sim_role ?? null) as "space"|"staff"|"stuff"|"systems"|"demand"|null,
         propertySchema: r.property_schema as z.infer<typeof propertyDefOut>[],
         identityProperties: r.identity_properties ?? [],
+        event: capabilityOf(r.event),
         createdAt: r.created_at.toISOString(),
       };
     },

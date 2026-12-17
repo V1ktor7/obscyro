@@ -1,6 +1,7 @@
 import type { DbClient } from "../lib/db.js";
+import { BadRequest } from "../lib/errors.js";
 import type { ForecastRead, FunctionReads } from "./function-types.js";
-import { readEveryUnit } from "./twin-history.js";
+import { EVERY_UNIT_HOURS_MAX, readEveryUnit } from "./twin-history.js";
 
 // ---------------------------------------------------------------------------
 // The twin as it stood at a moment behind now, for a plan to be counted on.
@@ -30,6 +31,16 @@ export const PAST_PLAN_HOURS = 72;
 
 /** Where the hours that followed stop: three days later, or the last whole hour before now. */
 export const pastEnd = (asOf: Date, now: Date): Date => new Date(Math.min(asOf.getTime() + PAST_PLAN_HOURS * HOUR, Math.floor(now.getTime() / HOUR) * HOUR));
+
+/** A moment behind now a request may ask about, refused when it is not one. */
+export function momentBehind(text: string | undefined, now = Date.now()): Date | undefined {
+  if (!text) return undefined;
+  const at = new Date(text);
+  if (at.getTime() >= now || at.getTime() < now - EVERY_UNIT_HOURS_MAX * 3_600_000) {
+    throw BadRequest("MOMENT_OUT_OF_REACH", `A plan is counted from a moment behind now, ${EVERY_UNIT_HOURS_MAX / 24} days at most.`);
+  }
+  return at;
+}
 
 /** What stands in the place of a model's name on figures that were measured. */
 export const MEASURED = "measured";
