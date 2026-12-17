@@ -33,7 +33,7 @@ export function darkenImagery(map: Pick<mapboxgl.Map, "getStyle" | "setPaintProp
     }
     if (layer.type !== "raster") continue;
     map.setPaintProperty(layer.id, "raster-saturation", -0.6);
-    map.setPaintProperty(layer.id, "raster-brightness-max", 0.52);
+    map.setPaintProperty(layer.id, "raster-brightness-max", 0.6);
     map.setPaintProperty(layer.id, "raster-contrast", 0.18);
   }
 }

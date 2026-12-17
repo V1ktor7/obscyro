@@ -22,6 +22,7 @@ import { DecisionSteps } from "./DecisionSteps";
 import { PastUsesChip } from "./PastActions";
 import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
+import { calmName } from "./network-overview";
 import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
@@ -281,7 +282,7 @@ export default function SiteInspector({
           )}
         />
         <div className="min-w-0">
-          <p className="m-0 text-[14px] font-semibold leading-snug text-ink">{site.name}</p>
+          <p className="m-0 text-[16px] font-medium leading-snug text-ink">{calmName(site.name)}</p>
           <p className="m-0 text-[12px] text-ink-faint">{site.kind}</p>
         </div>
         <div className="ml-auto flex shrink-0 gap-0.5">
@@ -342,7 +343,7 @@ export default function SiteInspector({
                 </div>
                 <p
                   className={cn(
-                    "m-0 text-[34px] font-light leading-[1.1] tabular-nums",
+                    "m-0 text-[46px] font-light leading-[1.05] tracking-[-0.02em] tabular-nums",
                     band === "over" ? "text-danger" : band === "near" ? "text-warn" : "text-ink",
                   )}
                 >
@@ -500,7 +501,7 @@ export default function SiteInspector({
             ) : null}
           </div>
 
-          <div className="flex shrink-0 flex-col gap-1.5 border-t border-line-soft px-3 pb-3 pt-2.5">
+          <div className="flex shrink-0 flex-wrap gap-1.5 px-3 pb-3 pt-2.5">
             <button type="button" onClick={onEditLocation} className={ACTION}>
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Edit location
@@ -630,7 +631,7 @@ function Forecast({
   const marked = peak?.point ?? aim?.point ?? null;
   const chart = forecastChart({ forecast: f, history, rule, mark: marked, now });
   return (
-    <section aria-label={`Forecast of ${label}`} className="mb-2.5 rounded border border-scenario-line bg-scenario-soft px-2 py-2">
+    <section aria-label={`Forecast of ${label}`} className="mb-2.5 rounded-lg bg-canvas/60 px-3 py-3">
       <p className="m-0 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">Forecast · not a measurement</p>
       {chart ? (
         <>

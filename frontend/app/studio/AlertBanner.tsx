@@ -112,7 +112,7 @@ export function AlertPill({ env }: { env: string | null }) {
         aria-label={`Open alerts: ${said || "none"}${ahead.length ? `, ${ahead.length} raised ahead on a forecast` : ""}${stale ? ", not updating" : ""}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-1.5 rounded border px-2 py-1 text-[13px] font-semibold",
+          "flex items-center gap-1.5 whitespace-nowrap rounded border px-3 py-1 text-[13px] font-medium",
           stale
             ? "border-warn-line bg-warn-soft text-warn-ink"
             : critical

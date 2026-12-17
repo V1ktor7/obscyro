@@ -1023,7 +1023,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             ],
             // Zoom has to be the outer expression here; see SHAPE_FILL_OPACITY
             // for what nesting it cost.
-            "fill-opacity": SHAPE_FILL_OPACITY as never,
+            // On the imagery a filled area hides the city: it is kept light there.
+            "fill-opacity": (styleMode === "satellite" ? ["*", 0.45, SHAPE_FILL_OPACITY] : SHAPE_FILL_OPACITY) as never,
           },
         },
         firstFlow,
@@ -2401,7 +2402,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             from the forecast of a shown model. Offered only for a measure a shown model
             forecasts, and not while a replay owns the fill. */}
         {forecastOfSite.size > 0 && !replayFrame ? (
-          <span role="group" aria-label="Moment the map is painted at" className="flex shrink-0 overflow-hidden rounded border border-line">
+          <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
             {MOMENTS.map((m) => (
               <button
                 key={m}
@@ -2410,12 +2411,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 onClick={() => setMoment(m)}
                 title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
                 className={cn(
-                  "px-2 py-0.5 text-[13px]",
+                  "rounded-full px-3 text-[14px]",
                   momentShown !== m
                     ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
                     : m === 0
-                      ? "bg-brand-soft font-semibold text-brand-deep"
-                      : "bg-scenario-soft font-semibold text-scenario",
+                      ? "bg-line-strong text-ink"
+                      : "bg-scenario-soft text-scenario",
                 )}
               >
                 {momentLabel(m)}
@@ -2429,7 +2430,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         {network && !inScenario ? (
-          <span className="flex items-center gap-1.5 rounded bg-ok-soft px-2 py-0.5 text-[13px] font-medium text-ok-ink">
+          <span className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body backdrop-blur-xl">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             live · {hiddenIds.size > 0 || quietIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).length} of ` : ""}
             {network.sites.length} site{network.sites.length === 1 ? "" : "s"}
@@ -2482,17 +2483,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         <button
           type="button"
           onClick={() => void load()}
-          className="flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[13px] text-ink-body hover:border-brand"
+          aria-label="Refresh"
+          title="Refresh"
+          className={cn(ROUND, "h-9 w-9")}
         >
-          {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-          Refresh
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         </button>
         <button
           type="button"
           disabled={!env || !MAPBOX_TOKEN}
           onClick={() => setPlacing(placing?.mode === "add" ? null : { mode: "add" })}
           className={cn(
-            "flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-medium",
+            "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             placing?.mode === "add"
               ? "bg-brand-soft text-brand-deep"
               : "bg-brand text-inverse hover:bg-brand-deep disabled:bg-ink-ghost",
@@ -2514,7 +2516,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             setDrawing(drawing ? null : { fromId: null });
           }}
           className={cn(
-            "flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-medium",
+            "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             drawing
               ? "bg-brand-soft text-brand-deep"
               : "border border-line bg-surface text-ink-body hover:border-brand disabled:text-ink-ghost",
@@ -2549,7 +2551,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             );
           }}
           className={cn(
-            "flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-medium",
+            "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             drawArea
               ? "bg-brand-soft text-brand-deep"
               : "border border-line bg-surface text-ink-body hover:border-brand disabled:text-ink-ghost",
@@ -2563,7 +2565,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           disabled={!env || !MAPBOX_TOKEN}
           onClick={() => setShowCoverage(true)}
           title="Overlaps between areas, and sites covered by none"
-          className="flex items-center gap-1 rounded border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-body hover:border-brand disabled:text-ink-ghost"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[14px] text-ink-body hover:border-brand disabled:text-ink-ghost"
         >
           <Shapes className="h-3.5 w-3.5" />
           Coverage

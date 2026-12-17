@@ -262,6 +262,10 @@ body {
 .studio :is(button, a, summary).border-line:not(.border-dashed):not(:disabled):hover {
   background-color: rgb(var(--s-line-strong) / 0.8);
 }
+.studio * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--s-line-strong)) transparent;
+}
 .studio :is(button, a).rounded {
   border-radius: 16px;
 }

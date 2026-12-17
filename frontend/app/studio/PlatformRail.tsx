@@ -65,7 +65,7 @@ export default function PlatformRail({ capabilities }: { capabilities: string[] 
   const visible = sectionsFor(capabilities);
 
   return (
-      <nav aria-label="Sections" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+      <nav aria-label="Sections" className="flex shrink-0 items-center gap-0.5">
         {visible.map((s) => {
           const Icon = ICONS[s.icon] ?? Box;
           const on = active?.id === s.id;

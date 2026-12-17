@@ -98,7 +98,7 @@ function HealthPill({ health }: { health: HealthStatus | "checking" }) {
   return (
     <span title={label} className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted lg:inline-flex">
       <span className={cn("h-2 w-2 rounded-full", dot, health === "ok" && "shadow-[0_0_0_3px_rgb(var(--s-ok)/0.18)]")} />
-      <span className="sr-only 2xl:not-sr-only">{label}</span>
+      <span className="sr-only">{label}</span>
     </span>
   );
 }
@@ -342,7 +342,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             className="ml-auto hidden h-9 items-center gap-2 rounded-full bg-surface-hover/80 px-3 text-[14px] text-ink-muted transition-colors hover:text-ink md:flex"
           >
             <Search className="h-4 w-4" />
-            <span className="hidden 2xl:inline">Search or run a command</span>
+            <span className="hidden whitespace-nowrap min-[1900px]:inline">Search or run a command</span>
             <kbd className="ml-auto rounded-sm border border-line-strong px-1 font-mono text-[13px]">
               ⌘K
             </kbd>

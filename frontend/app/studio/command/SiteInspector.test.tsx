@@ -192,7 +192,7 @@ describe("the inspector of a site on the network map", () => {
     const { props } = inspector();
     fireEvent.click(screen.getByRole("button", { name: "Fold the inspector" }));
     expect(screen.queryByText("Open unit canvas")).toBeNull();
-    expect(screen.getByText("HÔPITAL GÉNÉRAL JUIF")).toBeTruthy();
+    expect(screen.getByText("Hôpital Général Juif")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Unfold the inspector" }));
     expect(screen.getByText("Open unit canvas")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close inspector" }));
@@ -203,7 +203,7 @@ describe("the inspector of a site on the network map", () => {
     const onFolded = vi.fn();
     inspector({ folded: true, onFolded });
     // Folded from outside: the title stays, the body is gone.
-    expect(screen.getByText("HÔPITAL GÉNÉRAL JUIF")).toBeTruthy();
+    expect(screen.getByText("Hôpital Général Juif")).toBeTruthy();
     expect(screen.queryByText("Open unit canvas")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Unfold the inspector" }));
     expect(onFolded).toHaveBeenCalledWith(false);
