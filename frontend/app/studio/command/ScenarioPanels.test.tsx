@@ -93,8 +93,8 @@ describe("the what-if panel of the Network page in Scenario mode", () => {
     const actions = screen.getByRole("button", { name: /Actions in scenario A/ });
     expect(actions.getAttribute("aria-expanded")).toBe("true");
     expect(actions.textContent).toMatch(/2$/);
-    expect(screen.getByText("READY NOW")).toBeTruthy();
-    expect(screen.getByText("READY AT 12:15")).toBeTruthy();
+    expect(screen.getByText("Ready now")).toBeTruthy();
+    expect(screen.getByText("Ready at 12:15")).toBeTruthy();
     expect(screen.getByText("10 units added to “Functional stretchers”")).toBeTruthy();
     // A declared size is assumed, and says so on the action itself; from where is one click away.
     const from = screen.getByRole("button", { name: "Where the size of Open overflow stretchers comes from: assumed" });
@@ -258,7 +258,7 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByText("Open overflow stretchers: 10 units added to “Functional stretchers”")).toBeTruthy();
     expect(screen.getByText("Assumed · 5 patients, the most this type declares")).toBeTruthy();
     expect(screen.getByText("Not counted, Call in staff for the next shift: It needs 12 h once it is decided: too late for that instant.")).toBeTruthy();
-    expect(screen.getByText(/The staff and the supplies an action itself takes, and ward beds: nothing here says them\..*not a run of the engine\./)).toBeTruthy();
+    expect(screen.getByText(/The staff an action takes when its type names none, the supplies it uses, and ward beds: nothing here says them\..*not a run of the engine\./)).toBeTruthy();
   });
 
   it("records only a scenario that counts something, says before the click what it does not do, and after it what happens next", () => {

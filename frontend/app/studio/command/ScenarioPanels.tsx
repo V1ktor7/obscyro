@@ -140,6 +140,7 @@ export function WhatIfPanel({
   peakSaid,
   now,
   onToggleAction,
+  onPlace,
   takesSite,
   decided = NONE_DECIDED,
   timeZone,
@@ -166,6 +167,8 @@ export function WhatIfPanel({
   peakSaid: string;
   now: number;
   onToggleAction: (key: string) => void;
+  /** Puts an action back to as soon as it can be ready. Its hours are chosen on the timeline. */
+  onPlace?: (key: string, place: null) => void;
   /** Whether a site dropped here can start a scenario. Left out, none is taken. */
   takesSite?: (siteId: string) => boolean;
   /** The actions already recorded for this peak. */
@@ -246,9 +249,21 @@ export function WhatIfPanel({
                         <span className="text-[13px] tabular-nums text-ink-body">{r.says}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className={cn("rounded border px-1.5 py-px text-[13px]", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>{r.ready}</span>
+                          {r.decideBy ? <span className="text-[13px] text-warn-ink">{r.decideBy}</span> : null}
+                          {r.placed && onPlace ? (
+                            <button type="button" onClick={() => onPlace(r.key, null)} className="rounded-full border border-line px-2.5 py-px text-[13px] text-ink-body">
+                              As soon as ready
+                            </button>
+                          ) : null}
                           <SizeFrom name={r.name} basis={r.basis} />
                           <PastUsesChip uses={options.find((o) => o.key === r.key)?.past} />
                         </span>
+                        {r.example ? <span className="text-[13px] text-warn-ink">Its delay and its size are an example.</span> : null}
+                        {r.staff.map((x) => (
+                          <span key={x.text} className={cn("text-[13px] leading-snug", x.state === "short" ? "text-warn-ink" : "text-ink-muted")}>
+                            {x.text}
+                          </span>
+                        ))}
                       </>
                     )}
                   </div>
@@ -345,7 +360,7 @@ export function WhatIfPanel({
                     </div>
                   ))}
                   <HowToRead label="What is kept">
-                    <p>The list of actions, with no figure: opened, a scenario is counted again on the forecast of the moment.</p>
+                    <p>The list of actions, with no figure and no hours: opened, a scenario is counted again on the forecast of the moment, each action as soon as it can be ready.</p>
                   </HowToRead>
                 </Section>
               ) : null}
@@ -403,6 +418,8 @@ export function ScenarioResult({
   supplies,
   options,
   chart,
+  summary,
+  first,
   thresholdSaid,
   applying,
   onApply,
@@ -427,6 +444,10 @@ export function ScenarioResult({
   supplies?: readonly SupplyRead[];
   options: readonly ForecastOption[];
   chart: ScenarioChart | null;
+  /** What the plan does over every hour ahead: the hours past the threshold, and the worst hour left. */
+  summary?: { past: string | null; worst: string } | null;
+  /** "Open overflow stretchers: decide by 09:20". */
+  first?: string | null;
   /** "threshold, 100%". Null when the measure has none. */
   thresholdSaid: string | null;
   applying: Applying;
@@ -477,6 +498,21 @@ export function ScenarioResult({
               </span>
               <span className="ml-auto pb-1 text-[13px] text-ink-muted">expected, not measured</span>
             </div>
+            {first ? <p className="m-0 text-[15px] leading-snug text-warn-ink">{first}</p> : null}
+            {summary ? (
+              <dl className="m-0 flex flex-col gap-1 text-[14px]">
+                {summary.past ? (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-ink-muted">Time past {thresholdSaid?.replace(/^threshold, /, "") ?? "the threshold"}</dt>
+                    <dd className="m-0 tabular-nums text-ink">{summary.past}</dd>
+                  </div>
+                ) : null}
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="shrink-0 text-ink-muted">Worst hour left</dt>
+                  <dd className="m-0 text-right tabular-nums text-ink">{summary.worst}</dd>
+                </div>
+              </dl>
+            ) : null}
             {chart ? (
               <svg
                 role="img"

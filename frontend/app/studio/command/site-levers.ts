@@ -180,6 +180,8 @@ export interface LeverRow {
   says: string;
   /** Who can approve it, in the project's words; empty when none is declared. */
   approver: string;
+  /** Its figures were declared as an example, and not by the establishment. */
+  example: boolean;
   /** The share of the track its delay covers, from now: 0 to 1. */
   bar: number;
 }
@@ -215,7 +217,7 @@ export function leverBoard(types: readonly ActionType[], peak: Peak, now: number
     const ready = lead === 0 ? "Ready now" : `Ready ${clockText(readyAt, now, timeZone)}`;
     const margin = peak.aheadMs - lead;
     const says = !inTime ? `${ready} · too late for this peak` : margin < MINUTE ? `${ready} · as the peak begins` : `${ready} · ${spanText(margin)} before the peak`;
-    return { key: t.key, name: t.name, delay: delayLabel(t)!, readyAt, inTime, says, approver: t.approver.trim(), bar: Math.min(1, lead / track) };
+    return { key: t.key, name: t.name, delay: delayLabel(t)!, readyAt, inTime, says, approver: t.approver.trim(), example: t.stated === "example", bar: Math.min(1, lead / track) };
   });
   return {
     rows,

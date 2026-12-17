@@ -137,7 +137,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, whatIfOf, type Applied, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, toggleAction, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -2159,6 +2159,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioCounted: ForecastOptions | null = scenarioHere?.counted ? (scenarioExact ? scenarioHere.counted : { ...scenarioHere.counted, scenarios: [] }) : null;
   const scenarioFailed = scenarioExact && scenarioHere?.counted === null;
   const draftShown = shownDraft(whatIf);
+  const placeShown = (key: string, place: Place | null) => changeWhatIf((w) => placeAction(w, key, place));
   // Keeping is said of the scenario as it stands: another set of actions is another scenario.
   const keepKey = whatIfKey ? `${whatIfKey}|${JSON.stringify(draftShown.actions)}` : null;
   const keepingHere = keeping && keeping.key === keepKey ? keeping : null;
@@ -2250,6 +2251,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     elsewhere: Array.from(elsewhere, ([at, names]) => `Already decided for the peak ${clockText(Date.parse(at), scenarioNow)}: ${names.join(", ")}.`),
   };
   // Applying records each counted action as a decision (A17): the server counts each again, alone, and keeps its own figures.
+  // An action the person placed is recorded at its hours; the others as soon as each is ready.
+  const placedAt = (key: string) => {
+    const p = draftShown.placed?.[key];
+    return p ? { from: new Date(p.from).toISOString(), until: p.until === null ? null : new Date(p.until).toISOString() } : null;
+  };
+  const summed = scenarioShown && (scenarioShown.placed?.length ?? 0) > 0 ? planSummary(scenarioShown.steps, badgeRule) : null;
+  const scenarioSummary = summed
+    ? (() => {
+        const said = (w: { at: number; value: number }) => `${formatMetricValue(w.value, badgeUnit ?? "number")} ${clockText(w.at, scenarioNow)}`;
+        return { past: summed.past ? `${Math.round(summed.past.before)} h → ${Math.round(summed.past.after)} h` : null, worst: `${said(summed.worst.before)} → ${said(summed.worst.after)}` };
+      })()
+    : null;
   const applyShown =
     env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && toRecord.length > 0
       ? () => {
@@ -2264,7 +2277,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           void applyScenario(
             toRecord,
             async (action) => {
-              const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined });
+              const kept = await recordForecastDecision(env, { unit, metric: badgeMetric, at, action, issuedAt, site: selectedSiteId ?? undefined, ...(placedAt(action) ?? {}) });
               setDecisionsHeld((held) => (held && held.unitId !== unit ? held : { unitId: unit, list: [kept, ...(held?.list ?? []).filter((x) => x.id !== kept.id)] }));
             },
             refusalOf,
@@ -2301,7 +2314,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
         decisions: decisionsOf(unitDecisions, badgeMetric),
         // In Scenario mode the lane under the forecast holds the actions of the scenario on screen.
-        scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions, counted: scenarioShown } : null,
+        scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions, placed: draftShown.placed, short: (scenarioShown?.placed ?? []).filter((p) => staffSaid(p, scenarioShown?.supplies, scenarioNow).some((x) => x.state === "short")).map((p) => p.key), counted: scenarioShown } : null,
         now: Date.now(),
       })
     : null;
@@ -2799,6 +2812,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               peakSaid={peakSaid}
               now={scenarioNow}
               onToggleAction={(key) => changeWhatIf((w) => toggleAction(w, key))}
+              onPlace={placeShown}
               decided={decidedHere.map((d) => d.action.key)}
               kept={keptRows(keptHere, draftShown, scenarioNow)}
               onOpenKept={(id) => {
@@ -3362,6 +3376,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             counted={scenarioShown}
             supplies={scenarioCounted?.supplies}
             options={scenarioCounted?.options ?? []}
+            first={firstToDecide(scenarioShown?.placed, scenarioNow)}
+            summary={scenarioSummary}
             chart={scenarioShown && scenarioAt ? scenarioChart({ steps: scenarioShown.steps, at: scenarioAt, threshold: badgeRule?.threshold ?? null, now: scenarioNow }) : null}
             thresholdSaid={badgeRule ? `threshold, ${formatMetricValue(badgeRule.threshold, badgeUnit ?? "number")}` : null}
             applying={appliedHere}
@@ -3545,6 +3561,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           onWindow={setWindowHours}
           open={timelineOpen}
           onOpen={setTimelineOpen}
+          onPlace={inScenario && !scenarioBlocked ? placeShown : undefined}
           onPick={
             readUnitId && !inScenario
               ? (key) => {

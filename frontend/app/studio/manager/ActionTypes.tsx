@@ -25,7 +25,7 @@
  * here; a project can switch one off.
  */
 
-import { Loader2, Pencil, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/auth";
@@ -72,6 +72,8 @@ import {
   standingOf,
   withEffect,
   type ActionForm,
+  staffOf,
+  usesLines,
 } from "./action-types";
 import { Hint } from "../Hint";
 
@@ -394,6 +396,13 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
         {size ? <span className="text-ink-muted">{size}</span> : null}
         <span className={t.approver ? "text-ink-muted" : "text-ink-faint"}>{t.approver ? `Can be approved by ${t.approver}` : "No approver declared"}</span>
       </p>
+      {usesLines(t, offer).map((line) => (
+        <p key={line} className="mt-1 text-[13px] text-ink-body">
+          {line}
+        </p>
+      ))}
+      {/* Where its figures come from, in both cases: an example waits for the establishment, and nobody having said is said. */}
+      {t.declared ? <p className={cn("mt-1 text-[13px]", t.stated === "example" ? "text-warn-ink" : "text-ink-muted")}>{t.stated === "example" ? "Example figures, to be replaced by the establishment's" : t.stated === "establishment" ? "Figures given by the establishment" : "Nobody said where its figures come from"}</p> : null}
       {t.effect === "unmodelled" ? (
         <p className="mt-1 text-[13px] text-ink-muted">Cannot be sized on this twin. {t.bounds.lacks || "It does not hold what this acts on."}</p>
       ) : null}
@@ -492,6 +501,7 @@ function TypeForm({
   const routeTargets = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.target === s.id));
   const modes = modesFor(offer, f.activity);
   const sizers = sizersFor(offer, f.sizedBy);
+  const staff = staffOf(offer);
   const measures = measuresFor(offer, f.measure);
   const runsIt = effectRuns(f.effect);
 
@@ -755,6 +765,43 @@ function TypeForm({
           <span className={LABEL}>Who can approve it</span>
           <input value={f.approver} onChange={(e) => set("approver", e.target.value)} placeholder="Director of nursing" className={FIELD} />
         </label>
+        <label className="flex flex-col gap-1">
+          <span className={LABEL}>Where these figures come from</span>
+          <select value={f.stated} onChange={(e) => set("stated", e.target.value as ActionForm["stated"])} className={FIELD}>
+            <option value="">Not said</option>
+            <option value="example">An example, to be replaced</option>
+            <option value="establishment">The establishment</option>
+          </select>
+        </label>
+        <div role="group" aria-label="Staff it takes while it is in place" className="flex flex-col gap-1.5">
+          <span className={LABEL}>Staff it takes while it is in place</span>
+          {f.uses.map((u, i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <input value={u.amount} onChange={(e) => set("uses", f.uses.map((x, n) => (n === i ? { ...x, amount: e.target.value } : x)))} inputMode="numeric" aria-label={`How many, line ${i + 1}`} className={cn(FIELD, "w-16")} />
+              <select value={u.supply} onChange={(e) => set("uses", f.uses.map((x, n) => (n === i ? { ...x, supply: e.target.value } : x)))} aria-label={`Which staff, line ${i + 1}`} className={cn(FIELD, "min-w-0 flex-1")}>
+                <option value="">Pick the staff</option>
+                {staff.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={() => set("uses", f.uses.filter((_, n) => n !== i))} aria-label={`Take line ${i + 1} out`} className="shrink-0 rounded-full p-1 text-ink-muted hover:bg-surface-hover hover:text-ink">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          {staff.length > 0 && f.uses.length < 4 ? (
+            <button type="button" onClick={() => set("uses", [...f.uses, { supply: "", amount: "" }])} className={cn(BUTTON, "self-start")}>
+              <Plus className="h-3 w-3" aria-hidden="true" />
+              Add staff
+            </button>
+          ) : null}
+          <Hint label="What it is checked against">
+            The staff planned at each hospital, entered on its panel. Where nobody entered it, a plan says that it is not checked.
+            {staff.length === 0 ? " No formula of this project is held against the staff a hospital plans yet: that is set on a formula, under Ontology, Functions." : ""}
+          </Hint>
+        </div>
         {SIZED.includes(f.effect) ? (
           <div className="flex flex-col gap-1 sm:col-span-2">
             <label className="flex flex-col gap-1">

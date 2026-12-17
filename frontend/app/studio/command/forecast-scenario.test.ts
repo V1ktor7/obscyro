@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import type { CountedScenario, ForecastOption, ForecastOptions, PlacedAction } from "../forecast-models-api";
+import type { SupplyRead } from "../supplies-api";
 import { refusalOf } from "./forecast-decisions";
 import {
   SCENARIOS_MOST,
@@ -25,6 +26,10 @@ import {
   shownDraft,
   startWhatIf,
   toggleAction,
+  firstToDecide,
+  placeAction,
+  planSummary,
+  staffSaid,
 } from "./forecast-scenario";
 
 const TZ = "America/Toronto";
@@ -150,9 +155,9 @@ describe("what the panel says of a scenario", () => {
     expect(changeSaid({ changes: null, sizeUnit: "units", adds: { supply: "g", label: "Gowns", kind: "stock", by: 500, every: false } })).toBe("500 brought to “Gowns”");
     const rows = scenarioActions({ id: "s1", actions: ["divert-ambulances", "open-overflow-stretchers", "move-up-to-a-ward"] }, OPTIONS, COUNTED_A, NOW, TZ);
     expect(rows.map((r) => [r.name, r.ready, r.atOnce, r.says])).toEqual([
-      ["Divert ambulances", "READY NOW", true, "5 patients taken from “Stretchers occupied”"],
-      ["Open overflow stretchers", "READY AT 12:15", false, "10 units added to “Functional stretchers”"],
-      ["Move admitted patients up to a ward", "READY AT 11:15", false, "1 patient taken from “Stretchers occupied”"],
+      ["Divert ambulances", "Ready now", true, "5 patients taken from “Stretchers occupied”"],
+      ["Open overflow stretchers", "Ready at 12:15", false, "10 units added to “Functional stretchers”"],
+      ["Move admitted patients up to a ward", "Ready at 11:15", false, "1 patient taken from “Stretchers occupied”"],
     ]);
     // A declared size is assumed; a size a function gave is computed, with what that function assumed.
     expect(rows[0]!.basis).toEqual([{ kind: "assumed", text: "Assumed · 5 patients, the most this type declares" }]);
@@ -167,7 +172,7 @@ describe("what the panel says of a scenario", () => {
     const left: CountedScenario = { ...COUNTED_A, of: ["divert-ambulances"], left: [{ key: "open-a-ward", name: "Open a closed ward", why: "It needs 8 h once it is decided: too late for that instant." }] };
     const rows = scenarioActions({ id: "s1", actions: ["divert-ambulances", "open-a-ward", "close-a-ward", "call-in-staff"] }, OPTIONS, left, NOW, TZ);
     expect(rows.map((r) => [r.name, r.ready, r.left])).toEqual([
-      ["Divert ambulances", "READY NOW", null],
+      ["Divert ambulances", "Ready now", null],
       ["Open a closed ward", null, "It needs 8 h once it is decided: too late for that instant."],
       ["close-a-ward", null, "It is no longer in this project's list, or it does not apply at this site."],
       ["Call in staff for the next shift", null, "The twin does not hold what it acts on: it is listed with its delay, never with a figure."],
@@ -315,5 +320,43 @@ describe("a scenario kept on the server", () => {
       { id: "k1", title: "Name of a + Name of b", when: "Kept at 09:15 by A person", shown: false },
       { id: "k2", title: "Name of b", when: "Kept Tue 09:15", shown: true },
     ]);
+  });
+});
+
+describe("a plan placed in time", () => {
+  const H = 3_600_000;
+  const steps = [0, 1, 2, 3].map((i) => ({ at: new Date(NOW + i * H).toISOString(), before: { value: [120, 130, 110, 90][i]!, low: 0, high: 0 }, after: { value: [120, 95, 80, 60][i]!, low: 0, high: 0 }, ready: [] }));
+  it("is asked of the server by the hours of each action, and forgets them when it is taken out", () => {
+    let w = toggleAction(toggleAction(startWhatIf(), "divert"), "open");
+    w = placeAction(w, "open", { from: 10 * H, until: 12 * H });
+    expect(setsOf(w)).toEqual([["divert", "open@600~720"]]);
+    expect(setsOf(placeAction(w, "open", { from: 10 * H, until: null }))).toEqual([["divert", "open@600"]]);
+    // A new scenario starts from the one on screen, hours included.
+    expect(setsOf(addScenario(w))[1]).toEqual(["divert", "open@600~720"]);
+    expect(setsOf(placeAction(w, "open", null))).toEqual([["divert", "open"]]);
+    expect(setsOf(toggleAction(toggleAction(w, "open"), "open"))).toEqual([["divert", "open"]]);
+    // Only an action of the scenario can be placed.
+    expect(placeAction(w, "gone", { from: 0, until: null })).toBe(w);
+  });
+  it("is summed over every hour ahead: the time past the threshold, and the worst hour left", () => {
+    expect(planSummary(steps, { op: ">", threshold: 100 })).toEqual({ past: { before: 3, after: 1 }, worst: { before: { at: NOW + H, value: 130 }, after: { at: NOW, value: 120 } } });
+    expect(planSummary(steps, null)!.past).toBeNull();
+    expect(planSummary([], null)).toBeNull();
+  });
+  const placed = (over: Partial<PlacedAction> = {}): PlacedAction => ({ key: "open", name: "Open stretchers", from: new Date(NOW + 5 * H).toISOString(), until: new Date(NOW + 9 * H).toISOString(), decideBy: new Date(NOW + 2 * H).toISOString(), atInstant: true, stated: null, uses: [{ supply: "nurses", amount: 2 }], ...over });
+  it("says what has to be decided first, and by when", () => {
+    expect(firstToDecide([placed(), placed({ name: "Divert", decideBy: new Date(NOW).toISOString() })], NOW, TZ)).toBe("Divert: to be decided now");
+    expect(firstToDecide([placed()], NOW, TZ)).toMatch(/^Open stretchers: decide by \d\d:\d\d$/);
+    expect(firstToDecide(undefined, NOW)).toBeNull();
+  });
+  it("checks the staff an action takes against what is planned, and says when nobody gave it", () => {
+    const shift = (from: number, short: number | null) => ({ shift: "evening", from: new Date(NOW + from * H).toISOString(), to: new Date(NOW + (from + 8) * H).toISOString(), need: {}, have: short === null ? null : 5, added: 0, short: short === null ? null : { value: short, low: 0, high: 0 } });
+    const supply = (shifts: unknown[], has: unknown = {}) => [{ key: "nurses", label: "Nurses", has, problem: null, shifts }] as unknown as SupplyRead[];
+    const say = (supplies: SupplyRead[] | undefined) => staffSaid(placed(), supplies, NOW, TZ).map((s) => [s.state, s.text]);
+    expect(say(supply([shift(0, 0), shift(8, 3), shift(16, 9)]))).toEqual([["short", expect.stringMatching(/^Takes 2 of “Nurses”\. 3 short on the evening shift from .+, with this plan\.$/)]]);
+    expect(say(supply([shift(0, 0), shift(8, 0)]))).toEqual([["covered", "Takes 2 of “Nurses”. Enough are planned on every shift it touches."]]);
+    // With no figure there is nothing to check, and it is not said to be fine.
+    for (const none of [undefined, supply([shift(0, 0)], null)]) expect(say(none)[0]).toEqual(["unchecked", expect.stringMatching(/Not checked: nobody said how many are planned\.$/)]);
+    expect(staffSaid(placed({ uses: [] }), undefined, NOW)).toEqual([]);
   });
 });

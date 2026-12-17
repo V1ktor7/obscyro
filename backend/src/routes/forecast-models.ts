@@ -14,7 +14,7 @@ import { formulaByUnit, watchedOf } from "../services/formula-rules.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
 import { PAST_DAYS, PAST_DAYS_MAX, REPLAY_UNITS_MAX, forecastPast, networkReplay } from "../services/forecast-past.js";
-import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, readSets, scenarioOf } from "../services/forecast-scenario.js";
+import { SCENARIO_ACTIONS_MOST, SCENARIO_SETS_MOST, SETS_TEXT, readSets, setsReadable, scenarioOf } from "../services/forecast-scenario.js";
 import { KEPT_SCENARIOS_LISTED, draftKeptScenario, keepScenario, listKeptScenarios, removeKeptScenario, type KeptScenario } from "../services/kept-scenarios.js";
 import { functionReads } from "../services/function-reads.js";
 import { listFunctionTypes } from "../services/function-types.js";
@@ -578,7 +578,8 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           sets: z
             .string()
             .max(4000)
-            .regex(/^[a-z0-9,|-]*$/)
+            .regex(SETS_TEXT)
+            .refine(setsReadable, "An action is its key, then where it is placed in minutes: key, key@from or key@from~until.")
             .refine((s) => readSets(s).length <= SCENARIO_SETS_MOST && readSets(s).every((set) => set.length <= SCENARIO_ACTIONS_MOST), "Too many scenarios, or too many actions in one.")
             .optional(),
           only: z
@@ -709,7 +710,9 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "is over, when the action could not be counted, when it declares no delay, when it would not be ready " +
           "by that instant if it were decided now, or when that action is already recorded for that instant on " +
           "that forecast (409: the same action on a forecast made since is a new decision, and is accepted). " +
-          "`site`, optional, is the site a map shows for the unit, as in " +
+          "`from` and `until`, optional, are when the action was placed: in place from one, stopped at the other. Sooner " +
+          "than its delay allows, it is recorded from when it can be ready (`startsAt`); not in place at the instant, it " +
+          "is refused. `site`, optional, is the site a map shows for the unit, as in " +
           "`/forecasts/options`. Nothing was run: this is not a decision on a tested option (`/decisions`). A " +
           "decision is never edited, and nothing is triggered in the establishment's systems.",
         tags: ["forecast-models"],
@@ -721,6 +724,8 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           site: z.string().uuid().optional(),
           action: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
           issuedAt: z.string().datetime(),
+          from: z.string().datetime().nullable().default(null),
+          until: z.string().datetime().nullable().default(null),
           note: z.string().trim().max(1000).nullable().default(null),
         }),
         response: { 201: z.custom<ForecastDecision>((v) => typeof v === "object" && v !== null), 400: errorEnvelope, 404: errorEnvelope, 409: errorEnvelope },
@@ -748,7 +753,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         optionsOf({ actions, functions, defs, unit, around, metric: req.body.metric, at, reads, receivers: receiversOf({ db: req.db, environmentId: env.id, nodes: tree.nodes, defs, unit, metric: req.body.metric, at, reads }), now }),
         reads.forecast(unit.id, req.body.metric),
       ]);
-      const draft = draftForecastDecision({ options, forecast, action: req.body.action, seen: req.body.issuedAt, at, now });
+      const draft = draftForecastDecision({ options, forecast, action: req.body.action, seen: req.body.issuedAt, at, now, from: req.body.from ? new Date(req.body.from) : null, until: req.body.until ? new Date(req.body.until) : null });
       const def = defs.find((d) => d.key === req.body.metric);
       const decision = await insertForecastDecision(req.db, {
         projectId: env.id,

@@ -11,6 +11,7 @@ import { apiFetch } from "@/lib/auth";
 
 import type { PastUses } from "./past-actions-api";
 import { myZone, type SupplyRead } from "./supplies-api";
+import type { StaffUse, Stated } from "./analyst-api";
 
 export type ModelSource = "reference" | "service" | "endpoint";
 export type ModelState = "imported" | "verified" | "tried" | "on_trial";
@@ -305,6 +306,9 @@ export interface ForecastOption {
   follows: CountedFollow[];
   /** What the figures assume, in words. */
   assumed: string[];
+  /** The staff it keeps busy while it is in place, and where its figures come from, as its type says. */
+  uses?: StaffUse[];
+  stated?: Stated | null;
   /** Why there is no figure, when there is none. */
   problem: string | null;
   /** Staff or supplies it adds: counted against what will be missing. The measure stays as forecast. */
@@ -328,9 +332,25 @@ export interface ScenarioStep {
  * count as an option alone, with each action counted from the step it would be
  * ready at. Not a run, not ranked, and not kept by the server.
  */
+/** An action of a scenario as the server placed it in time. */
+export interface PlacedAction {
+  key: string;
+  name: string;
+  from: string;
+  /** Null: to the end of the forecast. */
+  until: string | null;
+  /** The last moment it can be decided to be in place at `from`. */
+  decideBy: string;
+  atInstant: boolean;
+  stated: Stated | null;
+  uses: StaffUse[];
+}
+
 export interface CountedScenario {
-  /** The actions counted: each has a figure and would be ready by the instant. */
+  /** The actions counted at the instant: each has a figure and is in place then. */
   of: string[];
+  /** Every action counted at some hour, where it stands in time. Absent from an API that does not place them yet. */
+  placed?: PlacedAction[];
   /** The actions asked for and left out, each with why. */
   left: { key: string; name: string | null; why: string }[];
   /** The forecast measure at the instant with them. Null when none is counted: the scenario is then the forecast itself. */
@@ -445,6 +465,9 @@ export interface ForecastDecision {
   decidedAt: string;
   /** When the action would be ready: the decision plus its delay. */
   readyAt: string;
+  /** Where it was placed in time. Null: as soon as it was ready, and to the end of the forecast. */
+  startsAt?: string | null;
+  endsAt?: string | null;
   /** The reading in force when the instant came. Null until it has come, and when nothing was kept. */
   measured: { value: number | null; recordedAt: string } | null;
 }
@@ -462,7 +485,8 @@ export async function fetchForecastDecisions(env: string, unitId: string): Promi
  */
 export async function recordForecastDecision(
   env: string,
-  body: { unit: string; metric: string; at: string; action: string; issuedAt: string; site?: string; note?: string | null },
+  /** `from` and `until`: where a person placed the action in time. Left out: as soon as it is ready, to the end of the forecast. */
+  body: { unit: string; metric: string; at: string; action: string; issuedAt: string; site?: string; note?: string | null; from?: string | null; until?: string | null },
 ): Promise<ForecastDecision> {
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out.
   const site = body.site && body.site !== body.unit && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.site) ? body.site : undefined;

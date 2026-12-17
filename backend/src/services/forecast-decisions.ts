@@ -45,6 +45,9 @@ export interface ForecastDecisionDraft {
   model: string;
   issuedAt: string;
   action: { key: string; name: string; approver: string; leadHours: number };
+  /** When the person placed it. Null: as soon as it is ready, and to the end of the forecast. */
+  startsAt: string | null;
+  endsAt: string | null;
   counted: DecisionCounted;
 }
 
@@ -57,7 +60,7 @@ const hours = (n: number): string => (n === 1 ? "1 hour" : `${n} hours`);
  * `forecast` the forecast it was made on; `seen` the time the forecast on the
  * person's screen was made.
  */
-export function draftForecastDecision(a: { options: ForecastOptions; forecast: ForecastRead | null; action: string; seen: string; at: Date; now: Date }): ForecastDecisionDraft {
+export function draftForecastDecision(a: { options: ForecastOptions; forecast: ForecastRead | null; action: string; seen: string; at: Date; now: Date; from?: Date | null; until?: Date | null }): ForecastDecisionDraft {
   const { options, forecast, at, now } = a;
   const step = forecast ? stepAt(forecast, at.getTime()) : null;
   if (!options.before || !forecast || !step) {
@@ -83,12 +86,22 @@ export function draftForecastDecision(a: { options: ForecastOptions; forecast: F
   if (!option.inTime) {
     throw BadRequest("ACTION_NOT_IN_TIME", `“${option.name}” takes ${hours(option.leadHours)} before it can apply: decided now, it would not be ready by that instant.`);
   }
+  // Placed sooner than it can be ready, it is recorded from when it can be: the hour on the record is one it can hold.
+  const ready = now.getTime() + option.leadHours * 3_600_000;
+  const starts = a.from ? Math.max(ready, a.from.getTime()) : a.until ? ready : null;
+  const ends = a.until ? a.until.getTime() : null;
+  // What adds staff or supplies answers the hours ahead, wherever it stands.
+  if (starts !== null && !option.adds && (starts - now.getTime() > Math.max(0, at.getTime() - now.getTime()) || (ends !== null && ends <= at.getTime()))) {
+    throw BadRequest("ACTION_NOT_IN_PLACE", `“${option.name}” is placed so that it is not in place at that instant: there is nothing to expect of it then.`);
+  }
   return {
     aimedAt: new Date(step.at).toISOString(),
     stepSeconds: stepMs / 1000,
     model: forecast.model,
     issuedAt: new Date(forecast.issuedAt).toISOString(),
     action: { key: option.key, name: option.name, approver: option.approver, leadHours: option.leadHours },
+    startsAt: starts === null ? null : new Date(starts).toISOString(),
+    endsAt: ends === null ? null : new Date(ends).toISOString(),
     counted: { before: options.before, option },
   };
 }
@@ -105,7 +118,7 @@ export interface ForecastDecision extends ForecastDecisionDraft {
   /** Who recorded it, by name; null when the account is gone. */
   decidedBy: string | null;
   decidedAt: string;
-  /** When the action would be ready: the decision plus its delay. */
+  /** When the action is in place: the hour it was placed at, or the decision plus its delay. */
   readyAt: string;
   /**
    * What the twin held of the measure when the instant came: the reading in
@@ -130,6 +143,8 @@ interface Row {
   action_name: string;
   approver: string;
   lead_hours: number;
+  starts_at?: Date | null;
+  ends_at?: Date | null;
   counted: DecisionCounted;
   note: string | null;
   decided_by_name: string | null;
@@ -141,7 +156,7 @@ interface Row {
 // The reading in force when the instant came: the last one written down at or before it. Read only once the instant has come.
 const SELECT = `
   SELECT d.id, d.unit_instance_id, d.unit_name, d.metric, d.metric_label, d.metric_unit, d.aimed_at, d.step_seconds,
-         d.model, d.issued_at, d.action_key, d.action_name, d.approver, d.lead_hours, d.counted, d.note,
+         d.model, d.issued_at, d.action_key, d.action_name, d.approver, d.lead_hours, d.starts_at, d.ends_at, d.counted, d.note,
          u.name AS decided_by_name, d.decided_at, r.value AS measured_value, r.recorded_at AS measured_at
     FROM app.forecast_decision d
     LEFT JOIN app.users u ON u.id = d.decided_by
@@ -164,11 +179,13 @@ function out(r: Row): ForecastDecision {
     model: r.model,
     issuedAt: r.issued_at.toISOString(),
     action: { key: r.action_key, name: r.action_name, approver: r.approver, leadHours: r.lead_hours },
+    startsAt: r.starts_at?.toISOString() ?? null,
+    endsAt: r.ends_at?.toISOString() ?? null,
     counted: r.counted,
     note: r.note,
     decidedBy: r.decided_by_name,
     decidedAt: r.decided_at.toISOString(),
-    readyAt: new Date(r.decided_at.getTime() + r.lead_hours * 3_600_000).toISOString(),
+    readyAt: (r.starts_at ?? new Date(r.decided_at.getTime() + r.lead_hours * 3_600_000)).toISOString(),
     measured: r.measured_at ? { value: r.measured_value, recordedAt: r.measured_at.toISOString() } : null,
   };
 }
@@ -189,8 +206,8 @@ export async function insertForecastDecision(
     .query<{ id: string }>(
       `INSERT INTO app.forecast_decision
             (project_id, unit_instance_id, unit_name, metric, metric_label, metric_unit, aimed_at, step_seconds,
-             model, issued_at, action_key, action_name, approver, lead_hours, counted, note, decided_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $17)
+             model, issued_at, action_key, action_name, approver, lead_hours, counted, note, decided_by, starts_at, ends_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $17, $18, $19)
      RETURNING id`,
       [
         row.projectId,
@@ -210,6 +227,8 @@ export async function insertForecastDecision(
         JSON.stringify(d.counted),
         row.note,
         row.userId,
+        d.startsAt,
+        d.endsAt,
       ],
     )
     .catch((err: unknown) => {

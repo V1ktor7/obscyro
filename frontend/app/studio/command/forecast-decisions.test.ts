@@ -161,9 +161,9 @@ describe("what the page gives the timeline for the measure it draws", () => {
   it("gives the peak, the action picked and the others that would be ready before it, soonest first", () => {
     const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: "overflow", decisions: [decision()], now: NOW });
     expect(plan.peak).toEqual({ at: PEAK_AT, stepMs: HOUR });
-    expect(plan.picked).toEqual({ key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR });
+    expect(plan.picked).toEqual({ key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR, leadMs: 3 * HOUR, decideBy: PEAK_AT - 3 * HOUR });
     // Twelve hours is past the peak, and a type with no delay cannot be set against it: neither is given.
-    expect(plan.others).toEqual([{ key: "divert", name: "Divert ambulances", readyAt: NOW }]);
+    expect(plan.others).toEqual([{ key: "divert", name: "Divert ambulances", readyAt: NOW, leadMs: 0, decideBy: PEAK_AT }]);
     expect(plan.decisions.map((d) => d.id)).toEqual(["d-1"]);
     // Nothing picked: all that would be ready are the others.
     expect(timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).others.map((o) => o.key)).toEqual(["divert", "overflow"]);
@@ -177,9 +177,12 @@ describe("what the page gives the timeline for the measure it draws", () => {
     expect(plan.picked).toBeNull();
     // Too late, without a delay, or no longer in the list: not drawn. The panel says why.
     expect(plan.others).toEqual([
-      { key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR },
-      { key: "divert", name: "Divert ambulances", readyAt: NOW },
+      { key: "overflow", name: "Open overflow stretchers", readyAt: NOW + 3 * HOUR, until: null, leadMs: 3 * HOUR, decideBy: NOW },
+      { key: "divert", name: "Divert ambulances", readyAt: NOW, until: null, leadMs: 0, decideBy: NOW },
     ]);
+    // Placed by the person, each stands at its hours, and never before it can be ready. Who is missing is said on the block.
+    const placed = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [], scenario: { letter: "B", actions: ["overflow", "divert"], placed: { overflow: { from: NOW, until: null }, divert: { from: NOW + 2 * HOUR, until: NOW + 4 * HOUR } }, short: ["divert"] }, now: NOW });
+    expect(placed.others.map((o) => [o.readyAt, o.until, o.decideBy, o.short])).toEqual([[NOW + 3 * HOUR, null, NOW, undefined], [NOW + 2 * HOUR, NOW + 4 * HOUR, NOW + 2 * HOUR, true]]);
     // One already decided for that peak is drawn as the decision, and not a second time as an action of the scenario.
     const held = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: null, decisions: [decision({ action: { key: "overflow", name: "Open overflow stretchers", approver: "", leadHours: 3 } })], scenario: { letter: "B", actions: ["overflow", "divert"] }, now: NOW });
     expect(held.others.map((o) => o.key)).toEqual(["divert"]);
@@ -329,8 +332,8 @@ describe("what was picked and decided, on the timeline's axis", () => {
     const lanes = decisionLanes({ ...AXIS, ...none, others })!;
     expect(lanes.others).toHaveLength(OTHER_ROWS);
     expect(lanes.more).toBe(1);
-    expect(lanes.others[0]).toMatchObject({ kind: "other", x: 400, width: 600, label: "Divert ambulances, ready at 09:10" });
-    expect(lanes.others[1]!.title).toBe("Move patients up: not picked. It would be ready at 10:10 if it were decided now.");
+    expect(lanes.others[0]).toMatchObject({ kind: "other", x: 400, width: 600, label: "Divert ambulances · ready at 09:10" });
+    expect(lanes.others[1]!.title).toBe("Move patients up: not picked. Ready at 10:10 if it were decided now; ready at 10:10 to be in place at the peak.");
     expect(lanesText(lanes)).toBe(
       " Under the forecast: the actions that can be ready in time are in grey, from when each would be ready (1 more not drawn); none is picked. A person decides: nothing is triggered in the establishment's systems.",
     );
@@ -352,9 +355,9 @@ describe("what was picked and decided, on the timeline's axis", () => {
       ["scenario:divert", "scenario", 400, 600],
       ["scenario:overflow", "scenario", 550, 450],
     ]);
-    expect(lanes.others[1]!.title).toBe("Open overflow stretchers: in scenario A, not decided. It would be ready at 12:10 if it were decided now.");
+    expect(lanes.others[1]!.title).toBe("Open overflow stretchers: in scenario A, not decided. In place from 12:10: ready at 12:10.");
     expect(lanesText(lanes)).toBe(
-      " Under the forecast: the actions of scenario A run from when each would be ready; none of them is decided. A person decides: nothing is triggered in the establishment's systems.",
+      " Under the forecast: the actions of scenario A run from when each is in place, and a block can be dragged to another hour or stretched by its end; none of them is decided. A person decides: nothing is triggered in the establishment's systems.",
     );
     // A scenario with no action to draw is not named on the lane.
     expect(decisionLanes({ ...AXIS, ...none, decisions: [decision()], scenario: "A" })!.scenario).toBeNull();

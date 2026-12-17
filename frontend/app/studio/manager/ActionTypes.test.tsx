@@ -191,6 +191,8 @@ describe("the action types of a project", () => {
       leadHours: 2,
       sizedBy: "can_move_up",
       approver: "Bed manager",
+      uses: [],
+      stated: null,
       active: false,
     });
   });
@@ -213,6 +215,8 @@ describe("the action types of a project", () => {
       leadHours: 48,
       sizedBy: null,
       approver: "Director of nursing",
+      uses: [],
+      stated: null,
       active: false,
     });
     await waitFor(() => expect(api.fetchActionTypes).toHaveBeenCalledTimes(2));
@@ -297,6 +301,8 @@ describe("declaring an action type", () => {
       leadHours: 3,
       sizedBy: null,
       approver: "Director of nursing",
+      uses: [],
+      stated: null,
       active: true,
     });
     await waitFor(() => expect(screen.queryByRole("form", { name: "New action type" })).toBeNull());
@@ -440,6 +446,8 @@ describe("declaring an action type", () => {
       leadHours: 2,
       sizedBy: "room_at_site",
       approver: "",
+      uses: [],
+      stated: null,
       active: true,
     });
   });
@@ -463,6 +471,8 @@ describe("declaring an action type", () => {
       leadHours: 12,
       sizedBy: null,
       approver: "Head of the emergency department",
+      uses: [],
+      stated: null,
       active: true,
     });
   });

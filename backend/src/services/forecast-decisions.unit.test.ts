@@ -196,3 +196,13 @@ test("once its instant has come, a decision is read with what the twin held then
   assert.equal(list[0]!.counted.option.after!.value, 218.7);
   assert.equal(list[0]!.counted.before.value, 260);
 });
+
+test("a decision keeps the hours the action was placed at, and refuses a place where it answers nothing", () => {
+  const draft = (over: { from?: Date | null; until?: Date | null }) => draftForecastDecision({ options: COUNT, forecast: FORECAST, action: "open-stretchers", seen: ISSUED, at: PEAK, now: NOW, ...over });
+  assert.deepEqual([draft({}).startsAt, draft({}).endsAt], [null, null]);
+  // Three hours of delay from 14:10: asked for at 16:00, it is recorded from 17:10.
+  const sooner = draft({ from: new Date("2026-12-03T16:00:00.000Z"), until: new Date("2026-12-03T22:00:00.000Z") });
+  assert.deepEqual([sooner.startsAt, sooner.endsAt], ["2026-12-03T17:10:00.000Z", "2026-12-03T22:00:00.000Z"]);
+  assert.equal(draft({ from: PEAK }).startsAt, PEAK.toISOString());
+  for (const over of [{ from: new Date("2026-12-03T19:00:00.000Z") }, { until: PEAK }]) assert.throws(() => draft(over), (e: unknown) => e instanceof AppError && e.code === "ACTION_NOT_IN_PLACE");
+});

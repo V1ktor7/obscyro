@@ -226,7 +226,7 @@ function countedText(before: CountedFigure, after: CountedFigure, unit: Unit, wh
 export interface OptionCard {
   key: string;
   name: string;
-  /** "READY NOW", "READY AT 12:15", "TOO LATE". */
+  /** "Ready now", "Ready at 12:15", "Too late". */
   chip: string;
   /** `ready`: in place at once. `later`: in time, after a delay. `late`: after the peak. */
   tone: "ready" | "later" | "late";
@@ -267,7 +267,7 @@ export function optionCards(a: {
     return {
       key: r.key,
       name: r.name,
-      chip: r.inTime ? ready.toUpperCase() : "TOO LATE",
+      chip: r.inTime ? ready : "Too late",
       tone: !r.inTime ? "late" : ready === "Ready now" ? "ready" : "later",
       counted: figure ? countedText(before!, figure, a.unit, a.when) : null,
       sent: figure ? sentText(option!) : null,

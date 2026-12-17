@@ -1,6 +1,8 @@
-import type { CountedFollow, CountedScenario, ForecastOption, ForecastOptions } from "../forecast-models-api";
+import type { CountedFollow, CountedScenario, ForecastOption, ForecastOptions, PlacedAction } from "../forecast-models-api";
+import type { SupplyRead } from "../supplies-api";
 import { formatMetricValue } from "../twin-ui";
 import { clockText } from "./site-levers";
+import { wouldFire, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
 // The Scenario mode of the Network page: what a person builds, and how the
@@ -22,6 +24,14 @@ type Unit = Parameters<typeof formatMetricValue>[1];
 export interface ScenarioDraft {
   id: string;
   actions: string[];
+  /** Where the person placed an action in time. One that is not here starts as soon as it can be ready, and stays. */
+  placed?: Record<string, Place>;
+}
+
+/** When an action is in place, in milliseconds. `until` null: to the end of the forecast. */
+export interface Place {
+  from: number;
+  until: number | null;
 }
 
 /** The scenarios built at one unit on one measure, and the one on screen. */
@@ -51,18 +61,30 @@ export function whatIfOf(sets: readonly (readonly string[])[], index: number): W
   return { drafts: kept, shown: kept.find((d) => d.id === `s${index + 1}`)?.id ?? kept[0]!.id };
 }
 
+const without = (placed: Record<string, Place> | undefined, key: string): Record<string, Place> => Object.fromEntries(Object.entries(placed ?? {}).filter(([k]) => k !== key));
+
 /** Adds an action to the scenario on screen, or takes it out. */
 export function toggleAction(w: WhatIf, key: string): WhatIf {
   const shown = shownDraft(w);
   const actions = shown.actions.includes(key) ? shown.actions.filter((k) => k !== key) : [...shown.actions, key];
-  return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, actions } : d)) };
+  // Taken out, it leaves its hours: put back, it starts as soon as it can.
+  const placed = without(shown.placed, key);
+  return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, actions, ...(d.placed ? { placed } : {}) } : d)) };
+}
+
+/** Places an action of the scenario on screen in time. Null: back to as soon as it can be ready. */
+export function placeAction(w: WhatIf, key: string, place: Place | null): WhatIf {
+  const shown = shownDraft(w);
+  if (!shown.actions.includes(key)) return w;
+  const others = without(shown.placed, key);
+  return { ...w, drafts: w.drafts.map((d) => (d === shown ? { ...d, placed: place ? { ...others, [key]: place } : others } : d)) };
 }
 
 /** A new scenario that starts from the one on screen: "the same, and one more thing" is how two are compared. */
 export function addScenario(w: WhatIf): WhatIf {
   if (w.drafts.length >= SCENARIOS_MOST) return w;
   const id = nextId(w);
-  return { drafts: [...w.drafts, { id, actions: [...shownDraft(w).actions] }], shown: id };
+  return { drafts: [...w.drafts, { ...shownDraft(w), id, actions: [...shownDraft(w).actions] }], shown: id };
 }
 
 /** Drops a scenario. The last one left is emptied instead: the mode always has one to build. */
@@ -76,8 +98,16 @@ export function discardScenario(w: WhatIf, id: string): WhatIf {
 
 export const showScenario = (w: WhatIf, id: string): WhatIf => (w.drafts.some((d) => d.id === id) ? { ...w, shown: id } : w);
 
-/** What the server is asked to count: one set of keys per scenario, in their order. */
-export const setsOf = (w: WhatIf): string[][] => w.drafts.map((d) => d.actions);
+const MINUTE = 60_000;
+
+/** What the server is asked to count: one set per scenario, each action by its key and, when it was placed, its hours in whole minutes. */
+export const setsOf = (w: WhatIf): string[][] =>
+  w.drafts.map((d) =>
+    d.actions.map((key) => {
+      const p = d.placed?.[key];
+      return p ? `${key}@${Math.round(p.from / MINUTE)}${p.until === null ? "" : `~${Math.round(p.until / MINUTE)}`}` : key;
+    }),
+  );
 
 /** "A · Divert ambulances and Open overflow stretchers", "B · Divert ambulances and 2 more", "C · no action yet". */
 export function scenarioTitle(index: number, draft: ScenarioDraft, options: readonly Pick<ForecastOption, "key" | "name">[]): string {
@@ -113,8 +143,16 @@ export function basisOf(o: Pick<ForecastOption, "sizedBy" | "assumed">): Basis[]
 export interface ScenarioAction {
   key: string;
   name: string;
-  /** "READY NOW", "READY AT 12:15". Null when it is left out. */
+  /** "Ready now", "Ready at 12:15", or the hours it was placed at: "From 14:00 to 18:00". Null when it is left out. */
   ready: string | null;
+  /** "Decide by 11:00": the last moment for those hours. Null when it must be decided now, or when it is left out. */
+  decideBy: string | null;
+  /** True when the person placed it in time. */
+  placed: boolean;
+  /** Where its figures come from: said when they are an example. */
+  example: boolean;
+  /** The staff it keeps busy, held against what is planned. */
+  staff: StaffSaid[];
   /** True when it is ready at once. */
   atOnce: boolean;
   /** "5 patients taken from “Stretchers occupied”". Null when it is left out. */
@@ -134,17 +172,80 @@ export function scenarioActions(draft: ScenarioDraft, options: readonly Forecast
     const o = options.find((x) => x.key === key);
     const left = counted?.left.find((l) => l.key === key)?.why ?? (o ? null : "It is no longer in this project's list, or it does not apply at this site.");
     const name = o?.name ?? counted?.left.find((l) => l.key === key)?.name ?? key;
-    if (!o || left !== null || (!o.changes && !o.adds) || o.leadHours === null) return { key, name, ready: null, atOnce: false, says: null, basis: [], left: left ?? o?.problem ?? "It has no figure here." };
+    if (!o || left !== null || (!o.changes && !o.adds) || o.leadHours === null) return { key, name, ready: null, decideBy: null, placed: false, example: false, staff: [], atOnce: false, says: null, basis: [], left: left ?? o?.problem ?? "It has no figure here." };
+    const put = draft.placed?.[key];
+    const at = counted?.placed?.find((p) => p.key === key) ?? null;
+    const clock = (t: number) => clockText(t, now, timeZone).replace(/^at /, "");
+    const from = Math.max(put?.from ?? 0, now + o.leadHours * 3_600_000);
+    const by = from - o.leadHours * 3_600_000;
     return {
       key,
       name,
-      ready: o.leadHours === 0 ? "READY NOW" : `READY ${clockText(now + o.leadHours * 3_600_000, now, timeZone).toUpperCase()}`,
-      atOnce: o.leadHours === 0,
+      ready: put ? `From ${clock(from)}${put.until === null ? "" : ` to ${clock(put.until)}`}` : o.leadHours === 0 ? "Ready now" : `Ready ${clockText(from, now, timeZone)}`,
+      decideBy: by - now < MINUTE ? null : `Decide by ${clock(by)}`,
+      placed: !!put,
+      example: o.stated === "example",
+      staff: at ? staffSaid(at, counted?.supplies, now, timeZone) : [],
+      atOnce: !put && o.leadHours === 0,
       says: changeSaid(o),
       basis: basisOf(o),
       left: null,
     };
   });
+}
+
+/** The staff an action keeps busy, held against what the hospital plans. */
+export interface StaffSaid {
+  state: "covered" | "short" | "unchecked";
+  text: string;
+}
+
+/**
+ * Whether there is somebody to carry an action out. With the staff planned, the
+ * shifts it touches are read with the plan in place. Without, nothing is
+ * checked, and that is said: an action that has nobody is not one that has enough.
+ */
+export function staffSaid(p: Pick<PlacedAction, "from" | "until" | "uses">, supplies: readonly SupplyRead[] | undefined, now: number, timeZone?: string): StaffSaid[] {
+  return p.uses.map((u): StaffSaid => {
+    const s = supplies?.find((x) => x.key === u.supply);
+    const takes = `Takes ${u.amount} of “${s?.label ?? u.supply}”`;
+    if (!s || !s.has || s.problem) return { state: "unchecked", text: `${takes}. Not checked: ${s?.problem ?? "nobody said how many are planned."}` };
+    const [from, until] = [Date.parse(p.from), p.until === null ? Infinity : Date.parse(p.until)];
+    const touched = s.shifts.filter((x) => Date.parse(x.to) > from && Date.parse(x.from) < until);
+    const missing = touched.filter((x) => x.short && x.short.value > 0).sort((a, b) => b.short!.value - a.short!.value)[0];
+    if (missing) return { state: "short", text: `${takes}. ${missing.short!.value} short on the ${missing.shift} shift from ${clockText(Date.parse(missing.from), now, timeZone).replace(/^at /, "")}, with this plan.` };
+    return touched.some((x) => x.short === null) ? { state: "unchecked", text: `${takes}. Not checked on every shift: some have no figure.` } : { state: "covered", text: `${takes}. Enough are planned on every shift it touches.` };
+  });
+}
+
+/** What a plan does over all the hours ahead, and not at the peak alone. */
+export interface PlanSummary {
+  /** Hours past the threshold, as forecast and with the plan. Null without a threshold. */
+  past: { before: number; after: number } | null;
+  /** The worst hour left, as forecast and with the plan. */
+  worst: { before: { at: number; value: number }; after: { at: number; value: number } };
+}
+
+/** Read on the steps the server counted: hours are counted, and no figure is made. */
+export function planSummary(steps: CountedScenario["steps"], rule: BandRule | null): PlanSummary | null {
+  if (steps.length === 0) return null;
+  const hours = steps.length > 1 ? (Date.parse(steps[1]!.at) - Date.parse(steps[0]!.at)) / 3_600_000 : 1;
+  const low = !!rule && rule.op.startsWith("<");
+  const worst = (pick: (s: CountedScenario["steps"][number]) => number) =>
+    steps.reduce<{ at: number; value: number }>((w, s) => ((low ? pick(s) < w.value : pick(s) > w.value) ? { at: Date.parse(s.at), value: pick(s) } : w), { at: Date.parse(steps[0]!.at), value: pick(steps[0]!) });
+  const past = (pick: (s: CountedScenario["steps"][number]) => number) => steps.filter((s) => rule && wouldFire(pick(s), rule)).length * hours;
+  return {
+    past: rule ? { before: past((s) => s.before.value), after: past((s) => s.after.value) } : null,
+    worst: { before: worst((s) => s.before.value), after: worst((s) => s.after.value) },
+  };
+}
+
+/** The first thing a plan asks for: the action to be decided soonest, and by when. Null when it holds none. */
+export function firstToDecide(placed: readonly PlacedAction[] | undefined, now: number, timeZone?: string): string | null {
+  const first = [...(placed ?? [])].sort((a, b) => Date.parse(a.decideBy) - Date.parse(b.decideBy))[0];
+  if (!first) return null;
+  const by = Date.parse(first.decideBy);
+  return by - now < MINUTE ? `${first.name}: to be decided now` : `${first.name}: decide by ${clockText(by, now, timeZone).replace(/^at /, "")}`;
 }
 
 /** The actions that can still be added to a scenario: each has a figure and would be ready by the peak. */
@@ -276,7 +377,7 @@ export function restsOn(counted: CountedScenario, options: readonly ForecastOpti
 }
 
 /** What no scenario counts, said every time: the limits of a count on a forecast. */
-export const NOT_COUNTED = "The staff and the supplies an action itself takes, and ward beds: nothing here says them. Nothing is routed and no stay ends sooner: it is a count hour by hour, not a run of the engine.";
+export const NOT_COUNTED = "The staff an action takes when its type names none, the supplies it uses, and ward beds: nothing here says them. Nothing is routed and no stay ends sooner: it is a count hour by hour, not a run of the engine.";
 
 /** What applying a scenario did: the actions recorded as decisions, and those refused with the server's words. */
 export interface Applied {

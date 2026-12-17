@@ -2,13 +2,13 @@ import type { DbClient } from "../lib/db.js";
 import { listActionTypes } from "./action-types.js";
 import { aroundOf } from "./forecast-around.js";
 import { optionsOf, unitsAround, type ForecastOptions, type Receiver } from "./forecast-options.js";
-import { scenarioOf, type CountedScenario } from "./forecast-scenario.js";
+import { scenarioOf, type Asked, type CountedScenario } from "./forecast-scenario.js";
 import { functionReads } from "./function-reads.js";
 import { listFunctionTypes } from "./function-types.js";
 import type { PlacedUnit } from "./investigation.js";
 import type { EnvironmentRow } from "./ontology.js";
 import { listPastUses } from "./past-actions.js";
-import { addedBy, inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
+import { addedBy, busyBy, inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
 import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
 import { listTwinMetrics } from "./twin-metrics.js";
 
@@ -99,7 +99,7 @@ export async function suppliesAhead(a: { db: DbClient; env: EnvironmentRow; unit
         s.fills.push({ ...said, with: null, problem: why });
         continue;
       }
-      const [filled] = await suppliesOf({ ...base, types: functions.filter((f) => f.key === s.key), adds: addedBy(options, [o.key], now) });
+      const [filled] = await suppliesOf({ ...base, types: functions.filter((f) => f.key === s.key), adds: addedBy(options, o.leadHours === null ? [] : [{ key: o.key, from: now.getTime() + o.leadHours * 3_600_000 }]) });
       s.fills.push({ ...said, with: filled ? inShort(filled) : null, problem: null });
     }
   }
@@ -116,7 +116,7 @@ export async function countOnForecast(a: {
   metric: string;
   at: Date;
   only?: string[];
-  sets?: string[][];
+  sets?: readonly (readonly (string | Asked)[])[];
   /** The clock shifts are read on. With one, what will be missing is counted too: staff by shift, and stocks. */
   zone?: string;
   now?: Date;
@@ -156,7 +156,8 @@ export async function countOnForecast(a: {
     const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone: a.zone, now };
     supplies = (await suppliesOf(base)).map(inShort);
     for (const s of scenarios) {
-      if (s.of.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, of: s.of, reads, defs, unit, now }), adds: addedBy(options.options, s.of, now) })).map(inShort);
+      const placed = s.placed.map((p) => ({ key: p.key, from: Date.parse(p.from), until: p.until === null ? null : Date.parse(p.until) }));
+      if (placed.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, placed, reads, defs, unit, now }), adds: addedBy(options.options, placed), busy: busyBy(options.options, placed) })).map(inShort);
     }
   }
   return { unit, options, scenarios, supplies };

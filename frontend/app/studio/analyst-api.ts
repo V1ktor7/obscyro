@@ -698,6 +698,15 @@ export interface UnmodelledBounds {
   lacks: string;
 }
 
+/** The staff an action keeps busy while it is in place: a formula held against what a hospital plans, and how many people. */
+export interface StaffUse {
+  supply: string;
+  amount: number;
+}
+
+/** Where the delay, the size and the staff of a type come from. */
+export type Stated = "example" | "establishment";
+
 interface ActionTypeCommon {
   /** What the analyst names in a test. */
   key: string;
@@ -712,6 +721,9 @@ interface ActionTypeCommon {
   /** Whether a run can apply it. False: listed with its delay, never tested, never part of an option. */
   runs: boolean;
   approver: string;
+  /** Absent from an API that does not know it yet. */
+  uses?: StaffUse[];
+  stated?: Stated | null;
   active: boolean;
   /** One of the four every project starts with. */
   builtIn: boolean;
@@ -755,6 +767,8 @@ export interface ActionTypeDraft {
   leadHours: number | null;
   sizedBy: string | null;
   approver: string;
+  uses: StaffUse[];
+  stated: Stated | null;
   active: boolean;
 }
 

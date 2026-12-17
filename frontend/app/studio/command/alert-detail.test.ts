@@ -227,15 +227,15 @@ describe("the response options of an alert", () => {
     const list = cards();
     // An action with no delay is not set against the peak.
     expect(list.map((c) => c.name)).toEqual(["Send ambulances elsewhere", "Open overflow stretchers", "Open a closed ward"]);
-    expect(list[0]).toMatchObject({ chip: "READY NOW", tone: "ready", counted: "250% → 241% at 15:00", says: null, canPick: true });
+    expect(list[0]).toMatchObject({ chip: "Ready now", tone: "ready", counted: "250% → 241% at 15:00", says: null, canPick: true });
     // A transfer goes somewhere: the unit the server counted it to, and for how many.
     expect(list[0]!.sent).toBe("5 patients to Hôpital de Verdun · 6 km, the nearest with room");
     // Nothing else is sent anywhere.
     expect(list.slice(1).map((c) => c.sent)).toEqual([null, null]);
     // In time, and no figure: the server's reason, and nothing to pick.
-    expect(list[1]).toMatchObject({ chip: "READY AT 12:15", tone: "later", counted: null, says: "It does not say which measure of a site its size is counted in.", canPick: false });
+    expect(list[1]).toMatchObject({ chip: "Ready at 12:15", tone: "later", counted: null, says: "It does not say which measure of a site its size is counted in.", canPick: false });
     // Too late: no figure is shown for it, even if one came back.
-    expect(list[2]).toMatchObject({ chip: "TOO LATE", tone: "late", counted: null, canPick: false });
+    expect(list[2]).toMatchObject({ chip: "Too late", tone: "late", counted: null, canPick: false });
     expect(list[2]!.says).toMatch(/after the peak\.$/);
   });
 
@@ -244,7 +244,7 @@ describe("the response options of an alert", () => {
     expect(list.map((c) => c.counted)).toEqual([null, null, null]);
     expect(list.map((c) => c.sent)).toEqual([null, null, null]);
     expect(list.every((c) => !c.canPick)).toBe(true);
-    expect(list[0]).toMatchObject({ chip: "READY NOW", says: null });
+    expect(list[0]).toMatchObject({ chip: "Ready now", says: null });
   });
 
   it("does not offer again what was recorded on this very forecast", () => {

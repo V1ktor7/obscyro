@@ -82,12 +82,12 @@ test("with a scenario, a shift is lighter only once the action is ready", async 
   const defs = [{ key: "on", label: "Patients", unit: "count" as const, numerator: { agg: "sum" as const, ofType: "S", property: "n" }, denominator: null }];
   const option = { key: "move", leadHours: 10, changes: { measure: "on", label: "Patients", by: -20 } } as unknown as ForecastOption;
   const r = reads();
-  const [n] = await read([NURSES], [["nurses", level({ night: 7, day: 7, evening: 7 })]], { readsAt: scenarioReads({ options: [option], of: ["move"], reads: r, defs, unit: UNIT, now: NOW }) });
+  const [n] = await read([NURSES], [["nurses", level({ night: 7, day: 7, evening: 7 })]], { readsAt: scenarioReads({ options: [option], placed: [{ key: "move", from: NOW.getTime() + 10 * HOUR, until: null }], reads: r, defs, unit: UNIT, now: NOW }) });
   // Ready at midnight: the evening still needs 10, the night 5.
   assert.deepEqual(n!.shifts.slice(0, 3).map((s) => [s.shift, s.need.value]), [["day", 10], ["evening", 10], ["night", 5]]);
 });
 
-const CALL: ActionType = { key: "call-in", name: "Call in nurses", description: "", effect: "supply", bounds: { supply: "nurses", maxAmount: 3, every: false, sites: null }, leadHours: 4, sizedBy: null, approver: "The head nurse", active: true, builtIn: false, declared: true };
+const CALL: ActionType = { key: "call-in", name: "Call in nurses", description: "", effect: "supply", bounds: { supply: "nurses", maxAmount: 3, every: false, sites: null }, leadHours: 4, sizedBy: null, approver: "The head nurse", uses: [], stated: null, active: true, builtIn: false, declared: true };
 
 test("an action that adds staff is counted against what will be missing, and leaves the measure as it is", async () => {
   const ask = (over: Partial<ActionType> = {}) => optionsOf({ actions: [{ ...CALL, ...over } as ActionType], functions: [NURSES], defs: [], unit: UNIT, around: new Set([UNIT.id]), metric: "on", at: new Date(NOW.getTime() + 2 * HOUR), reads: reads(), now: NOW });
@@ -105,7 +105,7 @@ test("an action that adds staff is counted against what will be missing, and lea
   const { options: all } = { options: await ask() };
   const s = await scenarioOf({ options: all, asked: ["call-in"], functions: [NURSES], defs: [], unit: UNIT, metric: "on", at: new Date(NOW.getTime() + 2 * HOUR), reads: reads(), now: NOW });
   assert.deepEqual([s.of, s.left, s.after!.value], [["call-in"], [], 40]);
-  const adds = addedBy(all.options, s.of, NOW);
+  const adds = addedBy(all.options, s.placed.map((p) => ({ key: p.key, from: Date.parse(p.from) })));
   assert.deepEqual(adds, [{ supply: "nurses", by: 3, every: false, readyAt: NOW.getTime() + 4 * HOUR }]);
   const [n] = await read([NURSES], [["nurses", level({ night: 7, day: 12, evening: 9 })]], { adds });
   assert.deepEqual(n!.shifts.slice(0, 3).map((x) => [x.shift, x.added, x.short!.value]), [["day", 0, 0], ["evening", 0, 1], ["night", 3, 0]]);

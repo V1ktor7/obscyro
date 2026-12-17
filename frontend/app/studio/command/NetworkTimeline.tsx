@@ -54,7 +54,9 @@ import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
+import { PlanBlocks } from "./PlanBlocks";
 import { TimeCursor } from "./TimeCursor";
+import type { Place } from "./forecast-scenario";
 import { dragged, useDrop } from "./drag";
 import { formatMetricValue } from "../twin-ui";
 import { decisionLanes, lanesText, moreText, type DecisionLanes, type LaneBar, type TimelinePlan } from "./forecast-decisions";
@@ -156,6 +158,7 @@ export default function NetworkTimeline({
   plan,
   done = NONE_DONE,
   onPick,
+  onPlace,
   cursor = null,
   onCursor,
   onReach,
@@ -177,6 +180,8 @@ export default function NetworkTimeline({
   done?: readonly DoneMark[];
   /** Picks an action, or none. Left out, the bars are only read. */
   onPick?: (key: string | null) => void;
+  /** Places an action of the scenario in time, or puts it back to as soon as it can be ready. Left out, its blocks are only read. */
+  onPlace?: (key: string, place: Place | null) => void;
   /** The moment the page is shown at. Null: now. */
   cursor?: number | null;
   /** Moves the page to a moment of the window. Left out, the timeline is only read. */
@@ -209,7 +214,6 @@ export default function NetworkTimeline({
   const BOX = { x0: LEFT, x1: RIGHT, y0, y1: y0 + SERIES_H };
   const EVENTS_Y = BOX.y1 + 16;
   const PICK_Y = (eventsLane ? EVENTS_Y : BOX.y1) + 14;
-  const OTHER_Y = PICK_Y + OTHER_ROW;
 
   const readings = series?.history?.readings;
   // Built again at each render by the page: compared by what it holds, so that the lane follows the scenario and nothing else.
@@ -246,6 +250,9 @@ export default function NetworkTimeline({
   const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
   // Where the cursor is held, the row of the axis is as high as a thumb.
   const axisH = onCursor ? 24 : AXIS_H;
+  // A scenario has nothing to pick: its blocks take the lane, unless a decision stands there.
+  const pickLane = !lanes?.scenario || lanes.picked.length > 0;
+  const OTHER_Y = PICK_Y + (pickLane ? OTHER_ROW : 0);
   const height = axisH + (!series ? FEEDS_Y + 8 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
   // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
   // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
@@ -282,11 +289,17 @@ export default function NetworkTimeline({
   }
   const laneBar = (b: LaneBar, y: number) => (
     <g key={b.key} data-lane={b.kind}>
-      <rect x={b.x} y={y} width={b.width} height={BAR_H} rx={Math.min(BAR_H, b.width) / 2} className={BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} />
+      <rect x={b.x} y={y} width={b.width} height={BAR_H} rx={Math.min(BAR_H, b.width) / 2} className={b.short ? "fill-warn" : BAR[b.kind].rect} fillOpacity={BAR[b.kind].opacity} />
       {b.label ? (
         <text x={b.x + 11} y={y + BAR_H - 6.5} fontSize="12" className={BAR[b.kind].text}>
           {b.label}
         </text>
+      ) : null}
+      {/* The last moment to decide it. */}
+      {b.decideX !== undefined ? (
+        <circle data-decide={b.key} cx={b.decideX} cy={y + BAR_H / 2} r={3.5} className="fill-warn">
+          <title>{b.title}</title>
+        </circle>
       ) : null}
       <title>{b.title}</title>
     </g>
@@ -460,9 +473,11 @@ export default function NetworkTimeline({
                 ))}
                 {lanes ? (
                   <g data-lanes="true">
-                    <text x={0} y={PICK_Y + 14} fontSize="12" className="fill-ink-muted">
-                      Picked
-                    </text>
+                    {pickLane ? (
+                      <text x={0} y={PICK_Y + 14} fontSize="12" className="fill-ink-muted">
+                        Picked
+                      </text>
+                    ) : null}
                     {lanes.others.length > 0 ? (
                       <text x={0} y={OTHER_Y + 14} fontSize="12" className={lanes.scenario ? "fill-teal" : "fill-ink-muted"}>
                         {lanes.scenario ? `In ${lanes.scenario}` : "Others"}
@@ -506,7 +521,7 @@ export default function NetworkTimeline({
           </svg>
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
           {onCursor ? <TimeCursor at={cursor} start={start} now={now} x0={LEFT} nowX={nowX} top={height - axisH} onMove={onCursor} onReach={onReach ?? noReach} /> : null}
-          {lanes?.scenario ? <ScenarioByHand lanes={lanes} otherY={OTHER_Y} /> : null}
+          {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} onPlace={onPlace} /> : null}
           </div>
 
           <div className="mt-2.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[13px] leading-snug">
@@ -579,17 +594,6 @@ function PickByHand({ lanes, from, to, pickY, otherY, onPick }: { lanes: Decisio
       {drop.ready ? <div data-drop="unpick" style={{ left: from, top: otherY, width: Math.max(0, to - from), height: Math.max(1, lanes.others.length) * OTHER_ROW }} className={cn("absolute rounded-xl", drop.over ? "bg-ink/10" : "bg-ink/5")} {...drop.props} /> : null}
       {picked ? hand(picked, pickY, picked.key.replace(/^pick:/, ""), "picked") : null}
       {drop.ready ? null : lanes.others.map((b, i) => hand(b, otherY + i * OTHER_ROW, b.key.replace(/^other:/, ""), "timeline"))}
-    </>
-  );
-}
-
-/** In a scenario, an action of the one on screen can be dragged from its bar to another scenario. */
-function ScenarioByHand({ lanes, otherY }: { lanes: DecisionLanes; otherY: number }) {
-  return (
-    <>
-      {lanes.others.map((b, i) => (
-        <span key={b.key} title={b.title} style={{ left: b.x, top: otherY + i * OTHER_ROW, width: Math.max(24, b.width), height: BAR_H }} className="absolute cursor-grab rounded-full hover:bg-ink/10" {...dragged({ kind: "action", id: b.key.replace(/^scenario:/, ""), from: lanes.scenario ?? undefined, label: b.label })} />
-      ))}
     </>
   );
 }

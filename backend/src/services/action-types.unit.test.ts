@@ -115,8 +115,21 @@ test("a draft is read with its bounds, and what it leaves out is no bound", () =
     leadHours: 48,
     sizedBy: null,
     approver: "Director of nursing",
+    uses: [],
+    stated: null,
     active: true,
   });
+});
+
+test("a type says the staff it keeps busy, and where its figures come from; nothing is said in its place", () => {
+  const formula = (key: string, kind: "staff" | "stock") => ({ key, label: key.toUpperCase(), block: "formula", active: true, inputs: [], config: { held: { kind } } }) as unknown as FunctionType;
+  const functions = [formula("nurses", "staff"), formula("gowns", "stock")];
+  const read = readDraft(draft({ uses: [{ supply: "nurses", amount: 2 }], stated: "establishment" }), functions);
+  assert.deepEqual([read.uses, read.stated], [[{ supply: "nurses", amount: 2 }], "establishment"]);
+  assert.throws(() => readDraft(draft({ uses: [{ supply: "gowns", amount: 2 }] }), functions), /not held against the staff a hospital plans/);
+  assert.throws(() => readDraft(draft({ uses: [{ supply: "nurses", amount: 2 }, { supply: "nurses", amount: 1 }] }), functions), /named twice/);
+  assert.throws(() => draft({ uses: [{ supply: "nurses", amount: 0 }] }));
+  assert.throws(() => draft({ stated: "guessed" }));
 });
 
 test("bounds out of order, or beyond what a run can do, are refused with what to correct", () => {

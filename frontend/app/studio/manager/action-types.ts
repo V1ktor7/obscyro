@@ -1,4 +1,4 @@
-import type { ActionEffect, ActionType, ActionTypeDraft, TwinOffer } from "../analyst-api";
+import type { ActionEffect, ActionType, ActionTypeDraft, Stated, TwinOffer } from "../analyst-api";
 
 // ---------------------------------------------------------------------------
 // Action types, as the ontology manager words and edits them. No screen here.
@@ -162,6 +162,10 @@ export interface ActionForm {
   sizedBy: string;
   /** The key of the measure of a site its size is counted in on a forecast; "": it is not counted on one. */
   measure: string;
+  /** The staff it keeps busy while it is in place: a formula held against what is planned, and how many. */
+  uses: { supply: string; amount: string }[];
+  /** Where its figures come from; "": nobody said. */
+  stated: Stated | "";
   active: boolean;
   // capacity, and a release for the first and the fourth
   activity: string;
@@ -201,6 +205,8 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
     leadUnit: "hours",
     sizedBy: "",
     measure: "",
+    uses: [],
+    stated: "",
     active: true,
     activity: "",
     minUnits: "",
@@ -237,6 +243,8 @@ export function withEffect(f: ActionForm, effect: ActionEffect): ActionForm {
     leadUnit: f.leadUnit,
     sizedBy: SIZED.includes(effect) ? f.sizedBy : "",
     measure: SIZED.includes(effect) ? f.measure : "",
+    uses: f.uses,
+    stated: f.stated,
     active: f.active,
   };
 }
@@ -253,6 +261,8 @@ export function formOf(t: ActionType): ActionForm {
     lead: hours === null ? "" : String(inDays ? hours / 24 : hours),
     leadUnit: inDays ? "days" : "hours",
     sizedBy: t.sizedBy ?? "",
+    uses: (t.uses ?? []).map((u) => ({ supply: u.supply, amount: String(u.amount) })),
+    stated: t.stated ?? "",
     active: t.active,
   };
   if (t.effect === "capacity") return { ...f, activity: t.bounds.activity ?? "", minUnits: text(t.bounds.minUnits), maxUnits: text(t.bounds.maxUnits), sites: t.bounds.sites, mode: t.bounds.mode ?? "", measure: t.bounds.measure ?? "" };
@@ -343,6 +353,8 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
     if (f.responses !== null && f.responses.length === 0) problems.push("Pick at least one recorded response, or allow any.");
     bounds = { responses: f.responses };
   }
+  if (f.uses.some((u) => !u.supply || !/^[1-9]\d*$/.test(u.amount.trim()))) problems.push("For the staff it takes, pick which and say how many, a whole number from 1.");
+  if (new Set(f.uses.map((u) => u.supply)).size < f.uses.length) problems.push("The same staff is named twice: keep one line, with the whole number.");
   return {
     draft: {
       name: f.name.trim(),
@@ -352,11 +364,19 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
       leadHours,
       sizedBy: SIZED.includes(f.effect) ? f.sizedBy || null : null,
       approver: f.approver.trim(),
+      uses: f.uses.map((u) => ({ supply: u.supply, amount: Number(u.amount) })),
+      stated: f.stated || null,
       active: f.active,
     },
     problems,
   };
 }
+
+/** The staff a type can keep busy: the formulas of the project held against what a hospital plans. */
+export const staffOf = (offer: TwinOffer | null): { key: string; label: string }[] => (offer?.functions ?? []).filter((f) => f.active && f.held === "staff").map((f) => ({ key: f.key, label: f.label }));
+
+/** "Takes 2 of “Nurses needed” while it is in place", one line for each. */
+export const usesLines = (t: Pick<ActionType, "uses">, offer: TwinOffer | null): string[] => (t.uses ?? []).map((u) => `Takes ${u.amount} of “${offer?.functions.find((f) => f.key === u.supply)?.label ?? u.supply}” while it is in place`);
 
 /** The modes the price list holds for what a capacity type changes: for one activity, or for any. */
 export function modesFor(offer: TwinOffer | null, activity: string): { mode: string; leadDays: number }[] {

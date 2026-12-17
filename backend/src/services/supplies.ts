@@ -7,6 +7,7 @@ import { followsForecast } from "./forecast-follows.js";
 import { STEP_MS } from "./forecast-contract.js";
 import { gridFor } from "./forecast-models.js";
 import { changedReads, type Def, type ForecastOption } from "./forecast-options.js";
+import { inPlace, type Placed } from "./forecast-scenario.js";
 import { runFunction, stepAt, type ForecastRead, type FunctionReads, type FunctionType, type Held } from "./function-types.js";
 import { TWIN_PREFIX } from "./series.js";
 import { SHIFTS, shiftsOf, stockOf, worstShift, type Figure, type NeedHour, type ShiftRead, type StaffLevel, type StockAhead } from "./supply-count.js";
@@ -238,6 +239,14 @@ export interface Added {
   readyAt: number;
 }
 
+/** What actions keep busy of a supply while they are in place. */
+export interface Busy {
+  supply: string;
+  by: number;
+  from: number;
+  until: number | null;
+}
+
 async function hasOf(t: FunctionType, held: Held, unit: { id: string }, reads: FunctionReads, typed: LevelRow | undefined, now: Date): Promise<HasRead | null> {
   if (held.measure) {
     const read = await reads.measureNow(unit.id, held.measure);
@@ -277,6 +286,8 @@ export async function suppliesOf(a: {
   levels: ReadonlyMap<string, LevelRow>;
   /** What actions add: people on a shift, a delivery. Left out: nothing. */
   adds?: readonly Added[];
+  /** The staff actions keep busy. Left out: none. */
+  busy?: readonly Busy[];
   zone: string;
   now: Date;
 }): Promise<SupplyRead[]> {
@@ -302,7 +313,7 @@ export async function suppliesOf(a: {
     }
     if (h.kind === "staff") {
       const n = await needsOver(t, unit, hours, ahead, now);
-      const shifts = shiftsOf(n.hours, has?.staff ?? null, a.levels.get(t.key)?.zone ?? zone, adds);
+      const shifts = shiftsOf(n.hours, has?.staff ?? null, a.levels.get(t.key)?.zone ?? zone, adds, (a.busy ?? []).filter((x) => x.supply === t.key));
       out.push({ ...base, assumed: n.assumed, shifts, worst: worstShift(shifts), problem: n.problem });
       continue;
     }
@@ -326,12 +337,16 @@ export async function suppliesOf(a: {
   return out;
 }
 
-/** The reads of a scenario at an hour: the forecast with the actions that are ready by then counted on it. */
-export function scenarioReads(a: { options: readonly ForecastOption[]; of: readonly string[]; reads: FunctionReads; defs: readonly Def[]; unit: { id: string; name: string }; now: Date }): (at: number) => FunctionReads {
-  const kept = a.options.flatMap((o) => (a.of.includes(o.key) && o.changes && o.leadHours !== null ? [{ key: o.key, leadMs: o.leadHours * HOUR_MS, change: { measure: o.changes.measure, by: o.changes.by } }] : []));
+/** The reads of a scenario at an hour: the forecast with the actions in place then counted on it. */
+export function scenarioReads(a: { options: readonly ForecastOption[]; placed: readonly Placed[]; reads: FunctionReads; defs: readonly Def[]; unit: { id: string; name: string }; now: Date }): (at: number) => FunctionReads {
+  const now = a.now.getTime();
+  const kept = a.placed.flatMap((p) => {
+    const o = a.options.find((x) => x.key === p.key);
+    return o?.changes ? [{ ...p, change: { measure: o.changes.measure, by: o.changes.by } }] : [];
+  });
   const held = new Map<string, FunctionReads>();
   return (at) => {
-    const ready = kept.filter((k) => k.leadMs <= Math.max(0, at - a.now.getTime()));
+    const ready = kept.filter((k) => inPlace(k, at, now));
     const id = ready.map((k) => k.key).join(",");
     let r = held.get(id);
     if (!r) held.set(id, (r = changedReads(a.reads, a.defs, a.unit, ready.map((k) => k.change))));
@@ -339,9 +354,16 @@ export function scenarioReads(a: { options: readonly ForecastOption[]; of: reado
   };
 }
 
-/** What the actions of a scenario add to staff and supplies, each from the hour it would be ready if it were decided now. */
-export const addedBy = (options: readonly ForecastOption[], of: readonly string[], now: Date): Added[] =>
-  options.flatMap((o) => (of.includes(o.key) && o.adds && o.leadHours !== null ? [{ supply: o.adds.supply, by: o.adds.by, every: o.adds.every, readyAt: now.getTime() + o.leadHours * HOUR_MS }] : []));
+/** What the actions of a scenario add to staff and supplies, each from the hour it is placed at. */
+export const addedBy = (options: readonly ForecastOption[], placed: readonly Pick<Placed, "key" | "from">[]): Added[] =>
+  placed.flatMap((p) => {
+    const o = options.find((x) => x.key === p.key);
+    return o?.adds ? [{ supply: o.adds.supply, by: o.adds.by, every: o.adds.every, readyAt: p.from }] : [];
+  });
+
+/** The staff the actions of a scenario keep busy, each while it is in place. */
+export const busyBy = (options: readonly ForecastOption[], placed: readonly Placed[]): Busy[] =>
+  placed.flatMap((p) => (options.find((x) => x.key === p.key)?.uses ?? []).map((u) => ({ supply: u.supply, by: u.amount, from: p.from, until: p.until })));
 
 /** Whether something will be missing at the likely value of the forecast. */
 export const isShort = (s: SupplyRead): boolean => s.worst !== null || !!s.stock?.runsOut?.at;

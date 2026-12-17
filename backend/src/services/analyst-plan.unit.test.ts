@@ -32,7 +32,7 @@ const OPTIONS: ForecastOptions = {
 };
 const scenario = (of: string[]): CountedScenario => {
   const gone = of.includes("move-up");
-  return { of: of.filter((k) => k !== "staff"), left: of.includes("staff") ? [{ key: "staff", name: "Call in staff", why: "It takes 12 h: too late." }] : [], after: { value: gone ? 0 : 77.4, low: gone ? 0 : 51, high: gone ? 0 : 98 }, follows: [{ key: "beyond", label: "Patients beyond", value: 0, low: 0, high: 2, problem: null }] as unknown as CountedScenario["follows"], assumed: ["10 units, the most this type declares"], steps: [], problem: null };
+  return { of: of.filter((k) => k !== "staff"), left: of.includes("staff") ? [{ key: "staff", name: "Call in staff", why: "It takes 12 h: too late." }] : [], placed: [], after: { value: gone ? 0 : 77.4, low: gone ? 0 : 51, high: gone ? 0 : 98 }, follows: [{ key: "beyond", label: "Patients beyond", value: 0, low: 0, high: 2, problem: null }] as unknown as CountedScenario["follows"], assumed: ["10 units, the most this type declares"], steps: [], problem: null };
 };
 const ctx = (over: Partial<PlanReads> = {}, asked: unknown[] = []): AnalystContext =>
   ({

@@ -23,6 +23,8 @@ import {
   allOpenText,
   noticeBoard,
   noticeCount,
+  staffOf,
+  usesLines,
 } from "./action-types";
 
 const OFFER: TwinOffer = {
@@ -245,6 +247,8 @@ describe("the form of an action type", () => {
       leadHours: 48,
       sizedBy: null,
       approver: "Director of nursing",
+      uses: [],
+      stated: null,
       active: true,
     });
   });
@@ -259,6 +263,8 @@ describe("the form of an action type", () => {
         leadHours: 2,
         sizedBy: "can_move_up",
         approver: "Bed manager",
+        uses: [],
+        stated: null,
         active: true,
       },
       problems: [],
@@ -419,5 +425,22 @@ describe("what the hours of notice buy", () => {
     expect(allOpenText(board)).toBeNull();
     expect(noticeCount(noticeBoard([release], 1), 1)).toBe("With 1 hour of notice, the one dated action cannot be in place before the peak.");
     expect(allOpenText(noticeBoard([{ ...release, leadHours: 0 }], 6))).toBe("Every dated action is ready at once.");
+  });
+});
+
+describe("the staff a type takes, and where its figures come from", () => {
+  const offer = { functions: [{ key: "nurses", label: "Nurses needed", active: true, givesSize: true, held: "staff" }, { key: "gowns", label: "Gowns", active: true, givesSize: true, held: "stock" }] } as unknown as TwinOffer;
+  it("offers the staff formulas of the project alone, and nothing written here", () => {
+    expect(staffOf(offer)).toEqual([{ key: "nurses", label: "Nurses needed" }]);
+    expect(staffOf(null)).toEqual([]);
+    expect([blankForm().uses, blankForm().stated]).toEqual([[], ""]);
+  });
+  it("is written as it was filled in, and refused when it is not whole", () => {
+    const form = { ...blankForm("unmodelled"), name: "Open a room", lacks: "x", uses: [{ supply: "nurses", amount: "2" }], stated: "example" as const };
+    expect(draftOf(form).draft).toMatchObject({ uses: [{ supply: "nurses", amount: 2 }], stated: "example" });
+    expect(draftOf({ ...form, uses: [{ supply: "", amount: "2" }] }).problems.join()).toMatch(/pick which and say how many/);
+    expect(draftOf({ ...form, uses: [{ supply: "nurses", amount: "0" }] }).problems.join()).toMatch(/whole number from 1/);
+    expect(draftOf({ ...form, uses: [...form.uses, ...form.uses] }).problems.join()).toMatch(/named twice/);
+    expect(usesLines({ uses: [{ supply: "nurses", amount: 2 }, { supply: "gone", amount: 1 }] }, offer)).toEqual(["Takes 2 of “Nurses needed” while it is in place", "Takes 1 of “gone” while it is in place"]);
   });
 });

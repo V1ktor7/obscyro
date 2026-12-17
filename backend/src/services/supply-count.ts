@@ -61,6 +61,8 @@ export interface ShiftRead {
   have: number | null;
   /** The people an action adds to it. */
   added: number;
+  /** The people the actions in place during it keep busy: they are not there for what the formula needs. */
+  busy?: number;
   /** Null when nobody said how many are planned. Never under zero. */
   short: Figure | null;
 }
@@ -70,6 +72,14 @@ export interface StaffAdd {
   by: number;
   readyAt: number;
   every: boolean;
+}
+
+/** People an action keeps busy while it is in place: on every shift it touches. */
+export interface StaffBusy {
+  by: number;
+  from: number;
+  /** Null: to the end of the forecast. */
+  until: number | null;
 }
 
 /** A quantity an action brings, at the hour it is ready. */
@@ -96,7 +106,7 @@ export function localClock(zone: string): (at: number) => { day: string; hour: n
  * People added work a whole shift: one that has begun when they are ready is
  * not covered by them. With no shift short there is none to add one to.
  */
-export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, zone: string, adds: readonly StaffAdd[] = []): ShiftRead[] {
+export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, zone: string, adds: readonly StaffAdd[] = [], busy: readonly StaffBusy[] = []): ShiftRead[] {
   const clock = localClock(zone);
   const groups: { id: string; shift: ShiftKey; from: number; to: number; needs: Figure[] }[] = [];
   for (const h of hours) {
@@ -129,9 +139,17 @@ export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, z
   const put = (s: ShiftRead, by: number) => {
     if (s.have === null) return;
     s.added += by;
-    const less = (n: number) => Math.max(0, n - s.have! - s.added);
+    const less = (n: number) => Math.max(0, n - s.have! - s.added + (s.busy ?? 0));
     s.short = { value: less(s.need.value), low: less(s.need.low), high: less(s.need.high) };
   };
+  // Before anyone is added: a person called in goes where it is short with the actions in place.
+  for (const b of busy) {
+    for (const s of read) {
+      if (Date.parse(s.to) <= b.from || (b.until !== null && Date.parse(s.from) >= b.until)) continue;
+      s.busy = (s.busy ?? 0) + b.by;
+      put(s, 0);
+    }
+  }
   for (const a of adds) {
     const open = read.filter((s) => Date.parse(s.from) >= a.readyAt && clock(Date.parse(s.from)).hour === SHIFTS.find((x) => x.key === s.shift)!.from);
     if (a.every) for (const s of open) put(s, a.by);

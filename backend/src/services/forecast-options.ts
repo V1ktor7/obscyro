@@ -1,4 +1,4 @@
-import type { ActionType } from "./action-types.js";
+import type { ActionType, StaffUse, Stated } from "./action-types.js";
 import { ToolError } from "./analyst-tools.js";
 import { followsOf } from "./forecast-follows.js";
 import type { PastUses } from "./past-actions.js";
@@ -273,6 +273,10 @@ export interface ForecastOption {
    * stays as forecast. `every`: on each shift that starts once it is ready; false: on the one furthest short.
    */
   adds?: { supply: string; label: string; kind: "staff" | "stock"; by: number; every: boolean } | null;
+  /** The staff it keeps busy while it is in place, as the type declares it. Absent from a decision recorded before it could be said. */
+  uses?: StaffUse[];
+  /** Where its delay, its size and its staff come from. Null: nobody said. */
+  stated?: Stated | null;
   /** For a transfer with a figure: the unit it is counted to. Null for anything else. */
   to: SentTo | null;
   /** The forecast measure at this instant with the change counted on it. */
@@ -466,6 +470,8 @@ export async function optionsOf(a: {
       leadHours: t.leadHours,
       inTime: t.leadHours === null ? null : t.leadHours * 3_600_000 <= aheadMs,
       approver: t.approver.trim(),
+      ...(t.uses.length > 0 ? { uses: t.uses } : {}),
+      ...(t.stated ? { stated: t.stated } : {}),
     };
     const none = (problem: string, more: Partial<ForecastOption> = {}): ForecastOption => ({
       ...said,

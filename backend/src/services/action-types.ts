@@ -151,6 +151,19 @@ export interface UnmodelledBounds {
   lacks: string;
 }
 
+/** The staff an action keeps busy while it is in place: a formula held against what a hospital plans, and how many people. */
+export interface StaffUse {
+  supply: string;
+  amount: number;
+}
+
+/** Where the delay, the size and the staff of a type come from. Null: nobody said. */
+export const STATED = ["example", "establishment"] as const;
+export type Stated = (typeof STATED)[number];
+
+/** The most kinds of staff one type may keep busy. */
+export const USES_MOST = 4;
+
 interface Common {
   /** What the analyst names in a test: "capacity", "open-overflow-beds". */
   key: string;
@@ -163,6 +176,9 @@ interface Common {
   sizedBy: string | null;
   /** Who can approve it, in words. */
   approver: string;
+  /** The staff it keeps busy while it is in place. Empty: the establishment said none. */
+  uses: StaffUse[];
+  stated: Stated | null;
   active: boolean;
   /** One of the four every project starts with. */
   builtIn: boolean;
@@ -179,7 +195,7 @@ export type ActionType =
   | (Common & { effect: "supply"; bounds: SupplyBounds })
   | (Common & { effect: "unmodelled"; bounds: UnmodelledBounds });
 
-const builtIn = { leadHours: null, sizedBy: null, approver: "", active: true, builtIn: true, declared: false } as const;
+const builtIn = { leadHours: null, sizedBy: null, approver: "", uses: [] as StaffUse[], stated: null, active: true, builtIn: true, declared: false };
 
 /** The effects whose changes have a size a function can give: units, patients a day, patients, people or a quantity. */
 export const SIZED_EFFECTS: readonly Effect[] = ["capacity", "transfer", "release", "supply"];
@@ -301,6 +317,11 @@ export const actionTypeDraft = z
       .nullable()
       .default(null),
     approver: z.string().trim().max(200).default(""),
+    uses: z
+      .array(z.object({ supply: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/), amount: z.number().int().min(1).max(1000) }).strict())
+      .max(USES_MOST)
+      .default([]),
+    stated: z.enum(STATED).nullable().default(null),
     active: z.boolean().default(true),
   })
   .strict();
@@ -350,6 +371,15 @@ export function readDraft(draft: ActionTypeDraft, functions: readonly FunctionTy
       throw BadRequest("ACTION_TYPE_INVALID", `“${fn?.label ?? supply}” is not held against what a hospital has, so nothing can be added to it. That is set on the formula, under Ontology, Functions.`);
     }
   }
+  const seen = new Set<string>();
+  for (const u of draft.uses) {
+    const fn = functions.find((f) => f.key === u.supply);
+    if (!fn || fn.block !== "formula" || fn.config.held?.kind !== "staff") {
+      throw BadRequest("ACTION_TYPE_INVALID", `“${fn?.label ?? u.supply}” is not held against the staff a hospital plans, so nobody can be kept busy by it. That is set on the formula, under Ontology, Functions.`);
+    }
+    if (seen.has(u.supply)) throw BadRequest("ACTION_TYPE_INVALID", `“${fn.label}” is named twice in the staff it takes. Keep one line, with the whole number.`);
+    seen.add(u.supply);
+  }
   if (draft.effect === "measure") {
     const bad = ((b as unknown as MeasureBounds).layers ?? []).find((l) => l.minFactor > l.maxFactor);
     if (bad) throw BadRequest("ACTION_TYPE_INVALID", `On the layer "${bad.layer}", the lowest factor (${bad.minFactor}) is above the highest (${bad.maxFactor}). Put them in order.`);
@@ -362,6 +392,8 @@ export function readDraft(draft: ActionTypeDraft, functions: readonly FunctionTy
     leadHours: draft.leadHours,
     sizedBy: draft.sizedBy,
     approver: draft.approver,
+    uses: draft.uses,
+    stated: draft.stated,
     active: draft.active,
   } as unknown as Body;
 }
@@ -391,8 +423,12 @@ interface Row {
   lead_hours: number | null;
   sized_by: string | null;
   approver: string;
+  uses?: unknown;
+  stated?: string | null;
   active: boolean;
 }
+
+const usesRow = z.array(z.object({ supply: z.string(), amount: z.number().positive() }));
 
 /**
  * The project's action types: the four built-in ones, each as the project
@@ -415,6 +451,8 @@ export function actionTypesOf(rows: readonly Row[]): ActionType[] {
       leadHours: r.lead_hours,
       sizedBy: r.sized_by,
       approver: r.approver,
+      uses: usesRow.safeParse(r.uses ?? []).data ?? [],
+      stated: STATED.find((s) => s === r.stated) ?? null,
       active: r.active,
       builtIn: DEFAULT_ACTION_TYPES.some((d) => d.key === r.key),
       declared: true,
@@ -435,7 +473,7 @@ export const isConfigured = (types: readonly ActionType[]): boolean => types.som
 
 export async function listActionTypes(db: DbClient, projectId: string): Promise<ActionType[]> {
   const { rows } = await db.query<Row>(
-    `SELECT key, name, description, effect, bounds, lead_hours, sized_by, approver, active
+    `SELECT key, name, description, effect, bounds, lead_hours, sized_by, approver, uses, stated, active
        FROM app.action_type
       WHERE project_id = $1
       ORDER BY created_at`,
@@ -465,12 +503,12 @@ export async function saveActionType(
   }
   // `lead_days` is kept true beside the hours: the same delay as a run counts it, in whole days.
   await db.query(
-    `INSERT INTO app.action_type (project_id, key, name, description, effect, bounds, lead_hours, lead_days, sized_by, approver, active, updated_by)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12)
+    `INSERT INTO app.action_type (project_id, key, name, description, effect, bounds, lead_hours, lead_days, sized_by, approver, active, updated_by, uses, stated)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12, $13::jsonb, $14)
      ON CONFLICT (project_id, key) DO UPDATE
         SET name = EXCLUDED.name, description = EXCLUDED.description, effect = EXCLUDED.effect, bounds = EXCLUDED.bounds,
             lead_hours = EXCLUDED.lead_hours, lead_days = EXCLUDED.lead_days, sized_by = EXCLUDED.sized_by,
-            approver = EXCLUDED.approver, active = EXCLUDED.active,
+            approver = EXCLUDED.approver, active = EXCLUDED.active, uses = EXCLUDED.uses, stated = EXCLUDED.stated,
             updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
     [
       projectId,
@@ -485,6 +523,8 @@ export async function saveActionType(
       body.approver,
       body.active,
       userId,
+      JSON.stringify(body.uses),
+      body.stated,
     ],
   );
   return (await listActionTypes(db, projectId)).find((t) => t.key === key)!;

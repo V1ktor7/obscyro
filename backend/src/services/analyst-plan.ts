@@ -190,6 +190,8 @@ export const forecastAhead: AnalystTool = {
           ? { adds: { to: o.adds.label, by: o.adds.by, where: o.adds.kind === "stock" ? "to the stock, when it arrives" : o.adds.every ? "to every shift that starts once it is ready" : "to the one shift furthest short that starts once it is ready" }, peak: "left as it is" }
           : { peak_with_it: o.after ? rounded(o.after.value, a.measure.unit) : null }),
         ...(o.to ? { counted_to: o.to.name } : {}),
+        // Where its delay and its size come from, as whoever declared it said.
+        ...(o.stated === "example" ? { figures: "an example, not given by the establishment" } : {}),
         ...(o.past?.effect
           ? {
               past_uses: {

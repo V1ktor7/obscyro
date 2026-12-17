@@ -1240,6 +1240,7 @@ function Levers({
                 </div>
                 {r.inTime && before ? <Option option={optionOf(r.key)} before={before} measure={measure} /> : null}
                 {r.approver ? <p className="m-0 text-[13px] text-ink-faint">Can be approved by {r.approver}.</p> : null}
+                {r.example ? <p className="m-0 text-[13px] text-warn-ink">Its delay and its size are an example.</p> : null}
                 {decidedOf(r.key) ? (
                   <p className="m-0 text-[13px] leading-relaxed text-scenario">
                     Decided {clockText(Date.parse(decidedOf(r.key)!.decidedAt), now)} for this peak

@@ -106,3 +106,17 @@ test("a stock already used up is out now, and one nothing uses does not run out"
   const still = stock({ hours: flat(72, 0, NOW, 0) });
   assert.deepEqual([still.runsOut, still.paceDays, still.orderBy], [null, null, null]);
 });
+
+test("an action keeps people busy on every shift it touches, and they are missed there", () => {
+  const level = { night: 10, day: 10, evening: 10 };
+  const busy = (from: number, until: number | null, by = 2) => shiftsOf(flat(26, 10), level, ZONE, [], [{ by, from, until }]).map((s) => [s.shift, s.busy ?? 0, s.short!.value]);
+  // From 17:00 to midnight: the evening alone.
+  assert.deepEqual(busy(NOW + 3 * HOUR, NOW + 10 * HOUR), [["day", 0, 0], ["evening", 2, 2], ["night", 0, 0], ["day", 0, 0]]);
+  // With no end, from the evening to the last shift forecast.
+  assert.deepEqual(busy(NOW + 3 * HOUR, null).map((s) => s[2]), [0, 2, 2, 2]);
+  // Two actions at once add up, and people called in fill what they leave short.
+  const both = shiftsOf(flat(26, 10), level, ZONE, [{ by: 3, readyAt: NOW, every: false }], [{ by: 2, from: NOW + 3 * HOUR, until: NOW + 10 * HOUR }, { by: 1, from: NOW + 3 * HOUR, until: NOW + 10 * HOUR }]);
+  assert.deepEqual([both[1]!.busy, both[1]!.added, both[1]!.short!.value], [3, 3, 0]);
+  // Where nobody said how many are planned, being busy is not being short.
+  assert.deepEqual(shiftsOf(flat(26, 10), null, ZONE, [], [{ by: 2, from: NOW, until: null }]).map((s) => s.short), [null, null, null, null]);
+});

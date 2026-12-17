@@ -337,7 +337,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(others).toHaveLength(2);
     expect(others[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-ink");
     expect(Number(others[0]!.querySelector("rect")!.getAttribute("fill-opacity"))).toBeLessThan(0.2);
-    expect(others[1]!.querySelector("title")!.textContent).toMatch(/^Move patients up: not picked\. It would be ready .+ if it were decided now\.$/);
+    expect(others[1]!.querySelector("title")!.textContent).toMatch(/^Move patients up: not picked\. Ready .+ if it were decided now; .+ to be in place at the peak\.$/);
     // One row each, under the lane of what was picked: the drawing grows by what it holds.
     expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(25);
     expect(svg.getAttribute("viewBox")).toBe("0 0 900 203");
@@ -397,7 +397,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
         ],
       }),
     );
-    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["Picked", "In A"]);
+    expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["In A"]);
     expect(bars(svg, "picked")).toHaveLength(0);
     expect(bars(svg, "other")).toHaveLength(0);
     const inA = bars(svg, "scenario");
@@ -405,9 +405,9 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     // Teal is the colour of the copy: not the purple of what a model says, nor the grey of what is merely possible.
     expect(inA[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-teal");
     expect(inA[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
-    expect(inA[1]!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: in scenario A, not decided. It would be ready .+ if it were decided now.$/);
+    expect(inA[1]!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: in scenario A, not decided\. In place from .+\.$/);
     fireEvent.click(howToRead());
-    expect(screen.getByText(/the actions of scenario A run from when each would be ready; none of them is decided./)).toBeTruthy();
+    expect(screen.getByText(/the actions of scenario A run from when each is in place, and a block can be dragged to another hour or stretched by its end; none of them is decided./)).toBeTruthy();
   });
 
   it("in Scenario mode draws the scenario as a line of its own over the forecast, in teal, and says it is expected", () => {
