@@ -120,7 +120,7 @@ import { HoverChoice, SiteHover, useForecastsOfMeasures, useHoverKeys, type Hove
 import { computedNow, formulaFigures, ruleOf, type Figure } from "./site-figures";
 import { hoverLine, hoverMeasures } from "./site-hover";
 import { SiteThen } from "./SiteThen";
-import { overBehind, momentOf, pastSaid, readingAt, sitesAt } from "./map-past";
+import { LEAD_IN_HOURS, followedAt, followedBy, followedTo, overBehind, momentOf, pastSaid, readingAt, sitesAt } from "./map-past";
 import { usePast } from "./use-past";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
@@ -1260,7 +1260,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     [network, mapForecastsHeld, mapForecastsKey],
   );
   // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
-  const pastOn = pastAt !== null && !replayFrame && world !== "scenario";
+  const pastOn = pastAt !== null && !replayFrame;
   // What a model says now is not of a moment behind now.
   const forecastOfSite = pastOn ? NO_FORECASTS_AT_ALL : liveForecasts;
   const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
@@ -2108,12 +2108,17 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [keptRead, setKeptRead] = useState(0);
   const [keeping, setKeeping] = useState<{ key: string; says: string | null } | null>(null);
   const inScenario = world === "scenario";
-  const scenarioNow = Date.now();
-  const scenarioForecast = inScenario ? (unitForecasts.find((f) => f.metric === badgeMetric) ?? null) : null;
+  const scenarioPast = inScenario && pastShown !== null;
+  const scenarioNow = scenarioPast ? pastShown : Date.now();
+  // At a moment behind now the hours that followed were measured: a plan is held against them, and not against what is forecast today.
+  const hourNow = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+  const followed = useMemo(() => (scenarioPast && readUnitId ? followedBy(pastRead, readUnitId, badgeMetric, pastShown!, hourNow) : null), [scenarioPast, readUnitId, pastRead, badgeMetric, pastShown, hourNow]);
+  const scenarioForecast: Pick<ShownForecast, "metric" | "origin" | "issuedAt" | "step" | "low" | "likely" | "high"> | null = !inScenario ? null : scenarioPast ? followed : (unitForecasts.find((f) => f.metric === badgeMetric) ?? null);
   // A scenario answers a peak: the step where the forecast is furthest past its threshold.
   const scenarioPeak = scenarioForecast ? peakAhead(scenarioForecast, badgeRule, scenarioNow) : null;
   const scenarioAt = scenarioPeak ? new Date(scenarioPeak.point.at).toISOString() : null;
-  const whatIfKey = readUnitId ? `${readUnitId}|${badgeMetric}` : null;
+  // A plan made on the past is not the one made on now: each keeps its own.
+  const whatIfKey = readUnitId ? `${readUnitId}|${badgeMetric}${scenarioPast ? "|past" : ""}` : null;
   const whatIf = (whatIfKey && whatIfs[whatIfKey]) || NO_WHAT_IF;
   const changeWhatIf = (change: (w: WhatIf) => WhatIf) => {
     if (!whatIfKey) return;
@@ -2125,20 +2130,21 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioKey = whatIfKey && scenarioAt ? `${whatIfKey}|${scenarioAt}|${scenarioIssued}|` : null;
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !scenarioAt) return;
-    const key = `${readUnitId}|${badgeMetric}|${scenarioAt}|${scenarioIssued}|${setsKey}`;
+    const key = `${whatIfKey}|${scenarioAt}|${scenarioIssued}|${setsKey}`;
     let cancelled = false;
     const read = () =>
-      fetchForecastOptions(env, readUnitId, badgeMetric, scenarioAt, selectedSiteId ?? undefined, JSON.parse(setsKey) as string[][])
+      fetchForecastOptions(env, readUnitId, badgeMetric, scenarioAt, selectedSiteId ?? undefined, JSON.parse(setsKey) as string[][], null, scenarioPast ? scenarioIssued : null)
         .then((counted) => !cancelled && setScenarioHeld({ key, counted, at: Date.now() }))
         // A count that fails keeps what was last counted for these same scenarios, and shows no figure for others.
         .catch(() => !cancelled && setScenarioHeld((held) => (held && held.key === key && held.counted ? held : { key, counted: null, at: Date.now() })));
     void read();
-    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    // What was measured does not change: it is counted once.
+    const again = scenarioPast ? null : setInterval(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      if (again) clearInterval(again);
     };
-  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, setsKey, selectedSiteId]);
+  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, scenarioPast, whatIfKey, setsKey, selectedSiteId]);
   // The scenarios kept on the server for this unit and measure: read on entering the mode, and again after one is kept or removed.
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !whatIfKey) return;
@@ -2177,7 +2183,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const draftIndex = Math.max(0, whatIf.drafts.indexOf(draftShown));
   const scenarioShown = scenarioCounted?.scenarios?.[draftIndex] ?? null;
   // The map repaints the site from the scenario shown, once an action is counted in it.
-  const dotSite = inScenario && scenarioShown?.after && scenarioShown.of.length > 0 ? selectedSiteId : null;
+  const dotSite = inScenario && !scenarioPast && scenarioShown?.after && scenarioShown.of.length > 0 ? selectedSiteId : null;
   const dotValue = scenarioShown?.after?.value ?? null;
   const dotLetter = letterOf(draftIndex);
   useEffect(() => {
@@ -2190,6 +2196,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       ? "Pick a site on the map, or one below."
       : !readUnitId
         ? `${selected.name} counts ${selected.contributingUnits.length === 0 ? "no unit" : "several units"}: a forecast is made unit by unit, so there is none to build a scenario on.`
+        : scenarioPast
+          ? past.failed && !pastRead
+            ? "The past could not be read."
+            : !pastRead
+              ? "Reading the past…"
+              : !scenarioForecast
+                ? `No reading of “${badgeLabel}” was kept at ${calmName(selected.name)} after that moment.`
+                : !badgeRule
+                  ? `“${badgeLabel}” has no alert threshold: nothing says what a shortage is, so there is nothing to answer.`
+                  : !scenarioPeak
+                    ? `“${badgeLabel}” did not pass its threshold at ${calmName(selected.name)} in the hours that followed: there was nothing to answer.`
+                    : null
         : !forecastsHeld || forecastsHeld.unitId !== readUnitId
           ? "Reading the forecast…"
           : !scenarioForecast
@@ -2203,25 +2221,30 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const scenarioCandidates: ScenarioCandidate[] = useMemo(() => {
     if (!inScenario || !badgeRule || !network) return [];
     const lowIsBad = badgeRule.op === "<" || badgeRule.op === "<=";
+    const from = pastShown ?? mapClock;
+    const ahead = pastShown === null ? forecastOfSite : followedAt(network.sites, pastRead, badgeMetric, pastShown, hourNow);
     return network.sites
       .flatMap((s) => {
-        const f = forecastOfSite.get(s.id);
-        const peak = f ? peakAhead(f, badgeRule, mapClock) : null;
-        return peak ? [{ siteId: s.id, name: s.name, likely: peak.point.likely, says: `${formatMetricValue(peak.point.likely, badgeUnit ?? "number")} ${clockText(peak.point.at, mapClock)}` }] : [];
+        const f = ahead.get(s.id);
+        const peak = f ? peakAhead(f, badgeRule, from) : null;
+        return peak ? [{ siteId: s.id, name: s.name, likely: peak.point.likely, says: `${formatMetricValue(peak.point.likely, badgeUnit ?? "number")} ${clockText(peak.point.at, from)}` }] : [];
       })
       .sort((a, b) => (lowIsBad ? a.likely - b.likely : b.likely - a.likely))
       .slice(0, 8)
       .map(({ siteId, name, says }) => ({ siteId, name, says }));
-  }, [inScenario, badgeRule, network, forecastOfSite, mapClock, badgeUnit]);
+  }, [inScenario, badgeRule, network, forecastOfSite, mapClock, badgeUnit, badgeMetric, pastShown, pastRead, hourNow]);
   const peakSaid = scenarioPeak ? clockText(scenarioPeak.point.at, scenarioNow) : "";
   const scenarioHead =
-    scenarioForecast && scenarioHere
+    scenarioPast
+      ? `From ${pastSaid(pastShown)}, on what was measured after it`
+      : scenarioForecast && scenarioHere
       ? `Network read ${clockText(scenarioHere.at, scenarioNow)} · forecast made ${clockText(Date.parse(scenarioForecast.issuedAt), scenarioNow)}`
       : null;
   // What was decided of this scenario is read from the decisions of the unit, not remembered from the click: recorded in
   // two goes, from the site's panel or by someone else, it is the same decision, and its measure comes when it is read.
   const scenarioOf = scenarioShown?.of ?? [];
-  const decisionsHere = decisionsOf(unitDecisions, badgeMetric);
+  // Nothing is decided of a moment that is over, and what was decided then is already in what was measured.
+  const decisionsHere = scenarioPast ? NO_DECISIONS : decisionsOf(unitDecisions, badgeMetric);
   const { recorded: decidedHere, left: undecided } = partDecided(draftShown.actions, decisionsHere, scenarioAt ? Date.parse(scenarioAt) : 0);
   // Only what the server still counts can be recorded. What was recorded stays, even once a new start would come too late.
   const toRecord = undecided.filter((key) => scenarioOf.includes(key));
@@ -2235,7 +2258,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const appliedHere: Applying = {
     busy: appliedSaid?.busy ?? false,
     recorded: decidedHere.map((d) => d.action.name),
-    left: toRecord.length,
+    left: scenarioPast ? 0 : toRecord.length,
     // The figure of the whole scenario is said only once the whole of it is recorded.
     steps: decisionSteps(decidedHere, scenarioNow, {
       expected: undecided.length === 0 ? appliedSaid?.expected : null,
@@ -2264,7 +2287,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       })()
     : null;
   const applyShown =
-    env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && toRecord.length > 0
+    !scenarioPast && env && readUnitId && scenarioAt && scenarioForecast && scenarioShown && toRecord.length > 0
       ? () => {
           const [unit, at, issuedAt] = [readUnitId, scenarioAt, scenarioForecast.issuedAt];
           const [before, after] = [scenarioCounted?.before ?? null, scenarioShown.after ?? null];
@@ -2295,8 +2318,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const pickWorld = (next: World) => {
     setWorld(next);
     if (next !== "scenario") return;
-    // It starts from now.
-    goPast(null);
+    // It starts from the moment on screen: now, or the one the cursor was left at.
+    setPlaying(false);
     // A scenario edits nothing of the twin: what was being placed or drawn is dropped.
     setPlacing(null);
     setDrawing(null);
@@ -2308,14 +2331,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // What the timeline draws under the forecast of the measure it draws. Computed at each render: "ready" is counted from now.
   const planHere = readUnitId
     ? timelinePlan({
-        forecast: unitForecasts.find((f) => f.metric === badgeMetric) ?? null,
+        forecast: scenarioPast ? scenarioForecast : (unitForecasts.find((f) => f.metric === badgeMetric) ?? null),
         rule: badgeRule,
         levers: siteLevers,
         picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
-        decisions: decisionsOf(unitDecisions, badgeMetric),
+        decisions: scenarioPast ? NO_DECISIONS : decisionsOf(unitDecisions, badgeMetric),
         // In Scenario mode the lane under the forecast holds the actions of the scenario on screen.
         scenario: inScenario && !scenarioBlocked ? { letter: letterOf(draftIndex), actions: draftShown.actions, placed: draftShown.placed, short: (scenarioShown?.placed ?? []).filter((p) => staffSaid(p, scenarioShown?.supplies, scenarioNow).some((x) => x.state === "short")).map((p) => p.key), counted: scenarioShown } : null,
-        now: Date.now(),
+        now: scenarioPast ? scenarioNow : Date.now(),
       })
     : null;
 
@@ -2540,11 +2563,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. Offered only for a measure a shown model
             forecasts, and not while a replay owns the fill. */}
-        {(liveForecasts.size > 0 || !inScenario) && !replayFrame ? (
+        {!replayFrame ? (
           <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
-            {/* Behind now, what was measured. A scenario starts from now: it has no past. */}
-            {!inScenario
-              ? PAST_JUMPS.map((h) => {
+            {/* Behind now, what was measured. A scenario can start there too. */}
+            {(
+              PAST_JUMPS.map((h) => {
                   const on = pastShown !== null && Math.abs(Date.now() - h * 3_600_000 - pastShown) < 10 * 60_000;
                   return (
                     <button
@@ -2562,7 +2585,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                     </button>
                   );
                 })
-              : null}
+            )}
             {(liveForecasts.size > 0 ? MOMENTS : NOW_ONLY).map((m) => (
               <button
                 key={m}
@@ -2588,13 +2611,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         {pastShown !== null ? (
-          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 pl-1 pr-4 text-[14px] text-ink-body backdrop-blur-xl">
+          <span role="status" className={cn("flex h-9 items-center gap-2 rounded-full bg-surface/85 pr-4 text-[14px] text-ink-body backdrop-blur-xl", inScenario ? "pl-4" : "pl-1")}>
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
               aria-label={playing ? "Pause" : "Play up to now"}
               title={playing ? "Pause" : "Play up to now, hour by hour"}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-line-strong text-ink hover:bg-brand hover:text-inverse"
+              hidden={inScenario}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-line-strong text-ink hover:bg-brand hover:text-inverse [&[hidden]]:hidden"
             >
               {playing ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
             </button>
@@ -2811,6 +2835,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               unit={badgeUnit ?? "number"}
               peakSaid={peakSaid}
               now={scenarioNow}
+              past={scenarioPast}
               end={scenarioForecast ? Date.parse(scenarioForecast.origin) + scenarioForecast.likely.length * (scenarioForecast.step === "day" ? 86_400_000 : 3_600_000) : null}
               onToggleAction={(key) => changeWhatIf((w) => toggleIn(w, key, scenarioCounted?.options ?? [], scenarioNow))}
               onPlace={placeShown}
@@ -2823,7 +2848,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               onRemoveKept={(id) => (env ? removeKeptScenario(env, id) : Promise.reject(new Error("No project is open.")))}
               onKeptChanged={() => setKeptRead((n) => n + 1)}
             />
-            {siteCards("nothing done")}
+            {siteCards(scenarioPast ? undefined : "nothing done")}
             </div>
           ) : null}
           {!railOpen && !inScenario ? (
@@ -3377,7 +3402,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             counted={scenarioShown}
             supplies={scenarioCounted?.supplies}
             options={scenarioCounted?.options ?? []}
-            first={firstToDecide(scenarioShown?.placed, scenarioNow)}
+            past={scenarioPast}
+            first={firstToDecide(scenarioShown?.placed, scenarioNow, undefined, scenarioPast)}
             summary={scenarioSummary}
             chart={scenarioShown && scenarioAt ? scenarioChart({ steps: scenarioShown.steps, at: scenarioAt, threshold: badgeRule?.threshold ?? null, now: scenarioNow }) : null}
             thresholdSaid={badgeRule ? `threshold, ${formatMetricValue(badgeRule.threshold, badgeUnit ?? "number")}` : null}
@@ -3389,14 +3415,15 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               setInspectorFolded(false);
             }}
             onDiscard={() => changeWhatIf((w) => discardScenario(w, draftShown.id))}
-            keep={{
+            // A plan on the past is an exercise: there is nothing to come back to.
+            keep={scenarioPast ? undefined : {
               state: keptAs(draftShown, keptHere) ? "yes" : keepingHere && keepingHere.says === null ? "keeping" : "no",
               says: keepingHere?.says ?? null,
               onKeep: draftShown.actions.length > 0 ? keepShown : null,
             }}
           />
         ) : null}
-        {selected && pastShown !== null ? (
+        {selected && pastShown !== null && !inScenario ? (
           <SiteThen
             then={overviewSites.find((s) => s.id === selected.id) ?? sitesAt([selected], past.reads, pastShown)[0]!}
             now={selected}
@@ -3572,6 +3599,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 }
               : undefined
           }
+          frame={scenarioPast && readUnitId && !scenarioBlocked ? { start: pastShown - LEAD_IN_HOURS * 3_600_000, at: pastShown, end: followedTo(pastShown, hourNow) } : null}
           cursor={pastShown}
           onCursor={inScenario || replayFrame ? undefined : goPast}
           onReach={reach}
@@ -3749,6 +3777,7 @@ function DraftTab({ shown, takes, onTake, onClick, title, children }: { shown: b
 /** How far back one click goes, in hours. The cursor of the timeline goes anywhere between. */
 const PAST_JUMPS = [24, 6] as const;
 const NOW_ONLY = [0] as const;
+const NO_DECISIONS: ForecastDecision[] = [];
 const NO_FORECASTS_AT_ALL: ReadonlyMap<string, UnitForecast> = new Map();
 
 /** What is shown of the past: measured, how many sites had nothing read then, and whether it was read back from a copy. */

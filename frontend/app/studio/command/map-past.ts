@@ -1,5 +1,6 @@
 import type { TwinNetworkSite, TwinReadings } from "@/lib/platform-api";
 
+import type { UnitForecast } from "../forecast-models-api";
 import type { HourCount } from "./network-overview";
 import { wouldFire, type BandRule } from "./site-metric";
 
@@ -107,6 +108,38 @@ export function overBehind(sites: readonly TwinNetworkSite[], read: PastRead | u
       if (wouldFire(r.value, rule)) over += 1;
     }
     out.push({ at, over, of });
+  }
+  return out;
+}
+
+/** How far after a moment a plan is counted: as far as the server does. */
+export const PLAN_HOURS = 72;
+/** What is drawn before the moment, so that it is seen where the network came from. */
+export const LEAD_IN_HOURS = 24;
+
+/** Where the hours that followed a moment stop: three days later, or the last whole hour before now. */
+export const followedTo = (at: number, now: number): number => Math.min(at + PLAN_HOURS * HOUR, Math.floor(now / HOUR) * HOUR);
+
+/**
+ * What was measured at a unit after a moment, hour by hour, in the shape of a
+ * forecast: a plan can then be built on it as on one. A reading has no range.
+ * Null when nothing was read. The name in the place of a model's says what it is.
+ */
+export function followedBy(read: PastRead | undefined, unit: string, metric: string, at: number, now: number): (UnitForecast & { metric: string }) | null {
+  const origin = Math.floor(at / HOUR) * HOUR;
+  const n = Math.max(0, Math.round((followedTo(at, now) - origin) / HOUR));
+  const values = Array.from({ length: n }, (_, h) => readingAt(read, unit, origin + (h + 1) * HOUR - 1)?.value ?? null);
+  if (values.every((v) => v === null)) return null;
+  return { unit, metric, model: { key: "measured", label: "what was measured" }, step: "hour", origin: new Date(origin).toISOString(), issuedAt: new Date(at).toISOString(), low: values, likely: values, high: values };
+}
+
+/** The same for every site read through one unit: where a plan could have started then. */
+export function followedAt(sites: readonly TwinNetworkSite[], read: PastRead | undefined, metric: string, at: number, now: number): Map<string, UnitForecast> {
+  const out = new Map<string, UnitForecast>();
+  for (const s of sites) {
+    const unit = unitOf(s);
+    const f = unit ? followedBy(read, unit, metric, at, now) : null;
+    if (f) out.set(s.id, f);
   }
   return out;
 }

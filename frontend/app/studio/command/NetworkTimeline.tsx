@@ -57,6 +57,7 @@ import { OVERLAY_BAR } from "../map-overlay";
 import { PlanBlocks } from "./PlanBlocks";
 import { TimeCursor } from "./TimeCursor";
 import type { Place } from "./forecast-scenario";
+import { pastSaid } from "./map-past";
 import { dragged, useDrop } from "./drag";
 import { formatMetricValue } from "../twin-ui";
 import { decisionLanes, lanesText, moreText, type DecisionLanes, type LaneBar, type TimelinePlan } from "./forecast-decisions";
@@ -159,6 +160,7 @@ export default function NetworkTimeline({
   done = NONE_DONE,
   onPick,
   onPlace,
+  frame = null,
   cursor = null,
   onCursor,
   onReach,
@@ -182,6 +184,11 @@ export default function NetworkTimeline({
   onPick?: (key: string | null) => void;
   /** Places an action of the scenario in time, or puts it back to as soon as it can be ready. Left out, its blocks are only read. */
   onPlace?: (key: string, place: Place | null) => void;
+  /**
+   * A plan built from a moment behind now: the axis then runs around that moment, over what was measured, and the
+   * plan stands after it. Null: the window runs to now and to what is forecast.
+   */
+  frame?: { start: number; at: number; end: number } | null;
   /** The moment the page is shown at. Null: now. */
   cursor?: number | null;
   /** Moves the page to a moment of the window. Left out, the timeline is only read. */
@@ -192,20 +199,20 @@ export default function NetworkTimeline({
 }) {
   const { ref, width } = useWidth(open);
   const RIGHT = width - 10;
-  const now = Date.now();
-  const start = now - windowHours * 3_600_000;
+  const now = frame ? frame.at : Date.now();
+  const start = frame ? frame.start : now - windowHours * 3_600_000;
   // With a forecast, the axis runs to the end of what is drawn of it. Without one, it ends at now.
-  const forecast = series?.forecast && series.forecast.points.length > 0 ? series.forecast : null;
+  const forecast = !frame && series?.forecast && series.forecast.points.length > 0 ? series.forecast : null;
   const lastPoint = forecast ? forecast.points[forecast.points.length - 1]! : null;
-  const end = forecast && lastPoint ? Math.max(now, lastPoint.at + forecast.stepMs) : now;
+  const end = frame ? frame.end : forecast && lastPoint ? Math.max(now, lastPoint.at + forecast.stepMs) : now;
   const x = (iso: string) => {
     const t = new Date(iso).getTime();
     return LEFT + (RIGHT - LEFT) * Math.max(0, Math.min(1, (t - start) / (end - start)));
   };
   const nowX = LEFT + (RIGHT - LEFT) * ((now - start) / (end - start));
 
-  const alertEvents = alerts.filter((a) => a.createdAt && new Date(a.createdAt).getTime() >= start).slice(0, 60);
-  const feeds = feedEvents.filter((e) => new Date(e.receivedAt).getTime() >= start);
+  const alertEvents = alerts.filter((a) => a.createdAt && new Date(a.createdAt).getTime() >= start && new Date(a.createdAt).getTime() <= Math.max(end, now)).slice(0, 60);
+  const feeds = feedEvents.filter((e) => new Date(e.receivedAt).getTime() >= start && new Date(e.receivedAt).getTime() <= Math.max(end, now));
 
   // A lane with nothing to hold is not drawn under a series: the height goes to what there is to read.
   const feedsLane = !series || feeds.length > 0;
@@ -227,7 +234,8 @@ export default function NetworkTimeline({
             readings: readings ?? [],
             start,
             end,
-            now,
+            now: frame ? end : now,
+            onMeasured: frame !== null,
             box: BOX,
             threshold: series?.threshold ?? null,
             episodes: investigation?.episodes ?? [],
@@ -239,9 +247,9 @@ export default function NetworkTimeline({
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation, forecast, behind, curve, width, y0],
+    [readings, windowHours, series?.threshold, investigation, forecast, behind, curve, width, y0, frame?.start, frame?.at, frame?.end],
   );
-  const doneHere = series ? done.filter((d) => Date.parse(d.startedAt) >= start && Date.parse(d.startedAt) <= now) : [];
+  const doneHere = series ? done.filter((d) => Date.parse(d.startedAt) >= start && Date.parse(d.startedAt) <= (frame ? end : now)) : [];
   // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
   const behindDrawn = behind && lane?.past ? behind : null;
   const figures = behind ? laneFigures(behind) : null;
@@ -262,8 +270,9 @@ export default function NetworkTimeline({
     if (series.state === "reading") said.push("Reading the series the twin kept…");
     else if (series.state === "failed") said.push("The series could not be read.");
     else if (lane && lane.low !== null && lane.high !== null) {
-      said.push(`Lowest ${format(lane.low)}, highest ${format(lane.high)} over the last ${spanLabel(windowHours)}.`);
+      said.push(`Lowest ${format(lane.low)}, highest ${format(lane.high)} ${frame ? "over the hours drawn" : `over the last ${spanLabel(windowHours)}`}.`);
       how.push("Each value holds until the next reading.");
+      if (frame) said.push("In white, what was measured. The scenario is an estimate of what did not happen.");
     } else if (series.history?.since) said.push(`No reading of ${series.label} was kept at ${series.unitName} over the last ${spanLabel(windowHours)}.`);
     else said.push(`No reading of ${series.label} has been kept at ${series.unitName} yet.`);
     if (series.state === "read" && lane && series.threshold !== null && lane.thresholdY === null && lane.low !== null) {
@@ -317,7 +326,8 @@ export default function NetworkTimeline({
           Event timeline
           <ChevronDown className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open && "rotate-180")} aria-hidden="true" />
         </button>
-        {SPANS.map(({ hours: h, label }) => (
+        {frame ? <span className="text-[13px] text-ink-muted">a day before the moment, and up to three after</span> : null}
+        {(frame ? [] : SPANS).map(({ hours: h, label }) => (
           <button
             key={h}
             type="button"
@@ -435,10 +445,12 @@ export default function NetworkTimeline({
                   </g>
                 ) : null}
                 {/* A scenario counted on that forecast: teal, the colour of the copy, over the purple it is held against. */}
-                {forecast && lane?.scenario ? (
+                {(forecast || frame) && lane?.scenario ? (
                   <polyline data-scenario-curve="true" points={lane.scenario} fill="none" className="stroke-teal" strokeWidth="1.6" strokeLinejoin="round">
                     <title>
-                      Scenario {plan?.scenario}: the forecast of {forecast.modelLabel} with the actions of the scenario counted from the hour each is ready. Expected, not a measurement.
+                      {forecast
+                        ? `Scenario ${plan?.scenario}: the forecast of ${forecast.modelLabel} with the actions of the scenario counted while each is in place. Expected, not a measurement.`
+                        : `Scenario ${plan?.scenario}: what was measured, with the actions of the scenario counted while each is in place. An estimate: it did not happen.`}
                     </title>
                   </polyline>
                 ) : null}
@@ -496,9 +508,20 @@ export default function NetworkTimeline({
             ) : null}
 
             <text x={LEFT} y={height - (onCursor ? 8 : 3)} fontSize="12" className="fill-ink-muted">
-              −{spanLabel(windowHours)}
+              {frame ? pastSaid(start) : `−${spanLabel(windowHours)}`}
             </text>
-            {forecast ? (
+            {frame ? (
+              <>
+                {/* Where the plan starts. On both sides of it, what was measured. */}
+                <line x1={nowX} y1={6} x2={nowX} y2={height - axisH} className="stroke-ink" strokeWidth="1" />
+                <text x={nowX} y={height - 3} textAnchor="middle" fontSize="12" className="fill-ink">
+                  {pastSaid(now)}
+                </text>
+                <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="12" className="fill-ink-muted">
+                  {pastSaid(end)}
+                </text>
+              </>
+            ) : forecast ? (
               <>
                 {/* Where what was measured stops. Everything to its right is said by a model. */}
                 <line x1={nowX} y1={6} x2={nowX} y2={height - axisH} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />

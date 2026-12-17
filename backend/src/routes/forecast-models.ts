@@ -3,7 +3,9 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { DbClient } from "../lib/db.js";
-import { AppError, NotFound } from "../lib/errors.js";
+import { AppError, BadRequest, NotFound } from "../lib/errors.js";
+import { EVERY_UNIT_HOURS_MAX } from "../services/twin-history.js";
+import { PAST_PLAN_HOURS } from "../services/past-reads.js";
 import { clockNamed } from "../lib/zone.js";
 import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
@@ -566,6 +568,12 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "type that applies. " +
           "`zone`, optional, is the clock shifts are read on (an IANA name): with it, `supplies` gives what will " +
           "be missing at the unit as `/supplies` gives it, without its hours, and each scenario carries its own. " +
+          "`asOf`, optional, is a moment behind now: the actions are then counted as if they were decided at that " +
+          `moment, and what was measured over the ${PAST_PLAN_HOURS} hours after it takes the place of the forecast (`+
+          "`before` and every `before` of a step are then readings, with no range). It says what would have come of a " +
+          "plan, which is an estimate: the plan did not happen, and what was really done then is already in what was " +
+          "measured. Objects and datasets are not kept over time and are read as they stand today; `supplies` is " +
+          "empty. " +
           "Reads only. Aggregate values about a unit, never about a person.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
@@ -575,6 +583,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           at: z.string().datetime(),
           site: z.string().uuid().optional(),
           zone: z.string().trim().min(1).max(64).optional(),
+          asOf: z.string().datetime().optional(),
           sets: z
             .string()
             .max(4000)
@@ -608,9 +617,14 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const asOf = req.query.asOf ? new Date(req.query.asOf) : undefined;
+      if (asOf && (asOf.getTime() >= Date.now() || asOf.getTime() < Date.now() - EVERY_UNIT_HOURS_MAX * 3_600_000)) {
+        throw BadRequest("MOMENT_OUT_OF_REACH", `A plan is counted from a moment behind now, ${EVERY_UNIT_HOURS_MAX / 24} days at most.`);
+      }
       const counted = await countOnForecast({
         db: req.db,
         env,
+        asOf,
         unitId: req.query.unit,
         site: req.query.site ?? null,
         metric: req.query.metric,

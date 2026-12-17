@@ -241,10 +241,11 @@ export function planSummary(steps: CountedScenario["steps"], rule: BandRule | nu
 }
 
 /** The first thing a plan asks for: the action to be decided soonest, and by when. Null when it holds none. */
-export function firstToDecide(placed: readonly PlacedAction[] | undefined, now: number, timeZone?: string): string | null {
+export function firstToDecide(placed: readonly PlacedAction[] | undefined, now: number, timeZone?: string, past = false): string | null {
   const first = [...(placed ?? [])].sort((a, b) => Date.parse(a.decideBy) - Date.parse(b.decideBy))[0];
   if (!first) return null;
   const by = Date.parse(first.decideBy);
+  if (past) return by - now < MINUTE ? `${first.name}: had to be decided at that moment` : `${first.name}: had to be decided by ${clockText(by, now, timeZone).replace(/^at /, "")}`;
   return by - now < MINUTE ? `${first.name}: to be decided now` : `${first.name}: decide by ${clockText(by, now, timeZone).replace(/^at /, "")}`;
 }
 
@@ -302,9 +303,10 @@ const followsSaid = (follows: readonly CountedFollow[]): { label: string; value:
  * The forecast with nothing done, then each scenario, in the order they were
  * built. Nothing is ranked: which is better is the person's to say.
  */
-export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit): CompareRow[] {
+export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit, past = false): CompareRow[] {
+  const is = past ? "what happened" : "the forecast";
   if (!counted.before) return [];
-  const before: CompareRow = { id: null, label: "Nothing done", value: formatMetricValue(counted.before.value, unit), amount: counted.before.value, follows: followsSaid(counted.before.follows), note: null };
+  const before: CompareRow = { id: null, label: past ? "What happened" : "Nothing done", value: formatMetricValue(counted.before.value, unit), amount: counted.before.value, follows: followsSaid(counted.before.follows), note: null };
   return [
     before,
     ...w.drafts.map((d, i): CompareRow => {
@@ -313,7 +315,7 @@ export function compareRows(w: WhatIf, counted: ForecastOptions, unit: Unit): Co
       if (!s) return { id: d.id, label, value: "", amount: null, follows: [], note: "Being counted." };
       if (s.problem) return { id: d.id, label, value: "", amount: null, follows: [], note: s.problem };
       // With nothing counted, the scenario is the forecast itself.
-      if (!s.after) return { id: d.id, label, value: before.value, amount: before.amount, follows: before.follows, note: d.actions.length === 0 ? "No action yet: it is the forecast." : "None of its actions is counted: it is the forecast." };
+      if (!s.after) return { id: d.id, label, value: before.value, amount: before.amount, follows: before.follows, note: d.actions.length === 0 ? `No action yet: it is ${is}.` : `None of its actions is counted: it is ${is}.` };
       return { id: d.id, label, value: formatMetricValue(s.after.value, unit), amount: s.after.value, follows: followsSaid(s.follows), note: s.left.length > 0 ? `${s.left.length} of its actions ${s.left.length === 1 ? "is" : "are"} not counted.` : null };
     }),
   ];

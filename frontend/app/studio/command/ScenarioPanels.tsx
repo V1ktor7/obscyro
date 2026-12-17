@@ -140,6 +140,7 @@ export function WhatIfPanel({
   peakSaid,
   now,
   end = null,
+  past = false,
   onToggleAction,
   onPlace,
   takesSite,
@@ -169,6 +170,8 @@ export function WhatIfPanel({
   now: number;
   /** Where the forecast ends: an action too slow for the peak can answer the hours left. Left out, only those ready by the peak are offered. */
   end?: number | null;
+  /** The scenario starts from a moment behind now, and is held against what was measured after it. */
+  past?: boolean;
   onToggleAction: (key: string) => void;
   /** Puts an action back to as soon as it can be ready. Its hours are chosen on the timeline. */
   onPlace?: (key: string, place: null) => void;
@@ -194,7 +197,7 @@ export function WhatIfPanel({
   const rows = counted ? scenarioActions(draft, options, shownCount, now, timeZone) : [];
   const canAdd = counted ? offered(draft, options, now, end) : [];
   const cannot = counted ? notOffered(draft, options, now, timeZone, end) : [];
-  const compared = counted ? compareRows(whatIf, counted, unit) : [];
+  const compared = counted ? compareRows(whatIf, counted, unit, past) : [];
   const most = Math.max(0, ...compared.map((r) => r.amount ?? 0));
   const site = useDrop((d) => d.kind === "site" && !!takesSite?.(d.id), (d) => onPickSite(d.id));
   const action = useDrop((d) => d.kind === "action" && !draft.actions.includes(d.id) && canAdd.some((o) => o.key === d.id), (d) => onToggleAction(d.id));
@@ -207,7 +210,7 @@ export function WhatIfPanel({
           <p className="text-[14px] leading-snug text-ink-body">{blocked}</p>
           {candidates.length > 0 ? (
             <>
-              <p className="text-[13px] font-semibold text-ink-muted">Forecast past its threshold</p>
+              <p className="text-[13px] font-semibold text-ink-muted">{past ? "Went past the threshold after that" : "Forecast past its threshold"}</p>
               <ul className="flex flex-col gap-1">
                 {candidates.map((c) => (
                   <li key={c.siteId}>
@@ -218,7 +221,7 @@ export function WhatIfPanel({
                   </li>
                 ))}
               </ul>
-              <p className="text-[13px] text-ink-muted">A forecast, not a measurement. Highest first.</p>
+              <p className="text-[13px] text-ink-muted">{past ? "Measured. Highest first." : "A forecast, not a measurement. Highest first."}</p>
             </>
           ) : null}
         </div>
@@ -339,7 +342,7 @@ export function WhatIfPanel({
                     </div>
                   );
                 })}
-                <p className="text-[13px] text-ink-muted">Expected, not measured.</p>
+                <p className="text-[13px] text-ink-muted">{past ? "What happened was measured. A scenario is an estimate: it did not happen." : "Expected, not measured."}</p>
               </Section>
               {kept.length > 0 ? (
                 <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
@@ -429,10 +432,13 @@ export function ScenarioResult({
   onSeeLive,
   onDiscard,
   keep,
+  past = false,
 }: {
   className?: string;
   open: boolean;
   onToggle: () => void;
+  /** The scenario starts from a moment behind now, and is held against what was measured after it. */
+  past?: boolean;
   letter: string;
   /** "Hôpital général juif · at 15:00, in 5 h 45 min". */
   where: string;
@@ -469,7 +475,7 @@ export function ScenarioResult({
   const { left } = applying;
   const recorded = applying.recorded.length;
   return (
-    <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={className}>
+    <OverlayPanel title={`Scenario ${letter}, against ${past ? "what happened" : "the forecast"}`} open={open} onToggle={onToggle} className={className}>
       <div className="flex flex-col gap-3 px-5 py-3">
         <p className="text-[13px] text-ink-muted">{where}</p>
         {!before ? (
@@ -482,15 +488,15 @@ export function ScenarioResult({
           <p className="text-[14px] leading-snug text-ink-body">Decided now, none of its actions would be ready in time. What was recorded is below.</p>
         ) : !counted.after ? (
           <p className="text-[14px] leading-snug text-ink-body">
-            {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is the forecast, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
+            {counted.left.length > 0 ? "None of its actions is counted" : "No action yet"}: scenario {letter} is {past ? "what happened" : "the forecast"}, {fmt(before.value)} {atSaid.replace(/^At /, "at ")}.
           </p>
         ) : (
           <>
             {/* The one thing to read: the peak without the scenario, and with it. */}
-            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}. Expected, not a measurement.`} className="flex flex-wrap items-end gap-x-3 gap-y-1">
+            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} ${past ? "measured" : "as forecast"}, ${fmt(counted.after.value)} in scenario ${letter}. ${past ? "An estimate: it did not happen." : "Expected, not a measurement."}`} className="flex flex-wrap items-end gap-x-3 gap-y-1">
               <span className="flex flex-col gap-1">
-                <span className="text-[13px] text-ink-muted">Forecast</span>
-                <span className="text-[40px] font-light leading-none tabular-nums text-scenario">{fmt(before.value)}</span>
+                <span className="text-[13px] text-ink-muted">{past ? "Measured" : "Forecast"}</span>
+                <span className={cn("text-[40px] font-light leading-none tabular-nums", past ? "text-ink" : "text-scenario")}>{fmt(before.value)}</span>
               </span>
               <span aria-hidden="true" className="pb-0.5 text-[16px] text-ink-faint">
                 →
@@ -499,7 +505,7 @@ export function ScenarioResult({
                 <span className="text-[13px] text-ink-muted">With {letter}</span>
                 <span className="text-[40px] font-light leading-none tabular-nums text-teal">{fmt(counted.after.value)}</span>
               </span>
-              <span className="ml-auto pb-1 text-[13px] text-ink-muted">expected, not measured</span>
+              <span className="ml-auto pb-1 text-[13px] text-ink-muted">{past ? "an estimate: it did not happen" : "expected, not measured"}</span>
             </div>
             {first ? <p className="m-0 text-[15px] leading-snug text-warn-ink">{first}</p> : null}
             {summary ? (
@@ -519,7 +525,7 @@ export function ScenarioResult({
             {chart ? (
               <svg
                 role="img"
-                aria-label={`From now to the end of the forecast, two lines: the forecast as the model gave it, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
+                aria-label={`${past ? "From that moment on, two lines: what was measured" : "From now to the end of the forecast, two lines: the forecast as the model gave it"}, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
                 className="block h-auto w-full rounded-lg bg-canvas/60"
               >
@@ -539,7 +545,7 @@ export function ScenarioResult({
                     </text>
                   </g>
                 ))}
-                <polyline fill="none" points={chart.before} className="stroke-scenario" strokeWidth="1.6" strokeDasharray="5 3" />
+                <polyline fill="none" points={chart.before} className={past ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.6" strokeDasharray="5 3" />
                 <polyline fill="none" points={chart.after} className="stroke-teal" strokeWidth="2" />
                 {chart.aim ? (
                   <>
@@ -548,7 +554,7 @@ export function ScenarioResult({
                   </>
                 ) : null}
                 <text x={10} y={11} fontSize="11" className="fill-ink-muted">
-                  now
+                  {past ? "then" : "now"}
                 </text>
               </svg>
             ) : null}
@@ -577,8 +583,9 @@ export function ScenarioResult({
               </span>
             ) : null}
             <HowToRead label="How it was counted">
+              {past ? <p>The actions are counted on what was measured after that moment, as they would be on a forecast. What was really done then is already in it, and what is not kept over time is read as it stands today.</p> : null}
               <p>
-                In {letter}, between {fmt(counted.after.low)} and {fmt(counted.after.high)}: the count made at both ends of the model&apos;s range.
+                {past ? "A reading has no range. " : ""}In {letter}, between {fmt(counted.after.low)} and {fmt(counted.after.high)}: the count made at both ends of the model&apos;s range.
               </p>
               {rests.map((r) => (
                 <div key={r.key} className="flex flex-col gap-1">

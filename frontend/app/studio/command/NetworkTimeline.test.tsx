@@ -421,6 +421,25 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(drawn(plan({ scenario: "A", curve: null })).querySelector("[data-scenario-curve]")).toBeNull();
   });
 
+  it("framed on a moment behind now, draws the plan over what was measured, and says which is which", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const [start, then, end] = [40, 20, 2].map((h) => new Date(NOW).getTime() - h * HOUR) as [number, number, number];
+    const curve = { stepMs: HOUR, points: [{ at: then + HOUR, value: 90 }, { at: then + 2 * HOUR, value: 80 }] };
+    const p = plan({ peak: { at: then + 5 * HOUR, stepMs: HOUR }, scenario: "A", curve, others: [{ key: "divert", name: "Divert ambulances", readyAt: then + HOUR, until: then + 6 * HOUR, leadMs: HOUR, decideBy: then }] });
+    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={p} frame={{ start, at: then, end }} />);
+    const svg = container.querySelector('svg[role="img"]')!;
+    // Nothing of what is forecast today stands on those hours.
+    expect(svg.querySelector('[data-forecast="true"]')).toBeNull();
+    expect(svg.querySelector('[data-scenario-curve="true"] title')!.textContent).toBe("Scenario A: what was measured, with the actions of the scenario counted while each is in place. An estimate: it did not happen.");
+    // Twenty hours of thirty-eight, on 820 from 70: the moment, then an hour later the block.
+    const rect = bars(svg, "scenario")[0]!.querySelector("rect")!;
+    expect(Number(rect.getAttribute("x"))).toBeCloseTo(70 + (820 * 21) / 38, 0);
+    expect(Number(rect.getAttribute("width"))).toBeCloseTo((820 * 5) / 38, 0);
+    expect(screen.queryByRole("button", { name: "72 h" })).toBeNull();
+    expect(caption(container)).toContain("The scenario is an estimate of what did not happen.");
+  });
+
   it("redraws that line when the scenario changes, and takes it off when there is none, with nothing else read again", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

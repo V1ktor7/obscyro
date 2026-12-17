@@ -99,6 +99,8 @@ export function seriesLane(input: {
   past?: LanePastSteps | null;
   /** The forecast with the actions of a scenario counted: one value per step, drawn only with a forecast. */
   scenario?: { stepMs: number; points: readonly { at: number; value: number }[] } | null;
+  /** The scenario stands on what was measured, behind now: it is drawn over the readings, with no forecast. */
+  onMeasured?: boolean;
 }): SeriesLane {
   const { start, end, box } = input;
   const now = Math.min(end, input.now ?? end);
@@ -126,7 +128,9 @@ export function seriesLane(input: {
   // lane. What is said to have been read stays what was read.
   const ahead = (input.forecast?.points ?? []).filter((p) => p.at + (input.forecast?.stepMs ?? 0) > now && p.at < end);
   // A scenario is drawn against a forecast, never alone: without one there is nothing to hold it against.
-  const counted = ahead.length > 0 ? (input.scenario?.points ?? []).filter((s) => Number.isFinite(s.value) && s.at + (input.scenario?.stepMs ?? 0) > now && s.at < end) : [];
+  // Behind now it is held against the readings themselves.
+  const since = input.onMeasured ? start : now;
+  const counted = ahead.length > 0 || input.onMeasured ? (input.scenario?.points ?? []).filter((s) => Number.isFinite(s.value) && s.at + (input.scenario?.stepMs ?? 0) > since && s.at < end) : [];
   const drawn = [...valued, ...ahead.flatMap((p) => [p.low, p.high]), ...behind.flatMap((s) => [s.low, s.high]), ...counted.map((s) => s.value)];
   const lowest = drawn.length ? Math.min(...drawn) : null;
   const highest = drawn.length ? Math.max(...drawn) : null;
@@ -178,7 +182,7 @@ export function seriesLane(input: {
   if (counted.length > 0 && input.scenario) {
     const stairs: string[] = [];
     counted.forEach((s, i) => {
-      const from = x(Math.max(now, s.at));
+      const from = x(Math.max(since, s.at));
       const to = x(i + 1 < counted.length ? counted[i + 1]!.at : s.at + input.scenario!.stepMs);
       stairs.push(p(from, y(s.value)), p(to, y(s.value)));
     });

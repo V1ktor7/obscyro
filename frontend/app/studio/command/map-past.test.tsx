@@ -9,7 +9,7 @@ import { NetworkOverview } from "./NetworkOverview";
 import { SiteCards } from "./SiteCards";
 import { SiteThen } from "./SiteThen";
 import { TimeCursor } from "./TimeCursor";
-import { hoursBefore, momentOf, overBehind, pastOf, readingAt, sitesAt } from "./map-past";
+import { followedAt, followedBy, followedTo, hoursBefore, momentOf, overBehind, pastOf, readingAt, sitesAt } from "./map-past";
 import { runsOf } from "./network-overview";
 import { newWidget } from "./site-cards";
 import { usePast } from "./use-past";
@@ -142,5 +142,20 @@ describe("on the page", () => {
     for (const words of ["Thu, Dec 17, 06:00, measured", "120%", "99% now", "No reading of it then · 7 now"]) expect(said).toContain(words);
     fireEvent.click(screen.getByRole("button", { name: "Back to now" }));
     expect(onNow).toHaveBeenCalled();
+  });
+});
+
+describe("a plan from a moment behind now", () => {
+  it("stands on what was measured after it, three days at most, in the shape of a forecast", () => {
+    expect([followedTo(ago(200), NOW), followedTo(ago(10), NOW + 20 * 60_000)]).toEqual([ago(128), NOW]);
+    const f = followedBy(READ, "u-A", "occ", ago(11), NOW)!;
+    // Hour by hour, what was read by its end; a reading has no range, and the name of a model is not used for it.
+    expect(f.likely).toEqual([90, 120, 120, 120, 120, 120, 95, 95, 95, 95, 95].map((v, i) => (i === 0 ? 90 : v)));
+    expect([f.low === f.likely, f.high === f.likely, f.model.label, f.origin, f.issuedAt]).toEqual([true, true, "what was measured", new Date(ago(11)).toISOString(), new Date(ago(11)).toISOString()]);
+    expect(followedBy(READ, "u-B", "occ", ago(5), NOW)).toBeNull();
+    expect(followedBy(undefined, "u-A", "occ", ago(5), NOW)).toBeNull();
+  });
+  it("can start at the sites read through one unit", () => {
+    expect(Array.from(followedAt(SITES, READ, "occ", ago(20), NOW).keys())).toEqual(["A", "B"]);
   });
 });

@@ -359,6 +359,9 @@ describe("a plan placed in time", () => {
     expect(firstToDecide([placed(), placed({ name: "Divert", decideBy: new Date(NOW).toISOString() })], NOW, TZ)).toBe("Divert: to be decided now");
     expect(firstToDecide([placed()], NOW, TZ)).toMatch(/^Open stretchers: decide by \d\d:\d\d$/);
     expect(firstToDecide(undefined, NOW)).toBeNull();
+    // Of a moment that is over, it is said as it would have been.
+    expect(firstToDecide([placed()], NOW, TZ, true)).toMatch(/^Open stretchers: had to be decided by \d\d:\d\d$/);
+    expect(compareRows(startWhatIf(), counted([EMPTY]), "percent", true).map((r) => [r.label, r.note])).toEqual([["What happened", null], ["A · no action yet", "No action yet: it is what happened."]]);
   });
   it("checks the staff an action takes against what is planned, and says when nobody gave it", () => {
     const shift = (from: number, short: number | null) => ({ shift: "evening", from: new Date(NOW + from * H).toISOString(), to: new Date(NOW + (from + 8) * H).toISOString(), need: {}, have: short === null ? null : 5, added: 0, short: short === null ? null : { value: short, low: 0, high: 0 } });

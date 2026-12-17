@@ -8,6 +8,7 @@ import { listFunctionTypes } from "./function-types.js";
 import type { PlacedUnit } from "./investigation.js";
 import type { EnvironmentRow } from "./ontology.js";
 import { listPastUses } from "./past-actions.js";
+import { pastEnd, pastReads } from "./past-reads.js";
 import { addedBy, busyBy, inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
 import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
 import { listTwinMetrics } from "./twin-metrics.js";
@@ -119,11 +120,18 @@ export async function countOnForecast(a: {
   sets?: readonly (readonly (string | Asked)[])[];
   /** The clock shifts are read on. With one, what will be missing is counted too: staff by shift, and stocks. */
   zone?: string;
+  /**
+   * A moment behind now: everything is counted as of then, on what was measured after it and not on a forecast. What
+   * will be missing is not counted: the staff planned at a hospital is not kept over time.
+   */
+  asOf?: Date;
   now?: Date;
 }): Promise<{ unit: { id: string; name: string }; options: ForecastOptions; scenarios: CountedScenario[]; supplies: SupplyRead[] } | null> {
   const { db, env, metric, at } = a;
-  const now = a.now ?? new Date();
-  const reads = functionReads(db, env);
+  const clock = a.now ?? new Date();
+  const now = a.asOf ?? clock;
+  const reads = a.asOf ? pastReads(db, env.id, functionReads(db, env), a.asOf, pastEnd(a.asOf, clock)) : functionReads(db, env);
+  const zone = a.asOf ? undefined : a.zone;
   const [tree, actions, functions, defs, noted] = await Promise.all([
     getUnitTree(db, env.id),
     listActionTypes(db, env.id),
@@ -152,8 +160,8 @@ export async function countOnForecast(a: {
   for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, now }));
   // What will be missing as forecast, then with each scenario: the same read, through the reads of its actions.
   let supplies: SupplyRead[] = [];
-  if (a.zone && suppliedBy(functions, metric).length > 0) {
-    const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone: a.zone, now };
+  if (zone && suppliedBy(functions, metric).length > 0) {
+    const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone, now };
     supplies = (await suppliesOf(base)).map(inShort);
     for (const s of scenarios) {
       const placed = s.placed.map((p) => ({ key: p.key, from: Date.parse(p.from), until: p.until === null ? null : Date.parse(p.until) }));
