@@ -1559,12 +1559,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     }
   }
 
+  const paddedForRef = useRef<string | null>(null);
   // The columns and the timeline stand on the map: what it is asked to show goes to the part left clear.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const wide = window.innerWidth >= 1200;
-    map.setPadding({ left: wide && leftOpen ? 380 : 20, right: wide && rightOpen ? 380 : 20, top: 130, bottom: timelineOpen ? 260 : 80 });
+    const padding = { left: wide && leftOpen ? 380 : 20, right: wide && rightOpen ? 380 : 20, top: 130, bottom: timelineOpen ? 260 : 80 };
+    // A change of padding stops the map where it is: on its way to the site just picked, it is sent there again.
+    const to = selectedId && selectedId !== paddedForRef.current ? positions.get(selectedId) : undefined;
+    paddedForRef.current = selectedId;
+    if (to) map.flyTo({ center: to, zoom: Math.max(map.getZoom(), 11), padding });
+    else map.easeTo({ padding, duration: 300 });
     // `leftOpen` and `rightOpen` are worked out further down, at each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, railOpen, selectedId, inspectorFolded, analystOpen, timelineOpen]);
