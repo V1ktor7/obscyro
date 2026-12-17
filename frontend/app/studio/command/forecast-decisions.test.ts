@@ -301,20 +301,20 @@ describe("what was picked and decided, on the timeline's axis", () => {
   });
 
   it("never lets the name of a decision run into its review, nor a label into the bar that starts after it", () => {
-    // Ready at 14:05 for 15:00: 45.8 of bar, room for seven characters.
+    // Ready at 14:05 for 15:00: 45.8 of bar, 18 of it the round ends: room for four characters.
     const short = decision({ readyAt: "2026-12-03T19:05:00.000Z", action: { key: "open-stretchers", name: "Open overflow stretchers", approver: "", leadHours: 5 } });
     const lanes = decisionLanes({ ...AXIS, ...none, decisions: [short] })!;
     const [decided, review] = lanes.picked;
-    expect(decided!.label).toBe("Open o…");
-    expect(decided!.x + 4 + decided!.label.length * 4.9).toBeLessThanOrEqual(review!.x);
+    expect(decided!.label).toBe("Ope…");
+    expect(decided!.x + 11 + decided!.label.length * 4.9).toBeLessThanOrEqual(review!.x);
     // Nothing starts after the review: its word is whole, and the whole name stays in the title.
     expect(review!.label).toBe("Review");
     expect(decided!.title).toContain("Open overflow stretchers: decided");
     // A pick that starts before a decision is cut where the decision starts.
     const both = decisionLanes({ ...AXIS, ...none, decisions: [short], picked: { key: "divert", name: "Divert ambulances from the south shore", readyAt: NOW + 4 * HOUR } })!;
     const pick = both.picked.find((b) => b.kind === "picked")!;
-    // 45.8 before the decision starts: eight characters, and no blank left before the mark of the cut.
-    expect(pick.label).toBe("Divert…");
+    // 45.8 before the decision starts, the round ends taken off: four characters.
+    expect(pick.label).toBe("Div…");
   });
 
   it("leaves out a decision whose instant is behind the axis, and draws a pick over the decisions", () => {
@@ -324,7 +324,7 @@ describe("what was picked and decided, on the timeline's axis", () => {
     expect(lanes.picked.map((b) => b.kind)).toEqual(["decided", "review", "picked"]);
   });
 
-  it("dashes the other actions from when each would be ready to the end, one row each, and counts what it leaves out", () => {
+  it("runs the other actions from when each would be ready to the end, one row each, and counts what it leaves out", () => {
     const others = ["Divert ambulances", "Move patients up", "Open a unit", "Call the on-call team"].map((name, i) => ({ key: `o${i}`, name, readyAt: NOW + i * HOUR }));
     const lanes = decisionLanes({ ...AXIS, ...none, others })!;
     expect(lanes.others).toHaveLength(OTHER_ROWS);
@@ -332,12 +332,12 @@ describe("what was picked and decided, on the timeline's axis", () => {
     expect(lanes.others[0]).toMatchObject({ kind: "other", x: 400, width: 600, label: "Divert ambulances, ready at 09:10" });
     expect(lanes.others[1]!.title).toBe("Move patients up: not picked. It would be ready at 10:10 if it were decided now.");
     expect(lanesText(lanes)).toBe(
-      " Under the forecast: the actions that can be ready in time are dashed, from when each would be ready (1 more not drawn); none is picked. A person decides: nothing is triggered in the establishment's systems.",
+      " Under the forecast: the actions that can be ready in time are in grey, from when each would be ready (1 more not drawn); none is picked. A person decides: nothing is triggered in the establishment's systems.",
     );
     // Beside a pick, they are the others.
     const beside = decisionLanes({ ...AXIS, ...none, others: others.slice(0, 1), picked: { key: "p", name: "Open a unit", readyAt: NOW } })!;
     expect(lanesText(beside)).toBe(
-      " Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready. A person decides: nothing is triggered in the establishment's systems.",
+      " Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are in grey, from when each would be ready. A person decides: nothing is triggered in the establishment's systems.",
     );
   });
 
@@ -362,11 +362,11 @@ describe("what was picked and decided, on the timeline's axis", () => {
 
   it("cuts a label to the room the axis leaves it, and writes none where there is no room", () => {
     const late = decisionLanes({ ...AXIS, ...none, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
-    // 350 of room at 5.9 a character: 58 characters, the whole name fits.
+    // 336 of room at 6.1 a character: 55 characters, the whole name fits.
     expect(late.picked[0]!.label).toBe("Open ten overflow stretchers on the second floor");
     const tight = decisionLanes({ ...AXIS, ...none, x1: 700, picked: { key: "a", name: "Open ten overflow stretchers on the second floor", readyAt: NOW + 5 * HOUR } })!;
-    // 229 of room: 38 characters, the last of them the mark that it was cut.
-    expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on the s…");
+    // 215 of room: 35 characters, the last of them the mark that it was cut.
+    expect(tight.picked[0]!.label).toBe("Open ten overflow stretchers on th…");
     const none_ = decisionLanes({ ...AXIS, ...none, x1: 420, picked: { key: "a", name: "Open ten overflow stretchers", readyAt: NOW + 11 * HOUR } })!;
     expect(none_.picked[0]!.label).toBe("");
   });

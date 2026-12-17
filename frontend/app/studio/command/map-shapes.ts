@@ -444,3 +444,34 @@ export const SHAPE_FILL_OPACITY = (() => {
   ];
   return ["interpolate", ["linear"], ["zoom"], 8, at(0.2), 11, at(0.12), 14, at(0.04)];
 })() as unknown[];
+
+type Ring = [number, number][];
+
+/** The middle of a ring, weighted by its area, and that area. */
+function middleOf(ring: Ring): { at: [number, number]; area: number } {
+  let [a, x, y] = [0, 0, 0];
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const [p, q] = [ring[i]!, ring[i + 1]!];
+    const cross = p[0] * q[1] - q[0] * p[1];
+    a += cross;
+    x += (p[0] + q[0]) * cross;
+    y += (p[1] + q[1]) * cross;
+  }
+  return a === 0 ? { at: ring[0]!, area: 0 } : { at: [x / (3 * a), y / (3 * a)], area: Math.abs(a / 2) };
+}
+
+/**
+ * One point for the name of each area, in the middle of its largest piece. A
+ * name set on the area itself is drawn again in every tile the area crosses:
+ * two basins wrote theirs a dozen times over the island.
+ */
+export function labelPoints(areas: { features: { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> | null }[] }) {
+  return {
+    type: "FeatureCollection" as const,
+    features: areas.features.flatMap((f) => {
+      const outer = f.geometry.type === "Polygon" ? [(f.geometry.coordinates as Ring[])[0]] : f.geometry.type === "MultiPolygon" ? (f.geometry.coordinates as Ring[][]).map((p) => p[0]) : [];
+      const largest = outer.filter((r): r is Ring => !!r && r.length > 3).map(middleOf).sort((p, q) => q.area - p.area)[0];
+      return largest ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: largest.at }, properties: f.properties }] : [];
+    }),
+  };
+}

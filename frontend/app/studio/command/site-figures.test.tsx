@@ -55,12 +55,12 @@ describe("a formula as a figure", () => {
 });
 
 describe("under the pointer", () => {
-  const map: HoverMap = { project: () => ({ x: 800, y: 400 }), getContainer: () => ({ clientWidth: 1400, clientHeight: 800 }), getPadding: () => ({}), on: vi.fn(), off: vi.fn() };
+  const map: HoverMap = { project: () => ({ x: 800, y: 400 }), getContainer: () => ({ clientWidth: 1400, clientHeight: 800 }), on: vi.fn(), off: vi.fn() };
   it("is said to be computed, with what it assumes and the example it rests on", () => {
     const f = ahead("u-A", [2, 5], "example figure, not real");
     const line = hoverLine(SITES[0]!, f, SHORT, ruleOf([], SHORT.key), 0, NOW, "UTC", 2)!;
     expect(line).toMatchObject({ value: 5, reading: 2, age: null, past: true, forecastAt: "at 15:00" });
-    render(<SiteHover map={map} at={[-73, 45]} size={20} name="Hospital A" capacity={0} lines={[line]} pending={["Gowns"]} assumes={["one nurse for 4"]} />);
+    render(<SiteHover map={map} pad={{ left: 0, right: 0, top: 0, bottom: 0 }} at={[-73, 45]} size={20} name="Hospital A" capacity={0} lines={[line]} pending={["Gowns"]} assumes={["one nurse for 4"]} />);
     const said = screen.getByRole("tooltip").textContent!;
     for (const words of ["Computed ahead, at 15:00 · example figure, not real", "2 this hour", "Computing Gowns…", "Assumed: one nurse for 4"]) expect(said).toContain(words);
     expect(said).not.toMatch(/Forecast|read/);

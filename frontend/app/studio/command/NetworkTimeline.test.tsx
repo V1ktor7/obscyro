@@ -301,7 +301,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     for (const p of [null, plan()]) {
       const svg = drawn(p);
       expect(svg.querySelector("[data-lanes]")).toBeNull();
-      expect(svg.getAttribute("viewBox")).toBe("0 0 900 144");
+      expect(svg.getAttribute("viewBox")).toBe("0 0 900 124");
       // Nothing is said of lanes that are not drawn, under the drawing or behind the fold.
       fireEvent.click(howToRead());
       expect(screen.getByText(/After the mark of now/)).toBeTruthy();
@@ -312,7 +312,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(drawn(plan({ picked: { key: "a", name: "A", readyAt: at(1) } }), null).querySelector("[data-lanes]")).toBeNull();
   });
 
-  it("puts the action picked under the forecast, from when it would be ready to the peak, and the others dashed below", () => {
+  it("puts the action picked under the forecast, from when it would be ready to the peak, and the others in grey below", () => {
     const svg = drawn(
       plan({
         picked: { key: "open-stretchers", name: "Open overflow stretchers", readyAt: at(3) },
@@ -329,17 +329,17 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(Number(rect.getAttribute("x"))).toBeCloseTo(531.25, 1);
     expect(Number(rect.getAttribute("width"))).toBeCloseTo(51.25, 1);
     // What a person retained on what a model says: the role of the forecast, never the ink of a measure.
-    expect(rect.getAttribute("class")).toBe("fill-scenario stroke-scenario");
+    expect(rect.getAttribute("class")).toBe("fill-scenario");
     expect(picked!.querySelector("text")!.textContent).toBe("Open overflow stretchers");
     expect(picked!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: picked, not recorded\. Ready .+, before the peak .+\.$/);
-    // The others are outlines, dashed: nothing was retained.
+    // The others are in a quiet grey: nothing was retained.
     const others = bars(svg, "other");
     expect(others).toHaveLength(2);
-    expect(others[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBe("4 4");
-    expect(others[0]!.querySelector("rect")!.getAttribute("fill-opacity")).toBe("0");
+    expect(others[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-ink");
+    expect(Number(others[0]!.querySelector("rect")!.getAttribute("fill-opacity"))).toBeLessThan(0.2);
     expect(others[1]!.querySelector("title")!.textContent).toMatch(/^Move patients up: not picked\. It would be ready .+ if it were decided now\.$/);
     // One row each, under the lane of what was picked: the drawing grows by what it holds.
-    expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(17);
+    expect(Number(others[1]!.querySelector("rect")!.getAttribute("y")) - Number(others[0]!.querySelector("rect")!.getAttribute("y"))).toBe(25);
     expect(svg.getAttribute("viewBox")).toBe("0 0 900 203");
     // The peak is marked where the bars end.
     const peak = svg.querySelector("[data-lanes] > line")!;
@@ -351,9 +351,32 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     fireEvent.click(howToRead());
     expect(
       screen.getByText(
-        /Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are dashed, from when each would be ready\. A person decides: nothing is triggered in the establishment's systems\.$/,
+        /Under the forecast: the action picked runs from when it would be ready to the peak; the other actions that can be ready in time are in grey, from when each would be ready\. A person decides: nothing is triggered in the establishment's systems\.$/,
       ),
     ).toBeTruthy();
+  });
+
+  it("picks an action by a click or a drop on the lane above, and takes the pick back the same way", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const onPick = vi.fn();
+    const timeline = (p: TimelinePlan, pick?: typeof onPick) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={p} onPick={pick} />;
+    const others = [{ key: "divert", name: "Divert ambulances", readyAt: at(1) }];
+    const { container, rerender } = render(timeline(plan({ others }), onPick));
+    const carry = { dataTransfer: { setData: vi.fn(), effectAllowed: "" } };
+    fireEvent.click(screen.getByRole("button", { name: /^Pick Divert/ }));
+    expect(onPick).toHaveBeenLastCalledWith("divert");
+    onPick.mockClear();
+    fireEvent.dragStart(screen.getByRole("button", { name: /^Pick Divert/ }), carry);
+    fireEvent.drop(container.querySelector('[data-drop="pick"]')!);
+    expect(onPick).toHaveBeenLastCalledWith("divert");
+    rerender(timeline(plan({ picked: others[0]! }), onPick));
+    fireEvent.dragStart(screen.getByRole("button", { name: /take the pick back/ }), carry);
+    fireEvent.drop(container.querySelector('[data-drop="unpick"]')!);
+    expect(onPick).toHaveBeenLastCalledWith(null);
+    // Where nothing can be picked, the bars are only read.
+    rerender(timeline(plan({ others })));
+    expect(screen.queryByRole("button", { name: /^Pick/ })).toBeNull();
   });
 
   it("says under the drawing how many actions the lane does not draw, without a click", () => {
@@ -361,7 +384,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     const svg = drawn(plan({ others }));
     // Three rows are drawn, and the two left out are counted on screen.
     expect(bars(svg, "other")).toHaveLength(3);
-    expect(caption(svg.parentElement!)!.endsWith(" 2 more actions that can be ready are not drawn.")).toBe(true);
+    expect(caption(svg.parentElement!.parentElement!)!.endsWith(" 2 more actions that can be ready are not drawn.")).toBe(true);
   });
 
   it("in Scenario mode names the lane after the scenario and draws its actions in teal, never as a pick", () => {
@@ -379,8 +402,8 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     expect(bars(svg, "other")).toHaveLength(0);
     const inA = bars(svg, "scenario");
     expect(inA).toHaveLength(2);
-    // Teal is the colour of the copy: not the purple of what a model says, nor the dashes of what is merely possible.
-    expect(inA[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-teal stroke-teal");
+    // Teal is the colour of the copy: not the purple of what a model says, nor the grey of what is merely possible.
+    expect(inA[0]!.querySelector("rect")!.getAttribute("class")).toBe("fill-teal");
     expect(inA[0]!.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
     expect(inA[1]!.querySelector("title")!.textContent).toMatch(/^Open overflow stretchers: in scenario A, not decided. It would be ready .+ if it were decided now.$/);
     fireEvent.click(howToRead());
@@ -426,10 +449,10 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     // The review holds the step of the instant: an hour, 17.08 on this axis, in the role of the product and not of a model.
     expect(Number(review!.querySelector("rect")!.getAttribute("x"))).toBeCloseTo(582.5, 1);
     expect(Number(review!.querySelector("rect")!.getAttribute("width"))).toBeCloseTo(17.08, 1);
-    expect(review!.querySelector("rect")!.getAttribute("class")).toBe("fill-brand stroke-brand");
+    expect(review!.querySelector("rect")!.getAttribute("class")).toBe("fill-brand");
     expect(review!.querySelector("title")!.textContent).toMatch(/^Review .+: what is measured then is set beside what was expected with Open overflow stretchers\.$/);
     expect(Array.from(svg.querySelectorAll("[data-lanes] > text")).map((t) => t.textContent)).toEqual(["Picked"]);
-    expect(svg.getAttribute("viewBox")).toBe("0 0 900 168");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 153");
     fireEvent.click(howToRead());
     expect(screen.getByText(/a recorded decision runs from when its action is ready to the instant it was taken for, then its review sets what is measured beside what was expected\./)).toBeTruthy();
   });
@@ -522,7 +545,7 @@ describe("what a model had forecast, behind the series on the timeline", () => {
     const { svg } = drawn(series({ history: measured, forecast, past: read() }));
     const ys = Array.from(svg.querySelectorAll('[data-past="true"] polygon')).flatMap((el) => coords(el).map(([, py]) => py));
     // The lane runs from 54 to 106: the band reaches both edges and passes neither.
-    expect([Math.min(...ys), Math.max(...ys)]).toEqual([54, 106]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([38, 98]);
     expect(screen.getByText(/Lowest 124%, highest 141% over the last 24 h\./)).toBeTruthy();
     expect(screen.queryByText(/lowest 60%|highest 203%/)).toBeNull();
   });

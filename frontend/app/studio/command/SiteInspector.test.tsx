@@ -724,13 +724,12 @@ describe("what an action would change, counted on the forecast at its peak", () 
     const coloured = Array.from(box().querySelectorAll('[class*="danger"], [class*="warn"], [class*="-ok"]'));
     expect(coloured.map((el) => el.textContent)).toEqual([
       "Assumed: 5 patients, the most this type declares",
-      "Sized by “Patients who can move up” · nothing assumed",
       "Assumed: 10 units, the most this type declares",
       "Assumed: 10 units, the most this type declares; 5 patients, the most this type declares",
     ]);
     // A size the type only declares is a hypothesis; one a function of the project gave is not.
     expect(coloured[0]!.className).toContain("text-warn-ink");
-    expect(coloured[1]!.className).toContain("text-ok-ink");
+    expect(screen.getByText("Sized by “Patients who can move up” · nothing assumed").className).toContain("text-ink-faint");
     // What an action leaves as it was is said in a fainter ink, and what it moves in ink.
     expect(within(option("Open overflow stretchers")).getByText("28 · 26 to 30 · unchanged").className).toContain("text-ink-faint");
     expect(within(option("Open overflow stretchers")).getByText("219% · 202% to 236%").className).toContain("text-ink");
@@ -1145,7 +1144,7 @@ describe("what follows from the value aimed at, in the forecast block", () => {
     ]);
     // A hypothesis is the one thing here that takes the colour of a hypothesis; a figure never does.
     expect(b.getByText("Assumed: 1 nurse for 5 patients").className).toContain("text-warn-ink");
-    expect(b.getByText("Nothing assumed").className).toContain("text-ok-ink");
+    expect(b.getByText("Nothing assumed").className).toContain("text-ink-faint");
     for (const figure of ["80 · 55 to 103", "27 · 22 to 32"]) {
       expect(b.getByText(figure).className).toContain("text-ink");
       expect(b.getByText(figure).className).not.toMatch(/warn|danger|ok/);

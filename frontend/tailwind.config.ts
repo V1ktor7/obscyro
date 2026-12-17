@@ -72,6 +72,7 @@ const config: Config = {
         surface: {
           DEFAULT: studio("surface"), // panels, cards, fields
           hover: studio("surface-hover"), // a row or a quiet button under the pointer
+          glass: studio("glass"), // a panel that floats on the map, on the side where a site is read
         },
         brand: {
           DEFAULT: studio("brand"), // a filled button

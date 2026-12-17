@@ -14,6 +14,7 @@ import {
   choroplethIntensity,
   choroplethRange,
   colourOf,
+  labelPoints,
   numericProperties,
   shapeFeatures,
   tagsOf,
@@ -312,5 +313,15 @@ describe("the legend the ramp needs", () => {
 
   it("says nothing rather than inventing a range", () => {
     expect(choroplethRange([region("a", {})], "e")).toBeNull();
+  });
+});
+
+describe("labelPoints", () => {
+  const square = (x: number, side: number) => [[[x, 0], [x + side, 0], [x + side, side], [x, side], [x, 0]]];
+  it("names an area once, in the middle of its largest piece", () => {
+    const named = labelPoints({ features: [{ geometry: { type: "MultiPolygon", coordinates: [square(0, 1), square(10, 4)] }, properties: { label: "North" } }, { geometry: { type: "Point", coordinates: [0, 0] }, properties: {} }] });
+    expect(named.features).toHaveLength(1);
+    expect(named.features[0]).toMatchObject({ geometry: { type: "Point" }, properties: { label: "North" } });
+    expect(named.features[0]!.geometry.coordinates.map((n) => Math.round(n * 100) / 100)).toEqual([12, 2]);
   });
 });

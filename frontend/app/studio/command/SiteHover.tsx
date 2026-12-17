@@ -6,12 +6,13 @@
  * the dot under it keeps its click.
  */
 
-import { ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRight, Check, GripVertical } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
 import { fetchForecastsByUnit, type UnitFigures } from "../forecast-models-api";
+import { dragged, putOn, useDrop } from "./drag";
 import { calmName } from "./network-overview";
 import { figureText, type Figure as Shown } from "./site-figures";
 import { HOVER_MOST, MAP_MEASURE, cardPlace, readHoverKeys, toggleHoverKey, type HoverLine } from "./site-hover";
@@ -20,7 +21,6 @@ import { HOVER_MOST, MAP_MEASURE, cardPlace, readHoverKeys, toggleHoverKey, type
 export interface HoverMap {
   project: (at: [number, number]) => { x: number; y: number };
   getContainer: () => { clientWidth: number; clientHeight: number };
-  getPadding: () => { left?: number; right?: number; top?: number; bottom?: number };
   on: (type: "move", f: () => void) => unknown;
   off: (type: "move", f: () => void) => unknown;
 }
@@ -84,6 +84,7 @@ export function useForecastsOfMeasures(env: string | null, metrics: readonly str
 
 export function SiteHover({
   map,
+  pad,
   at,
   size,
   name,
@@ -94,6 +95,8 @@ export function SiteHover({
   plan,
 }: {
   map: HoverMap;
+  /** What the columns, the bar and the timeline cover. */
+  pad: { left: number; right: number; top: number; bottom: number };
   at: [number, number];
   /** The width of the site's dot, which stands on its point. */
   size: number;
@@ -114,16 +117,16 @@ export function SiteHover({
     const put = () => {
       const p = map.project([lng, lat]);
       const { clientWidth: width, clientHeight: height } = map.getContainer();
-      const pad = map.getPadding();
       const card = { width: ref.current?.offsetWidth ?? 0, height: ref.current?.offsetHeight ?? 0 };
-      setPlace(cardPlace({ x: p.x, y: p.y - size / 2 }, size / 2 + 14, card, { width, height, pad: { left: pad.left ?? 0, right: pad.right ?? 0, top: pad.top ?? 0, bottom: pad.bottom ?? 0 } }));
+      setPlace(cardPlace({ x: p.x, y: p.y - size / 2 }, size / 2 + 14, card, { width, height, pad }));
     };
     put();
     map.on("move", put);
     return () => {
       map.off("move", put);
     };
-  }, [map, lng, lat, size, lines.length, pending.length, assumes.length, plan]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, lng, lat, size, pad.left, pad.right, pad.top, pad.bottom, lines.length, pending.length, assumes.length, plan]);
   const [first, ...others] = lines;
   return (
     <div
@@ -188,11 +191,17 @@ function Figure({ line, className, unit }: { line: HoverLine; className: string;
 
 /** Which figures the card carries: the measure of the map, any other a site has a value for, and the formulas of the project. */
 export function HoverChoice({ keys, map, offered, onKeys }: { keys: readonly string[]; map: Shown; offered: readonly Shown[]; onKeys: (next: string[]) => void }) {
-  const measures = [{ key: MAP_MEASURE, label: `The one on the map: ${map.label}` }, ...offered.filter((m) => m.key !== map.key && !m.formula)];
-  const formulas = offered.filter((m) => m.formula);
+  const all = [{ key: MAP_MEASURE, label: `The one on the map: ${map.label}` }, ...offered.filter((m) => m.key !== map.key)];
+  const chosen = keys.flatMap((k) => all.find((m) => m.key === k) ?? []);
+  const isFormula = (key: string) => offered.some((m) => m.key === key && m.formula);
+  const measures = all.filter((m) => !keys.includes(m.key) && !isFormula(m.key));
+  const formulas = all.filter((m) => !keys.includes(m.key) && isFormula(m.key));
   return (
     <div className="flex flex-col gap-1">
-      <Rows said="Shown when the pointer is over a site" rows={measures} keys={keys} onKeys={onKeys} />
+      {/* What the card carries comes first, in its order: the first is the one written large. */}
+      <Rows said="Shown when the pointer is over a site" rows={chosen} keys={keys} onKeys={onKeys} />
+      {chosen.length > 1 ? <p className="px-2.5 pb-1 text-[13px] text-ink-faint">The first is written large. Drag to change the order.</p> : null}
+      {measures.length > 0 ? <Rows said="Other measures" rows={measures} keys={keys} onKeys={onKeys} /> : null}
       {formulas.length > 0 ? (
         <>
           <p className="px-2.5 pt-2 text-[13px] text-ink-muted">Computed by your formulas</p>
@@ -206,25 +215,34 @@ export function HoverChoice({ keys, map, offered, onKeys }: { keys: readonly str
 function Rows({ said, rows, keys, onKeys }: { said: string; rows: readonly { key: string; label: string }[]; keys: readonly string[]; onKeys: (next: string[]) => void }) {
   return (
     <div role="group" aria-label={said} className="flex flex-col gap-1">
-      {rows.map((m) => {
-        const on = keys.includes(m.key);
-        return (
-          <button
-            key={m.key}
-            type="button"
-            role="checkbox"
-            aria-checked={on}
-            disabled={on ? keys.length === 1 : keys.length >= HOVER_MOST}
-            onClick={() => onKeys(toggleHoverKey(keys, m.key))}
-            className={cn("flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[14px] disabled:cursor-default", on ? "bg-surface-hover text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50")}
-          >
-            <span aria-hidden="true" className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full", on ? "bg-brand text-inverse" : "bg-line-strong")}>
-              {on ? <Check className="h-3 w-3" /> : null}
-            </span>
-            {m.label}
-          </button>
-        );
-      })}
+      {rows.map((m) => (
+        <FigureRow key={m.key} figure={m} keys={keys} onKeys={onKeys} />
+      ))}
+    </div>
+  );
+}
+
+function FigureRow({ figure: m, keys, onKeys }: { figure: { key: string; label: string }; keys: readonly string[]; onKeys: (next: string[]) => void }) {
+  const on = keys.includes(m.key);
+  const movable = on && keys.length > 1;
+  const drop = useDrop((d) => on && d.kind === "figure" && d.id !== m.key && (keys.includes(d.id) || keys.length < HOVER_MOST), (d) => onKeys(putOn(keys, d.id, m.key)));
+  const full = !on && keys.length >= HOVER_MOST;
+  return (
+    <div {...(full ? {} : dragged({ kind: "figure", id: m.key, label: m.label }))} {...drop.props} className={cn("flex items-center rounded-lg", on && "bg-surface-hover", !full && "cursor-grab", drop.over ? "ring-2 ring-brand/70" : drop.ready && "ring-1 ring-brand/30")}>
+      {movable ? <GripVertical className="ml-1.5 h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" /> : null}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={on}
+        disabled={on ? keys.length === 1 : full}
+        onClick={() => onKeys(toggleHoverKey(keys, m.key))}
+        className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] disabled:cursor-default", on ? "text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50")}
+      >
+        <span aria-hidden="true" className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full", on ? "bg-brand text-inverse" : "bg-line-strong")}>
+          {on ? <Check className="h-3 w-3" /> : null}
+        </span>
+        {m.label}
+      </button>
     </div>
   );
 }

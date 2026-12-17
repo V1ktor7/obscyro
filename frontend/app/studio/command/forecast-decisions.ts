@@ -298,7 +298,7 @@ export interface DecisionLanes {
 /** Rows the lane of the other actions may take. */
 export const OTHER_ROWS = 3;
 /** The width one character takes at the lane's font size, for cutting a label. */
-const CHAR = 5.9;
+const CHAR = 6.1;
 
 const cut = (text: string, room: number): string => {
   const fits = Math.floor(room / CHAR);
@@ -313,7 +313,7 @@ const cut = (text: string, room: number): string => {
  * A pick runs from when the action would be ready to the peak. A decision
  * runs from when its action is ready to the instant it was taken for, then its
  * review holds the step of that instant: where what is measured is set beside
- * what was expected. Another action runs, dashed, from when it would be ready
+ * what was expected. Another action runs, in grey, from when it would be ready
  * to the end of the axis.
  */
 export function decisionLanes(a: TimelinePlan & { start: number; end: number; now: number; x0: number; x1: number; timeZone?: string }): DecisionLanes | null {
@@ -326,13 +326,13 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
     const left = x(from);
     const width = Math.max(least, x(to) - left);
     // A label may run past its bar, but not past the axis. On a lane that holds several bars it is cut again below.
-    return { key, kind, x: left, width, label: cut(text, x1 - left - 4), title };
+    return { key, kind, x: left, width, label: cut(text, x1 - left - 18), title };
   };
   /** The bars of one lane, each label cut so that it never runs into the bar that starts after it. */
   const onOneLane = (bars: { bar: LaneBar; text: string }[]): LaneBar[] =>
     bars.map(({ bar: b, text }) => {
       const next = bars.map((o) => o.bar.x).filter((left) => left > b.x + 0.5).sort((p, q) => p - q)[0];
-      return { ...b, label: cut(text, (next ?? x1) - b.x - 4) };
+      return { ...b, label: cut(text, (next ?? x1) - b.x - 18) };
     });
 
   const picked: { bar: LaneBar; text: string }[] = [];
@@ -416,7 +416,7 @@ export function lanesText(lanes: DecisionLanes): string {
   } else if (lanes.others.length > 0) {
     // "Other" than what was retained: with nothing picked or decided, they are simply the actions.
     const which = pick || decided ? "the other actions" : "the actions";
-    parts.push(`${which} that can be ready in time are dashed, from when each would be ready${lanes.more > 0 ? ` (${lanes.more} more not drawn)` : ""}`);
+    parts.push(`${which} that can be ready in time are in grey, from when each would be ready${lanes.more > 0 ? ` (${lanes.more} more not drawn)` : ""}`);
     if (!pick && !decided) parts.push("none is picked");
   }
   const said = parts.join("; ");

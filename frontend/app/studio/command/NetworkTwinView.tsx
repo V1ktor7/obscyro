@@ -16,7 +16,7 @@
 import "mapbox-gl/dist/mapbox-gl.css";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 
 import {
@@ -111,6 +111,7 @@ import AlertDetail from "./AlertDetail";
 import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
+import { endDrag, startDrag, useDrop } from "./drag";
 import { NetworkOverview } from "./NetworkOverview";
 import { SiteCards, useCardWidgets } from "./SiteCards";
 import { HoverChoice, SiteHover, useForecastsOfMeasures, useHoverKeys, type HoverMap } from "./SiteHover";
@@ -166,6 +167,7 @@ import {
   shapeFeatures,
   SHAPE_FILL_OPACITY,
   WAVE_RAMP,
+  labelPoints,
 } from "./map-shapes";
 import { AXES, missionsIn, treeForAxis, type GroupingAxis } from "./units-axes";
 import {
@@ -282,6 +284,7 @@ const SHAPES_SRC = "twin-shapes";
 const SHAPES_FILL = "twin-shapes-fill";
 const SHAPES_LINE = "twin-shapes-line";
 const SHAPES_LABEL = "twin-shapes-label";
+const SHAPES_NAMES = "twin-shapes-names";
 const REPLAY_SRC = "twin-replay";
 const REPLAY_DOT = "twin-replay-dot";
 const REPLAY_RING = "twin-replay-ring";
@@ -1057,20 +1060,18 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       );
     }
 
+    if (!map.getSource(SHAPES_NAMES)) map.addSource(SHAPES_NAMES, { type: "geojson", data: empty });
     if (!map.getLayer(SHAPES_LABEL)) {
       map.addLayer({
         id: SHAPES_LABEL,
         type: "symbol",
-        source: SHAPES_SRC,
+        source: SHAPES_NAMES,
         // Territories and basins both carry a name worth reading. Anything else
         // with a geometry stays unlabelled rather than crowding the island.
         filter: ["in", ["get", "kind"], ["literal", ["territoire", "bassin"]]],
         layout: {
           "text-field": ["get", "label"],
-          // Spaced small caps is how an atlas names an area rather than a
-          // place: it reads as the ground the pins stand on, not as one of them.
-          "text-transform": "uppercase",
-          "text-letter-spacing": 0.09,
+          "text-letter-spacing": 0.04,
           "text-size": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 12.5, 15, 14],
           "text-anchor": "center",
           "text-max-width": 8,
@@ -1297,9 +1298,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     const map = mapRef.current;
     if (!map || !mapReady) return;
     ensureShapeLayers(map);
-    (map.getSource(SHAPES_SRC) as GeoSource)?.setData(
-      shapeFeatures(shapes, { axis, hidden: hiddenIds, intensity: fillIntensity ?? undefined }) as never,
-    );
+    const areas = shapeFeatures(shapes, { axis, hidden: hiddenIds, intensity: fillIntensity ?? undefined });
+    (map.getSource(SHAPES_SRC) as GeoSource)?.setData(areas as never);
+    const names = labelPoints(areas as never);
+    for (const n of names.features) n.properties = { ...n.properties, label: calmName(String(n.properties?.label ?? "")) };
+    (map.getSource(SHAPES_NAMES) as GeoSource)?.setData(names as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapes, mapReady, styleMode, axis, hiddenIds, fillIntensity]);
 
@@ -1477,6 +1480,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         over(false);
         // The selected site's name is not covered by a neighbour's dot.
         if (site.id === selectedRef.current) el.style.zIndex = "2";
+        // Taken by the hand, a site goes to the cards or to a scenario: the map does not move under it.
+        el.draggable = true;
+        el.addEventListener("mousedown", (e) => e.stopPropagation());
+        el.addEventListener("dragstart", (e) => {
+          over(false);
+          startDrag(e, { kind: "site", id: site.id, label: calmName(site.name) });
+        });
+        el.addEventListener("dragend", endDrag);
         el.addEventListener("mouseenter", () => over(true));
         el.addEventListener("mouseleave", () => over(false));
         el.addEventListener("click", (e) => {
@@ -1585,8 +1596,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    const wide = window.innerWidth >= 1200;
-    const padding = { left: wide && leftOpen ? 380 : 20, right: wide && rightOpen ? 380 : 20, top: 130, bottom: timelineOpen ? 260 : 80 };
+    const padding = coveredBy(leftOpen, rightOpen, timelineOpen, timelineSeries !== null);
     // A change of padding stops the map where it is: on its way to the site just picked, it is sent there again.
     const to = selectedId && selectedId !== paddedForRef.current ? positions.get(selectedId) : undefined;
     paddedForRef.current = selectedId;
@@ -2341,6 +2351,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
 
   const hoveredSite = hovered && positions.has(hovered.id) ? (network?.sites.find((x) => x.id === hovered.id) ?? null) : null;
 
+  const mapPad = coveredBy(leftOpen, rightOpen, timelineOpen, timelineSeries !== null);
+
   // The same cards in both worlds. On the copy they stay the forecast with nothing done, and say so.
   const siteCards = (note?: string) => (
     <SiteCards
@@ -2389,6 +2401,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         {hoveredSite && hovered && mapRef.current ? (
           <SiteHover
             map={mapRef.current as unknown as HoverMap}
+            pad={mapPad}
             at={positions.get(hoveredSite.id)!}
             size={hovered.size}
             name={hoveredSite.name}
@@ -2469,18 +2482,17 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             {whatIf.drafts.map((d, i) => {
               const title = scenarioTitle(i, d, scenarioCounted?.options ?? []);
               return (
-                <button
+                <DraftTab
                   key={d.id}
-                  type="button"
-                  aria-pressed={d.id === draftShown.id}
+                  shown={d.id === draftShown.id}
+                  takes={(key) => !d.actions.includes(key)}
+                  onTake={(key) => changeWhatIf((w) => toggleAction(showScenario(w, d.id), key))}
                   onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
                   title={title}
-                  aria-label={title}
-                  className={cn("h-7 max-w-[15rem] truncate rounded-full px-3 text-[14px]", d.id === draftShown.id ? "bg-teal-soft text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
                 >
                   {/* The one on screen says what it holds; the others are a letter, named on hover. */}
                   {d.id === draftShown.id ? title : letterOf(i)}
-                </button>
+                </DraftTab>
               );
             })}
             <button
@@ -2656,6 +2668,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               blocked={scenarioBlocked}
               candidates={scenarioCandidates}
               onPickSite={pickSite}
+              takesSite={(id) => id !== selectedId && positions.has(id)}
               head={scenarioHead}
               whatIf={whatIf}
               counted={scenarioCounted}
@@ -2754,7 +2767,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               {siteCards()}
             </NetworkOverview>
           ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface/90 backdrop-blur-xl">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface/90 p-2 backdrop-blur-xl">
           {panelTab === "alerts" && alertShown && alertMeasure && watchesFormula(alertShown.metric) ? (
             <FormulaAlert
               key={alertShown.id}
@@ -3391,6 +3404,15 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           onWindow={setWindowHours}
           open={timelineOpen}
           onOpen={setTimelineOpen}
+          onPick={
+            readUnitId && !inScenario
+              ? (key) => {
+                  setActionPick(key ? { unitId: readUnitId, metric: badgeMetric, key } : null);
+                  // What was picked is recorded, or not, in the panel of the site.
+                  if (key) setInspectorFolded(false);
+                }
+              : undefined
+          }
           series={timelineSeries}
           investigation={investigationHere}
           plan={planHere}
@@ -3542,4 +3564,28 @@ function FlowPanel({
       </div>
     </div>
   );
+}
+
+/** A scenario in the bar: shown by a click, and given an action by a drop. */
+function DraftTab({ shown, takes, onTake, onClick, title, children }: { shown: boolean; takes: (key: string) => boolean; onTake: (key: string) => void; onClick: () => void; title: string; children: ReactNode }) {
+  const drop = useDrop((d) => d.kind === "action" && takes(d.id), (d) => onTake(d.id));
+  return (
+    <button
+      type="button"
+      aria-pressed={shown}
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      {...drop.props}
+      className={cn("h-7 max-w-[15rem] truncate rounded-full px-3 text-[14px]", shown ? "bg-teal-soft text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink", drop.over ? "ring-2 ring-teal" : drop.ready && "ring-1 ring-teal/60")}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** What the columns, the bar and the timeline cover of the map, in pixels. On a narrow screen the columns stand on it whole. */
+function coveredBy(left: boolean, right: boolean, timeline: boolean, series: boolean) {
+  const wide = typeof window !== "undefined" && window.innerWidth >= 1200;
+  return { left: wide && left ? 380 : 20, right: wide && right ? 380 : 20, top: 130, bottom: timeline ? (series ? 340 : 190) : 90 };
 }

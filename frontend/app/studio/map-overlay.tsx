@@ -50,7 +50,7 @@ export function OverlayPanel({
   return (
     <section
       className={cn(
-        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl bg-surface/85 shadow-lg shadow-black/30 backdrop-blur-xl",
+        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl bg-surface-glass/80 shadow-lg shadow-black/30 backdrop-blur-xl",
         // Folded, a panel is its title bar and keeps its height. In a column
         // that runs out of room only the open panels give way, and scroll
         // inside themselves: otherwise a long answer in one panel squeezes the
@@ -63,9 +63,9 @@ export function OverlayPanel({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full shrink-0 items-center gap-2 px-4 py-3 text-left hover:bg-surface-hover"
+        className="flex w-full shrink-0 items-center gap-2 px-5 py-4 text-left hover:bg-surface-hover/60"
       >
-        <span className="shrink-0 text-[15px] font-medium text-ink">{title}</span>
+        <span className="shrink-0 text-[15px] text-ink">{title}</span>
         {meta ? <span className="min-w-0 truncate text-[13px] text-ink-muted">{meta}</span> : null}
         <ChevronDown
           className={cn("ml-auto h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform", open && "rotate-180")}

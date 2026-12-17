@@ -9,7 +9,7 @@
  * forecast, and the widget says so.
  */
 
-import { Plus, SlidersHorizontal, X } from "lucide-react";
+import { GripVertical, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { TwinAlertOp, TwinNetworkSite } from "@/lib/platform-api";
@@ -19,8 +19,9 @@ import type { UnitForecast } from "../forecast-models-api";
 import { ageNote } from "../live/unit-trends";
 import { useForecastsOfMeasures } from "./SiteHover";
 import { forecastBySite } from "./map-moment";
+import { dragged, putOn, useDrop } from "./drag";
 import { calmName, cardsOf, type ShiftBar, type SiteCard } from "./network-overview";
-import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, newWidget, orderLabel, readWidgets, type CardsWidget } from "./site-cards";
+import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, canTake, newWidget, orderLabel, placeSite, readWidgets, type CardsWidget } from "./site-cards";
 import { computedNow, figureText, nowhereText, pastWord, ruleOf, type Figure } from "./site-figures";
 import { clockText } from "./site-levers";
 import { siteValue, wouldFire, type BandRule } from "./site-metric";
@@ -80,6 +81,7 @@ export function SiteCards({ widgets, onWidgets, ...rest }: SiteCardsProps) {
           onChange={(next) => onWidgets(widgets.map((x) => (x.id === w.id ? next : x)))}
           onRemove={widgets.length > 1 ? () => onWidgets(widgets.filter((x) => x.id !== w.id)) : null}
           onAdd={widgets.length < WIDGETS_MOST ? () => onWidgets(addWidget(widgets)) : null}
+          onGroup={widgets.length > 1 ? (id) => onWidgets(putOn(widgets, widgets.find((x) => x.id === id)!, w)) : null}
         />
       ))}
     </>
@@ -100,7 +102,15 @@ function Widget({
   onChange,
   onRemove,
   onAdd,
-}: Omit<SiteCardsProps, "widgets" | "onWidgets"> & { w: CardsWidget; onChange: (w: CardsWidget) => void; onRemove: (() => void) | null; onAdd: (() => void) | null }) {
+  onGroup,
+}: Omit<SiteCardsProps, "widgets" | "onWidgets"> & {
+  w: CardsWidget;
+  onChange: (w: CardsWidget) => void;
+  onRemove: (() => void) | null;
+  onAdd: (() => void) | null;
+  /** Another group was dropped here: it takes this place. Null with one group. */
+  onGroup: ((id: string) => void) | null;
+}) {
   const [open, setOpen] = useState(false);
   // A measure that was removed from the project falls back on the map's.
   const own = w.metric !== null && w.metric !== map.measure.key ? (measures.find((m) => m.key === w.metric) ?? null) : null;
@@ -112,6 +122,12 @@ function Widget({
   const computed = useMemo(() => (own?.formula ? computedNow(sites, figures, now) : undefined), [own, sites, figures, now]);
   const cards = useMemo(() => cardsOf(sites, forecasts, measure.key, rule, now, w, computed), [sites, forecasts, measure.key, rule, now, w, computed]);
   const counting = own !== null && figures === undefined && env !== null;
+  const shown = cards.map((c) => c.id);
+  // A site from the map, from another group or from this one; or a whole group, when there are several.
+  const drop = useDrop(
+    (d) => (d.kind === "site" ? canTake(w, shown, d.id) : d.kind === "group" && onGroup !== null && d.id !== w.id),
+    (d) => (d.kind === "site" ? onChange(placeSite(w, shown, d.id, null)) : onGroup?.(d.id)),
+  );
   const shifts = w.draw === "shifts";
   const drawn = cards.some((c) => (shifts ? c.shifts.length > 0 : c.ahead.length > 0));
   // One scale for the cards of a widget: a taller bar is a higher figure, from a card to the next.
@@ -120,8 +136,13 @@ function Widget({
   const drawnAs = measure.formula === "measured" ? "computed on the last readings" : drawn ? (shifts ? `bars: ${what} peak by shift` : `line: ${what}`) : counting ? "" : `no ${measure.formula ? "hours ahead" : "forecast of this measure"}`;
   const top = Math.max(rule?.threshold ?? 0, ...cards.flatMap((c) => c.shifts.flatMap((s) => (s.peak === null ? [] : [s.peak]))));
   return (
-    <section aria-label={`Sites: ${orderLabel(w.order)}`} className="pointer-events-auto flex shrink-0 flex-col gap-2">
-      <div className="flex items-center gap-2 pl-2">
+    <section
+      aria-label={`Sites: ${orderLabel(w.order)}`}
+      className={cn("pointer-events-auto flex shrink-0 flex-col gap-2 rounded-xl transition-shadow", drop.over ? "ring-2 ring-brand/70" : drop.ready && "ring-1 ring-brand/30")}
+      {...drop.props}
+    >
+      <div className={cn("flex items-center gap-2 pl-2", onGroup && "cursor-grab")} {...(onGroup ? dragged({ kind: "group", id: w.id, label: orderLabel(w.order) }) : {})}>
+        {onGroup ? <GripVertical className="-mr-1 h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" /> : null}
         <span className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-[14px] leading-tight text-ink">
             {orderLabel(w.order)}
@@ -149,7 +170,7 @@ function Widget({
       {cards.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
           {cards.map((c) => (
-            <Card key={c.id} card={c} measure={measure} rule={rule} shifts={shifts} top={top} selected={c.id === selectedId} now={now} onPick={() => onPick(c.id)} />
+            <Card key={c.id} card={c} measure={measure} rule={rule} shifts={shifts} top={top} selected={c.id === selectedId} now={now} onPick={() => onPick(c.id)} takes={(id) => canTake(w, shown, id)} onPut={(id) => onChange(placeSite(w, shown, id, c.id))} from={w.id} />
           ))}
         </div>
       ) : (
@@ -280,7 +301,8 @@ function Choice<T extends string | number>({ label, value, options, onPick }: { 
   );
 }
 
-function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { card: SiteCard; measure: Figure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void }) {
+function Card({ card: c, measure, rule, shifts, top, selected, now, onPick, takes, onPut, from }: { card: SiteCard; measure: Figure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void; takes: (id: string) => boolean; onPut: (id: string) => void; from: string }) {
+  const drop = useDrop((d) => d.kind === "site" && d.id !== c.id && takes(d.id), (d) => onPut(d.id));
   const past = pastWord(measure.key, rule);
   const said = c.over ? (measure.formula === "ahead" ? `${past} this hour` : `${past} now`) : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `${!rule || rule.op.startsWith(">") ? "Peak" : "Down to"} ${figureText(c.peak, measure)}` : c.value === null ? "No reading" : "";
   // A computed figure has no age of its own: it says it is computed, and when it rests on an example.
@@ -291,7 +313,9 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { 
       onClick={onPick}
       aria-pressed={selected}
       title={c.shifts.length > 0 && shifts ? `${measure.formula ? "Computed" : "Forecast"} peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : figureText(s.peak, measure)}`).join(", ")}` : undefined}
-      className={cn("flex min-h-[166px] flex-col gap-1 rounded-xl px-3.5 py-2.5 text-left transition-colors", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
+      {...dragged({ kind: "site", id: c.id, from, label: calmName(c.name) })}
+      {...drop.props}
+      className={cn("flex min-h-[166px] cursor-grab flex-col gap-1 rounded-xl px-4 py-3.5 text-left transition-colors active:cursor-grabbing", drop.over && "ring-2 ring-brand", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
     >
       <span className="line-clamp-2 text-[15px] leading-tight text-ink">{calmName(c.name)}</span>
       {read ? <span className={cn("text-[12px] leading-none first-letter:uppercase", selected ? "text-ink-body" : "text-ink-muted")}>{read}</span> : null}

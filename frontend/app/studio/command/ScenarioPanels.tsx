@@ -48,6 +48,7 @@ import {
   type KeptRow,
 } from "./forecast-scenario";
 import { HowToRead } from "./HowToRead";
+import { dragged, useDrop } from "./drag";
 
 type Unit = Parameters<typeof formatMetricValue>[1];
 
@@ -62,12 +63,12 @@ export interface ScenarioCandidate {
 function Section({ title, meta, open, onToggle, children }: { title: string; meta?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 px-4 py-2 text-left text-[15px] text-ink hover:bg-surface-hover">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[15px] text-ink hover:bg-surface-hover">
         {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
         <span className="min-w-0 truncate">{title}</span>
         {meta ? <span className="ml-auto shrink-0 text-[13px] font-normal text-ink-muted">{meta}</span> : null}
       </button>
-      {open ? <div className="flex flex-col gap-2 px-4 pb-3 pt-1">{children}</div> : null}
+      {open ? <div className="flex flex-col gap-2 px-5 pb-3 pt-1">{children}</div> : null}
     </div>
   );
 }
@@ -138,6 +139,7 @@ export function WhatIfPanel({
   peakSaid,
   now,
   onToggleAction,
+  takesSite,
   decided = NONE_DECIDED,
   timeZone,
   kept = NO_KEPT,
@@ -163,6 +165,8 @@ export function WhatIfPanel({
   peakSaid: string;
   now: number;
   onToggleAction: (key: string) => void;
+  /** Whether a site dropped here can start a scenario. Left out, none is taken. */
+  takesSite?: (siteId: string) => boolean;
   /** The actions already recorded for this peak. */
   decided?: readonly string[];
   timeZone?: string;
@@ -185,11 +189,14 @@ export function WhatIfPanel({
   const cannot = counted ? notOffered(draft, options, now, timeZone) : [];
   const compared = counted ? compareRows(whatIf, counted, unit) : [];
   const most = Math.max(0, ...compared.map((r) => r.amount ?? 0));
+  const site = useDrop((d) => d.kind === "site" && !!takesSite?.(d.id), (d) => onPickSite(d.id));
+  const action = useDrop((d) => d.kind === "action" && !draft.actions.includes(d.id) && canAdd.some((o) => o.key === d.id), (d) => onToggleAction(d.id));
 
   return (
+    <div {...site.props} className={cn("contents", site.ready && "[&>section]:ring-1 [&>section]:ring-teal/60", site.over && "[&>section]:ring-2 [&>section]:ring-teal")}>
     <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={className}>
       {blocked ? (
-        <div className="flex flex-col gap-2 px-4 py-3">
+        <div className="flex flex-col gap-2 px-5 py-3">
           <p className="text-[14px] leading-snug text-ink-body">{blocked}</p>
           {candidates.length > 0 ? (
             <>
@@ -210,7 +217,7 @@ export function WhatIfPanel({
         </div>
       ) : (
         <>
-          {head ? <p className="px-4 pb-1 pt-2 text-[13px] text-ink-muted">{head}</p> : null}
+          {head ? <p className="px-5 pb-1 pt-2 text-[13px] text-ink-muted">{head}</p> : null}
           {failed ? (
             <p role="alert" className="px-3 pb-2 text-[14px] leading-snug text-ink">
               Not counted: the server did not answer.
@@ -221,9 +228,10 @@ export function WhatIfPanel({
             <p className="px-3 pb-2 text-[14px] leading-snug text-ink-body">{counted.problem}</p>
           ) : (
             <>
+              <div {...action.props} className={cn("rounded-lg", action.over ? "bg-teal/15" : action.ready && "bg-teal/5")}>
               <Section title={`Actions in scenario ${letter}`} meta={String(draft.actions.length)} open={show.actions} onToggle={() => setShow((s) => ({ ...s, actions: !s.actions }))}>
                 {rows.map((r) => (
-                  <div key={r.key} className={cn("flex flex-col gap-1.5 rounded-lg px-3 py-2.5", r.left ? "bg-surface-hover/60" : "bg-surface-hover")}>
+                  <div key={r.key} {...dragged({ kind: "action", id: r.key, from: letter, label: r.name })} className={cn("flex cursor-grab flex-col gap-1.5 rounded-lg px-3 py-2.5", r.left ? "bg-surface-hover/60" : "bg-surface-hover")}>
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 text-[14px] font-semibold text-ink">{r.name}</span>
                       <button type="button" onClick={() => onToggleAction(r.key)} aria-label={`Take ${r.name} out of scenario ${letter}`} title="Take it out of this scenario" className="shrink-0 rounded p-0.5 text-ink-faint hover:bg-surface-hover hover:text-ink">
@@ -253,7 +261,7 @@ export function WhatIfPanel({
                     {adding ? (
                       <ul className="flex flex-col gap-1">
                         {canAdd.map((o) => (
-                          <li key={o.key}>
+                          <li key={o.key} {...dragged({ kind: "action", id: o.key, label: o.name })} className="cursor-grab">
                             <button
                               type="button"
                               onClick={() => {
@@ -291,6 +299,7 @@ export function WhatIfPanel({
                   </>
                 ) : null}
               </Section>
+              </div>
               <Section title={`Compare, ${peakSaid}`} open={show.compare} onToggle={() => setShow((s) => ({ ...s, compare: !s.compare }))}>
                 {compared.map((row) => {
                   const shown = row.id === draft.id;
@@ -344,6 +353,7 @@ export function WhatIfPanel({
         </>
       )}
     </OverlayPanel>
+    </div>
   );
 }
 
@@ -435,7 +445,7 @@ export function ScenarioResult({
   const recorded = applying.recorded.length;
   return (
     <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={className}>
-      <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="flex flex-col gap-3 px-5 py-3">
         <p className="text-[13px] text-ink-muted">{where}</p>
         {!before ? (
           <p className="text-[14px] text-ink-muted">Counting…</p>

@@ -28,8 +28,8 @@ import { HowToRead } from "./HowToRead";
 import { EFFECT, changeSaid, effectChart, estimateRows, localField, rangeSaid, spanSaid, usesDetail, usesSaid, verdictSaid } from "./past-actions";
 import { whenText } from "./site-forecast";
 
-const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
-const BUTTON = "rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand disabled:opacity-50";
+const FIELD = "w-full rounded-lg border border-line bg-canvas px-3 py-2 text-[14px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
+const BUTTON = "h-8 rounded-full border border-line px-3.5 text-[13px] text-ink disabled:opacity-50";
 const whyOf = (e: unknown): string => (e instanceof ApiError ? e.message : "Check the connection and try again.");
 
 /** A form opened with what is already known: the action and the hour of a recorded decision. */
@@ -105,9 +105,9 @@ export function PastActions({
   };
 
   return (
-    <section ref={box} aria-label="Past actions" className="border-t border-line-soft py-2">
+    <section ref={box} aria-label="Past actions" className="border-t border-line-soft py-4">
       <div className="flex items-center gap-2">
-        <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Past actions{list && list.length > 0 ? ` · ${list.length}` : ""}</span>
+        <span className="text-[15px] text-ink">Past actions{list && list.length > 0 ? ` · ${list.length}` : ""}</span>
         {form === null ? (
           <button type="button" onClick={() => setForm({ action: "", startedAt: "" })} className={cn(BUTTON, "ml-auto flex items-center gap-1")}>
             <Plus className="h-3 w-3" aria-hidden="true" />
@@ -196,7 +196,7 @@ function NoteForm({ env, unitId, draft, onCancel, onNoted }: { env: string; unit
         e.preventDefault();
         void save();
       }}
-      className="mt-1.5 flex flex-col gap-2 rounded border border-line bg-surface p-2"
+      className="mt-2 flex flex-col gap-3 rounded-lg bg-canvas/50 p-4"
     >
       <label className="flex flex-col gap-1 text-[13px] text-ink-muted">
         What was done
@@ -261,7 +261,7 @@ function Past({
 }) {
   return (
     <li className="border-b border-line-faint py-2 last:border-0">
-      <p className="m-0 text-[14px] font-semibold leading-snug text-ink">{a.action.name}</p>
+      <p className="m-0 text-[15px] leading-snug text-ink">{a.action.name}</p>
       <p className="m-0 text-[13px] text-ink-muted">{spanSaid(a)}</p>
       {a.note ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Note: {a.note}</p> : null}
       {e ? (

@@ -51,7 +51,7 @@ export function NetworkOverview({
         </div>
       ) : null}
       {tally ? (
-        <section aria-label={`${measure.label}, over the network`} className={cn(CARD, "shrink-0 px-4 py-3")}>
+        <section aria-label={`${measure.label}, over the network`} className={cn(CARD, "shrink-0 px-5 py-4")}>
           <h2 className="text-[15px] text-ink">{measure.label}</h2>
           <p className="mt-1 flex items-baseline gap-2">
             <span className="text-[34px] font-light leading-none tabular-nums text-ink">{tally.over}</span>
@@ -69,7 +69,7 @@ export function NetworkOverview({
 
 function Tile({ icon, label, value }: { icon: "ok" | "over"; label: string; value: number }) {
   return (
-    <div className={cn(CARD, "flex items-center gap-2.5 px-4 py-2.5")}>
+    <div className={cn(CARD, "flex items-center gap-2.5 px-4 py-3")}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" className="shrink-0">
         {icon === "ok" ? (
           <>
@@ -80,9 +80,9 @@ function Tile({ icon, label, value }: { icon: "ok" | "over"; label: string; valu
           <path d="M9 1.5l8 14.5H1z" className="fill-danger" />
         )}
       </svg>
-      <p className="flex min-w-0 flex-1 items-baseline justify-between gap-1 whitespace-nowrap text-[14px] text-ink-body">
+      <p className="flex min-w-0 flex-1 items-baseline justify-between gap-1 whitespace-nowrap text-[13px] text-ink-body">
         {label}
-        <span className="text-[28px] font-light leading-none tabular-nums text-ink">{value}</span>
+        <span className="text-[24px] font-light leading-none tabular-nums text-ink">{value}</span>
       </p>
     </div>
   );

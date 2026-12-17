@@ -69,9 +69,9 @@ describe("the card", () => {
     expect(cardPlace({ x: 800, y: 100 }, 20, card, room).top).toBe(130);
   });
   it("says what is forecast and what is read, and never takes the pointer", () => {
-    const map: HoverMap = { project: () => ({ x: 800, y: 400 }), getContainer: () => ({ clientWidth: 1400, clientHeight: 800 }), getPadding: () => room.pad, on: vi.fn(), off: vi.fn() };
+    const map: HoverMap = { project: () => ({ x: 800, y: 400 }), getContainer: () => ({ clientWidth: 1400, clientHeight: 800 }), on: vi.fn(), off: vi.fn() };
     const lines = [hoverLine(SITE, FORECAST, OCC, RULE, 0, NOW, "UTC")!, hoverLine(SITE, undefined, WAIT, null, 0, NOW)!];
-    const { unmount } = render(<SiteHover map={map} at={[-73.5, 45.5]} size={20} name={SITE.name} capacity={270} lines={lines} />);
+    const { unmount } = render(<SiteHover map={map} pad={room.pad} at={[-73.5, 45.5]} size={20} name={SITE.name} capacity={270} lines={lines} />);
     const card = screen.getByRole("tooltip");
     expect(card.className).toContain("pointer-events-none");
     for (const said of ["Hôpital Notre-Dame", "Forecast, at 15:00", "131%", "98% now, read", "Patients waiting", "12", "270 beds and places in all"]) expect(card.textContent).toContain(said);

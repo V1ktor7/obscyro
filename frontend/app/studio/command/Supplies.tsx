@@ -26,8 +26,8 @@ import { localField } from "./past-actions";
 import { whenText } from "./site-forecast";
 import { SHIFT_HOURS, SUPPLY, basisSaid, detailOf, headlineOf, fillChange, fillSaid, lackAt, mayLack, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
 
-const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
-const BUTTON = "rounded border border-line px-2 py-1 text-[13px] text-ink hover:border-brand disabled:opacity-50";
+const FIELD = "w-full rounded-lg border border-line bg-canvas px-3 py-2 text-[14px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
+const BUTTON = "h-8 rounded-full border border-line px-3.5 text-[13px] text-ink disabled:opacity-50";
 const SHIFT_KEYS: readonly ShiftKey[] = ["night", "day", "evening"];
 
 export type SuppliesHeld = { state: "reading" } | { state: "failed" } | { state: "read"; list: SupplyRead[] };
@@ -78,10 +78,10 @@ export function Supplies({
   const list = held.state === "read" ? held.list : [];
   const short = list.filter((s) => headlineOf(s).short).length;
   return (
-    <section aria-label="Staff and supplies" className="border-t border-line-soft py-2">
+    <section aria-label="Staff and supplies" className="border-t border-line-soft py-4">
       <div className="flex items-baseline gap-2">
-        <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Staff and supplies</span>
-        {short > 0 ? <span className="ml-auto text-[13px] font-semibold text-ink">{short} will be short</span> : null}
+        <span className="text-[15px] text-ink">Staff and supplies</span>
+        {short > 0 ? <span className="ml-auto text-[13px] text-warn-ink">{short} will be short</span> : null}
       </div>
       {held.state === "reading" ? <p className="m-0 mt-1 text-[13px] text-ink-muted">Counting what will be missing…</p> : null}
       {held.state === "failed" ? <p className="m-0 mt-1 text-[13px] text-ink-muted">It could not be read. Nothing stands in for it.</p> : null}
@@ -120,9 +120,9 @@ function Supply({ supply: s, env, unitId, now, onChanged, onDecide, decidedAt }:
   const order = orderSaid(s, now);
   const from = s.has ? basisSaid(s.has) : null;
   return (
-    <li className="border-b border-line-faint py-2 last:border-0">
+    <li className="border-b border-line-faint py-3 last:border-0">
       <p className="m-0 text-[13px] text-ink-muted">{s.label}</p>
-      <p className={cn("m-0 leading-snug", head.short ? "text-[15px] font-semibold text-ink" : "text-[14px] text-ink-body")}>{head.text}</p>
+      <p className={cn("m-0 leading-snug", head.short ? "text-[18px] text-ink" : "text-[14px] text-ink-body")}>{head.text}</p>
       {detail ? <p className="m-0 text-[13px] leading-snug text-ink-muted">{detail}</p> : null}
       {order ? <p className={cn("m-0 text-[13px] leading-snug", order.late ? "font-medium text-warn-ink" : "text-ink-body")}>{order.text}</p> : null}
       {s.kind === "staff" && s.shifts.length > 0 ? <StaffDrawing supply={s} /> : null}
@@ -135,10 +135,10 @@ function Supply({ supply: s, env, unitId, now, onChanged, onDecide, decidedAt }:
       {mayLack(s) && s.fills ? <Fills supply={s} now={now} onDecide={onDecide} decidedAt={decidedAt} /> : null}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {from ? (
-          <span className={cn("rounded-sm border px-1.5 py-px text-[13px] leading-snug", from.example ? "border-warn-line bg-warn-soft text-warn-ink" : "border-line bg-canvas text-ink-body")}>{from.text}</span>
+          <span className={cn("text-[13px] leading-snug", from.example ? "text-warn-ink" : "text-ink-muted")}>{from.text}</span>
         ) : null}
         {s.assumed.map((a) => (
-          <span key={a} className="rounded-sm border border-warn-line bg-warn-soft px-1.5 py-px text-[13px] leading-snug text-warn-ink">
+          <span key={a} className="text-[13px] leading-snug text-warn-ink">
             Assumed: {a}
           </span>
         ))}
@@ -168,7 +168,7 @@ function Supply({ supply: s, env, unitId, now, onChanged, onDecide, decidedAt }:
 function Fills({ supply: s, now, onDecide, decidedAt }: { supply: SupplyRead; now: number; onDecide?: DecideFill; decidedAt?: (action: string) => string | null }) {
   const fills = s.fills ?? [];
   return (
-    <div role="group" aria-label={`What can add to it: ${s.label}`} className="mt-1.5 rounded border border-line bg-canvas px-2 py-1.5">
+    <div role="group" aria-label={`What can add to it: ${s.label}`} className="mt-2 rounded-lg bg-canvas/50 px-4 py-3">
       <p className="m-0 text-[13px] font-medium text-ink">What can be done</p>
       {fills.length === 0 ? (
         <p className="m-0 text-[13px] leading-snug text-ink-muted">
@@ -344,7 +344,7 @@ export function SuppliesCompared({ before, after, timeZone }: { before: readonly
         <li key={r.key} className="text-[13px] leading-snug">
           <span className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 text-ink-body">{r.label}</span>
-            {r.example ? <span className="shrink-0 rounded-sm border border-warn-line bg-warn-soft px-1 text-[12px] text-warn-ink">Example</span> : null}
+            {r.example ? <span className="shrink-0 text-[13px] text-warn-ink">Example</span> : null}
           </span>
           <span className={cn(r.short ? "font-semibold text-ink" : "text-ink-body")}>
             {r.was !== r.is ? <span className="font-normal text-ink-muted">{r.was} → </span> : null}
@@ -389,7 +389,7 @@ function LevelForm({ supply: s, onCancel, onSave }: { supply: SupplyRead; onCanc
         e.preventDefault();
         if (basis) void send(s.kind === "staff" ? { night: n(staff.night), day: n(staff.day), evening: n(staff.evening) } : { quantity: Number(quantity) }, basis);
       }}
-      className="mt-1.5 flex flex-col gap-2 rounded border border-line bg-surface p-2"
+      className="mt-2 flex flex-col gap-3 rounded-lg bg-canvas/50 p-4"
     >
       {s.kind === "staff" ? (
         <fieldset className="m-0 border-0 p-0">

@@ -1,3 +1,4 @@
+import { putOn } from "./drag";
 import type { CardOrder } from "./network-overview";
 
 // ---------------------------------------------------------------------------
@@ -63,4 +64,23 @@ export function addWidget(list: readonly CardsWidget[]): CardsWidget[] {
   while (list.some((w) => w.id === `w${n}`)) n += 1;
   const unused = ORDERS.find((o) => o.key !== "chosen" && !list.some((w) => w.order === o.key));
   return [...list, { ...newWidget(`w${n}`), order: unused?.key ?? "highest", most: 2 }];
+}
+
+const CARDS_MOST = COUNTS[COUNTS.length - 1]!;
+
+/** Whether a group can take one more site, or already shows it. */
+export const canTake = (w: CardsWidget, shown: readonly string[], id: string): boolean => {
+  const ids = w.order === "chosen" ? w.ids : shown;
+  return ids.includes(id) || ids.length < CARDS_MOST;
+};
+
+/**
+ * A site put among the cards of a group by hand, on another card or at the end.
+ * The group then shows sites chosen by hand: the ones on screen, in their order.
+ */
+export function placeSite(w: CardsWidget, shown: readonly string[], id: string, onto: string | null): CardsWidget {
+  if (id === onto || !canTake(w, shown, id)) return w;
+  const ids = w.order === "chosen" ? w.ids : [...shown];
+  const next = onto !== null && ids.includes(onto) ? putOn(ids, id, onto) : [...ids.filter((x) => x !== id), id];
+  return { ...w, order: "chosen", ids: next, most: COUNTS.find((n) => n >= Math.max(w.most, next.length)) ?? CARDS_MOST };
 }
