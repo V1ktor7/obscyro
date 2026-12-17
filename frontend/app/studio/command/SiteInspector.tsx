@@ -1367,7 +1367,7 @@ function Decisions({ decisions, label, now, onDone, apart = false }: { decisions
             ) : null}
             {d.note ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-muted">Note: {d.note}</p> : null}
             {/* Whether it was carried out is a person's to say, once it could have been. */}
-            {onDone && Date.parse(d.readyAt) <= now ? (
+            {onDone && !d.counted.option.adds && Date.parse(d.readyAt) <= now ? (
               <button type="button" onClick={() => onDone(d)} className="mt-1 block rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand">
                 It was done: note it
                 <span className="sr-only">, {d.action.name}</span>

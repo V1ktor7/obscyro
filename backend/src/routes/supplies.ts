@@ -6,11 +6,11 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { clockNamed } from "../lib/zone.js";
 import { recordAudit } from "../services/audit.js";
-import { functionReads } from "../services/function-reads.js";
+import { suppliesAhead } from "../services/forecast-count.js";
 import { listFunctionTypes } from "../services/function-types.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
-import { COUNT_DAYS_MOST, checkLevel, levelDraft, levelsAt, saveLevel, suppliesOf, type SupplyRead } from "../services/supplies.js";
+import { COUNT_DAYS_MOST, checkLevel, levelDraft, saveLevel, type SupplyRead } from "../services/supplies.js";
 import { getUnitTree } from "../services/twin.js";
 
 // ---------------------------------------------------------------------------
@@ -47,7 +47,10 @@ const supplyRoutes: FastifyPluginAsync = async (fastify) => {
           "used since (the formula run on what was measured) and what the forecast uses, and gives when it runs " +
           "out (`runsOut`, with the two ends of the forecast's range) and the last moment an order can leave " +
           "(`orderBy`). Past the forecast only a pace is given (`paceDays`). An hour with no value is never " +
-          `filled in (\`gaps\`). A stock counted more than ${COUNT_DAYS_MOST} days ago has to be counted again. No figure is a ` +
+          `filled in (\`gaps\`). A stock counted more than ${COUNT_DAYS_MOST} days ago has to be counted again. \`fills\` lists ` +
+          "the declared actions that add to it (an action type whose effect is `supply`), each with what would " +
+          "still be missing with it alone: people are added to whole shifts that start once it is ready, a " +
+          "delivery from the hour it arrives. Not ranked. No figure is a " +
           "language model's. Numbers of people on a shift, never who they are.",
         tags: ["supplies"],
         params: z.object({ env: z.string().min(1) }),
@@ -59,10 +62,9 @@ const supplyRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       const zone = clockNamed(req.query.zone);
-      const [tree, { types }, levels] = await Promise.all([getUnitTree(req.db, env.id), listFunctionTypes(req.db, env.id), levelsAt(req.db, env.id, req.query.unit)]);
-      const node = tree.nodes.find((n) => n.id === req.query.unit);
-      if (!node) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
-      return { supplies: await suppliesOf({ db: req.db, project: env, types, unit: { id: node.id, name: node.name }, metric: req.query.metric, reads: functionReads(req.db, env), levels, zone, now: new Date() }) };
+      const supplies = await suppliesAhead({ db: req.db, env, unitId: req.query.unit, metric: req.query.metric, zone });
+      if (!supplies) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
+      return { supplies };
     },
   );
 

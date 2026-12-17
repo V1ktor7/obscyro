@@ -100,6 +100,8 @@ export function leversAt(types: readonly ActionType[], units: ReadonlySet<string
   const here = (ids: readonly string[] | null) => ids === null || ids.some((id) => units.has(id));
   return types.filter((t) => {
     if (!t.active) return false;
+    // What adds staff or supplies answers what will be missing, not the peak: it is listed there, under "Staff and supplies".
+    if (t.effect === "supply") return false;
     if (t.effect === "capacity" || t.effect === "release") return here(t.bounds.sites);
     if (t.effect === "transfer") return here(t.bounds.from);
     return true;

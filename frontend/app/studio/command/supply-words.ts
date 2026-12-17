@@ -1,4 +1,4 @@
-import type { ShiftKey, ShiftRead, StockAhead, SupplyRead } from "../supplies-api";
+import type { ShiftKey, ShiftRead, StockAhead, SupplyFill, SupplyRead } from "../supplies-api";
 import { whenText } from "./site-forecast";
 
 // ---------------------------------------------------------------------------
@@ -34,7 +34,7 @@ export function headlineOf(s: SupplyRead, timeZone?: string): Headline {
     return { text: high > 0 ? `Enough, up to ${high} short if the forecast runs high` : "Enough on every shift", short: false };
   }
   const out = s.stock?.runsOut ?? null;
-  if (out?.at) return { text: s.stock!.left <= 0 ? "Used up, by the count" : `Runs out ${whenText(out.at, "hour", timeZone)}`, short: true };
+  if (out?.at) return { text: s.stock!.left <= 0 ? "Used up, by the count" : `Runs out ${whenText(out.at, "hour", timeZone)}${out.backAt ? `, back ${whenText(out.backAt, "hour", timeZone)}` : ""}`, short: true };
   if (out?.earliest) return { text: `Enough, but out by ${whenText(out.earliest, "hour", timeZone)} if the forecast runs high`, short: false };
   return { text: "Lasts past the forecast", short: false };
 }
@@ -45,12 +45,47 @@ export function detailOf(s: SupplyRead, now: number, timeZone?: string): string 
   if (s.kind === "staff") {
     const most = s.shifts.reduce<ShiftRead | null>((m, x) => (x.need.value > (m?.need.value ?? -1) ? x : m), null);
     const others = s.shifts.filter((x) => x.short && x.short.value > 0).length - 1;
-    if (s.worst) return `${s.worst.need.value} needed, ${s.worst.have} planned. Between ${s.worst.short!.low} and ${s.worst.short!.high} short over the forecast's range.${others > 0 ? ` ${others} other shift${others === 1 ? " is" : "s are"} short too.` : ""}`;
+    if (s.worst) return `${s.worst.need.value} needed, ${s.worst.have} planned${s.worst.added > 0 ? `, ${s.worst.added} added` : ""}. Between ${s.worst.short!.low} and ${s.worst.short!.high} short over the forecast's range.${others > 0 ? ` ${others} other shift${others === 1 ? " is" : "s are"} short too.` : ""}`;
     return most ? `At most ${most.need.value} needed, ${shiftSaid(most, timeZone)}.` : null;
   }
   if (!s.stock) return null;
   const { left, paceDays } = s.stock;
   return `${round(left)} left now${paceDays !== null ? `, about ${paceDays} day${paceDays === 1 ? "" : "s"} at this pace` : ""}.`;
+}
+
+/** Whether something may be missing: at the likely value of the forecast, or only if it runs high. What can be done about it is listed then. */
+export function mayLack(s: SupplyRead): boolean {
+  if (!s.has || s.problem) return false;
+  return s.kind === "staff" ? s.shifts.some((x) => x.short !== null && x.short.high > 0) : !!(s.stock?.runsOut?.at || s.stock?.runsOut?.earliest);
+}
+
+/** The hour a decision about a supply is taken for: the start of the shift furthest short, or the hour the stock reaches zero. Null when nothing is short. */
+export function lackAt(s: SupplyRead, now: number): string | null {
+  if (s.worst) return s.worst.from;
+  const out = s.stock?.runsOut?.at;
+  // The hour it runs out is said by its end: the step that holds it starts an hour before.
+  return out ? new Date(Math.max(now, Date.parse(out) - 3_600_000)).toISOString() : null;
+}
+
+/**
+ * What an action changes where it goes: "Thu-Fri night: 6 short → 3 short". An
+ * action on several shifts says on how many. Null for a stock, whose headline
+ * says it all, and when the action found no shift to cover.
+ */
+export function fillChange(s: SupplyRead, f: SupplyFill, timeZone?: string): string | null {
+  const on = (f.with?.shifts ?? []).filter((x) => x.added > 0);
+  if (s.kind !== "staff" || on.length === 0) return null;
+  if (on.length > 1) return `On ${on.length} shifts`;
+  const to = on[0]!;
+  const was = s.shifts.find((x) => x.from === to.from)?.short?.value ?? 0;
+  return `${shiftSaid(to, timeZone)}: ${was} short → ${to.short?.value ? `${to.short.value} short` : "covered"}`;
+}
+
+/** What one action adds, and when it would be ready: "3 people, ready in 4 h". */
+export function fillSaid(f: SupplyFill, kind: SupplyRead["kind"]): string {
+  const what = f.by === null ? null : kind === "staff" ? `${f.by} ${f.by === 1 ? "person" : "people"}${f.every ? " on every shift from then" : ""}` : `${round(f.by)} brought`;
+  const when = f.leadHours === null ? null : f.leadHours === 0 ? "at once" : `ready in ${f.leadHours} h`;
+  return [what, when].filter(Boolean).join(", ");
 }
 
 /** When an order has to leave. Null when nothing says it. */
@@ -109,7 +144,9 @@ export interface StaffBar {
 /** One bar a shift: what it needs, with the part nobody covers on top. */
 export function staffBars(shifts: readonly ShiftRead[], timeZone?: string): StaffBar[] {
   if (shifts.length === 0) return [];
-  const most = Math.max(1, ...shifts.map((s) => Math.max(s.need.value, s.have ?? 0)));
+  /** The people there will be: those planned, and those an action adds. */
+  const there = (s: ShiftRead) => (s.have === null ? null : s.have + s.added);
+  const most = Math.max(1, ...shifts.map((s) => Math.max(s.need.value, there(s) ?? 0)));
   const base = SUPPLY.height - SUPPLY.bottom;
   const tall = base - SUPPLY.top;
   const step = (SUPPLY.width - SUPPLY.left - SUPPLY.right) / shifts.length;
@@ -128,14 +165,14 @@ export function staffBars(shifts: readonly ShiftRead[], timeZone?: string): Staf
       coveredHeight: high(covered),
       shortY: base - high(s.need.value),
       shortHeight: high(short),
-      haveY: s.have === null ? null : base - high(s.have),
+      haveY: there(s) === null ? null : base - high(there(s)!),
       top: short > 0 ? `−${short}` : String(s.need.value),
       // Above the bar and above the mark of what is planned: neither crosses the figure.
-      topY: base - high(Math.max(s.need.value, s.have ?? 0)) - 4,
+      topY: base - high(Math.max(s.need.value, there(s) ?? 0)) - 4,
       isShort: short > 0,
       letter: s.shift[0]!.toUpperCase(),
       day: first ? day : null,
-      title: `${shiftSaid(s, timeZone)}, ${SHIFT_HOURS[s.shift]}: ${s.need.value} needed (${s.need.low} to ${s.need.high})${s.have === null ? ", nobody said how many are planned" : `, ${s.have} planned${short > 0 ? `, ${short} short` : ""}`}`,
+      title: `${shiftSaid(s, timeZone)}, ${SHIFT_HOURS[s.shift]}: ${s.need.value} needed (${s.need.low} to ${s.need.high})${s.have === null ? ", nobody said how many are planned" : `, ${s.have} planned${s.added > 0 ? `, ${s.added} added` : ""}${short > 0 ? `, ${short} short` : ""}`}`,
     };
   });
 }

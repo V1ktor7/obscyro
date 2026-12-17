@@ -59,8 +59,23 @@ export interface ShiftRead {
   need: Figure;
   /** The people planned on it. Null: nobody said. */
   have: number | null;
+  /** The people an action adds to it. */
+  added: number;
   /** Null when nobody said how many are planned. Never under zero. */
   short: Figure | null;
+}
+
+/** People an action adds, from the hour it is ready. `every`: to each shift that starts from then; false: to one, the furthest short. */
+export interface StaffAdd {
+  by: number;
+  readyAt: number;
+  every: boolean;
+}
+
+/** A quantity an action brings, at the hour it is ready. */
+export interface StockAdd {
+  by: number;
+  at: number;
 }
 
 const people = (v: number): number => Math.max(0, Math.ceil(v - 1e-9));
@@ -74,8 +89,14 @@ export function localClock(zone: string): (at: number) => { day: string; hour: n
   };
 }
 
-/** The shifts a forecast covers, each with what it needs and what it has. A shift with no hour that could be computed is left out. */
-export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, zone: string): ShiftRead[] {
+/**
+ * The shifts a forecast covers, each with what it needs and what it has. A
+ * shift with no hour that could be computed is left out.
+ *
+ * People added work a whole shift: one that has begun when they are ready is
+ * not covered by them. With no shift short there is none to add one to.
+ */
+export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, zone: string, adds: readonly StaffAdd[] = []): ShiftRead[] {
   const clock = localClock(zone);
   const groups: { id: string; shift: ShiftKey; from: number; to: number; needs: Figure[] }[] = [];
   for (const h of hours) {
@@ -87,7 +108,7 @@ export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, z
     g.to = h.at + HOUR_MS;
     if (h.need) g.needs.push(h.need);
   }
-  return groups.flatMap((g): ShiftRead[] => {
+  const read = groups.flatMap((g): ShiftRead[] => {
     if (g.needs.length === 0) return [];
     const most = (part: (f: Figure) => number) => people(Math.max(...g.needs.map(part)));
     const need = { value: most((f) => f.value), low: most((f) => f.low), high: most((f) => f.high) };
@@ -100,10 +121,28 @@ export function shiftsOf(hours: readonly NeedHour[], level: StaffLevel | null, z
         to: new Date(g.to).toISOString(),
         need,
         have,
+        added: 0,
         short: have === null ? null : { value: less(need.value), low: less(need.low), high: less(need.high) },
       },
     ];
   });
+  const put = (s: ShiftRead, by: number) => {
+    if (s.have === null) return;
+    s.added += by;
+    const less = (n: number) => Math.max(0, n - s.have! - s.added);
+    s.short = { value: less(s.need.value), low: less(s.need.low), high: less(s.need.high) };
+  };
+  for (const a of adds) {
+    const open = read.filter((s) => Date.parse(s.from) >= a.readyAt && clock(Date.parse(s.from)).hour === SHIFTS.find((x) => x.key === s.shift)!.from);
+    if (a.every) for (const s of open) put(s, a.by);
+    else {
+      // The one furthest short at the likely value; with none, at the high end of the forecast.
+      const most = (part: (f: Figure) => number) => open.reduce<ShiftRead | null>((w, s) => (s.short && part(s.short) > (w?.short ? part(w.short) : 0) ? s : w), null);
+      const to = most((f) => f.value) ?? most((f) => f.high);
+      if (to) put(to, a.by);
+    }
+  }
+  return read;
 }
 
 /** The shift furthest short, the first of equals. Null when none is, or when nobody said what is planned. */
@@ -125,8 +164,10 @@ export interface StockAhead {
   until: string;
   /** What is left at the end of each hour ahead. `low` is the least that could be left. */
   points: { at: string; left: number; low: number; high: number }[];
-  /** When it reaches zero: likely, and at the two ends of the forecast's range. Null: not within the forecast. */
-  runsOut: { at: string | null; earliest: string | null; latest: string | null } | null;
+  /** What actions bring within the forecast. */
+  brought: number;
+  /** When it reaches zero: likely, and at the two ends of the forecast's range; and when a delivery brings it back. Null: not within the forecast. */
+  runsOut: { at: string | null; earliest: string | null; latest: string | null; backAt: string | null } | null;
   /** How many days what is left would last if every day used what the forecast's days use. Null when nothing is used. */
   paceDays: number | null;
   /** The last moment an order can leave and still arrive in time. `on` says what it rests on. Null with no delay declared, or nothing used. */
@@ -142,7 +183,7 @@ const tenth = (v: number): number => Math.round(v * 10) / 10 + 0;
  * rest on what was measured. `perHours` is how many hours the formula's amount
  * covers: gowns a shift are 8.
  */
-export function stockOf(a: { hours: readonly NeedHour[]; counted: number; countedAt: number; perHours: number; deliveryHours: number | null; now: number }): StockAhead {
+export function stockOf(a: { hours: readonly NeedHour[]; counted: number; countedAt: number; perHours: number; deliveryHours: number | null; now: number; adds?: readonly StockAdd[] }): StockAhead {
   const { now } = a;
   const share = 1 / a.perHours;
   let [usedSince, gaps] = [0, 0];
@@ -157,22 +198,42 @@ export function stockOf(a: { hours: readonly NeedHour[]; counted: number; counte
   const uses: Figure = { value: 0, low: 0, high: 0 };
   const points: StockAhead["points"] = [];
   let hoursRead = 0;
-  const zero: { at: string | null; earliest: string | null; latest: string | null } = { at: null, earliest: null, latest: null };
+  const zero: NonNullable<StockAhead["runsOut"]> = { at: null, earliest: null, latest: null, backAt: null };
   if (left <= 0) zero.at = zero.earliest = zero.latest = new Date(now).toISOString();
+  // What is left at the likely value, then at the two ends. Nothing goes under zero: what is missing is not owed to the next delivery.
+  const still: Figure = { value: Math.max(0, left), low: Math.max(0, left), high: Math.max(0, left) };
+  const toCome = [...(a.adds ?? [])];
+  let brought = 0;
   for (const h of ahead) {
+    for (let i = toCome.length - 1; i >= 0; i -= 1) {
+      // A delivery counts from the first whole hour after it arrives.
+      if (toCome[i]!.at > h.at) continue;
+      const { by } = toCome.splice(i, 1)[0]!;
+      brought += by;
+      still.value += by;
+      still.low += by;
+      still.high += by;
+      if (zero.at && !zero.backAt) zero.backAt = new Date(h.at).toISOString();
+    }
     if (!h.need) continue;
     hoursRead += 1;
-    uses.value += Math.max(0, h.need.value) * share;
-    uses.low += Math.max(0, h.need.low) * share;
-    uses.high += Math.max(0, h.need.high) * share;
+    const used = { value: Math.max(0, h.need.value) * share, low: Math.max(0, h.need.low) * share, high: Math.max(0, h.need.high) * share };
+    uses.value += used.value;
+    uses.low += used.low;
+    uses.high += used.high;
+    // The high end of what is needed is the low end of what is left.
+    const gone = (v: number) => (v < 1e-9 ? 0 : v);
+    still.value = gone(still.value - used.value);
+    still.low = gone(still.low - used.high);
+    still.high = gone(still.high - used.low);
     const at = new Date(h.at + HOUR_MS).toISOString();
-    points.push({ at, left: tenth(Math.max(0, left - uses.value)), low: tenth(Math.max(0, left - uses.high)), high: tenth(Math.max(0, left - uses.low)) });
-    if (!zero.at && left - uses.value <= 0) zero.at = at;
-    if (!zero.earliest && left - uses.high <= 0) zero.earliest = at;
-    if (!zero.latest && left - uses.low <= 0) zero.latest = at;
+    points.push({ at, left: tenth(still.value), low: tenth(still.low), high: tenth(still.high) });
+    if (!zero.at && still.value === 0) zero.at = at;
+    if (!zero.earliest && still.low === 0) zero.earliest = at;
+    if (!zero.latest && still.high === 0) zero.latest = at;
   }
   const perDay = hoursRead > 0 ? (uses.value * 24) / hoursRead : 0;
-  const paceDays = perDay > 0 ? Math.max(0, left) / perDay : null;
+  const paceDays = perDay > 0 ? (Math.max(0, left) + brought) / perDay : null;
   const out = zero.at ? Date.parse(zero.at) : null;
   const back = a.deliveryHours === null ? null : a.deliveryHours * HOUR_MS;
   const orderBy: StockAhead["orderBy"] =
@@ -186,6 +247,7 @@ export function stockOf(a: { hours: readonly NeedHour[]; counted: number; counte
     uses: { value: tenth(uses.value), low: tenth(uses.low), high: tenth(uses.high) },
     until: new Date(a.hours.length ? a.hours[a.hours.length - 1]!.at + HOUR_MS : now).toISOString(),
     points,
+    brought: tenth(brought),
     runsOut: zero.at || zero.earliest ? zero : null,
     paceDays: paceDays === null ? null : tenth(paceDays),
     orderBy,

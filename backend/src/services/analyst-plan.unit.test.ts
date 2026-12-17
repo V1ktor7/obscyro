@@ -45,7 +45,7 @@ const ctx = (over: Partial<PlanReads> = {}, asked: unknown[] = []): AnalystConte
       ...over,
     },
   }) as unknown as AnalystContext;
-const SHIFT = { shift: "evening" as const, from: "2026-12-17T21:00:00.000Z", to: "2026-12-18T05:00:00.000Z", need: { value: 10, low: 8, high: 12 }, have: 7, short: { value: 3, low: 1, high: 5 } };
+const SHIFT = { shift: "evening" as const, from: "2026-12-17T21:00:00.000Z", to: "2026-12-18T05:00:00.000Z", need: { value: 10, low: 8, high: 12 }, have: 7, added: 0, short: { value: 3, low: 1, high: 5 } };
 const SHORT: SupplyRead = { key: "nurses", label: "Nurses needed", kind: "staff", assumed: [], has: { basis: "example", staff: { night: 7, day: 12, evening: 7 }, quantity: null, at: "2026-12-17T12:00:00.000Z", note: null, by: null }, shifts: [SHIFT], worst: SHIFT, stock: null, perHours: null, deliveryHours: null, until: null, problem: null };
 const refuses = (re: RegExp) => (e: Error) => e instanceof ToolError && re.test(e.message);
 
@@ -86,7 +86,25 @@ test("forecast_ahead says why there is nothing to act on", async () => {
   const [nurses] = out.staff_and_supplies;
   assert.deepEqual([nurses.worst_shift.needed, nurses.worst_shift.planned, nurses.worst_shift.short, nurses.shifts_short], [10, 7, 3, 1]);
   assert.match(nurses.what_there_is_comes_from, /EXAMPLE/);
-  await assert.rejects(Promise.resolve(countPlans.run(calm, { unit: "Hôpital Notre-Dame", plans: [{ name: "Start now", actions: ["overflow"] }] })), refuses(/no peak to plan for/));
+  // With nothing short either, there is nothing to plan for.
+  const still = ctx({ rules: async () => [{ metric: "occupancy", op: ">", threshold: 150 }] });
+  await assert.rejects(Promise.resolve(countPlans.run(still, { unit: "Hôpital Notre-Dame", plans: [{ name: "Start now", actions: ["overflow"] }] })), refuses(/nothing to plan for/));
+});
+
+test("a shift that will be short can be planned for with no peak past the threshold, by what adds to it and nothing else", async () => {
+  const call = { ...option("call-in", "Call in 3 nurses", 4, 142), inTime: true, adds: { supply: "nurses", label: "Nurses needed", kind: "staff" as const, by: 3, every: false } };
+  const filled: SupplyRead = { ...SHORT, worst: null, shifts: [{ ...SHIFT, added: 3, short: { value: 0, low: 0, high: 2 } }] };
+  const calm = ctx({
+    rules: async () => [{ metric: "occupancy", op: ">", threshold: 150 }],
+    count: async (a) => ({ options: { ...OPTIONS, options: [...OPTIONS.options, call] }, supplies: [SHORT], scenarios: a.sets.map((of) => ({ ...scenario([]), of, after: { value: 142, low: 120, high: 160 }, supplies: [filled] })) }),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ahead = (await forecastAhead.run(calm, { unit: "Hôpital Notre-Dame" })) as any;
+  assert.deepEqual(ahead.actions.map((a: { key: string }) => a.key), ["call-in"]);
+  assert.deepEqual([ahead.actions[0].adds.to, ahead.actions[0].adds.by, ahead.actions[0].peak_with_it], ["Nurses needed", 3, undefined]);
+  const out = (await countPlans.run(calm, { unit: "Hôpital Notre-Dame", plans: [{ name: "Call people in", actions: ["call-in"] }] })) as Recorded;
+  const card = (out.record as CountedPlans).plans[0]!;
+  assert.deepEqual([card.supplies![0]!.worst, card.supplies![0]!.shifts[0]!.added], [null, 3]);
 });
 
 test("count_plans counts each set once, at the peak, and keeps for the screen what the program counted", async () => {

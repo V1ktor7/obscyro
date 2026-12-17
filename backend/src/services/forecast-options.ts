@@ -189,7 +189,7 @@ export function unitsAround(nodes: readonly { id: string; parentId: string | nul
 export function appliesAt(t: ActionType, around: ReadonlySet<string>): boolean {
   if (!t.active) return false;
   const here = (ids: readonly string[] | null) => ids === null || ids.some((id) => around.has(id));
-  if (t.effect === "capacity" || t.effect === "release") return here(t.bounds.sites);
+  if (t.effect === "capacity" || t.effect === "release" || t.effect === "supply") return here(t.bounds.sites);
   // A transfer relieves the site patients leave from.
   if (t.effect === "transfer") return here(t.bounds.from);
   return true;
@@ -268,6 +268,11 @@ export interface ForecastOption {
   sizedBy: { key: string; label: string } | null;
   /** The measure the size is counted in, and what it was and becomes at this instant. */
   changes: { measure: string; label: string; by: number } | null;
+  /**
+   * Staff or supplies it adds, counted against what will be missing (supplies.ts) and never on the measure, which
+   * stays as forecast. `every`: on each shift that starts once it is ready; false: on the one furthest short.
+   */
+  adds?: { supply: string; label: string; kind: "staff" | "stock"; by: number; every: boolean } | null;
   /** For a transfer with a figure: the unit it is counted to. Null for anything else. */
   to: SentTo | null;
   /** The forecast measure at this instant with the change counted on it. */
@@ -296,16 +301,17 @@ export interface ForecastOptions {
 }
 
 const SIZE_UNIT = { capacity: "units", transfer: "patients", release: "patients" } as const;
+type SupplyType = Extract<ActionType, { effect: "supply" }>;
 type SizedType = Extract<ActionType, { effect: "capacity" | "transfer" | "release" }>;
 const isSized = (t: ActionType): t is SizedType => t.effect === "capacity" || t.effect === "transfer" || t.effect === "release";
 
-const NOT_COUNTED: Record<Exclude<ActionType["effect"], "capacity" | "transfer" | "release">, string> = {
+const NOT_COUNTED: Record<Exclude<ActionType["effect"], "capacity" | "transfer" | "release" | "supply">, string> = {
   measure: "Only a run can say what a measure on contacts does: it is not counted on a forecast.",
   response: "Only a run can say what a recorded response does: it is not counted on a forecast.",
   unmodelled: "The twin does not hold what it acts on: it is listed with its delay, never with a figure.",
 };
 
-const plural = (n: number, unit: string): string => (Math.abs(n) === 1 ? `${n} ${unit.replace(/s$/, "")}` : `${n} ${unit}`);
+const plural = (n: number, unit: string): string => (Math.abs(n) === 1 ? `${n} ${unit === "people" ? "person" : unit.replace(/s$/, "")}` : `${n} ${unit}`);
 
 interface Sized {
   size: number;
@@ -318,10 +324,10 @@ interface Sized {
  * returns there, or the most its bounds declare. For a transfer, `unit` is
  * where the patients arrive: that is where it is sized (A14).
  */
-async function sizeOf(t: SizedType, functions: readonly FunctionType[], unit: { id: string; name: string }, at: Date, reads: FunctionReads, now: Date): Promise<Sized | { problem: string }> {
-  const most = t.effect === "capacity" ? t.bounds.maxUnits : t.effect === "transfer" ? t.bounds.maxPerDay : t.bounds.maxPatients;
+async function sizeOf(t: SizedType | SupplyType, functions: readonly FunctionType[], unit: { id: string; name: string }, at: Date, reads: FunctionReads, now: Date, word = "units"): Promise<Sized | { problem: string }> {
+  const most = t.effect === "capacity" ? t.bounds.maxUnits : t.effect === "transfer" ? t.bounds.maxPerDay : t.effect === "supply" ? t.bounds.maxAmount : t.bounds.maxPatients;
   const least = t.effect === "capacity" ? t.bounds.minUnits : null;
-  const unitWord = SIZE_UNIT[t.effect];
+  const unitWord = t.effect === "supply" ? word : SIZE_UNIT[t.effect];
   if (t.sizedBy === null) {
     if (most === null) return { problem: "It has no size here: it names no function, and its bounds declare no most. Either is set under Ontology, Action types." };
     if (most === 0) return { problem: "The most its bounds declare is 0: there is nothing to count." };
@@ -474,6 +480,37 @@ export async function optionsOf(a: {
       ...more,
       problem,
     });
+    if (t.effect === "supply") {
+      const fn = functions.find((f) => f.key === t.bounds.supply);
+      const held = fn?.block === "formula" ? (fn.config.held ?? null) : null;
+      if (!fn || !fn.active || !held) {
+        options.push(none(`${fn ? `“${fn.label}”, which it adds to, ${fn.active ? "is not held against what a hospital has" : "is switched off"}` : "It names no staff and no stock to add to"}: it has no figure here.`));
+        continue;
+      }
+      const found = await sizeOf(t, functions, unit, at, reads, now, held.kind === "staff" ? "people" : "units");
+      if ("problem" in found) {
+        options.push(none(found.problem));
+        continue;
+      }
+      // It answers what will be missing, at any hour of the forecast, and not the peak alone: it is in time when it is ready before the forecast ends.
+      const f = await reads.forecast(unit.id, metric);
+      const end = f ? Date.parse(f.origin) + f.likely.length * (f.step === "day" ? 86_400_000 : 3_600_000) : now.getTime();
+      options.push({
+        ...said,
+        inTime: t.leadHours === null ? null : now.getTime() + t.leadHours * 3_600_000 < end,
+        size: found.size,
+        sizeUnit: held.kind === "staff" ? "people" : "units",
+        sizedBy: found.sizedBy,
+        changes: null,
+        adds: { supply: fn.key, label: fn.label, kind: held.kind, by: found.size, every: held.kind === "staff" && t.bounds.every },
+        to: null,
+        after: base.figure,
+        follows: base.follows,
+        assumed: found.assumed,
+        problem: null,
+      });
+      continue;
+    }
     if (!isSized(t)) {
       options.push(none(NOT_COUNTED[t.effect]));
       continue;
@@ -535,7 +572,8 @@ export async function optionsOf(a: {
   const named = a.only && a.only.length > 0 ? new Set(a.only) : null;
   const listed = named ? options.filter((o) => named.has(o.key)) : options;
   // What is ready in time, counted at once. An action with no declared delay cannot be said to be.
-  const ready = listed.filter((o) => o.problem === null && o.inTime === true);
+  // What adds staff or supplies leaves the measure as it is: it is not part of that total.
+  const ready = listed.filter((o) => o.problem === null && o.inTime === true && !o.adds);
   let together: ForecastOptions["together"] = null;
   if (ready.length >= 2) {
     const all = await figuresWith(

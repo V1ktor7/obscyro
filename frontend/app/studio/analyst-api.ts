@@ -641,10 +641,11 @@ export async function tryFunctionType(env: string, key: string, input: Record<st
 
 /**
  * What an action type changes. The first four are what a run can be made to
- * change: the analyst tests them. The last two are listed and never run:
- * patients who leave their place sooner, and something the twin does not hold.
+ * change: the analyst tests them. The last three are listed and never run:
+ * patients who leave their place sooner, staff or supplies added, and something
+ * the twin does not hold.
  */
-export type ActionEffect = "capacity" | "measure" | "transfer" | "response" | "release" | "unmodelled";
+export type ActionEffect = "capacity" | "measure" | "transfer" | "response" | "release" | "supply" | "unmodelled";
 
 export interface CapacityBounds {
   /** The one activity it changes; null: any a site provides. */
@@ -682,7 +683,16 @@ export interface ReleaseBounds {
   /** The measure of a site its patients are taken from when it is counted on a forecast; null: not counted on one. */
   measure: string | null;
 }
-/** Something the twin does not hold: staff, stocks. */
+/** People added to a shift, or a quantity to a stock: counted against what will be missing. */
+export interface SupplyBounds {
+  /** The formula that says what is needed of it, by key. */
+  supply: string | null;
+  maxAmount: number | null;
+  /** Staff: on every shift that starts once it is ready, or on the one furthest short. */
+  every: boolean;
+  sites: string[] | null;
+}
+/** Something the twin does not hold. */
 export interface UnmodelledBounds {
   /** What the twin lacks to count it, in words. */
   lacks: string;
@@ -716,6 +726,7 @@ export type ActionType =
   | (ActionTypeCommon & { effect: "transfer"; bounds: TransferBounds })
   | (ActionTypeCommon & { effect: "response"; bounds: ResponseBounds })
   | (ActionTypeCommon & { effect: "release"; bounds: ReleaseBounds })
+  | (ActionTypeCommon & { effect: "supply"; bounds: SupplyBounds })
   | (ActionTypeCommon & { effect: "unmodelled"; bounds: UnmodelledBounds });
 
 /** What the twin declares that an action type can point at. */
@@ -728,7 +739,7 @@ export interface TwinOffer {
   responses: { id: string; name: string }[];
   modes: Record<string, { mode: string; leadDays: number }[]>;
   /** The project's function types, with whether each returns a number an action can be sized by. */
-  functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
+  functions: { key: string; label: string; active: boolean; givesSize: boolean; /** What it is held against at each hospital: an action can add to it. */ held?: "staff" | "stock" | null }[];
   /**
    * The measures of the twin, with whether a size can be counted in each: a
    * count can take units or patients, a ratio cannot.

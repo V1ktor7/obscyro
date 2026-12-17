@@ -20,10 +20,11 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-import { fetchSupplies, setLevel, type LevelDraft, type ShiftKey, type SupplyRead } from "../supplies-api";
+import { fetchSupplies, setLevel, type LevelDraft, type ShiftKey, type SupplyFill, type SupplyRead } from "../supplies-api";
 import { HowToRead } from "./HowToRead";
 import { localField } from "./past-actions";
-import { SHIFT_HOURS, SUPPLY, basisSaid, detailOf, headlineOf, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
+import { whenText } from "./site-forecast";
+import { SHIFT_HOURS, SUPPLY, basisSaid, detailOf, headlineOf, fillChange, fillSaid, lackAt, mayLack, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
 
 const FIELD = "w-full rounded border border-line bg-canvas px-2 py-1.5 text-[12px] text-ink focus:border-brand focus:outline-none [color-scheme:dark]";
 const BUTTON = "rounded border border-line px-2 py-1 text-[12px] text-ink hover:border-brand disabled:opacity-50";
@@ -52,7 +53,28 @@ export function useSupplies(env: string | null, unitId: string | null, metric: s
   return { held: read, reload: () => setAsked((n) => n + 1) };
 }
 
-export function Supplies({ env, unitId, held, now, onChanged }: { env: string; unitId: string; held: SuppliesHeld; now: number; onChanged: () => void }) {
+/** Records the decision to take an action for the hour something is short. Rejects with the server's refusal. */
+export type DecideFill = (d: { action: string; at: string }) => Promise<unknown>;
+
+export function Supplies({
+  env,
+  unitId,
+  held,
+  now,
+  onChanged,
+  onDecide,
+  decidedAt,
+}: {
+  env: string;
+  unitId: string;
+  held: SuppliesHeld;
+  now: number;
+  onChanged: () => void;
+  /** Left out, the actions are listed and none can be decided here. */
+  onDecide?: DecideFill;
+  /** When an action was last decided for an hour still ahead, by its key. Null: it was not. */
+  decidedAt?: (action: string) => string | null;
+}) {
   const list = held.state === "read" ? held.list : [];
   const short = list.filter((s) => headlineOf(s).short).length;
   return (
@@ -76,12 +98,13 @@ export function Supplies({ env, unitId, held, now, onChanged }: { env: string; u
         <>
           <ul className="m-0 list-none p-0">
             {list.map((s) => (
-              <Supply key={s.key} supply={s} env={env} unitId={unitId} now={now} onChanged={onChanged} />
+              <Supply key={s.key} supply={s} env={env} unitId={unitId} now={now} onChanged={onChanged} onDecide={onDecide} decidedAt={decidedAt} />
             ))}
           </ul>
           <HowToRead about="staff and supplies">
             <p>What is needed is a formula of the project, run at every hour of the forecast. It is not forecast by a model, and it assumes what is marked.</p>
             <p>A shift needs the most its hours need. A stock loses, every hour, its share of what the formula gives; what was used since the count is computed on what was measured.</p>
+            <p>People an action adds work a whole shift that starts once they are ready: the one furthest short, or each when the action says so. A delivery counts from the hour it arrives. Each action is counted alone here; several are counted together in Scenario mode.</p>
             <p>The range comes from the forecast. Past its last hour only a pace is given. These are numbers of people, never who they are.</p>
           </HowToRead>
         </>
@@ -90,7 +113,7 @@ export function Supplies({ env, unitId, held, now, onChanged }: { env: string; u
   );
 }
 
-function Supply({ supply: s, env, unitId, now, onChanged }: { supply: SupplyRead; env: string; unitId: string; now: number; onChanged: () => void }) {
+function Supply({ supply: s, env, unitId, now, onChanged, onDecide, decidedAt }: { supply: SupplyRead; env: string; unitId: string; now: number; onChanged: () => void; onDecide?: DecideFill; decidedAt?: (action: string) => string | null }) {
   const [editing, setEditing] = useState(false);
   const head = headlineOf(s);
   const detail = detailOf(s, now);
@@ -109,6 +132,7 @@ function Supply({ supply: s, env, unitId, now, onChanged }: { supply: SupplyRead
           {s.stock.gaps} hour{s.stock.gaps === 1 ? "" : "s"} since the count had no reading: what they used is not taken off.
         </p>
       ) : null}
+      {mayLack(s) && s.fills ? <Fills supply={s} now={now} onDecide={onDecide} decidedAt={decidedAt} /> : null}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {from ? (
           <span className={cn("rounded-sm border px-1.5 py-px text-[12px] leading-snug", from.example ? "border-warn-line bg-warn-soft text-warn-ink" : "border-line bg-canvas text-ink-body")}>{from.text}</span>
@@ -136,6 +160,90 @@ function Supply({ supply: s, env, unitId, now, onChanged }: { supply: SupplyRead
           <span className="sr-only">: {s.label}</span>
         </button>
       )}
+    </li>
+  );
+}
+
+/** What can be done about it: the declared actions that add to it, each with what would still be missing. In the order of the project's list, not ranked. */
+function Fills({ supply: s, now, onDecide, decidedAt }: { supply: SupplyRead; now: number; onDecide?: DecideFill; decidedAt?: (action: string) => string | null }) {
+  const fills = s.fills ?? [];
+  return (
+    <div role="group" aria-label={`What can add to it: ${s.label}`} className="mt-1.5 rounded border border-line bg-canvas px-2 py-1.5">
+      <p className="m-0 text-[12px] font-medium text-ink">What can be done</p>
+      {fills.length === 0 ? (
+        <p className="m-0 text-[12px] leading-snug text-ink-muted">
+          No action adds to it. One is declared under{" "}
+          <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
+            Ontology, Action types
+          </Link>
+          , with the effect “Staff or supplies”.
+        </p>
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {fills.map((f) => (
+            <Fill key={f.key} fill={f} supply={s} now={now} onDecide={onDecide} decided={decidedAt?.(f.key) ?? null} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Fill({ fill: f, supply: s, now, onDecide, decided }: { fill: SupplyFill; supply: SupplyRead; now: number; onDecide?: DecideFill; decided: string | null }) {
+  const [state, setState] = useState<"idle" | "asking" | "recording">("idle");
+  const [refused, setRefused] = useState<string | null>(null);
+  const at = lackAt(s, now);
+  const after = f.with ? headlineOf(f.with) : null;
+  const change = fillChange(s, f);
+  const record = () => {
+    if (!onDecide || !at) return;
+    setState("recording");
+    setRefused(null);
+    onDecide({ action: f.key, at })
+      .catch((e: unknown) => setRefused(e instanceof ApiError ? e.message : "It was not recorded. Check the connection and try again."))
+      .finally(() => setState("idle"));
+  };
+  return (
+    <li className="border-t border-line-faint py-1.5 first:border-0">
+      <p className="m-0 text-[12px] leading-snug text-ink">{f.name}</p>
+      <p className="m-0 text-[12px] leading-snug text-ink-muted">{fillSaid(f, s.kind)}</p>
+      {after ? (
+        <p className="m-0 text-[12px] leading-snug">
+          {change ? <span className="block font-medium tabular-nums text-ink">{change}</span> : null}
+          <span className="text-ink-muted">{change ? "Then, overall: " : "With it: "}</span>
+          <span className={after.short ? "text-ink-body" : "font-semibold text-ink"}>{after.text}</span>
+        </p>
+      ) : (
+        <p className="m-0 text-[12px] leading-snug text-ink-muted">{f.problem}</p>
+      )}
+      {f.assumed.length > 0 ? <p className="m-0 text-[12px] leading-snug text-warn-ink">Assumed: {f.assumed.join("; ")}</p> : null}
+      {f.approver ? <p className="m-0 text-[12px] text-ink-muted">Can be approved by {f.approver}.</p> : null}
+      {decided ? (
+        // Nothing here knows whether people came: what there is stays as it was typed until a person changes it.
+        <p className="m-0 text-[12px] leading-snug text-scenario">Decided {whenText(decided)}. Once it is arranged, change what there is.</p>
+      ) : after && at && onDecide ? (
+        state === "idle" ? (
+          <button type="button" onClick={() => setState("asking")} className={cn(BUTTON, "mt-1")}>
+            Decide
+            <span className="sr-only">: {f.name}</span>
+          </button>
+        ) : (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <button type="button" disabled={state === "recording"} onClick={record} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-50">
+              {state === "recording" ? "Recording…" : "Record the decision"}
+            </button>
+            <button type="button" disabled={state === "recording"} onClick={() => setState("idle")} className={BUTTON}>
+              Cancel
+            </button>
+            <span className="w-full text-[12px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</span>
+          </div>
+        )
+      ) : null}
+      {refused ? (
+        <p role="alert" className="m-0 mt-1 text-[12px] leading-snug text-ink">
+          <span className="font-medium">Not recorded.</span> {refused}
+        </p>
+      ) : null}
     </li>
   );
 }

@@ -8,9 +8,9 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: AnchorHTMLA
 const api = vi.hoisted(() => ({ fetchSupplies: vi.fn(), setLevel: vi.fn(), myZone: () => "UTC" }));
 vi.mock("../supplies-api", () => api);
 
-import type { ShiftRead, StockAhead, SupplyRead } from "../supplies-api";
+import type { ShiftRead, StockAhead, SupplyFill, SupplyRead } from "../supplies-api";
 import { Supplies, SuppliesCompared } from "./Supplies";
-import { basisSaid, detailOf, headlineOf, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
+import { basisSaid, detailOf, fillChange, fillSaid, headlineOf, lackAt, mayLack, orderSaid, staffBars, stockLine, suppliesCompared } from "./supply-words";
 
 /**
  * Staff and supplies on the Network page: what will be missing is said first,
@@ -23,7 +23,7 @@ const HOUR = 3_600_000;
 const at = (h: number) => new Date(NOW + h * HOUR).toISOString();
 const shift = (key: ShiftRead["shift"], from: number, need: number, have: number | null): ShiftRead => {
   const less = (n: number) => Math.max(0, n - (have ?? 0));
-  return { shift: key, from: at(from), to: at(from + 8), need: { value: need, low: need - 2, high: need + 2 }, have, short: have === null ? null : { value: less(need), low: less(need - 2), high: less(need + 2) } };
+  return { shift: key, from: at(from), to: at(from + 8), need: { value: need, low: need - 2, high: need + 2 }, have, added: 0, short: have === null ? null : { value: less(need), low: less(need - 2), high: less(need + 2) } };
 };
 const EVENING = shift("evening", 2, 10, 7);
 const NURSES: SupplyRead = {
@@ -32,9 +32,9 @@ const NURSES: SupplyRead = {
   shifts: [shift("day", 0, 10, 12), EVENING, shift("night", 10, 9, 12)], worst: EVENING, stock: null, perHours: null, deliveryHours: null, until: at(72), problem: null,
 };
 const STOCK: StockAhead = {
-  counted: 900, countedAt: at(-5), usedSince: 150, left: 750, gaps: 0, uses: { value: 900, low: 600, high: 1200 }, until: at(72),
+  counted: 900, countedAt: at(-5), brought: 0, usedSince: 150, left: 750, gaps: 0, uses: { value: 900, low: 600, high: 1200 }, until: at(72),
   points: [{ at: at(24), left: 400, low: 300, high: 500 }, { at: at(50), left: 0, low: 0, high: 200 }, { at: at(72), left: 0, low: 0, high: 100 }],
-  runsOut: { at: at(50), earliest: at(40), latest: null }, paceDays: 2.5, orderBy: { at: at(2), on: "forecast" },
+  runsOut: { at: at(50), earliest: at(40), latest: null, backAt: null }, paceDays: 2.5, orderBy: { at: at(2), on: "forecast" },
 };
 const GOWNS: SupplyRead = { ...NURSES, key: "gowns", label: "Gowns used a shift", kind: "stock", assumed: [], has: { basis: "reported", staff: null, quantity: 900, at: at(-5), note: "Store room", by: "A person" }, shifts: [], worst: null, stock: STOCK, perHours: 8, deliveryHours: 48 };
 
@@ -139,6 +139,65 @@ describe("the section of a site", () => {
   it("does not let a person type over what the twin reads", () => {
     show([{ ...GOWNS, has: { ...GOWNS.has!, basis: "measured" } }]);
     expect(screen.queryByRole("button", { name: /what there is/ })).toBeNull();
+  });
+});
+
+const FILLED: SupplyRead = { ...NURSES, worst: null, shifts: NURSES.shifts.map((s) => (s === EVENING ? { ...s, added: 3, short: { value: 0, low: 0, high: 2 } } : s)) };
+const CALL: SupplyFill = { key: "call-in", name: "Call in nurses", approver: "The head nurse", leadHours: 2, by: 3, every: false, assumed: ["3 people, the most this type declares"], with: FILLED, problem: null };
+
+describe("what can be done about it", () => {
+  const list = (fills: SupplyFill[] | undefined, over: Partial<SupplyRead> = {}) => [{ ...NURSES, ...over, fills }];
+  const put = (supplies: SupplyRead[], more: Partial<Parameters<typeof Supplies>[0]> = {}) => render(<Supplies env="e" unitId="u" held={{ state: "read", list: supplies }} now={NOW} onChanged={vi.fn()} {...more} />);
+
+  it("gives each action with what would still be missing, and records one for the shift that is short", async () => {
+    const onDecide = vi.fn().mockResolvedValue(undefined);
+    put(list([CALL]), { onDecide });
+    const group = screen.getByRole("group", { name: "What can add to it: Nurses needed" });
+    expect(group.textContent).toContain("3 people, ready in 2 h");
+    expect(within(group).getByText(/evening: 3 short → covered/)).toBeTruthy();
+    expect(within(group).getByText("Enough, up to 2 short if the forecast runs high")).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: /^Decide/ }));
+    // Nothing is recorded by the first click.
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(within(group).getByRole("button", { name: "Record the decision" }));
+    await waitFor(() => expect(onDecide).toHaveBeenCalledWith({ action: "call-in", at: EVENING.from }));
+  });
+  it("does not offer again what is decided, and says what is left to do", () => {
+    put(list([CALL]), { onDecide: vi.fn(), decidedAt: () => at(0) });
+    expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
+    expect(screen.getByText(/Once it is arranged, change what there is/)).toBeTruthy();
+  });
+  it("says why an action has no figure, and where one is declared when there is none", () => {
+    put(list([{ ...CALL, with: null, problem: "It declares no delay, so nothing says when it would be ready." }]), { onDecide: vi.fn() });
+    expect(screen.getByText(/It declares no delay/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Decide/ })).toBeNull();
+    cleanup();
+    put(list([]));
+    expect(screen.getByRole("link", { name: "Ontology, Action types" })).toBeTruthy();
+  });
+  it("lists nothing when nothing may be missing", () => {
+    put(list([CALL], { worst: null, shifts: [shift("day", 0, 10, 20)] }));
+    expect(screen.queryByText("What can be done")).toBeNull();
+    expect([mayLack(NURSES), mayLack(GOWNS), mayLack({ ...NURSES, has: null })]).toEqual([true, true, false]);
+  });
+  it("says what changes on the shift it goes to, and nothing for a stock", () => {
+    expect(fillChange(NURSES, CALL, "UTC")).toBe("Thu evening: 3 short → covered");
+    const part = { ...FILLED, shifts: FILLED.shifts.map((s) => (s.added ? { ...s, added: 1, short: { value: 2, low: 0, high: 4 } } : s)) };
+    expect(fillChange(NURSES, { ...CALL, with: part }, "UTC")).toBe("Thu evening: 3 short → 2 short");
+    expect(fillChange(NURSES, { ...CALL, with: { ...FILLED, shifts: FILLED.shifts.map((s) => ({ ...s, added: 3 })) } }, "UTC")).toBe("On 3 shifts");
+    expect(fillChange(GOWNS, { ...CALL, with: GOWNS }, "UTC")).toBeNull();
+  });
+  it("aims a stock at the hour it reaches zero, and says when a delivery brings it back", () => {
+    expect(lackAt(GOWNS, NOW)).toBe(at(49));
+    const back = { ...GOWNS, stock: { ...STOCK, runsOut: { ...STOCK.runsOut!, backAt: at(60) } } };
+    expect(headlineOf(back, "UTC").text).toMatch(/^Runs out Sat.*16:00, back Sun.*02:00$/);
+    expect(fillSaid({ ...CALL, by: 500, leadHours: 0 }, "stock")).toBe("500 brought, at once");
+    expect(fillSaid({ ...CALL, by: 1, every: true }, "staff")).toBe("1 person on every shift from then, ready in 2 h");
+  });
+  it("draws the people added with those planned", () => {
+    const bars = staffBars(FILLED.shifts, "UTC");
+    expect([bars[1]!.isShort, bars[1]!.haveY]).toEqual([false, bars[1]!.coveredY]);
+    expect(bars[1]!.title).toContain("7 planned, 3 added");
   });
 });
 

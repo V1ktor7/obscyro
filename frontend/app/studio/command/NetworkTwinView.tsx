@@ -1965,6 +1965,10 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         : undefined,
     [env, readUnitId, selectedSiteId],
   );
+  // An action that adds staff or supplies is decided where the shortage is shown, for the hour something is short.
+  const decideFill = recordDecision && suppliesStamp ? (d: { action: string; at: string }) => recordDecision({ metric: badgeMetric, issuedAt: suppliesStamp, ...d }) : undefined;
+  // Decided for an hour still ahead: one whose hour passed is over, and the action can be decided again.
+  const fillDecided = (action: string) => decisionsOf(unitDecisions, badgeMetric).find((d) => d.action.key === action && Date.parse(d.aimedAt) + d.stepSeconds * 1000 > Date.now())?.decidedAt ?? null;
   // Scenario mode (A18, D10): the same map and the same forecast, with a few
   // declared actions set on it. The scenarios are held here, by unit and
   // measure, and are gone when the page is left, unless one is kept: the
@@ -3194,7 +3198,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             onRecord={recordDecision}
             decisions={unitDecisions}
             onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
-            supplies={env && readUnitId && suppliesStamp ? <Supplies key={readUnitId} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} /> : null}
+            supplies={env && readUnitId && suppliesStamp ? <Supplies key={readUnitId} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} onDecide={decideFill} decidedAt={fillDecided} /> : null}
             pastActions={
               env && readUnitId ? (
                 <PastActions

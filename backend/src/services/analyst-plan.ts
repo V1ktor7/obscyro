@@ -5,7 +5,7 @@ import { SCENARIO_ACTIONS_MOST, type CountedScenario } from "./forecast-scenario
 import type { ShownForecast } from "./forecast-trial.js";
 import { Recorded, ToolError, obj, pick, type AnalystContext, type AnalystTool } from "./analyst-tools.js";
 import type { LiveMeasure, LiveUnit } from "./live-reading.js";
-import type { SupplyRead } from "./supplies.js";
+import { isShort, type SupplyRead } from "./supplies.js";
 import { compareOp, type TwinAlertOp } from "./twin.js";
 
 // ---------------------------------------------------------------------------
@@ -140,13 +140,15 @@ export const suppliesSaid = (list: readonly SupplyRead[] | undefined, zone: stri
     ...(s.has ? { what_there_is_comes_from: s.has.basis === "example" ? "an EXAMPLE typed to try the screen, not a real figure" : s.has.basis === "measured" ? "the twin's reading" : "a person who reported it" } : { what_there_is: "nobody said" }),
     ...(s.kind === "staff" && s.has
       ? s.worst
-        ? { worst_shift: { shift: s.worst.shift, starts: clock(new Date(s.worst.from), zone), needed: s.worst.need.value, planned: s.worst.have, short: s.worst.short!.value, short_between: [s.worst.short!.low, s.worst.short!.high] }, shifts_short: s.shifts.filter((x) => x.short && x.short.value > 0).length, shifts_read: s.shifts.length }
+        ? { worst_shift: { shift: s.worst.shift, starts: clock(new Date(s.worst.from), zone), needed: s.worst.need.value, planned: s.worst.have, ...(s.worst.added ? { added: s.worst.added } : {}), short: s.worst.short!.value, short_between: [s.worst.short!.low, s.worst.short!.high] }, shifts_short: s.shifts.filter((x) => x.short && x.short.value > 0).length, shifts_read: s.shifts.length }
         : { short: "no shift, at the likely value of the forecast" }
       : {}),
     ...(s.stock
       ? {
           left_now: s.stock.left,
           runs_out: s.stock.runsOut?.at ? clock(new Date(s.stock.runsOut.at), zone) : "not within the forecast",
+          ...(s.stock.runsOut?.backAt ? { back_with_the_delivery: clock(new Date(s.stock.runsOut.backAt), zone) } : {}),
+          ...(s.stock.brought ? { brought: s.stock.brought } : {}),
           ...(s.stock.paceDays !== null ? { days_at_this_pace: s.stock.paceDays } : {}),
           ...(s.stock.orderBy ? { order_before: clock(new Date(s.stock.orderBy.at), zone), order_rests_on: s.stock.orderBy.on } : {}),
         }
@@ -169,19 +171,24 @@ export const forecastAhead: AnalystTool = {
     const a = await aim(ctx, input, now);
     const head = heading(a, now);
     const { options, supplies } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets: [] });
+    const short = (supplies ?? []).some(isShort);
     const missing = supplies?.length ? { staff_and_supplies: suppliesSaid(supplies, a.plan.zone) } : {};
-    if (!a.peak.passes) return { ...head, ...missing, actions: [], note: a.rule ? "The forecast does not pass the alert threshold: there is no peak to act on." : "No alert rule watches this measure, so nothing says what a shortage is." };
+    // Something short is worth acting on with no peak past the threshold: what adds to it is then listed, and nothing else.
+    if (!a.peak.passes && !short) return { ...head, ...missing, actions: [], note: a.rule ? "The forecast does not pass the alert threshold: there is no peak to act on." : "No alert rule watches this measure, so nothing says what a shortage is." };
     if (!options.before) return { ...head, ...missing, actions: [], note: options.problem ?? "Nothing could be counted on this forecast." };
     return {
       ...head,
       what_follows: followsOf(options.before.follows),
       ...missing,
-      actions: options.options.map((o) => ({
+      ...(a.peak.passes ? {} : { note: "The forecast does not pass the alert threshold: only what adds staff or supplies is listed." }),
+      actions: options.options.filter((o) => a.peak.passes || o.adds).map((o) => ({
         key: o.key,
         name: o.name,
         takes_hours: o.leadHours,
         ready_before_the_peak: o.inTime,
-        peak_with_it: o.after ? rounded(o.after.value, a.measure.unit) : null,
+        ...(o.adds
+          ? { adds: { to: o.adds.label, by: o.adds.by, where: o.adds.kind === "stock" ? "to the stock, when it arrives" : o.adds.every ? "to every shift that starts once it is ready" : "to the one shift furthest short that starts once it is ready" }, peak: "left as it is" }
+          : { peak_with_it: o.after ? rounded(o.after.value, a.measure.unit) : null }),
         ...(o.to ? { counted_to: o.to.name } : {}),
         ...(o.past?.effect
           ? {
@@ -265,9 +272,9 @@ export const countPlans: AnalystTool = {
   async run(ctx, input: { unit: string; measure?: string; plans: { name: string; actions: string[] }[] }) {
     const now = new Date();
     const a = await aim(ctx, input, now);
-    if (!a.peak.passes) throw new ToolError("The forecast does not pass the alert threshold there: there is no peak to plan for. Say so.");
     const sets = input.plans.map((p) => [...new Set(p.actions)]);
     const { options, scenarios, supplies } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets });
+    if (!a.peak.passes && !(supplies ?? []).some(isShort)) throw new ToolError("The forecast does not pass the alert threshold there, and nothing is said to be short: there is nothing to plan for. Say so.");
     const before = options.before;
     if (!before) throw new ToolError(options.problem ?? "Nothing could be counted on this forecast.");
     const by = new Map(options.options.map((o) => [o.key, o]));
@@ -339,4 +346,4 @@ When the person asks for a plan, for a way to bring a figure down, or what to do
 2. If the peak passes the threshold, call count_plans once, with two or three plans that really differ: for example what can be in place soonest, the fewest actions that bring the peak under the threshold, and a fuller one. Use only actions that can be ready before the peak and have a figure. Never use one that carries a warning.
 3. Answer in two or three short paragraphs: the peak and when it comes; what sets the plans apart (how soon, how far down, what each leans on most); and what the twin does not know. The screen draws every plan as a card with its figures, its hours and a button that opens it in Scenario mode: do not list them all again.
 
-You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. When an action has past_uses, say what it gave then beside what is assumed of it: an estimate from that many uses, with its range, and no proof when clear is false. staff_and_supplies, when it is given, is what the project's formulas say will be needed held against what the hospital has: name the shift that is short and by how many, or when a stock runs out, and say it plainly when the figure is an example or nobody gave one. A plan that brings the peak down while a shift stays short is not enough: say so. When it is not given, say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold, or no action can be ready in time, say so and propose no plan.`;
+You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. When an action has past_uses, say what it gave then beside what is assumed of it: an estimate from that many uses, with its range, and no proof when clear is false. staff_and_supplies, when it is given, is what the project's formulas say will be needed held against what the hospital has: name the shift that is short and by how many, or when a stock runs out, and say it plainly when the figure is an example or nobody gave one. An action with adds puts people on a shift or brings a delivery: it leaves the peak as it is and fills what is short. When something is short, put one in a plan if there is one, alone or with what brings the peak down. A plan that brings the peak down while a shift stays short is not enough: say so. When it is not given, say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold and nothing is short, or no action can be ready in time, say so and propose no plan.`;

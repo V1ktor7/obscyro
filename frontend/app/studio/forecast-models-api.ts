@@ -270,7 +270,7 @@ export interface CountedFollow {
 export interface ForecastOption {
   key: string;
   name: string;
-  effect: "capacity" | "measure" | "transfer" | "response" | "release" | "unmodelled";
+  effect: "capacity" | "measure" | "transfer" | "response" | "release" | "supply" | "unmodelled";
   leadHours: number | null;
   /** Whether it would be ready at the instant if it were decided now. Null: it declares no delay. */
   inTime: boolean | null;
@@ -297,6 +297,8 @@ export interface ForecastOption {
   assumed: string[];
   /** Why there is no figure, when there is none. */
   problem: string | null;
+  /** Staff or supplies it adds: counted against what will be missing. The measure stays as forecast. */
+  adds?: { supply: string; label: string; kind: "staff" | "stock"; by: number; every: boolean } | null;
   /** What its past uses gave on this measure, estimated: beside the count, never in it. Absent when none is. */
   past?: PastUses;
 }

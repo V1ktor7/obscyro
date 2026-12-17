@@ -101,15 +101,15 @@ export async function scenarioOf(a: {
   const none = (problem: string | null, left: CountedScenario["left"] = []): CountedScenario => ({ of: [], left, after: null, follows: [], assumed: [], steps: [], problem });
   if (!options.before) return none(options.problem);
 
-  const kept: { key: string; leadMs: number; change: MeasureChange; assumed: string[] }[] = [];
+  const kept: { key: string; leadMs: number; /** Null for what adds staff or supplies: the measure stays as it is. */ change: MeasureChange | null; assumed: string[] }[] = [];
   const left: CountedScenario["left"] = [];
   for (const key of new Set(a.asked)) {
     const o = options.options.find((x) => x.key === key);
     if (!o) left.push({ key, name: null, why: "It is not in this project's list, or it does not apply at this site." });
-    else if (o.problem !== null || !o.changes) left.push({ key, name: o.name, why: o.problem ?? "It has no figure here." });
+    else if (o.problem !== null || (!o.changes && !o.adds)) left.push({ key, name: o.name, why: o.problem ?? "It has no figure here." });
     else if (o.leadHours === null) left.push({ key, name: o.name, why: "It declares no delay, so it cannot be said to be ready by then." });
     else if (o.inTime !== true) left.push({ key, name: o.name, why: `It needs ${o.leadHours} h once it is decided: too late for that instant.` });
-    else kept.push({ key, leadMs: o.leadHours * 3_600_000, change: { measure: o.changes.measure, by: o.changes.by }, assumed: o.assumed });
+    else kept.push({ key, leadMs: o.leadHours * 3_600_000, change: o.changes ? { measure: o.changes.measure, by: o.changes.by } : null, assumed: o.assumed });
   }
   // A scenario with nothing counted is the forecast itself: there is no figure of its own to give.
   if (kept.length === 0) return none(null, left);
@@ -119,7 +119,7 @@ export async function scenarioOf(a: {
       reads,
       defs,
       unit,
-      kept.filter((k) => keys.includes(k.key)).map((k) => k.change),
+      kept.flatMap((k) => (keys.includes(k.key) && k.change ? [k.change] : [])),
     );
   try {
     const all = through(kept.map((k) => k.key));

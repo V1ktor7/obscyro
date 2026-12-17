@@ -88,6 +88,16 @@ export function scenarioTitle(index: number, draft: ScenarioDraft, options: read
 
 const plural = (n: number, unit: string): string => `${n} ${Math.abs(n) === 1 ? unit.replace(/s$/, "") : unit}`;
 
+/** What an action changes, in words: units added to a measure, patients taken from one, people on a shift, a delivery. Null when it changes nothing counted here. */
+export function changeSaid(o: Pick<ForecastOption, "changes" | "adds" | "sizeUnit">): string | null {
+  if (o.adds) {
+    const { by, kind, every, label } = o.adds;
+    return kind === "stock" ? `${by} brought to “${label}”` : `${by} ${by === 1 ? "person" : "people"} for “${label}”, ${every ? "on every shift from then" : "on the shift furthest short"}`;
+  }
+  if (!o.changes) return null;
+  return `${plural(Math.abs(o.changes.by), o.sizeUnit ?? "units")} ${o.changes.by > 0 ? "added to" : "taken from"} “${o.changes.label}”`;
+}
+
 /** Where the size of an action comes from, as a chip says it. Computed by a function of the project, or assumed. */
 export interface Basis {
   kind: "computed" | "assumed";
@@ -124,14 +134,13 @@ export function scenarioActions(draft: ScenarioDraft, options: readonly Forecast
     const o = options.find((x) => x.key === key);
     const left = counted?.left.find((l) => l.key === key)?.why ?? (o ? null : "It is no longer in this project's list, or it does not apply at this site.");
     const name = o?.name ?? counted?.left.find((l) => l.key === key)?.name ?? key;
-    if (!o || left !== null || !o.changes || o.leadHours === null) return { key, name, ready: null, atOnce: false, says: null, basis: [], left: left ?? o?.problem ?? "It has no figure here." };
-    const size = plural(Math.abs(o.changes.by), o.sizeUnit ?? "units");
+    if (!o || left !== null || (!o.changes && !o.adds) || o.leadHours === null) return { key, name, ready: null, atOnce: false, says: null, basis: [], left: left ?? o?.problem ?? "It has no figure here." };
     return {
       key,
       name,
       ready: o.leadHours === 0 ? "READY NOW" : `READY ${clockText(now + o.leadHours * 3_600_000, now, timeZone).toUpperCase()}`,
       atOnce: o.leadHours === 0,
-      says: `${size} ${o.changes.by > 0 ? "added to" : "taken from"} “${o.changes.label}”`,
+      says: changeSaid(o),
       basis: basisOf(o),
       left: null,
     };
@@ -261,9 +270,8 @@ export interface RestsOn {
 export function restsOn(counted: CountedScenario, options: readonly ForecastOption[]): RestsOn[] {
   return counted.of.flatMap((key) => {
     const o = options.find((x) => x.key === key);
-    if (!o || !o.changes) return [];
-    const size = plural(Math.abs(o.changes.by), o.sizeUnit ?? "units");
-    return [{ key, text: `${o.name}: ${size} ${o.changes.by > 0 ? "added to" : "taken from"} “${o.changes.label}”`, basis: basisOf(o) }];
+    const said = o ? changeSaid(o) : null;
+    return o && said ? [{ key, text: `${o.name}: ${said}`, basis: basisOf(o) }] : [];
   });
 }
 

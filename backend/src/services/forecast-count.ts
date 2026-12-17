@@ -8,7 +8,7 @@ import { listFunctionTypes } from "./function-types.js";
 import type { PlacedUnit } from "./investigation.js";
 import type { EnvironmentRow } from "./ontology.js";
 import { listPastUses } from "./past-actions.js";
-import { inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
+import { addedBy, inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
 import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
 import { listTwinMetrics } from "./twin-metrics.js";
 
@@ -61,6 +61,51 @@ export function receiversOf(a: {
   };
 }
 
+/**
+ * What will be missing at a unit, with the declared actions that add to it:
+ * each counted alone, against the same hours. Null when the unit is not in the
+ * project.
+ */
+export async function suppliesAhead(a: { db: DbClient; env: EnvironmentRow; unitId: string; metric: string; zone: string; now?: Date }): Promise<SupplyRead[] | null> {
+  const { db, env, metric, zone } = a;
+  const now = a.now ?? new Date();
+  const [tree, actions, functions, defs, levels] = await Promise.all([
+    getUnitTree(db, env.id),
+    listActionTypes(db, env.id),
+    listFunctionTypes(db, env.id).then((r) => r.types),
+    listTwinMetrics(db, env.organizationId),
+    levelsAt(db, env.id, a.unitId),
+  ]);
+  const node = tree.nodes.find((n) => n.id === a.unitId);
+  if (!node) return null;
+  const unit = { id: node.id, name: node.name };
+  const reads = functionReads(db, env);
+  const base = { db, project: env, unit, metric, reads, levels, zone, now };
+  const list = await suppliesOf({ ...base, types: functions });
+  const adding = actions.filter((t) => t.active && t.effect === "supply" && list.some((s) => s.key === t.bounds.supply));
+  if (adding.length === 0) return list;
+  const around = unitsAround(tree.nodes, unit.id);
+  const site = adding.some((t) => t.effect === "supply" && t.bounds.sites !== null) ? placedOn(await getTwinNetwork(db, env.id), metric).siteOf.get(unit.id) : undefined;
+  if (site) for (const id of unitsAround(tree.nodes, site)) around.add(id);
+  const { options } = await optionsOf({ actions: adding, functions, defs, unit, around, metric, at: now, reads, now });
+  for (const s of list) {
+    s.fills = [];
+    for (const o of options) {
+      const type = adding.find((t) => t.key === o.key)!;
+      if (type.effect !== "supply" || type.bounds.supply !== s.key) continue;
+      const said = { key: o.key, name: o.name, approver: o.approver, leadHours: o.leadHours, by: o.adds?.by ?? null, every: o.adds?.every ?? false, assumed: o.assumed };
+      const why = o.problem ?? (o.leadHours === null ? "It declares no delay, so nothing says when it would be ready." : o.inTime ? null : "It would be ready after the last hour of the forecast.");
+      if (why) {
+        s.fills.push({ ...said, with: null, problem: why });
+        continue;
+      }
+      const [filled] = await suppliesOf({ ...base, types: functions.filter((f) => f.key === s.key), adds: addedBy(options, [o.key], now) });
+      s.fills.push({ ...said, with: filled ? inShort(filled) : null, problem: null });
+    }
+  }
+  return list;
+}
+
 /** The declared actions counted on the forecast of a measure at a unit, and each set of them counted at once. Null when the unit is not in the project. */
 export async function countOnForecast(a: {
   db: DbClient;
@@ -111,7 +156,7 @@ export async function countOnForecast(a: {
     const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone: a.zone, now };
     supplies = (await suppliesOf(base)).map(inShort);
     for (const s of scenarios) {
-      if (s.of.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, of: s.of, reads, defs, unit, now }) })).map(inShort);
+      if (s.of.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, of: s.of, reads, defs, unit, now }), adds: addedBy(options.options, s.of, now) })).map(inShort);
     }
   }
   return { unit, options, scenarios, supplies };

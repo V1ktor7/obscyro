@@ -68,6 +68,7 @@ import {
   noticeCount,
   sizeLabel,
   sizersFor,
+  suppliesFor,
   standingOf,
   withEffect,
   type ActionForm,
@@ -270,8 +271,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
             peak: what can be in place in time, and what each would change. A person decides.
           </p>
           <p>
-            An action is counted on a forecast when its size and the measure it is counted in are set here. What the twin does not hold, such
-          as staff or stocks, is listed with its delay and who can approve it, and never has a figure. A price and a delay in days come from the twin&apos;s price
+            An action is counted on a forecast when its size and the measure it is counted in are set here. What adds staff or supplies is counted against what will be missing. What the twin does not hold is listed with its delay and who can approve it, and never has a figure. A price and a delay in days come from the twin&apos;s price
           list, where it prices what the type opens.
           </p>
         </HowToRead>
@@ -402,7 +402,7 @@ function TypeLines({ t, offer }: { t: ActionType; offer: TwinOffer | null }) {
       ) : null}
       {!effectRuns(t.effect) ? (
         <p className="mt-1 text-[12px] text-ink-muted">
-          {t.effect !== "release" ? "Never a figure: nothing in the twin says what it does." : t.bounds.measure ? "The simulation engine cannot run it." : "The simulation engine cannot run it, and no measure is chosen: it is not counted on a forecast."}
+          {t.effect === "supply" ? "Counted against what will be missing, on the Network page. It leaves the occupancy as it is." : t.effect !== "release" ? "Never a figure: nothing in the twin says what it does." : t.bounds.measure ? "The simulation engine cannot run it." : "The simulation engine cannot run it, and no measure is chosen: it is not counted on a forecast."}
         </p>
       ) : null}
     </>
@@ -485,6 +485,8 @@ function TypeForm({
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof ActionForm>(key: K, value: ActionForm[K]) => setF((cur) => ({ ...cur, [key]: value }));
 
+  const supplies = suppliesFor(offer, f.supply);
+  const addsStaff = supplies.find((s) => s.key === f.supply)?.held !== "stock";
   const sitesFor = (activity: string) => (offer?.sites ?? []).filter((s) => !activity || s.activities.includes(activity));
   const routeSources = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.source === s.id));
   const routeTargets = (offer?.sites ?? []).filter((s) => offer!.routes.some((r) => r.target === s.id));
@@ -578,6 +580,37 @@ function TypeForm({
               <span className="text-[11px] leading-snug text-ink-faint">The places it may free at once. Empty: no bound.</span>
             </div>
             <PickMany label="Sites" any="Any site that provides the activity" options={sitesFor(f.activity)} value={f.sites} onChange={(v) => set("sites", v)} />
+          </>
+        ) : null}
+
+        {f.effect === "supply" ? (
+          <>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>Adds to</span>
+              <select value={f.supply} onChange={(e) => set("supply", e.target.value)} className={FIELD}>
+                <option value="">Pick staff or a stock…</option>
+                {supplies.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label} ({s.held === "staff" ? "staff" : s.held === "stock" ? "stock" : "no longer held against what there is"})
+                  </option>
+                ))}
+              </select>
+              {supplies.length === 0 ? <span className="text-[12px] leading-snug text-ink-muted">No formula is held against what a hospital has yet. That is set under Ontology, Functions.</span> : null}
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={LABEL}>{addsStaff ? "People it adds" : "Quantity it brings"}</span>
+              <input value={f.maxAmount} onChange={(e) => set("maxAmount", e.target.value)} inputMode="numeric" placeholder={addsStaff ? "3" : "500"} className={cn(FIELD, "w-28")} />
+            </label>
+            {addsStaff ? (
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>On</span>
+                <select value={f.every ? "every" : "one"} onChange={(e) => set("every", e.target.value === "every")} className={FIELD}>
+                  <option value="one">one shift: the one furthest short</option>
+                  <option value="every">every shift that starts once they are ready</option>
+                </select>
+              </label>
+            ) : null}
+            <PickMany label="Sites" any="Any site" options={sitesFor("")} value={f.sites} onChange={(v) => set("sites", v)} />
           </>
         ) : null}
 

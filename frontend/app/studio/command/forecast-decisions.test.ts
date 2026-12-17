@@ -49,6 +49,16 @@ const decision = (more: Partial<ForecastDecision> = {}): ForecastDecision => ({
 describe("what happens once a decision is recorded", () => {
   const said = (steps: ReturnType<typeof decisionSteps>) => steps.map((s) => [s.label, s.value, s.state]);
 
+  it("follows what adds staff for what it adds, and says who has to change the figure", () => {
+    const call = decision();
+    call.counted = { ...call.counted, option: { ...call.counted.option, changes: null, after: { value: 260, low: 240, high: 280 }, adds: { supply: "nurses", label: "Nurses needed", kind: "staff", by: 3, every: false } } };
+    // The peak is left as it is: nothing is said to be expected of it.
+    expect(said(decisionSteps([call], NOW, { timeZone: TZ })).slice(2)).toEqual([
+      ["Should be in place", "at 12:05", "ahead"],
+      ["Adds", "3 people for “Nurses needed”", "ahead"],
+      ["Then change what there is", "nothing here knows whether it came", "ahead"],
+    ]);
+  });
   it("says who decided and when, that a person starts it, when it should be in place, and what is expected at the peak", () => {
     expect(said(decisionSteps([decision()], NOW, { timeZone: TZ }))).toEqual([
       ["Decided", "at 09:05 by A person", "done"],

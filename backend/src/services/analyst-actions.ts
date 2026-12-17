@@ -67,7 +67,8 @@ const CHANGES: Record<ActionType["effect"], string> = {
   transfer: "a transfer: waiting patients sent each day from one site to another, along a route the twin holds",
   response: "a recorded response: rules the engine evaluates at every step of the run",
   release: "a release: patients who leave their place sooner (a discharge brought forward, a move up to a ward). Listed, not run",
-  unmodelled: "something the twin does not hold, such as staff or stocks. Listed, not run, and never with a figure",
+  supply: "staff or supplies: people added to a shift, or a quantity to a stock. Counted against what will be missing, not run",
+  unmodelled: "something the twin does not hold. Listed, not run, and never with a figure",
 };
 
 /** What the analyst is told to do with a type no run can apply. */
@@ -114,6 +115,14 @@ function boundsFor(t: ActionType, offer: TwinOffer): Record<string, unknown> {
       sites: b.sites === null ? "any site that provides the activity" : sitesNamed(offer, b.sites),
     };
   }
+  if (t.effect === "supply") {
+    const b = t.bounds;
+    return {
+      adds_to: offer.functions.find((f) => f.key === b.supply)?.label ?? b.supply,
+      ...(b.maxAmount !== null ? { at_most: b.maxAmount } : {}),
+      sites: b.sites === null ? "any site" : sitesNamed(offer, b.sites),
+    };
+  }
   if (t.effect === "unmodelled") {
     return t.bounds.lacks ? { the_twin_lacks: t.bounds.lacks } : {};
   }
@@ -154,7 +163,7 @@ export function describeAction(t: ActionType, offer: TwinOffer): Record<string, 
       : {}),
     ...(t.approver ? { approved_by: t.approver } : {}),
     can_be_tested: run && missing === null,
-    ...(t.effect === "release" || t.effect === "unmodelled" ? { not_run: `${NOT_RUN[t.effect]} ${LISTED_ONLY}` } : {}),
+    ...(t.effect === "release" || t.effect === "supply" || t.effect === "unmodelled" ? { not_run: `${NOT_RUN[t.effect]} ${LISTED_ONLY}` } : {}),
     ...(missing ? { missing } : {}),
   };
 }

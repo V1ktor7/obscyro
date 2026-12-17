@@ -120,9 +120,9 @@ test("what an action type can point at is read from the twin", () => {
 test("what an action type can be sized by is the project's functions, each with whether it returns a size", () => {
   const offer = twinOffer(fixture.twin, [], [BEDS_TO_OPEN, FREE_BY_SITE, { ...BEDS_TO_OPEN, key: "closed_beds", label: "Closed beds", block: "objects" } as unknown as FunctionType]);
   assert.deepEqual(offer.functions, [
-    { key: "beds_to_open", label: "Beds that can be opened", active: true, givesSize: true },
-    { key: "free_beds_by_site", label: "Free beds by site", active: true, givesSize: true },
-    { key: "closed_beds", label: "Closed beds", active: true, givesSize: false },
+    { key: "beds_to_open", label: "Beds that can be opened", active: true, givesSize: true, held: null },
+    { key: "free_beds_by_site", label: "Free beds by site", active: true, givesSize: true, held: null },
+    { key: "closed_beds", label: "Closed beds", active: true, givesSize: false, held: null },
   ]);
 });
 

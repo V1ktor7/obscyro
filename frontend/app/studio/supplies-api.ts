@@ -24,6 +24,8 @@ export interface ShiftRead {
   to: string;
   need: Figure;
   have: number | null;
+  /** The people an action adds to it. */
+  added: number;
   short: Figure | null;
 }
 
@@ -38,7 +40,10 @@ export interface StockAhead {
   until: string;
   /** Empty where only the summary is given: in a scenario and on a plan. */
   points: { at: string; left: number; low: number; high: number }[];
-  runsOut: { at: string | null; earliest: string | null; latest: string | null } | null;
+  /** What actions bring within the forecast. */
+  brought: number;
+  /** `backAt`: when a delivery brings it back. */
+  runsOut: { at: string | null; earliest: string | null; latest: string | null; backAt: string | null } | null;
   paceDays: number | null;
   orderBy: { at: string; on: "forecast" | "pace" } | null;
 }
@@ -64,6 +69,21 @@ export interface SupplyRead {
   perHours: number | null;
   deliveryHours: number | null;
   until: string | null;
+  problem: string | null;
+  /** The declared actions that add to it, each counted alone. Not ranked. */
+  fills?: SupplyFill[];
+}
+
+export interface SupplyFill {
+  key: string;
+  name: string;
+  approver: string;
+  leadHours: number | null;
+  by: number | null;
+  every: boolean;
+  assumed: string[];
+  /** What would still be missing with it alone. Null when it could not be counted: `problem` says why. */
+  with: SupplyRead | null;
   problem: string | null;
 }
 

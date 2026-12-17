@@ -16,6 +16,7 @@ import {
   offered,
   openKept,
   restsOn,
+  changeSaid,
   scenarioActions,
   scenarioChart,
   scenarioTitle,
@@ -145,6 +146,8 @@ describe("the scenarios a person builds", () => {
 
 describe("what the panel says of a scenario", () => {
   it("lists each action with when it is ready, its size and where the size comes from", () => {
+    expect(changeSaid({ changes: null, sizeUnit: "people", adds: { supply: "n", label: "Nurses needed", kind: "staff", by: 3, every: false } })).toBe("3 people for “Nurses needed”, on the shift furthest short");
+    expect(changeSaid({ changes: null, sizeUnit: "units", adds: { supply: "g", label: "Gowns", kind: "stock", by: 500, every: false } })).toBe("500 brought to “Gowns”");
     const rows = scenarioActions({ id: "s1", actions: ["divert-ambulances", "open-overflow-stretchers", "move-up-to-a-ward"] }, OPTIONS, COUNTED_A, NOW, TZ);
     expect(rows.map((r) => [r.name, r.ready, r.atOnce, r.says])).toEqual([
       ["Divert ambulances", "READY NOW", true, "5 patients taken from “Stretchers occupied”"],

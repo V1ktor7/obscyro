@@ -63,9 +63,9 @@ const refused = (re: RegExp) => (err: unknown) => err instanceof OutOfBounds && 
 test("a project that declared nothing has four action types, one per kind of change, unbounded and on", () => {
   const types = actionTypesOf([]);
   assert.deepEqual(types, [...DEFAULT_ACTION_TYPES]);
-  // One per thing a run applies. The two effects that are only listed have no built-in type: a project writes its own.
+  // One per thing a run applies. The three effects that are only listed have no built-in type: a project writes its own.
   assert.deepEqual(types.map((t) => t.effect), [...RUN_EFFECTS]);
-  assert.deepEqual(EFFECTS.filter((e) => !runs(e)), ["release", "unmodelled"]);
+  assert.deepEqual(EFFECTS.filter((e) => !runs(e)), ["release", "supply", "unmodelled"]);
   assert.ok(types.every((t) => t.active && t.builtIn && !t.declared && t.leadHours === null && t.sizedBy === null && t.approver === ""));
   for (const t of types) assert.ok(Object.values(t.bounds).every((v) => v === null), `${t.key} is bounded`);
   // Nothing was declared: the analyst is told nothing new.
@@ -368,7 +368,7 @@ test("a type is sized by a function of the project that returns a size, and only
   assert.throws(() => readDraft(draft({ sizedBy: "closed_beds" }), FUNCTIONS), /“Closed beds” does not return a size/);
   // A measure, a recorded response and what the twin does not hold have no size a function could give.
   for (const effect of ["measure", "response", "unmodelled"]) {
-    assert.throws(() => readDraft(draft({ effect, bounds: {}, sizedBy: "beds_to_open" }), FUNCTIONS), /Only capacity, a transfer or a release has a size a function can give/, effect);
+    assert.throws(() => readDraft(draft({ effect, bounds: {}, sizedBy: "beds_to_open" }), FUNCTIONS), /Only capacity, a transfer, a release or an addition of staff or supplies has a size a function can give/, effect);
   }
   assert.throws(() => draft({ sizedBy: "Beds To Open" }));
 });

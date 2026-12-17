@@ -73,6 +73,33 @@ test("what was used since the count is taken off, and an hour with no reading is
   assert.equal(s.runsOut!.at, new Date(NOW + 41 * HOUR).toISOString());
 });
 
+test("people called in go to the one shift furthest short that starts once they are ready", () => {
+  // 10 needed everywhere; evening has 7, night 6, the next day 12.
+  const level = { night: 6, day: 12, evening: 7 };
+  const call = (over: object = {}) => shiftsOf(flat(26, 10), level, ZONE, [{ by: 3, readyAt: NOW, every: false, ...over }]).map((s) => [s.shift, s.added, s.short!.value]);
+  assert.deepEqual(call(), [["day", 0, 0], ["evening", 0, 3], ["night", 3, 1], ["day", 0, 0]]);
+  // Ready after the night began: the evening and the night are no longer theirs to cover, and the day is short only if the forecast runs high.
+  assert.deepEqual(call({ readyAt: NOW + 11 * HOUR }).map((s) => s[1]), [0, 0, 0, 0]);
+  assert.deepEqual(shiftsOf(flat(26, 10, NOW, 4), level, ZONE, [{ by: 3, readyAt: NOW + 11 * HOUR, every: false }]).map((s) => s.added), [0, 0, 0, 3]);
+  // A second call goes to what is then the furthest short.
+  assert.deepEqual(shiftsOf(flat(26, 10), level, ZONE, [{ by: 3, readyAt: NOW, every: false }, { by: 3, readyAt: NOW, every: false }]).map((s) => s.added), [0, 3, 3, 0]);
+  assert.deepEqual(call({ every: true }).map((s) => s[1]), [0, 3, 3, 3]);
+  // Nobody said what there is: nothing can be added to it.
+  assert.ok(shiftsOf(flat(26, 10), null, ZONE, [{ by: 3, readyAt: NOW, every: true }]).every((s) => s.added === 0 && s.short === null));
+});
+
+test("a delivery counts from the hour it arrives, and what was missing before it is not owed to it", () => {
+  // 10 an hour, 300 counted: out after 30 h. 400 arrive after 40 h.
+  const s = stock({ counted: 300, adds: [{ by: 400, at: NOW + 40 * HOUR }] });
+  assert.deepEqual([s.brought, s.runsOut!.at, s.runsOut!.backAt], [400, new Date(NOW + 30 * HOUR).toISOString(), new Date(NOW + 40 * HOUR).toISOString()]);
+  assert.equal(s.points[40]!.left, 390);
+  // In time, the stock never reaches zero within the forecast.
+  const early = stock({ counted: 300, hours: flat(60, 80, NOW, 0), adds: [{ by: 400, at: NOW + 20 * HOUR }] });
+  assert.deepEqual([early.runsOut, early.points[59]!.left, early.paceDays], [null, 100, 2.9]);
+  // One that arrives after the forecast ends brings nothing to these hours.
+  assert.equal(stock({ adds: [{ by: 400, at: NOW + 80 * HOUR }] }).brought, 0);
+});
+
 test("a stock already used up is out now, and one nothing uses does not run out", () => {
   const gone = stock({ hours: [...flat(60, 80, NOW - 60 * HOUR, 0), ...flat(72, 80, NOW, 40)], countedAt: NOW - 60 * HOUR });
   assert.deepEqual([gone.left, gone.runsOut!.at], [0, new Date(NOW).toISOString()]);

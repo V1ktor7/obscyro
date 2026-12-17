@@ -8,9 +8,11 @@ import type { DbClient } from "../lib/db.js";
 import { AppError } from "../lib/errors.js";
 import errorHandler from "../plugins/error-handler.js";
 import supplyRoutes from "../routes/supplies.js";
-import type { ForecastOption } from "./forecast-options.js";
+import { actionTypeDraft, readDraft, type ActionType } from "./action-types.js";
+import { optionsOf, type ForecastOption } from "./forecast-options.js";
+import { scenarioOf } from "./forecast-scenario.js";
 import { readFunctionDraft, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
-import { checkLevel, levelDraft, scenarioReads, suppliesOf, type LevelDraft } from "./supplies.js";
+import { addedBy, checkLevel, levelDraft, scenarioReads, suppliesOf, type LevelDraft } from "./supplies.js";
 
 /**
  * Staff and supplies at a unit: a formula of the project says what is needed,
@@ -83,6 +85,40 @@ test("with a scenario, a shift is lighter only once the action is ready", async 
   const [n] = await read([NURSES], [["nurses", level({ night: 7, day: 7, evening: 7 })]], { readsAt: scenarioReads({ options: [option], of: ["move"], reads: r, defs, unit: UNIT, now: NOW }) });
   // Ready at midnight: the evening still needs 10, the night 5.
   assert.deepEqual(n!.shifts.slice(0, 3).map((s) => [s.shift, s.need.value]), [["day", 10], ["evening", 10], ["night", 5]]);
+});
+
+const CALL: ActionType = { key: "call-in", name: "Call in nurses", description: "", effect: "supply", bounds: { supply: "nurses", maxAmount: 3, every: false, sites: null }, leadHours: 4, sizedBy: null, approver: "The head nurse", active: true, builtIn: false, declared: true };
+
+test("an action that adds staff is counted against what will be missing, and leaves the measure as it is", async () => {
+  const ask = (over: Partial<ActionType> = {}) => optionsOf({ actions: [{ ...CALL, ...over } as ActionType], functions: [NURSES], defs: [], unit: UNIT, around: new Set([UNIT.id]), metric: "on", at: new Date(NOW.getTime() + 2 * HOUR), reads: reads(), now: NOW });
+  const { options, together } = await ask();
+  const [o] = options;
+  assert.deepEqual(o!.adds, { supply: "nurses", label: "Nurses", kind: "staff", by: 3, every: false });
+  assert.deepEqual([o!.after!.value, o!.changes, o!.sizeUnit, o!.assumed], [40, null, "people", ["3 people, the most this type declares"]]);
+  // Four hours is after the instant asked about, and before the forecast ends: it can still fill a shift.
+  assert.deepEqual([o!.inTime, together], [true, null]);
+  assert.equal((await ask({ leadHours: 48 })).options[0]!.inTime, false);
+  assert.match((await ask({ bounds: { supply: "gone", maxAmount: 3, every: false, sites: null } } as Partial<ActionType>)).options[0]!.problem!, /no staff and no stock/);
+  assert.match((await ask({ bounds: { supply: "nurses", maxAmount: null, every: false, sites: null } } as Partial<ActionType>)).options[0]!.problem!, /no size/);
+
+  // In a scenario it is counted, the measure does not move, and the shift furthest short gets the people.
+  const { options: all } = { options: await ask() };
+  const s = await scenarioOf({ options: all, asked: ["call-in"], functions: [NURSES], defs: [], unit: UNIT, metric: "on", at: new Date(NOW.getTime() + 2 * HOUR), reads: reads(), now: NOW });
+  assert.deepEqual([s.of, s.left, s.after!.value], [["call-in"], [], 40]);
+  const adds = addedBy(all.options, s.of, NOW);
+  assert.deepEqual(adds, [{ supply: "nurses", by: 3, every: false, readyAt: NOW.getTime() + 4 * HOUR }]);
+  const [n] = await read([NURSES], [["nurses", level({ night: 7, day: 12, evening: 9 })]], { adds });
+  assert.deepEqual(n!.shifts.slice(0, 3).map((x) => [x.shift, x.added, x.short!.value]), [["day", 0, 0], ["evening", 0, 1], ["night", 3, 0]]);
+});
+
+test("an action type that adds names a formula held against what a hospital has", () => {
+  const draft = (bounds: object) => readDraft(actionTypeDraft.parse({ name: "Call in nurses", effect: "supply", bounds }), [NURSES, formula("Plain", 4, "x", undefined)]);
+  assert.deepEqual(draft({ supply: "nurses", maxAmount: 3 }).bounds, { supply: "nurses", maxAmount: 3, every: false, sites: null });
+  const invalid = (bounds: object, says: RegExp) => assert.throws(() => draft(bounds), says);
+  invalid({}, /which staff or which stock/);
+  invalid({ supply: "plain" }, /not held against/);
+  invalid({ supply: "gone" }, /not held against/);
+  invalid({ supply: "nurses", maxAmount: 0 }, /bounds cannot be read/);
 });
 
 const draft = (over: Partial<LevelDraft>): LevelDraft => levelDraft.parse({ unit: UNIT.id, function: "nurses", level: { night: 1, day: 1, evening: 1 }, basis: "example", ...over });

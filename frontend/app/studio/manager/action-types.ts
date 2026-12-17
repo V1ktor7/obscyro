@@ -8,9 +8,10 @@ import type { ActionEffect, ActionType, ActionTypeDraft, TwinOffer } from "../an
 // measure of a site that size is counted in, and who can approve it. The server holds the rules; this file says a type in
 // sentences, and turns what a person fills in into what the server reads.
 //
-// Four effects are what a run applies: the analyst tests them. Two are listed
-// and never run: a release, and something the twin does not hold. They carry a
-// delay and an approver, and the second never carries a number.
+// Four effects are what a run applies: the analyst tests them. Three are
+// listed and never run: a release, staff or supplies added, and something the
+// twin does not hold. They carry a delay and an approver, and the last never
+// carries a number.
 //
 // Nothing here is typed by name: an activity, a layer, a site, a response, a
 // function or a measure is picked from what the project declares (`TwinOffer`).
@@ -28,9 +29,15 @@ export const EFFECTS: { key: ActionEffect; label: string; says: string; runs: bo
     runs: false,
   },
   {
+    key: "supply",
+    label: "Staff or supplies",
+    says: "People added to a shift, or a quantity brought to a stock. Counted on the Network page against what will be missing; the occupancy stays as it is.",
+    runs: false,
+  },
+  {
     key: "unmodelled",
     label: "No figure",
-    says: "Something the twin does not hold, such as staff or stocks. Listed with its delay and who can approve it, never with a number: no run can say what it does.",
+    says: "Something the twin does not hold. Listed with its delay and who can approve it, never with a number: no run can say what it does.",
     runs: false,
   },
 ];
@@ -40,7 +47,7 @@ export const effectLabel = (effect: ActionEffect): string => EFFECTS.find((e) =>
 export const effectRuns = (effect: ActionEffect): boolean => EFFECTS.find((e) => e.key === effect)!.runs;
 
 /** The effects whose changes have a size a function can give: units, patients a day, patients. */
-export const SIZED: readonly ActionEffect[] = ["capacity", "transfer", "release"];
+export const SIZED: readonly ActionEffect[] = ["capacity", "transfer", "release", "supply"];
 
 /** The longest delay a type can declare, in hours: a year. */
 export const LEAD_HOURS_MAX = 365 * 24;
@@ -93,6 +100,13 @@ export function boundsLines(t: ActionType, offer: TwinOffer | null): string[] {
     if (b.maxPatients !== null) lines.push(`${b.maxPatients} patient${b.maxPatients === 1 ? "" : "s"} at most`);
     lines.push(b.sites === null ? "At any site that provides it" : `At ${some(b.sites.map((id) => nameOf(offer?.sites, id)))}`);
     lines.push(...countedIn(b.measure, offer));
+  } else if (t.effect === "supply") {
+    const b = t.bounds;
+    const to = offer?.functions?.find((f) => f.key === b.supply);
+    lines.push(`Adds to “${to?.label ?? b.supply ?? "nothing yet"}”`);
+    if (b.maxAmount !== null) lines.push(`${b.maxAmount} at most`);
+    if (to?.held === "staff") lines.push(b.every ? "On every shift that starts once it is ready" : "On the one shift furthest short");
+    lines.push(b.sites === null ? "At any site" : `At ${some(b.sites.map((id) => nameOf(offer?.sites, id)))}`);
   }
   return lines;
 }
@@ -121,7 +135,7 @@ export function sizeLabel(t: ActionType, offer: TwinOffer | null): string | null
   if (key !== null) return `Sized by “${offer?.functions?.find((f) => f.key === key)?.label ?? key}”`;
   // Without a function the size is what the bounds say, and a type that bounds nothing declares none.
   const declared =
-    t.effect === "capacity" ? t.bounds.minUnits !== null || t.bounds.maxUnits !== null : t.effect === "transfer" ? t.bounds.maxPerDay !== null : t.effect === "release" && t.bounds.maxPatients !== null;
+    t.effect === "capacity" ? t.bounds.minUnits !== null || t.bounds.maxUnits !== null : t.effect === "transfer" ? t.bounds.maxPerDay !== null : t.effect === "supply" ? t.bounds.maxAmount !== null : t.effect === "release" && t.bounds.maxPatients !== null;
   return declared ? "No function: the size is the one declared" : "No function, and no size declared";
 }
 
@@ -167,6 +181,10 @@ export interface ActionForm {
   responses: string[] | null;
   // release
   maxPatients: string;
+  // staff or supplies
+  supply: string;
+  maxAmount: string;
+  every: boolean;
   // something the twin does not hold
   lacks: string;
 }
@@ -197,6 +215,9 @@ export function blankForm(effect: ActionEffect = "capacity"): ActionForm {
     to: null,
     responses: null,
     maxPatients: "",
+    supply: "",
+    maxAmount: "",
+    every: false,
     lacks: "",
   };
 }
@@ -245,6 +266,7 @@ export function formOf(t: ActionType): ActionForm {
   }
   if (t.effect === "transfer") return { ...f, maxPerDay: text(t.bounds.maxPerDay), from: t.bounds.from, to: t.bounds.to, measure: t.bounds.measure ?? "" };
   if (t.effect === "release") return { ...f, activity: t.bounds.activity ?? "", maxPatients: text(t.bounds.maxPatients), sites: t.bounds.sites, measure: t.bounds.measure ?? "" };
+  if (t.effect === "supply") return { ...f, supply: t.bounds.supply ?? "", maxAmount: text(t.bounds.maxAmount), every: t.bounds.every, sites: t.bounds.sites };
   if (t.effect === "unmodelled") return { ...f, lacks: t.bounds.lacks ?? "" };
   return { ...f, responses: t.bounds.responses };
 }
@@ -308,6 +330,13 @@ export function draftOf(f: ActionForm): { draft: ActionTypeDraft; problems: stri
     if (maxPatients !== null && maxPatients < 1) problems.push("A release frees at least one place.");
     if (f.sites !== null && f.sites.length === 0) problems.push("Pick at least one site, or allow any site.");
     bounds = { activity: f.activity || null, maxPatients, sites: f.sites, measure: f.measure || null };
+  } else if (f.effect === "supply") {
+    const maxAmount = numberIn(f.maxAmount, "How much it adds", problems);
+    if (!f.supply) problems.push("Pick the staff or the stock it adds to.");
+    if (maxAmount !== null && maxAmount < 1) problems.push("It adds at least one.");
+    if (maxAmount === null && !f.sizedBy) problems.push("Say how much it adds, or pick the function that gives it.");
+    if (f.sites !== null && f.sites.length === 0) problems.push("Pick at least one site, or allow any site.");
+    bounds = { supply: f.supply || null, maxAmount, every: f.every, sites: f.sites };
   } else if (f.effect === "unmodelled") {
     bounds = { lacks: f.lacks.trim() };
   } else {
@@ -368,6 +397,17 @@ export function measuresFor(offer: TwinOffer | null, current: string): { key: st
     out.push({ key: current, label: current, note: offer ? "not a measure of the twin any more" : "not listed: the twin could not be read" });
   }
   return out;
+}
+
+/**
+ * The staff and the stocks an action can add to: the formulas of the project
+ * held against what each hospital has. The one a type already names stays on
+ * the list whatever became of it.
+ */
+export function suppliesFor(offer: TwinOffer | null, current: string): { key: string; label: string; held: "staff" | "stock" | null }[] {
+  const all = offer?.functions ?? [];
+  const out = all.filter((f) => f.held || f.key === current).map((f) => ({ key: f.key, label: f.label, held: f.held ?? null }));
+  return current && !all.some((f) => f.key === current) ? [...out, { key: current, label: current, held: null }] : out;
 }
 
 /** What a size is counted in, in the words of each effect that has one. */

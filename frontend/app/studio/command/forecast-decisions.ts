@@ -148,9 +148,25 @@ export function decisionSteps(
   const approvers = Array.from(new Set(decisions.map((d) => d.action.approver).filter(Boolean)));
   const own = decisions.length === 1 ? first.counted.option.after : null;
   const figures: Expected | null = expected ?? (own ? { before: said(first.counted.before.value), after: said(own.value), range: `${said(own.low)} to ${said(own.high)}` } : null);
+  // What adds staff or supplies changes neither the peak nor the measure: it is followed for what it adds.
+  const adds = decisions.length === 1 ? (first.counted.option.adds ?? null) : null;
   const alone = !expected && amongOthers ? " with it alone" : "";
   // Taken in two goes, or by two people: each hour with the name that goes with it.
   const taken = Array.from(new Set([...decisions].sort((a, b) => Date.parse(a.decidedAt) - Date.parse(b.decidedAt)).map((d) => `${clock(Date.parse(d.decidedAt))}${d.decidedBy ? ` by ${d.decidedBy}` : ""}`)));
+  const last: DecisionStep[] = adds
+    ? [
+        { key: "adds", label: "Adds", value: `${adds.by} ${adds.kind === "stock" ? "brought" : adds.by === 1 ? "person" : "people"} for “${adds.label}”`, state: lastReady > now ? "ahead" : "passed" },
+        { key: "update", label: "Then change what there is", value: "nothing here knows whether it came", state: lastReady > now ? "ahead" : "now" },
+      ]
+    : [
+        {
+          key: "peak",
+          label: `Peak ${clock(aimed)}`,
+          value: figures ? `${figures.before} → ${figures.after} expected${alone}${figures.range ? `, ${figures.range}` : ""}` : "",
+          state: aimed > now ? "ahead" : "passed",
+        },
+        measuredStep(first, { aimed, decidedAt, now, said, clock }),
+      ];
   return [
     { key: "decided", label: "Decided", value: taken.join(", "), state: "done" },
     {
@@ -165,13 +181,7 @@ export function decisionSteps(
       const when = ready <= Date.parse(d.decidedAt) ? "at once" : clock(ready);
       return { key: `ready:${d.action.key}`, label: decisions.length === 1 ? "Should be in place" : d.action.name, value: decisions.length === 1 ? when : `due ${when}`, state: ready > now ? "ahead" : "passed" };
     }),
-    {
-      key: "peak",
-      label: `Peak ${clock(aimed)}`,
-      value: figures ? `${figures.before} → ${figures.after} expected${alone}${figures.range ? `, ${figures.range}` : ""}` : "",
-      state: aimed > now ? "ahead" : "passed",
-    },
-    measuredStep(first, { aimed, decidedAt, now, said, clock }),
+    ...last,
   ];
 }
 

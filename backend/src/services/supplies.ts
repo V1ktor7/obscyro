@@ -196,6 +196,30 @@ export interface SupplyRead {
   until: string | null;
   /** Why there is no figure, when there is none. */
   problem: string | null;
+  /** The declared actions that add to it, each counted alone. Only where they were asked for. */
+  fills?: SupplyFill[];
+}
+
+/** An action that adds staff or supplies, and what would still be missing with it alone. */
+export interface SupplyFill {
+  key: string;
+  name: string;
+  approver: string;
+  leadHours: number | null;
+  by: number | null;
+  every: boolean;
+  assumed: string[];
+  /** Null when it could not be counted: `problem` says why. */
+  with: SupplyRead | null;
+  problem: string | null;
+}
+
+/** What actions add to a supply, from the hour each is ready. */
+export interface Added {
+  supply: string;
+  by: number;
+  every: boolean;
+  readyAt: number;
 }
 
 async function hasOf(t: FunctionType, held: Held, unit: { id: string }, reads: FunctionReads, typed: LevelRow | undefined, now: Date): Promise<HasRead | null> {
@@ -235,6 +259,8 @@ export async function suppliesOf(a: {
   reads: FunctionReads;
   readsAt?: (at: number) => FunctionReads;
   levels: ReadonlyMap<string, LevelRow>;
+  /** What actions add: people on a shift, a delivery. Left out: nothing. */
+  adds?: readonly Added[];
   zone: string;
   now: Date;
 }): Promise<SupplyRead[]> {
@@ -251,6 +277,7 @@ export async function suppliesOf(a: {
   for (const t of held) {
     if (t.block !== "formula") continue;
     const h = heldOf(t)!;
+    const adds = (a.adds ?? []).filter((x) => x.supply === t.key);
     const has = await hasOf(t, h, unit, reads, a.levels.get(t.key), now);
     const base: SupplyRead = { key: t.key, label: t.label, kind: h.kind, assumed: [], has, shifts: [], worst: null, stock: null, perHours: h.perHours ?? null, deliveryHours: h.deliveryHours ?? null, until: end === null ? null : new Date(end).toISOString(), problem: null };
     if (hours.length === 0) {
@@ -259,7 +286,7 @@ export async function suppliesOf(a: {
     }
     if (h.kind === "staff") {
       const n = await needsOver(t, unit, hours, ahead, now);
-      const shifts = shiftsOf(n.hours, has?.staff ?? null, zone);
+      const shifts = shiftsOf(n.hours, has?.staff ?? null, zone, adds);
       out.push({ ...base, assumed: n.assumed, shifts, worst: worstShift(shifts), problem: n.problem });
       continue;
     }
@@ -276,7 +303,7 @@ export async function suppliesOf(a: {
     out.push({
       ...base,
       assumed: after.assumed,
-      stock: after.problem || !has || has.quantity === null ? null : stockOf({ hours: [...before.hours, ...after.hours], counted: has.quantity, countedAt, perHours: h.perHours ?? 24, deliveryHours: h.deliveryHours ?? null, now: now.getTime() }),
+      stock: after.problem || !has || has.quantity === null ? null : stockOf({ hours: [...before.hours, ...after.hours], counted: has.quantity, countedAt, perHours: h.perHours ?? 24, deliveryHours: h.deliveryHours ?? null, now: now.getTime(), adds: adds.map((x) => ({ by: x.by, at: x.readyAt })) }),
       problem: after.problem,
     });
   }
@@ -295,6 +322,13 @@ export function scenarioReads(a: { options: readonly ForecastOption[]; of: reado
     return r;
   };
 }
+
+/** What the actions of a scenario add to staff and supplies, each from the hour it would be ready if it were decided now. */
+export const addedBy = (options: readonly ForecastOption[], of: readonly string[], now: Date): Added[] =>
+  options.flatMap((o) => (of.includes(o.key) && o.adds && o.leadHours !== null ? [{ supply: o.adds.supply, by: o.adds.by, every: o.adds.every, readyAt: now.getTime() + o.leadHours * HOUR_MS }] : []));
+
+/** Whether something will be missing at the likely value of the forecast. */
+export const isShort = (s: SupplyRead): boolean => s.worst !== null || !!s.stock?.runsOut?.at;
 
 /** A supply without its hours: what a scenario and the analyst are given. */
 export const inShort = (s: SupplyRead): SupplyRead => ({ ...s, stock: s.stock ? { ...s.stock, points: [] } : null });

@@ -16,6 +16,7 @@ import {
   modesFor,
   sizeLabel,
   sizersFor,
+  suppliesFor,
   standingOf,
   unitsText,
   withEffect,
@@ -142,6 +143,7 @@ describe("an action type, in sentences", () => {
       ["transfer", true],
       ["response", true],
       ["release", false],
+      ["supply", false],
       ["unmodelled", false],
     ]);
   });
@@ -178,7 +180,7 @@ describe("the size of an action type", () => {
     // A measure and a recorded response have no size a function could give.
     expect(sizeLabel({ ...base, key: "m", name: "m", effect: "measure", bounds: { layers: null, maxDays: null, catchments: null } }, OFFER)).toBeNull();
     expect(sizeLabel({ ...base, key: "r", name: "r", effect: "response", bounds: { responses: null } }, OFFER)).toBeNull();
-    expect([...SIZED]).toEqual(["capacity", "transfer", "release"]);
+    expect([...SIZED]).toEqual(["capacity", "transfer", "release", "supply"]);
   });
 
   it("offers the functions that return a size, and keeps the one a type names whatever became of it", () => {
@@ -327,6 +329,28 @@ describe("the form of an action type", () => {
     expect(draftOf({ ...blankForm("release"), name: "Move up", maxPatients: "0", sites: [] }).problems).toEqual(["A release frees at least one place.", "Pick at least one site, or allow any site."]);
     expect(draftOf({ ...blankForm("release"), name: "Move up", activity: "civiere", maxPatients: "20" }).draft.bounds).toEqual({ activity: "civiere", maxPatients: 20, sites: null, measure: null });
     expect(draftOf({ ...blankForm("unmodelled"), name: "Call in staff", lacks: "  It holds no roster by shift. " }).draft.bounds).toEqual({ lacks: "It holds no roster by shift." });
+  });
+
+  it("declares what adds staff or supplies: to what, how much, on which shifts", () => {
+    const offer: TwinOffer = {
+      ...OFFER,
+      functions: [
+        { key: "nurses", label: "Nurses needed", active: true, givesSize: true, held: "staff" },
+        { key: "gowns", label: "Gowns a shift", active: true, givesSize: true, held: "stock" },
+        { key: "plain", label: "Plain", active: true, givesSize: true, held: null },
+      ],
+    };
+    // Only what is held against what a hospital has can be added to; what a type names stays on the list.
+    expect(suppliesFor(offer, "").map((s) => s.key)).toEqual(["nurses", "gowns"]);
+    expect(suppliesFor(offer, "gone").map((s) => [s.key, s.held])).toContainEqual(["gone", null]);
+    expect(draftOf({ ...blankForm("supply"), name: "Call in" }).problems).toEqual(["Pick the staff or the stock it adds to.", "Say how much it adds, or pick the function that gives it."]);
+    const form = { ...blankForm("supply"), name: "Call in 3 nurses", supply: "nurses", maxAmount: "3", lead: "4" };
+    const { draft, problems } = draftOf(form);
+    expect([problems, draft.leadHours, draft.bounds]).toEqual([[], 4, { supply: "nurses", maxAmount: 3, every: false, sites: null }]);
+    const type = { ...base, key: "call-in", name: "Call in 3 nurses", effect: "supply", leadHours: 4, sizedBy: null, bounds: { supply: "nurses", maxAmount: 3, every: false, sites: null } } as ActionType;
+    expect(draftOf(formOf(type)).draft.bounds).toEqual(draft.bounds);
+    expect(boundsLines(type, offer)).toEqual(["Adds to “Nurses needed”", "3 at most", "On the one shift furthest short", "At any site"]);
+    expect(boundsLines({ ...type, bounds: { supply: "gowns", maxAmount: 500, every: false, sites: null } } as ActionType, offer)).toEqual(["Adds to “Gowns a shift”", "500 at most", "At any site"]);
   });
 
   it("sends the function only where a size means something", () => {

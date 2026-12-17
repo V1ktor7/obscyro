@@ -335,12 +335,12 @@ describe("declaring an action type", () => {
     expect(within(again).queryByLabelText("Clinique Pointe")).toBeNull();
   });
 
-  it("offers the six effects, those a run applies apart from those that are only listed", async () => {
+  it("offers the seven effects, those a run applies apart from those that are only listed", async () => {
     const form = await open();
     const effect = within(form).getByLabelText("Effect") as HTMLSelectElement;
     expect(Array.from(effect.querySelectorAll("optgroup")).map((g) => [g.label, Array.from(g.querySelectorAll("option")).map((o) => o.textContent)])).toEqual([
       ["A run can apply it", ["Capacity", "Measure", "Transfer", "Recorded response"]],
-      ["Listed, never run", ["Release", "No figure"]],
+      ["Listed, never run", ["Release", "Staff or supplies", "No figure"]],
     ]);
   });
 

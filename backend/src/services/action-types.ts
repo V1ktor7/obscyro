@@ -39,17 +39,20 @@ import { ROUTE_CAPACITY } from "./scenario-run.js";
 // (an activity, a layer, a site) is something the twin declares. Nothing is
 // recognised by its name.
 //
-// Two effects are listed and never run. A project sells hours of notice before
+// Three effects are listed and never run. A project sells hours of notice before
 // a shortage, and what can be done in those hours is not only what the engine
 // simulates:
 //
 //   release      patients leave their place sooner: a discharge brought
 //                forward, a move up to a ward. It has bounds and can have a
 //                size; no run says what it does;
-//   unmodelled   something the twin does not hold: staff, stocks. It has a
-//                delay and an approver, and never a figure.
+//   supply       people added to a shift, or a quantity to a stock. It is
+//                counted against what will be missing (supplies.ts), never
+//                against the measure forecast;
+//   unmodelled   something the twin does not hold. It has a delay and an
+//                approver, and never a figure.
 //
-// No option of the analyst can contain either. They are told to it as things
+// No option tested by a run can contain them. They are told to it as things
 // the establishment can do, to be named in limits, without a number.
 //
 // Every project starts with four built-in types, one per effect, unbounded and
@@ -65,7 +68,7 @@ import { ROUTE_CAPACITY } from "./scenario-run.js";
 export const RUN_EFFECTS = ["capacity", "measure", "transfer", "response"] as const;
 export type RunEffect = (typeof RUN_EFFECTS)[number];
 /** What an establishment can do that a run cannot apply: listed with its delay, never tested. */
-export const LISTED_EFFECTS = ["release", "unmodelled"] as const;
+export const LISTED_EFFECTS = ["release", "supply", "unmodelled"] as const;
 export const EFFECTS = [...RUN_EFFECTS, ...LISTED_EFFECTS] as const;
 export type Effect = (typeof EFFECTS)[number];
 
@@ -75,6 +78,7 @@ export const runs = (effect: Effect): effect is RunEffect => (RUN_EFFECTS as rea
 /** Why a run cannot apply an effect, as the analyst and the screen read it. */
 export const NOT_RUN: Record<(typeof LISTED_EFFECTS)[number], string> = {
   release: "A run cannot release patients: the engine frees a place only when a stay ends.",
+  supply: "A run holds no staff by shift and no stock: what it adds is counted against what will be missing, on the forecast.",
   unmodelled: "The twin does not hold what it acts on, so no run can say what it does.",
 };
 
@@ -129,7 +133,19 @@ export interface ReleaseBounds {
   measure: string | null;
 }
 
-/** Something the twin does not hold: staff, stocks. Listed with its delay, never with a figure. */
+/** People added to a shift, or a quantity to a stock. Counted against what will be missing, never run. */
+export interface SupplyBounds {
+  /** The formula that says what is needed of it, by key: one held against what each hospital has. Null: none is named, and nothing is counted. */
+  supply: string | null;
+  /** The most it adds at once: people, or a quantity. */
+  maxAmount: number | null;
+  /** Staff: true adds them to every shift that starts once it is ready; false to one shift, the one furthest short. */
+  every: boolean;
+  /** The sites it may be done at, by id; null: any. */
+  sites: string[] | null;
+}
+
+/** Something the twin does not hold. Listed with its delay, never with a figure. */
 export interface UnmodelledBounds {
   /** What the twin lacks to count it, in words: "no roster by shift". */
   lacks: string;
@@ -160,12 +176,13 @@ export type ActionType =
   | (Common & { effect: "transfer"; bounds: TransferBounds })
   | (Common & { effect: "response"; bounds: ResponseBounds })
   | (Common & { effect: "release"; bounds: ReleaseBounds })
+  | (Common & { effect: "supply"; bounds: SupplyBounds })
   | (Common & { effect: "unmodelled"; bounds: UnmodelledBounds });
 
 const builtIn = { leadHours: null, sizedBy: null, approver: "", active: true, builtIn: true, declared: false } as const;
 
-/** The effects whose changes have a size a function can give: units, patients a day, patients. */
-export const SIZED_EFFECTS: readonly Effect[] = ["capacity", "transfer", "release"];
+/** The effects whose changes have a size a function can give: units, patients a day, patients, people or a quantity. */
+export const SIZED_EFFECTS: readonly Effect[] = ["capacity", "transfer", "release", "supply"];
 
 /**
  * The first day of a run a type can apply on. A run counts in whole days and
@@ -250,6 +267,12 @@ const boundsOf = {
     sites: ids,
     measure,
   }),
+  supply: z.object({
+    supply: z.string().trim().min(1).max(64).nullable().default(null),
+    maxAmount: z.number().int().min(1).max(1_000_000).nullable().default(null),
+    every: z.boolean().default(false),
+    sites: ids,
+  }),
   unmodelled: z.object({ lacks: z.string().trim().max(300).default("") }),
 } as const;
 
@@ -286,7 +309,7 @@ export type ActionTypeDraft = z.infer<typeof actionTypeDraft>;
 type Body = Omit<ActionType, "key" | "builtIn" | "declared">;
 
 /** What a size is counted in, for the effects that have one. */
-const SIZE_OF: Partial<Record<Effect, string>> = { capacity: "units", transfer: "patients a day", release: "patients" };
+const SIZE_OF: Partial<Record<Effect, string>> = { capacity: "units", transfer: "patients a day", release: "patients", supply: "people or a quantity" };
 
 /**
  * A draft read as an action type, or a refusal that says what to correct.
@@ -297,7 +320,7 @@ const SIZE_OF: Partial<Record<Effect, string>> = { capacity: "units", transfer: 
 export function readDraft(draft: ActionTypeDraft, functions: readonly FunctionType[] = []): Body {
   if (draft.sizedBy !== null) {
     if (!SIZED_EFFECTS.includes(draft.effect)) {
-      throw BadRequest("ACTION_TYPE_INVALID", "Only capacity, a transfer or a release has a size a function can give. Take the function out.");
+      throw BadRequest("ACTION_TYPE_INVALID", "Only capacity, a transfer, a release or an addition of staff or supplies has a size a function can give. Take the function out.");
     }
     const fn = functions.find((f) => f.key === draft.sizedBy);
     if (!fn) throw BadRequest("ACTION_TYPE_INVALID", `This project has no function called "${draft.sizedBy}". Pick one of its functions, or none.`);
@@ -317,6 +340,14 @@ export function readDraft(draft: ActionTypeDraft, functions: readonly FunctionTy
     const { minUnits, maxUnits } = b as unknown as CapacityBounds;
     if (minUnits !== null && maxUnits !== null && minUnits > maxUnits) {
       throw BadRequest("ACTION_TYPE_INVALID", `The fewest units (${minUnits}) is above the most (${maxUnits}). Put them in order.`);
+    }
+  }
+  if (draft.effect === "supply") {
+    const { supply } = b as unknown as SupplyBounds;
+    const fn = functions.find((f) => f.key === supply);
+    if (supply === null) throw BadRequest("ACTION_TYPE_INVALID", "Say which staff or which stock it adds to.");
+    if (!fn || fn.block !== "formula" || !fn.config.held) {
+      throw BadRequest("ACTION_TYPE_INVALID", `“${fn?.label ?? supply}” is not held against what a hospital has, so nothing can be added to it. That is set on the formula, under Ontology, Functions.`);
     }
   }
   if (draft.effect === "measure") {
@@ -487,7 +518,7 @@ export interface TwinOffer {
   /** The modes the price list holds for each activity, with the days each takes. */
   modes: Record<string, { mode: string; leadDays: number }[]>;
   /** The project's function types, with whether each returns a number an action can be sized by. They are the project's, not the twin's. */
-  functions: { key: string; label: string; active: boolean; givesSize: boolean }[];
+  functions: { key: string; label: string; active: boolean; givesSize: boolean; /** What it is held against at each hospital: an action can add to it. */ held?: "staff" | "stock" | null }[];
   /**
    * The measures the organisation defined, with whether a size can be counted in each (`counts`): one that is a
    * count or a total: not one aggregate over another, nor a mean, a lowest, a highest or a figure that arrives as an average. It is what an action type names to be counted on a forecast.
@@ -497,7 +528,7 @@ export interface TwinOffer {
 
 /** The project's function types, as an action type's "sized by" is offered them. */
 export const sizingOffer = (functions: readonly FunctionType[]): TwinOffer["functions"] =>
-  functions.map((f) => ({ key: f.key, label: f.label, active: f.active, givesSize: givesSize(f) }));
+  functions.map((f) => ({ key: f.key, label: f.label, active: f.active, givesSize: givesSize(f), held: f.block === "formula" ? (f.config.held?.kind ?? null) : null }));
 
 const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).join(", ");
 
@@ -526,6 +557,15 @@ function missingOnTwin(type: ActionType, offer: TwinOffer): string | null {
   const siteNamed = (id: string) => offer.sites.find((s) => s.id === id);
   // Nothing of the twin is pointed at: there is nothing to miss.
   if (type.effect === "unmodelled") return null;
+  if (type.effect === "supply") {
+    const { supply, sites } = type.bounds;
+    if (supply === null) return "It does not say which staff or which stock it adds to.";
+    const fn = offer.functions.find((f) => f.key === supply);
+    if (!fn) return `The formula it adds to ("${supply}") is not in this project any more.`;
+    if (!fn.held) return `“${fn.label}”, which it adds to, is no longer held against what a hospital has.`;
+    if (sites !== null && !sites.some((id) => siteNamed(id))) return "None of its sites is on the map of the twin any more.";
+    return null;
+  }
   if (type.effect === "release") {
     const b = type.bounds;
     if (b.activity !== null && !offer.activities.includes(b.activity)) {
