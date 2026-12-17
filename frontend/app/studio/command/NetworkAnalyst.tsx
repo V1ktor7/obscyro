@@ -30,6 +30,7 @@ import type { CountedPlans } from "../analyst-api";
 import { AskTab } from "../analyst/AskTab";
 import ToolsTab from "../analyst/ToolsTab";
 import InvestigateTab, { type InvestigationOnPage } from "./InvestigateTab";
+import { calmName } from "./network-overview";
 
 type Tab = "ask" | "investigate" | "tools";
 const TABS: { key: Tab; label: string }[] = [
@@ -79,7 +80,7 @@ export default function NetworkAnalyst({
   return (
     <OverlayPanel
       title="Analyst"
-      meta={unit ? `about ${unit.name}` : "about the network"}
+      meta={unit ? `about ${calmName(unit.name)}` : "about the network"}
       open={open}
       onToggle={onToggle}
       keepMounted

@@ -112,6 +112,8 @@ import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import { NetworkOverview } from "./NetworkOverview";
 import { SiteCards, useCardWidgets } from "./SiteCards";
+import { HoverChoice, SiteHover, useForecastsOfMeasures, useHoverKeys, type HoverMap } from "./SiteHover";
+import { hoverLine, hoverMeasures } from "./site-hover";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
 import NetworkAnalyst from "./NetworkAnalyst";
@@ -1263,6 +1265,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   );
   // What the overview counts: every site the map draws.
   const [cardWidgets, setCardWidgets] = useCardWidgets(env || null);
+  // The site under the pointer, and the figures its card carries.
+  const [hovered, setHovered] = useState<{ id: string; size: number; plan: string | null } | null>(null);
+  const [hoverKeys, setHoverKeys] = useHoverKeys(env || null);
+  const mapMeasure = useMemo(() => ({ key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? ("number" as const) }), [badgeMetric, badgeLabel, badgeUnit]);
+  const hoverShown = useMemo(() => hoverMeasures(hoverKeys, mapMeasure, twinMetrics), [hoverKeys, mapMeasure, twinMetrics]);
+  const hoverForecasts = useForecastsOfMeasures(env || null, useMemo(() => hoverShown.filter((m) => m.key !== badgeMetric).map((m) => m.key), [hoverShown, badgeMetric]), mapClock);
+  // A measure no site has a value for would be an empty line: it is offered only while it is chosen.
+  const hoverOffered = useMemo(() => twinMetrics.filter((m) => hoverKeys.includes(m.key) || (network?.sites ?? []).some((x) => siteValue(x, m.key) !== null)), [twinMetrics, hoverKeys, network]);
   const overviewSites = useMemo(() => (network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)), [network, hiddenIds, quietIds]);
   const momentSentence = useMemo(() => {
     if (momentShown === 0 || !network) return "";
@@ -1452,17 +1462,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             <div class="site-tag" style="display:none;position:absolute;top:${size + 3}px;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;background:rgba(20,24,22,.9);border-radius:8px;padding:1px 7px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);"></div>
           </div>`;
         el.dataset[SITE_ID] = site.id;
+        // The selected site keeps its name on the map; its card takes over while the pointer is on it.
         const nameEl = el.querySelector<HTMLElement>(".site-name");
-        const showName = (on: boolean) => {
-          if (nameEl) nameEl.style.display = on || site.id === selectedRef.current ? "block" : "none";
+        const over = (on: boolean) => {
+          if (nameEl) nameEl.style.display = !on && site.id === selectedRef.current ? "block" : "none";
+          setHovered((was) => (on ? { id: site.id, size, plan: planText } : was?.id === site.id ? null : was));
         };
-        showName(false);
+        over(false);
         // The selected site's name is not covered by a neighbour's dot.
         if (site.id === selectedRef.current) el.style.zIndex = "2";
-        el.addEventListener("mouseenter", () => showName(true));
-        el.addEventListener("mouseleave", () => showName(false));
+        el.addEventListener("mouseenter", () => over(true));
+        el.addEventListener("mouseleave", () => over(false));
         el.addEventListener("click", (e) => {
           e.stopPropagation();
+          over(false);
           siteClickRef.current?.(site.id);
           mapRef.current?.flyTo({ center: pos, zoom: Math.max(mapRef.current.getZoom(), 11) });
         });
@@ -2208,7 +2221,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     // Kept with what it was read for: one unit's series never shows under another's name.
     const held = laneHeld && laneHeld.key === laneKey ? laneHeld : null;
     return {
-      unitName: selected.contributingUnits[0]?.name || selected.name,
+      unitName: calmName(selected.contributingUnits[0]?.name || selected.name),
       label: badgeLabel,
       unit: badgeUnit ?? "number",
       threshold: badgeRule?.threshold ?? null,
@@ -2320,6 +2333,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     );
   }
 
+  const hoveredSite = hovered && positions.has(hovered.id) ? (network?.sites.find((x) => x.id === hovered.id) ?? null) : null;
+
   // The same cards in both worlds. On the copy they stay the forecast with nothing done, and say so.
   const siteCards = (note?: string) => (
     <SiteCards
@@ -2363,11 +2378,26 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         )}
         {/* Darker where the bars and the columns stand, so that they read without a box around them. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(8_10_9/0.94)_0,rgb(8_10_9/0)_210px),linear-gradient(0deg,rgb(8_10_9/0.85)_0,rgb(8_10_9/0)_200px),linear-gradient(90deg,rgb(8_10_9/0.8)_0,rgb(8_10_9/0)_430px)]" />
+        {/* Its light says the map is a copy before any figure is read. It follows the window, under the menus: a line here cut the page in two. */}
+        {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="scenario-frame pointer-events-none absolute inset-0" /> : null}
+        {hoveredSite && hovered && mapRef.current ? (
+          <SiteHover
+            map={mapRef.current as unknown as HoverMap}
+            at={positions.get(hoveredSite.id)!}
+            size={hovered.size}
+            name={hoveredSite.name}
+            capacity={capacityOf(hoveredSite)}
+            lines={hoverShown.flatMap((m) => {
+              const own = m.key === badgeMetric;
+              const f = own ? forecastOfSite.get(hoveredSite.id) : forecastBySite([hoveredSite], hoverForecasts.get(m.key) ?? []).get(hoveredSite.id);
+              return hoverLine(hoveredSite, f, m, own ? badgeRule : ruleForMetric(alertRules, m.key), momentShown, mapClock) ?? [];
+            })}
+            plan={hovered.plan}
+          />
+        ) : null}
       </div>
 
       <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 px-5 pb-1 pt-2">
-        {/* The frame says the map is a copy before any figure is read: teal, all the way round. */}
-        {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="scenario-frame absolute inset-0" /> : null}
         {error ? (
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[13px] text-danger-ink shadow-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
@@ -2613,7 +2643,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               className="max-h-none shrink-0"
               open={whatIfOpen}
               onToggle={() => setWhatIfOpen((o) => !o)}
-              siteName={selected?.name ?? null}
+              siteName={selected ? calmName(selected.name) : null}
               blocked={scenarioBlocked}
               candidates={scenarioCandidates}
               onPickSite={pickSite}
@@ -2911,6 +2941,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               )}
             </select>
             <PaintKey measure={badgeLabel} rule={badgeRule} hoursAhead={momentShown} />
+            <p className="mb-1.5 mt-4 text-[14px] text-ink">Shown when you point at a site</p>
+            <HoverChoice keys={hoverKeys} map={mapMeasure} offered={hoverOffered} onKeys={setHoverKeys} />
             {quietAll.size > 0 ? (
               <button
                 type="button"
@@ -3177,7 +3209,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             open={resultOpen}
             onToggle={() => setResultOpen((o) => !o)}
             letter={letterOf(draftIndex)}
-            where={`${selected.contributingUnits[0]?.name || selected.name} · ${peakSaid}${scenarioPeak.aheadMs > 0 ? `, in ${spanText(scenarioPeak.aheadMs)}` : ""}`}
+            where={`${calmName(selected.contributingUnits[0]?.name || selected.name)} · ${peakSaid}${scenarioPeak.aheadMs > 0 ? `, in ${spanText(scenarioPeak.aheadMs)}` : ""}`}
             atSaid={peakSaid.startsWith("at ") ? `At ${peakSaid.slice(3)}` : peakSaid}
             unit={badgeUnit ?? "number"}
             before={scenarioCounted?.before ?? null}

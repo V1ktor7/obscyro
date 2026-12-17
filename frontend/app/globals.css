@@ -275,9 +275,9 @@ body {
   border-radius: 20px;
   background-color: rgb(var(--s-surface) / 0.85);
 }
-/* The map of a scenario is a copy, and says so all the way round: a thin line and a light of its own. */
+/* The map of a scenario is a copy, and says so all the way round: a light of its own, and no line. */
 .studio .scenario-frame {
-  box-shadow: inset 0 0 0 1px rgb(var(--s-teal) / 0.55), inset 0 0 110px rgb(var(--s-teal) / 0.14);
+  box-shadow: inset 0 0 170px rgb(var(--s-teal) / 0.26);
 }
 /* What a person picked among cards. */
 .studio .picked {

@@ -291,7 +291,7 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { 
       onClick={onPick}
       aria-pressed={selected}
       title={c.shifts.length > 0 && shifts ? `Forecast peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : formatMetricValue(s.peak, measure.unit)}`).join(", ")}` : undefined}
-      className={cn("flex min-h-[178px] flex-col gap-1.5 rounded-xl px-4 py-3 text-left transition-colors", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
+      className={cn("flex min-h-[166px] flex-col gap-1 rounded-xl px-3.5 py-2.5 text-left transition-colors", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
     >
       <span className="line-clamp-2 text-[15px] leading-tight text-ink">{calmName(c.name)}</span>
       {read ? <span className={cn("text-[12px] leading-none first-letter:uppercase", selected ? "text-ink-body" : "text-ink-muted")}>{read}</span> : null}
@@ -322,7 +322,7 @@ function Drawing({ measure }: { measure: Measure }) {
     <path d="M24 49h82M34 49V14h34v35M68 25h28v24M42 22h5M55 22h5M42 31h5M55 31h5M76 33h4M86 33h4M76 41h4M86 41h4M47 49v-9h8v9M51 4v10M46 9h10" />
   );
   return (
-    <svg aria-hidden="true" viewBox="0 0 130 54" width="96" className="shrink-0 self-center stroke-ink" fill="none" strokeOpacity="0.75" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 4 130 50" width="90" className="shrink-0 self-center stroke-ink" fill="none" strokeOpacity="0.75" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round">
       {shape}
     </svg>
   );
@@ -335,7 +335,7 @@ function Shifts({ bars, rule, top }: { bars: readonly ShiftBar[]; rule: BandRule
   const high = !rule || rule.op.startsWith(">");
   const h = (v: number) => (top > 0 ? Math.max(2, (34 * Math.max(0, v)) / top) : 2);
   return (
-    <svg aria-hidden="true" viewBox="0 0 138 50" width="100%" className="block">
+    <svg aria-hidden="true" viewBox="0 4 138 45" width="100%" className="block">
       {bars.map((b, i) => {
         const x = 1 + i * 23;
         const past = rule !== null && b.peak !== null && (high ? b.peak > rule.threshold : b.peak < rule.threshold);

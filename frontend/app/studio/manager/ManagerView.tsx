@@ -154,11 +154,11 @@ const TYPE_ICONS: [RegExp, LucideIcon][] = [
  */
 const TYPE_TINTS = [
   { bg: "bg-[#262b28]", text: "text-[#c9ddf0]", bgHex: "#262b28", fgHex: "#c9ddf0" },
-  { bg: "bg-[#122c1a]", text: "text-[#8fe09b]", bgHex: "#122c1a", fgHex: "#8fe09b" },
-  { bg: "bg-[#30200e]", text: "text-[#f9c98f]", bgHex: "#30200e", fgHex: "#f9c98f" },
-  { bg: "bg-[#232232]", text: "text-[#b8b0e0]", bgHex: "#232232", fgHex: "#b8b0e0" },
-  { bg: "bg-[#3a1528]", text: "text-[#ffafd2]", bgHex: "#3a1528", fgHex: "#ffafd2" },
-  { bg: "bg-[#1c3029]", text: "text-[#9ad8bf]", bgHex: "#1c3029", fgHex: "#9ad8bf" },
+  { bg: "bg-[#262b28]", text: "text-[#b9d3b0]", bgHex: "#262b28", fgHex: "#b9d3b0" },
+  { bg: "bg-[#262b28]", text: "text-[#e0d0ab]", bgHex: "#262b28", fgHex: "#e0d0ab" },
+  { bg: "bg-[#262b28]", text: "text-[#c4bde6]", bgHex: "#262b28", fgHex: "#c4bde6" },
+  { bg: "bg-[#262b28]", text: "text-[#dcbcb9]", bgHex: "#262b28", fgHex: "#dcbcb9" },
+  { bg: "bg-[#262b28]", text: "text-[#a9d8c4]", bgHex: "#262b28", fgHex: "#a9d8c4" },
 ];
 
 function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)[number] } {
