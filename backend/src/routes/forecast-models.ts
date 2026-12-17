@@ -10,6 +10,7 @@ import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { countOnForecast, placedOn, receiversOf } from "../services/forecast-count.js";
 import { followsOf } from "../services/forecast-follows.js";
+import { formulaByUnit, watchedOf } from "../services/formula-rules.js";
 import { AROUND_MOST, aroundOf } from "../services/forecast-around.js";
 import { ONLY_MOST, optionsOf, readOnly, unitsAround, type Receiver } from "../services/forecast-options.js";
 import { PAST_DAYS, PAST_DAYS_MAX, REPLAY_UNITS_MAX, forecastPast, networkReplay } from "../services/forecast-past.js";
@@ -317,18 +318,31 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "imported first is kept. A forecast older than " +
           `${MAP_FORECAST_DAYS} days is not returned: it has no step left ahead. A unit that is absent has no ` +
           "forecast a screen may show: it is not forecast to stay as it is. The record of a model and what it was " +
-          "shown are not repeated here: `/forecasts` gives them for one unit. Reads only. Aggregate values about " +
+          "shown are not repeated here: `/forecasts` gives them for one unit. `metric` may also be a formula of the " +
+          "project, by the key an alert rule watches it with (`formulas` of `/twin/alert-rules`): `fn:`, `short:` or " +
+          "`left:`. One that rests on a forecast comes back in `forecasts`, computed hour by hour on the forecast of " +
+          "the model named, with a `note` when it rests on an example of what a hospital has; one that reads measures " +
+          "alone comes back in `values`, its value now at each unit. `assumes` says the numbers it takes for granted. " +
+          "A formula that was removed or switched off gives nothing. Reads only. Aggregate values about " +
           "a unit, never about a person.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
         querystring: z.object({ metric: z.string().trim().min(1).max(200) }),
-        response: { 200: z.object({ metric: z.string(), forecasts: z.array(record) }), 404: errorEnvelope },
+        response: {
+          200: z.object({ metric: z.string(), forecasts: z.array(record), values: z.array(z.object({ unit: z.string(), value: z.number() })).optional(), assumes: z.array(z.string()).optional() }),
+          404: errorEnvelope,
+        },
       },
     },
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      return { metric: req.query.metric, forecasts: (await shownForecastsOfMetric(req.db, env, req.query.metric)).map(asRecord) };
+      const { metric } = req.query;
+      if (watchedOf(metric)) {
+        const f = await formulaByUnit(req.db, env.id, metric);
+        return { metric, ...f, forecasts: f.forecasts.map(asRecord) };
+      }
+      return { metric, forecasts: (await shownForecastsOfMetric(req.db, env, metric)).map(asRecord) };
     },
   );
 

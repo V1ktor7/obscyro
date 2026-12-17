@@ -11,10 +11,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { cn } from "@/lib/cn";
 
-import { fetchForecastsByUnit, type UnitForecast } from "../forecast-models-api";
-import { formatMetricValue } from "../twin-ui";
+import { fetchForecastsByUnit, type UnitFigures } from "../forecast-models-api";
 import { calmName } from "./network-overview";
-import { HOVER_MOST, MAP_MEASURE, cardPlace, readHoverKeys, toggleHoverKey, type HoverLine, type HoverMeasure } from "./site-hover";
+import { figureText, type Figure as Shown } from "./site-figures";
+import { HOVER_MOST, MAP_MEASURE, cardPlace, readHoverKeys, toggleHoverKey, type HoverLine } from "./site-hover";
 
 /** What the card needs of the map, so that a test can stand for it. */
 export interface HoverMap {
@@ -52,22 +52,29 @@ export function useHoverKeys(env: string | null): [string[], (next: string[]) =>
   return [keys, save];
 }
 
-const NONE: ReadonlyMap<string, UnitForecast[]> = new Map();
+const NONE: ReadonlyMap<string, UnitFigures> = new Map();
+const EMPTY: UnitFigures = { forecasts: [], values: [], assumes: [] };
 
-/** The latest forecasts of the measures the map has not read itself. Read once for all the sites, never on a hover. */
-export function useForecastsOfMeasures(env: string | null, metrics: readonly string[], stamp: number): ReadonlyMap<string, UnitForecast[]> {
+/** The latest forecasts of the measures the map has not read itself, and what the formulas give. Read once for all the sites, never on a hover. One not read yet is absent. */
+export function useForecastsOfMeasures(env: string | null, metrics: readonly string[], stamp: number): ReadonlyMap<string, UnitFigures> {
   const wanted = metrics.join("\n");
-  const [held, setHeld] = useState<{ env: string; byMetric: ReadonlyMap<string, UnitForecast[]> } | null>(null);
+  const [held, setHeld] = useState<{ env: string; byMetric: ReadonlyMap<string, UnitFigures> } | null>(null);
   useEffect(() => {
     if (!env || wanted === "") return;
     let gone = false;
-    void Promise.all(
-      wanted.split("\n").map((m) =>
-        fetchForecastsByUnit(env, m)
-          .then((r) => [m, r.forecasts] as const)
-          .catch(() => [m, [] as UnitForecast[]] as const),
-      ),
-    ).then((all) => !gone && setHeld({ env, byMetric: new Map(all) }));
+    // Each is drawn as it comes: a formula takes longer to compute than a forecast to read.
+    for (const m of wanted.split("\n"))
+      void fetchForecastsByUnit(env, m)
+        .then((r): UnitFigures => ({ ...EMPTY, ...r }))
+        .catch(() => null)
+        .then((read) => {
+          if (gone) return;
+          setHeld((was) => {
+            const before = was?.env === env ? was.byMetric : NONE;
+            // A read that fails keeps what was last read.
+            return { env, byMetric: new Map(before).set(m, read ?? before.get(m) ?? EMPTY) };
+          });
+        });
     return () => {
       gone = true;
     };
@@ -82,6 +89,8 @@ export function SiteHover({
   name,
   capacity,
   lines,
+  pending = [],
+  assumes = [],
   plan,
 }: {
   map: HoverMap;
@@ -91,6 +100,10 @@ export function SiteHover({
   name: string;
   capacity: number;
   lines: readonly HoverLine[];
+  /** The figures still being computed, by name. */
+  pending?: readonly string[];
+  /** What the formulas shown take for granted. */
+  assumes?: readonly string[];
   /** What the scenario on screen comes to here. */
   plan?: string | null;
 }) {
@@ -110,7 +123,7 @@ export function SiteHover({
     return () => {
       map.off("move", put);
     };
-  }, [map, lng, lat, size, lines.length, plan]);
+  }, [map, lng, lat, size, lines.length, pending.length, assumes.length, plan]);
   const [first, ...others] = lines;
   return (
     <div
@@ -130,9 +143,9 @@ export function SiteHover({
           <Figure line={first} className="mt-2 text-[46px]" unit="text-[20px]" />
           <Now line={first} className="mt-1.5" />
         </div>
-      ) : (
-        <span className="text-[14px] text-ink-muted">No reading of what is chosen here.</span>
-      )}
+      ) : pending.length === 0 ? (
+        <span className="text-[14px] text-ink-muted">No value here for what is chosen.</span>
+      ) : null}
       {others.map((l) => (
         <div key={l.key} className="flex items-end justify-between gap-3 border-t border-line-soft pt-2.5">
           <span className="flex min-w-0 flex-col">
@@ -143,24 +156,27 @@ export function SiteHover({
           <Figure line={l} className="shrink-0 text-[28px]" unit="text-[14px]" />
         </div>
       ))}
+      {pending.length > 0 ? <span className="text-[13px] leading-snug text-ink-muted">Computing {pending.join(", ")}…</span> : null}
+      {assumes.length > 0 ? <span className="line-clamp-3 text-[13px] leading-snug text-warn-ink">Assumed: {assumes.join("; ")}</span> : null}
       {plan ? <span className="text-[14px] leading-snug text-teal">{plan}</span> : null}
       {capacity > 0 ? <span className="text-[13px] leading-none text-ink-muted">{capacity.toLocaleString("en-CA")} beds and places in all</span> : null}
     </div>
   );
 }
 
-/** A forecast and a reading are never the same words, nor the same colour. */
+/** A forecast, a computed figure and a reading are never the same words. */
 function When({ line }: { line: HoverLine }) {
+  if (line.formula) return <span className="text-[13px] leading-snug text-scenario">{line.forecastAt ? `Computed ahead, ${line.forecastAt}` : "Computed now"}{line.note ? ` · ${line.note}` : ""}</span>;
   return line.forecastAt ? <span className="text-[13px] leading-snug text-scenario">Forecast, {line.forecastAt}</span> : <span className="text-[13px] leading-snug text-ink-muted">Now{line.age ? `, ${line.age}` : ""}</span>;
 }
 
 function Now({ line, className }: { line: HoverLine; className?: string }) {
   if (!line.forecastAt) return null;
-  return <span className={cn("text-[13px] leading-snug text-ink-muted", className)}>{line.reading === null ? "No reading now" : `${formatMetricValue(line.reading, line.unit)} now${line.age ? `, ${line.age}` : ""}`}</span>;
+  return <span className={cn("text-[13px] leading-snug text-ink-muted", className)}>{line.formula ? (line.reading === null ? "" : `${figureText(line.reading, line)} this hour`) : line.reading === null ? "No reading now" : `${figureText(line.reading, line)} now${line.age ? `, ${line.age}` : ""}`}</span>;
 }
 
 function Figure({ line, className, unit }: { line: HoverLine; className: string; unit: string }) {
-  const text = formatMetricValue(line.value, line.unit);
+  const text = figureText(line.value, line);
   const share = text.endsWith("%");
   return (
     <span className={cn("font-light leading-none tracking-[-0.02em] tabular-nums", line.past ? "text-danger-ink" : "text-ink", className)}>
@@ -170,11 +186,26 @@ function Figure({ line, className, unit }: { line: HoverLine; className: string;
   );
 }
 
-/** Which figures the card carries: the measure of the map, and any other a site has a value for. */
-export function HoverChoice({ keys, map, offered, onKeys }: { keys: readonly string[]; map: HoverMeasure; offered: readonly HoverMeasure[]; onKeys: (next: string[]) => void }) {
-  const rows = [{ key: MAP_MEASURE, label: `The one on the map: ${map.label}` }, ...offered.filter((m) => m.key !== map.key)];
+/** Which figures the card carries: the measure of the map, any other a site has a value for, and the formulas of the project. */
+export function HoverChoice({ keys, map, offered, onKeys }: { keys: readonly string[]; map: Shown; offered: readonly Shown[]; onKeys: (next: string[]) => void }) {
+  const measures = [{ key: MAP_MEASURE, label: `The one on the map: ${map.label}` }, ...offered.filter((m) => m.key !== map.key && !m.formula)];
+  const formulas = offered.filter((m) => m.formula);
   return (
-    <div role="group" aria-label="Shown when the pointer is over a site" className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1">
+      <Rows said="Shown when the pointer is over a site" rows={measures} keys={keys} onKeys={onKeys} />
+      {formulas.length > 0 ? (
+        <>
+          <p className="px-2.5 pt-2 text-[13px] text-ink-muted">Computed by your formulas</p>
+          <Rows said="Computed by your formulas" rows={formulas} keys={keys} onKeys={onKeys} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Rows({ said, rows, keys, onKeys }: { said: string; rows: readonly { key: string; label: string }[]; keys: readonly string[]; onKeys: (next: string[]) => void }) {
+  return (
+    <div role="group" aria-label={said} className="flex flex-col gap-1">
       {rows.map((m) => {
         const on = keys.includes(m.key);
         return (

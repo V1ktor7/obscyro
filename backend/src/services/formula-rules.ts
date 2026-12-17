@@ -5,7 +5,7 @@ import { STEP_MS } from "./forecast-contract.js";
 import { shownForecastsOfMetric, type UnitForecast } from "./forecast-trial.js";
 import { isAssumed, listFunctionTypes, readsMeasure, runFunction, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
 import { levelsOf, suppliesOf, type SupplyRead } from "./supplies.js";
-import { metricValue, type UnitMetrics } from "./twin.js";
+import { getUnitTree, metricValue, rollupAllUnits, type UnitMetrics } from "./twin.js";
 
 // ---------------------------------------------------------------------------
 // An alert rule on a formula.
@@ -215,6 +215,50 @@ export async function formulaForecasts(
   }
   kept.set(id, { sign, list });
   return list;
+}
+
+export interface FormulaByUnit {
+  /** What it gives hour by hour, for one that rests on a forecast. */
+  forecasts: UnitForecast[];
+  /** What it gives now, for one that reads measures alone. */
+  values: { unit: string; value: number }[];
+  /** The numbers it takes for granted, in the words of who declared them: a figure that rests on one says so. */
+  assumes: string[];
+}
+
+/** A formula at every unit at once, as a screen shows it: the same count an alert rule on it looks at. Nothing for a key no formula answers to. */
+export async function formulaAtUnits(
+  db: DbClient,
+  projectId: string,
+  metric: string,
+  types: readonly FunctionType[],
+  metricsByUnit: ReadonlyMap<string, UnitMetrics>,
+  unitNames: ReadonlyMap<string, string>,
+  now: Date,
+  forecastsOf?: (metric: string) => Promise<UnitForecast[]>,
+): Promise<FormulaByUnit> {
+  const t = types.find((x) => x.key === watchedOf(metric)?.key);
+  if (!t || t.block !== "formula" || !watchables([t]).some((x) => x.metric === metric)) return { forecasts: [], values: [], assumes: [] };
+  const assumes = t.config.values.filter(isAssumed).map((v) => v.says);
+  if (looksOf(t) === "ahead") return { forecasts: await formulaForecasts(db, projectId, metric, types, metricsByUnit, unitNames, now, forecastsOf), values: [], assumes };
+  await addFormulaValues([{ metric, asMeasured: true }], types, metricsByUnit, unitNames, now);
+  return { forecasts: [], values: [...metricsByUnit].flatMap(([unit, m]) => (typeof m.values[metric] === "number" ? [{ unit, value: m.values[metric]! }] : [])), assumes };
+}
+
+const underWay = new Map<string, Promise<FormulaByUnit>>();
+
+/** The same, read from the twin. Two screens that ask for it together wait for one count. */
+export function formulaByUnit(db: DbClient, projectId: string, metric: string): Promise<FormulaByUnit> {
+  const id = `${projectId}|${metric}`;
+  const already = underWay.get(id);
+  if (already) return already;
+  const count = (async () => {
+    const { types } = await listFunctionTypes(db, projectId);
+    const [metricsByUnit, { nodes }] = [await rollupAllUnits(db, projectId), await getUnitTree(db, projectId)];
+    return formulaAtUnits(db, projectId, metric, types, metricsByUnit, new Map(nodes.map((n) => [n.id, n.name])), new Date());
+  })().finally(() => underWay.delete(id));
+  underWay.set(id, count);
+  return count;
 }
 
 /** The function types a set of rules needs: none is read when no rule names a formula. */

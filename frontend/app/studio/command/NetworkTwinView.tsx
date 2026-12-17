@@ -59,6 +59,7 @@ import {
   listGeoShapes,
   listIngestEvents,
   listTwinAlertRules,
+  type WatchedFormula,
   listTwinMetrics,
   type TwinAlertRule,
   type TwinMetric,
@@ -113,6 +114,7 @@ import AlertsList from "./AlertsList";
 import { NetworkOverview } from "./NetworkOverview";
 import { SiteCards, useCardWidgets } from "./SiteCards";
 import { HoverChoice, SiteHover, useForecastsOfMeasures, useHoverKeys, type HoverMap } from "./SiteHover";
+import { computedNow, formulaFigures, ruleOf, type Figure } from "./site-figures";
 import { hoverLine, hoverMeasures } from "./site-hover";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
@@ -480,6 +482,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [badgeMetric, setBadgeMetric] = useState("occupancy");
   const [twinMetrics, setTwinMetrics] = useState<TwinMetric[]>([]);
   const [alertRules, setAlertRules] = useState<TwinAlertRule[]>([]);
+  // The formulas a screen can read at every site: the ones an alert rule may watch.
+  const [formulas, setFormulas] = useState<WatchedFormula[]>([]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapboxMap | null>(null);
@@ -736,10 +740,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         // The badge is banded on the rule's own threshold, so the map needs the
         // rules. Losing either costs the colouring, never the map.
         listTwinMetrics(env).catch(() => ({ metrics: [] as TwinMetric[] })),
-        listTwinAlertRules(env).catch(() => ({ rules: [] as TwinAlertRule[] })),
+        listTwinAlertRules(env).catch(() => ({ rules: [] as TwinAlertRule[], formulas: [] as WatchedFormula[] })),
       ]);
       setTwinMetrics(mets.metrics ?? []);
       setAlertRules(rules.rules ?? []);
+      setFormulas(rules.formulas ?? []);
       setNetwork(net);
       // The map reads a flat list of sites; the tree needs the parent/child
       // edges, which only the tree endpoint carries. A failure here costs the
@@ -1269,10 +1274,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [hovered, setHovered] = useState<{ id: string; size: number; plan: string | null } | null>(null);
   const [hoverKeys, setHoverKeys] = useHoverKeys(env || null);
   const mapMeasure = useMemo(() => ({ key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? ("number" as const) }), [badgeMetric, badgeLabel, badgeUnit]);
-  const hoverShown = useMemo(() => hoverMeasures(hoverKeys, mapMeasure, twinMetrics), [hoverKeys, mapMeasure, twinMetrics]);
+  const figures = useMemo<Figure[]>(() => [...twinMetrics, ...formulaFigures(formulas)], [twinMetrics, formulas]);
+  const hoverShown = useMemo(() => hoverMeasures(hoverKeys, mapMeasure, figures), [hoverKeys, mapMeasure, figures]);
   const hoverForecasts = useForecastsOfMeasures(env || null, useMemo(() => hoverShown.filter((m) => m.key !== badgeMetric).map((m) => m.key), [hoverShown, badgeMetric]), mapClock);
-  // A measure no site has a value for would be an empty line: it is offered only while it is chosen.
-  const hoverOffered = useMemo(() => twinMetrics.filter((m) => hoverKeys.includes(m.key) || (network?.sites ?? []).some((x) => siteValue(x, m.key) !== null)), [twinMetrics, hoverKeys, network]);
+  // A measure no site has a value for would be an empty line: it is offered only while it is chosen. A formula is computed once it is.
+  const hoverOffered = useMemo(() => figures.filter((m) => m.formula || hoverKeys.includes(m.key) || (network?.sites ?? []).some((x) => siteValue(x, m.key) !== null)), [figures, hoverKeys, network]);
   const overviewSites = useMemo(() => (network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)), [network, hiddenIds, quietIds]);
   const momentSentence = useMemo(() => {
     if (momentShown === 0 || !network) return "";
@@ -2341,7 +2347,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       env={env || null}
       sites={overviewSites}
       map={{ measure: { key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? "number" }, rule: badgeRule, forecasts: forecastOfSite }}
-      measures={twinMetrics}
+      measures={figures}
       rules={alertRules}
       widgets={cardWidgets}
       onWidgets={setCardWidgets}
@@ -2389,9 +2395,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             capacity={capacityOf(hoveredSite)}
             lines={hoverShown.flatMap((m) => {
               const own = m.key === badgeMetric;
-              const f = own ? forecastOfSite.get(hoveredSite.id) : forecastBySite([hoveredSite], hoverForecasts.get(m.key) ?? []).get(hoveredSite.id);
-              return hoverLine(hoveredSite, f, m, own ? badgeRule : ruleForMetric(alertRules, m.key), momentShown, mapClock) ?? [];
+              const read = hoverForecasts.get(m.key);
+              const f = own ? forecastOfSite.get(hoveredSite.id) : forecastBySite([hoveredSite], read?.forecasts ?? []).get(hoveredSite.id);
+              return hoverLine(hoveredSite, f, m, own ? badgeRule : ruleOf(alertRules, m.key), momentShown, mapClock, undefined, computedNow([hoveredSite], read, mapClock).get(hoveredSite.id)) ?? [];
             })}
+            pending={hoverShown.filter((m) => m.formula && !hoverForecasts.has(m.key)).map((m) => m.label)}
+            assumes={Array.from(new Set(hoverShown.flatMap((m) => (m.formula ? (hoverForecasts.get(m.key)?.assumes ?? []) : []))))}
             plan={hovered.plan}
           />
         ) : null}

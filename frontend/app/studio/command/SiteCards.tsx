@@ -12,24 +12,18 @@
 import { Plus, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { TwinAlertOp, TwinMetric, TwinNetworkSite } from "@/lib/platform-api";
+import type { TwinAlertOp, TwinNetworkSite } from "@/lib/platform-api";
 import { cn } from "@/lib/cn";
 
-import { fetchForecastsByUnit, type UnitForecast } from "../forecast-models-api";
+import type { UnitForecast } from "../forecast-models-api";
 import { ageNote } from "../live/unit-trends";
-import { formatMetricValue } from "../twin-ui";
+import { useForecastsOfMeasures } from "./SiteHover";
 import { forecastBySite } from "./map-moment";
 import { calmName, cardsOf, type ShiftBar, type SiteCard } from "./network-overview";
 import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, newWidget, orderLabel, readWidgets, type CardsWidget } from "./site-cards";
+import { computedNow, figureText, nowhereText, pastWord, ruleOf, type Figure } from "./site-figures";
 import { clockText } from "./site-levers";
-import { ruleForMetric, siteValue, type BandRule } from "./site-metric";
-
-type Unit = TwinMetric["unit"];
-interface Measure {
-  key: string;
-  label: string;
-  unit: Unit;
-}
+import { siteValue, wouldFire, type BandRule } from "./site-metric";
 
 const storeKey = (env: string) => `obscyro:site-cards:${env}`;
 
@@ -62,8 +56,9 @@ export interface SiteCardsProps {
   env: string | null;
   sites: readonly TwinNetworkSite[];
   /** What the map is painted with: the measure a widget shows unless it was given its own. */
-  map: { measure: Measure; rule: BandRule | null; forecasts: ReadonlyMap<string, UnitForecast> };
-  measures: readonly Measure[];
+  map: { measure: Figure; rule: BandRule | null; forecasts: ReadonlyMap<string, UnitForecast> };
+  /** The measures of the project, then its formulas. */
+  measures: readonly Figure[];
   rules: { metric: string; op: TwinAlertOp; threshold: number }[];
   widgets: readonly CardsWidget[];
   onWidgets: (next: CardsWidget[]) => void;
@@ -91,26 +86,6 @@ export function SiteCards({ widgets, onWidgets, ...rest }: SiteCardsProps) {
   );
 }
 
-const NO_FORECASTS: UnitForecast[] = [];
-
-/** The latest forecasts of a measure the map is not painted with. Nothing is read for a null measure. */
-function useForecastsOf(env: string | null, metric: string | null, stamp: number): UnitForecast[] {
-  const [held, setHeld] = useState<{ key: string; list: UnitForecast[] } | null>(null);
-  const key = env && metric ? `${env}|${metric}` : null;
-  useEffect(() => {
-    if (!env || !metric) return;
-    let gone = false;
-    fetchForecastsByUnit(env, metric)
-      .then((r) => !gone && setHeld({ key: `${env}|${metric}`, list: r.forecasts }))
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
-    // Read again when the map reads its own.
-  }, [env, metric, stamp]);
-  return held && held.key === key ? held.list : NO_FORECASTS;
-}
-
 function Widget({
   w,
   env,
@@ -130,13 +105,19 @@ function Widget({
   // A measure that was removed from the project falls back on the map's.
   const own = w.metric !== null && w.metric !== map.measure.key ? (measures.find((m) => m.key === w.metric) ?? null) : null;
   const measure = own ?? map.measure;
-  const rule = own ? ruleForMetric(rules, own.key) : map.rule;
-  const read = useForecastsOf(env, own?.key ?? null, now);
-  const forecasts = useMemo(() => (own ? forecastBySite(sites, read) : map.forecasts), [own, sites, read, map.forecasts]);
-  const cards = useMemo(() => cardsOf(sites, forecasts, measure.key, rule, now, w), [sites, forecasts, measure.key, rule, now, w]);
+  const rule = useMemo(() => (own ? ruleOf(rules, own.key) : map.rule), [own, rules, map.rule]);
+  const read = useForecastsOfMeasures(env, own ? [own.key] : [], now);
+  const figures = own ? read.get(own.key) : undefined;
+  const forecasts = useMemo(() => (own ? forecastBySite(sites, figures?.forecasts ?? []) : map.forecasts), [own, sites, figures, map.forecasts]);
+  const computed = useMemo(() => (own?.formula ? computedNow(sites, figures, now) : undefined), [own, sites, figures, now]);
+  const cards = useMemo(() => cardsOf(sites, forecasts, measure.key, rule, now, w, computed), [sites, forecasts, measure.key, rule, now, w, computed]);
+  const counting = own !== null && figures === undefined && env !== null;
   const shifts = w.draw === "shifts";
   const drawn = cards.some((c) => (shifts ? c.shifts.length > 0 : c.ahead.length > 0));
   // One scale for the cards of a widget: a taller bar is a higher figure, from a card to the next.
+  const what = measure.formula ? "computed" : "forecast";
+  const assumes = figures?.assumes ?? [];
+  const drawnAs = measure.formula === "measured" ? "computed on the last readings" : drawn ? (shifts ? `bars: ${what} peak by shift` : `line: ${what}`) : counting ? "" : `no ${measure.formula ? "hours ahead" : "forecast of this measure"}`;
   const top = Math.max(rule?.threshold ?? 0, ...cards.flatMap((c) => c.shifts.flatMap((s) => (s.peak === null ? [] : [s.peak]))));
   return (
     <section aria-label={`Sites: ${orderLabel(w.order)}`} className="pointer-events-auto flex shrink-0 flex-col gap-2">
@@ -146,7 +127,12 @@ function Widget({
             {orderLabel(w.order)}
             {own ? ` · ${own.label}` : ""}
           </h2>
-          <span className="truncate text-[12px] text-ink-muted">{[drawn ? (shifts ? "bars: forecast peak by shift" : "line: forecast") : "no forecast of this measure", note].filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-[12px] text-ink-muted">{[drawnAs, note].filter(Boolean).join(" · ")}</span>
+          {assumes.length > 0 ? (
+            <span className="truncate text-[12px] text-warn-ink" title={`Assumed: ${assumes.join("; ")}`}>
+              Assumed: {assumes.join("; ")}
+            </span>
+          ) : null}
         </span>
         <button
           type="button"
@@ -167,7 +153,7 @@ function Widget({
           ))}
         </div>
       ) : (
-        <p className="rounded-xl bg-surface/85 p-4 text-[13px] text-ink-muted backdrop-blur-xl">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : `No site has a value for ${measure.label}.`}</p>
+        <p className="rounded-xl bg-surface/85 p-4 text-[13px] text-ink-muted backdrop-blur-xl">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : counting ? "Computing…" : nowhereText(measure)}</p>
       )}
     </section>
   );
@@ -185,8 +171,8 @@ function Settings({
   onAdd,
 }: Pick<SiteCardsProps, "sites" | "map" | "measures"> & { w: CardsWidget; onChange: (w: CardsWidget) => void; onRemove: (() => void) | null; onAdd: (() => void) | null }) {
   const [query, setQuery] = useState("");
-  // Only the measures at least one site has a value for: another would draw empty cards.
-  const offered = useMemo(() => measures.filter((m) => m.key !== map.measure.key && (m.key === w.metric || sites.some((s) => siteValue(s, m.key) !== null))), [measures, map.measure.key, w.metric, sites]);
+  // Only the measures at least one site has a value for: another would draw empty cards. A formula is computed once it is picked.
+  const offered = useMemo(() => measures.filter((m) => m.key !== map.measure.key && (m.key === w.metric || m.formula || sites.some((s) => siteValue(s, m.key) !== null))), [measures, map.measure.key, w.metric, sites]);
   const q = query.trim().toLowerCase();
   const found = q ? sites.filter((s) => !w.ids.includes(s.id) && s.name.toLowerCase().includes(q)).slice(0, 6) : [];
   const chosen = w.ids.flatMap((id) => sites.find((s) => s.id === id) ?? []);
@@ -236,11 +222,24 @@ function Settings({
         Measure
         <select className={SELECT} value={w.metric === map.measure.key ? "" : (w.metric ?? "")} onChange={(e) => onChange({ ...w, metric: e.target.value || null })}>
           <option value="">The one on the map: {map.measure.label}</option>
-          {offered.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.label}
-            </option>
-          ))}
+          {offered
+            .filter((m) => !m.formula)
+            .map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
+            ))}
+          {offered.some((m) => m.formula) ? (
+            <optgroup label="Computed by your formulas">
+              {offered
+                .filter((m) => m.formula)
+                .map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ))}
+            </optgroup>
+          ) : null}
         </select>
       </label>
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -281,16 +280,17 @@ function Choice<T extends string | number>({ label, value, options, onPick }: { 
   );
 }
 
-function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { card: SiteCard; measure: Measure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void }) {
-  const past = !rule || rule.op.startsWith(">") ? "Over" : "Under";
-  const said = c.over ? `${past} now` : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `Peak ${formatMetricValue(c.peak, measure.unit)}` : c.value === null ? "No reading" : "";
-  const read = ageNote(c.age);
+function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { card: SiteCard; measure: Figure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void }) {
+  const past = pastWord(measure.key, rule);
+  const said = c.over ? (measure.formula === "ahead" ? `${past} this hour` : `${past} now`) : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `${!rule || rule.op.startsWith(">") ? "Peak" : "Down to"} ${figureText(c.peak, measure)}` : c.value === null ? "No reading" : "";
+  // A computed figure has no age of its own: it says it is computed, and when it rests on an example.
+  const read = measure.formula ? (c.note ? "Computed on an example" : "Computed") : ageNote(c.age);
   return (
     <button
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      title={c.shifts.length > 0 && shifts ? `Forecast peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : formatMetricValue(s.peak, measure.unit)}`).join(", ")}` : undefined}
+      title={c.shifts.length > 0 && shifts ? `${measure.formula ? "Computed" : "Forecast"} peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : figureText(s.peak, measure)}`).join(", ")}` : undefined}
       className={cn("flex min-h-[166px] flex-col gap-1 rounded-xl px-3.5 py-2.5 text-left transition-colors", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
     >
       <span className="line-clamp-2 text-[15px] leading-tight text-ink">{calmName(c.name)}</span>
@@ -298,29 +298,35 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, onPick }: { 
       <Drawing measure={measure} />
       <span className="mt-auto flex w-full items-baseline justify-between gap-1">
         <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>{said}</span>
-        <span className="text-[27px] font-light leading-none tabular-nums text-ink">{c.value === null ? "—" : formatMetricValue(c.value, measure.unit)}</span>
+        <span className="text-[27px] font-light leading-none tabular-nums text-ink">{c.value === null ? "—" : figureText(c.value, measure)}</span>
       </span>
       {shifts && c.shifts.length > 0 ? <Shifts bars={c.shifts} rule={rule} top={top} /> : <Spark values={c.ahead} threshold={rule?.threshold ?? null} />}
     </button>
   );
 }
 
-/** What the measure is about, in one line drawing: a stretcher for the places patients lie on, a clock for a wait, a building for the rest. */
-function Drawing({ measure }: { measure: Measure }) {
-  const shape: ReactNode = /occup|civi|stretcher|bed|\blits?\b/i.test(`${measure.key} ${measure.label}`) ? (
-    <>
-      <path d="M14 27h66l24-15h12M14 21h62l26-16M14 18v12M30 27l28 17M86 27L54 44M22 44h78M36 21v-6h24v6" />
-      <circle cx="28" cy="48" r="4" />
-      <circle cx="94" cy="48" r="4" />
-    </>
-  ) : measure.unit === "hours" ? (
-    <>
-      <circle cx="65" cy="27" r="22" />
-      <path d="M65 12v15l10 7M65 5v3M65 46v3M43 27h3M84 27h3" />
-    </>
-  ) : (
-    <path d="M24 49h82M34 49V14h34v35M68 25h28v24M42 22h5M55 22h5M42 31h5M55 31h5M76 33h4M86 33h4M76 41h4M86 41h4M47 49v-9h8v9M51 4v10M46 9h10" />
-  );
+/** What the figure is about, in one line drawing: a clock for a wait, a box for a stock, a person for people, a stretcher for the places patients lie on, a building for the rest. */
+function Drawing({ measure }: { measure: Figure }) {
+  const said = `${measure.key} ${measure.label}`;
+  const shape: ReactNode =
+    measure.unit === "hours" ? (
+      <>
+        <circle cx="65" cy="27" r="22" />
+        <path d="M65 12v15l10 7M65 5v3M65 46v3M43 27h3M84 27h3" />
+      </>
+    ) : /^left:|gown|blouse|mask|masque|glove|gant|stock|suppl|\bkits?\b/i.test(said) ? (
+      <path d="M40 20l25-10 25 10v24L65 52 40 44zM40 20l25 9 25-9M65 29v23M52 15l26 10v8" />
+    ) : /^short:|nurs|infirm|staff|personnel|people|personne|physician|médecin|attente|waiting/i.test(said) ? (
+      <path d="M65 8a9 9 0 1 0 .01 0M45 50v-6c0-9 8-14 20-14s20 5 20 14v6M58 31l7 8 7-8M74 41h6M77 38v6" />
+    ) : /occup|civi|stretcher|bed|\blits?\b/i.test(said) ? (
+      <>
+        <path d="M14 27h66l24-15h12M14 21h62l26-16M14 18v12M30 27l28 17M86 27L54 44M22 44h78M36 21v-6h24v6" />
+        <circle cx="28" cy="48" r="4" />
+        <circle cx="94" cy="48" r="4" />
+      </>
+    ) : (
+      <path d="M24 49h82M34 49V14h34v35M68 25h28v24M42 22h5M55 22h5M42 31h5M55 31h5M76 33h4M86 33h4M76 41h4M86 41h4M47 49v-9h8v9M51 4v10M46 9h10" />
+    );
   return (
     <svg aria-hidden="true" viewBox="0 4 130 50" width="90" className="shrink-0 self-center stroke-ink" fill="none" strokeOpacity="0.75" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round">
       {shape}
@@ -338,7 +344,7 @@ function Shifts({ bars, rule, top }: { bars: readonly ShiftBar[]; rule: BandRule
     <svg aria-hidden="true" viewBox="0 4 138 45" width="100%" className="block">
       {bars.map((b, i) => {
         const x = 1 + i * 23;
-        const past = rule !== null && b.peak !== null && (high ? b.peak > rule.threshold : b.peak < rule.threshold);
+        const past = rule !== null && b.peak !== null && wouldFire(b.peak, rule);
         // Over a ceiling, only what stands above it. Under a floor, the whole bar is what is left.
         const from = past && high ? h(rule!.threshold) : 0;
         return (

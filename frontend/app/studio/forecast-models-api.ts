@@ -195,13 +195,23 @@ export interface UnitForecast {
   low: Cell[];
   likely: Cell[];
   high: Cell[];
+  /** For a formula held against what a hospital has: that the figure rests on an example. */
+  note?: string;
+}
+
+/** A measure or a formula at every unit. `values` and `assumes` are a formula's: what it gives now when it reads no forecast, and what it takes for granted. */
+export interface UnitFigures {
+  forecasts: UnitForecast[];
+  values: { unit: string; value: number }[];
+  assumes: string[];
 }
 
 /**
  * What a screen may show for a measure, every unit at once: what paints a map
- * at an hour ahead. A unit that is absent has no forecast to show.
+ * at an hour ahead. A unit that is absent has no forecast to show. A formula is
+ * asked for by the key an alert rule watches it with.
  */
-export async function fetchForecastsByUnit(env: string, metric: string): Promise<{ metric: string; forecasts: UnitForecast[] }> {
+export async function fetchForecastsByUnit(env: string, metric: string): Promise<{ metric: string } & Pick<UnitFigures, "forecasts"> & Partial<UnitFigures>> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/by-unit?metric=${enc(metric)}`);
 }
 

@@ -5,7 +5,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError } from "../lib/errors.js";
 import { crossingOf } from "./alert-ahead.js";
 import type { UnitForecast } from "./forecast-trial.js";
-import { addFormulaValues, checkFormulaRule, formulaForecasts, watchables, watchedOf } from "./formula-rules.js";
+import { addFormulaValues, checkFormulaRule, formulaAtUnits, formulaForecasts, watchables, watchedOf } from "./formula-rules.js";
 import { readFunctionDraft, type FunctionType } from "./function-types.js";
 import type { UnitMetrics } from "./twin.js";
 
@@ -93,4 +93,14 @@ test("it is worked out again when somebody changes what there is, and not at eve
   assert.equal(await run("p4", "short:nurses", [level("a", { night: 12, day: 12, evening: 12 })]), first);
   const later = { ...level("a", { night: 20, day: 20, evening: 20 }), recorded_at: new Date(NOW.getTime() + HOUR) };
   assert.equal(crossingOf((await run("p4", "short:nurses", [later]))[0]!, { op: ">", threshold: 0 }, NOW), null);
+});
+
+test("a screen reads a formula at every unit: hour by hour on a forecast, now on measures, with what it assumes", async () => {
+  const at = (metric: string, by = new Map<string, UnitMetrics>()) => formulaAtUnits(db([]), "p6", metric, ALL, by, names, NOW, async () => TWO);
+  const nurses = await at("fn:nurses");
+  assert.deepEqual([nurses.forecasts.map((f) => [f.unit, f.likely[12]]), nurses.values, nurses.assumes], [[["a", 15], ["b", 10]], [], ["one for 4"]]);
+  const free = await at("fn:free", new Map([["a", metrics({ beds: 20, on: 25 })], ["b", metrics({ beds: 20 })]]));
+  assert.deepEqual([free.forecasts, free.values, free.assumes], [[], [{ unit: "a", value: -5 }], []]);
+  // A formula that is gone, one no rule could watch, and what is short of a stock: nothing, and no failure.
+  for (const metric of ["fn:gone", "fn:counts", "short:gowns", "occupancy"]) assert.deepEqual(await at(metric), { forecasts: [], values: [], assumes: [] });
 });

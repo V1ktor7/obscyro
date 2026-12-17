@@ -91,6 +91,8 @@ export interface SiteCard {
   ahead: (number | null)[];
   /** The same by shift. Empty for a forecast that is not hourly: a day has no shift. */
   shifts: ShiftBar[];
+  /** What the figures have to say of themselves: that they rest on an example. */
+  note: string | null;
 }
 
 const worse = (a: number | null, b: number | null, high: boolean) => (a === null ? b : b === null ? a : high ? Math.max(a, b) : Math.min(a, b));
@@ -121,11 +123,13 @@ export function cardsOf(
   rule: BandRule | null,
   now: number,
   { order, ids, most }: { order: CardOrder; ids: readonly string[]; most: number },
+  /** For a formula, what it gives now at each site: nothing of it is a reading. */
+  computed?: ReadonlyMap<string, number>,
 ): SiteCard[] {
   const first = Math.floor(now / HOUR) * HOUR;
   const high = !rule || rule.op.startsWith(">");
   const cards = sites.flatMap((s): SiteCard[] => {
-    const value = siteValue(s, metric);
+    const value = computed ? (computed.get(s.id) ?? null) : siteValue(s, metric);
     const f = forecasts.get(s.id);
     if (order === "chosen" ? !ids.includes(s.id) : value === null && !f) return [];
     const ahead = f ? Array.from({ length: 72 }, (_, h) => valueAt(f, first + h * HOUR)) : [];
@@ -142,6 +146,7 @@ export function cardsOf(
         peak: ahead.reduce<number | null>((m, v) => worse(m, v, high), null),
         ahead,
         shifts: f?.step === "hour" ? shiftsAhead(ahead, first, high) : [],
+        note: f?.note ?? null,
       },
     ];
   });
