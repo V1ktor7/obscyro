@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { formatMetricValue } from "../twin-ui";
-import { busiest, overAhead, tallyNow, type HourCount } from "./network-overview";
+import { busiest, overAhead, runsOf, tallyNow, type HourCount } from "./network-overview";
 import { clockText } from "./site-levers";
 import type { BandRule } from "./site-metric";
 
@@ -108,18 +108,25 @@ function withMoment(hours: readonly HourCount[], moment: HourCount): { hours: re
  * marked, in the ink of what is measured.
  */
 function Hours({ hours, at: top, now, measured = false, said }: { hours: readonly HourCount[]; at: HourCount; now: number; measured?: boolean; said?: string }) {
-  const most = Math.max(...hours.map((h) => h.over), 1);
-  const least = Math.min(...hours.map((h) => h.over));
+  const runs = runsOf(hours);
+  const drawn = runs.flat().map((i) => hours[i]!.over);
+  const most = Math.max(...drawn, 1);
+  const least = Math.min(...drawn, most);
   const x = (i: number) => (W * i) / (hours.length - 1);
   const y = (n: number) => 57 - (40 * (n - least)) / Math.max(1, most - least);
-  const line = hours.map((h, i) => `${x(i).toFixed(1)},${y(h.over).toFixed(1)}`).join(" ");
+  const lines = runs.map((run) => ({ from: x(run[0]!), to: x(run[run.length - 1]!), points: run.map((i) => `${x(i).toFixed(1)},${y(hours[i]!.over).toFixed(1)}`).join(" ") }));
   const i = hours.indexOf(top);
   const anchor = x(i) < 50 ? "start" : x(i) > W - 50 ? "end" : "middle";
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="mt-1 block" role="img" aria-label={measured ? `Sites measured past the threshold, hour by hour. ${said}: ${top.over} of ${top.of}.` : `Sites forecast past the threshold, hour by hour. The most: ${top.over} of ${top.of}, ${clockText(top.at, now)}.`}>
       <rect x={Math.max(0, x(i) - 8)} y={4} width={16} height={56} rx="4" className="fill-ink" opacity="0.08" />
-      <polygon points={`0,60 ${line} ${W},60`} className={measured ? "fill-ink" : "fill-scenario"} opacity={measured ? 0.1 : 0.14} />
-      <polyline points={line} fill="none" className={measured ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.8" strokeLinejoin="round" />
+      {/* An hour that was not read is a hole in the line, never a zero. */}
+      {lines.map((l) => (
+        <g key={l.from}>
+          <polygon points={`${l.from.toFixed(1)},60 ${l.points} ${l.to.toFixed(1)},60`} className={measured ? "fill-ink" : "fill-scenario"} opacity={measured ? 0.1 : 0.14} />
+          <polyline points={l.points} fill="none" className={measured ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.8" strokeLinejoin="round" />
+        </g>
+      ))}
       <circle cx={x(i)} cy={y(top.over)} r="3.6" className="fill-ink" />
       <text x={x(i)} y={Math.max(11, y(top.over) - 8)} textAnchor={anchor} fontSize="12" className="fill-ink">
         {top.over}

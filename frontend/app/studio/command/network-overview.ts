@@ -62,6 +62,27 @@ export function overAhead(forecasts: ReadonlyMap<string, UnitForecast>, rule: Ba
   return out;
 }
 
+/**
+ * The hours that can be drawn, in unbroken runs. An hour read at fewer than half
+ * as many sites as the best one is a hole: its few sites past the threshold are
+ * not a calm network, they are readings that were not kept.
+ */
+export function runsOf(hours: readonly HourCount[]): number[][] {
+  const most = Math.max(0, ...hours.map((h) => h.of));
+  const runs: number[][] = [];
+  let open = false;
+  hours.forEach((h, i) => {
+    if (h.of === 0 || h.of < most / 2) {
+      open = false;
+      return;
+    }
+    if (!open) runs.push([]);
+    open = true;
+    runs[runs.length - 1]!.push(i);
+  });
+  return runs;
+}
+
 /** The hour with the most sites past the threshold, the first of equals. */
 export const busiest = (hours: readonly HourCount[]): HourCount | null => hours.reduce<HourCount | null>((m, h) => (h.over > (m?.over ?? -1) ? h : m), null);
 

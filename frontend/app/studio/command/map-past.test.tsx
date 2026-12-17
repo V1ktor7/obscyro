@@ -10,6 +10,7 @@ import { SiteCards } from "./SiteCards";
 import { SiteThen } from "./SiteThen";
 import { TimeCursor } from "./TimeCursor";
 import { hoursBefore, momentOf, overBehind, pastOf, readingAt, sitesAt } from "./map-past";
+import { runsOf } from "./network-overview";
 import { newWidget } from "./site-cards";
 import { usePast } from "./use-past";
 
@@ -54,6 +55,11 @@ describe("a moment behind now", () => {
     const at = (h: number) => counts.find((x) => x.at === ago(h));
     expect([at(60), at(20), at(9), at(2)].map((x) => [x!.over, x!.of])).toEqual([[0, 1], [1, 2], [2, 2], [0, 1]]);
     expect(overBehind(SITES, READ, null, NOW)).toEqual([]);
+  });
+  it("draws hours that were not read as a hole, never as a calm network", () => {
+    const h = (over: number, of: number) => ({ at: 0, over, of });
+    expect(runsOf([h(40, 107), h(42, 107), h(0, 0), h(1, 20), h(41, 106)])).toEqual([[0, 1], [4]]);
+    expect(runsOf([])).toEqual([]);
   });
   it("ends the hours of a card at the moment itself", () => {
     const { values, first } = hoursBefore(SITES[0]!, READ, ago(10) + 60_000, 4);
