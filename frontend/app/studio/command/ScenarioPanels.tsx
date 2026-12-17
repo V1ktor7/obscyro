@@ -30,6 +30,8 @@ import { OverlayPanel } from "../map-overlay";
 import { formatMetricValue } from "../twin-ui";
 import { DecisionSteps } from "./DecisionSteps";
 import { PastUsesChip } from "./PastActions";
+import { SuppliesCompared } from "./Supplies";
+import type { SupplyRead } from "../supplies-api";
 import type { DecisionStep } from "./forecast-decisions";
 import {
   NOT_COUNTED,
@@ -387,6 +389,7 @@ export function ScenarioResult({
   unit,
   before,
   counted,
+  supplies,
   options,
   chart,
   thresholdSaid,
@@ -409,6 +412,8 @@ export function ScenarioResult({
   before: ForecastOptions["before"];
   /** What the server counted for this scenario. Null while it is being counted. */
   counted: CountedScenario | null;
+  /** What will be missing with nothing done: staff by shift, and stocks. */
+  supplies?: readonly SupplyRead[];
   options: readonly ForecastOption[];
   chart: ScenarioChart | null;
   /** "threshold, 100%". Null when the measure has none. */
@@ -515,6 +520,7 @@ export function ScenarioResult({
                   })}
               </div>
             ) : null}
+            <SuppliesCompared before={supplies} after={counted.supplies} />
             {assumptions > 0 ? (
               <span className="self-start rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] text-warn-ink">
                 Rests on {assumptions} assumption{assumptions === 1 ? "" : "s"}

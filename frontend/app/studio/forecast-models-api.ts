@@ -10,6 +10,7 @@
 import { apiFetch } from "@/lib/auth";
 
 import type { PastUses } from "./past-actions-api";
+import { myZone, type SupplyRead } from "./supplies-api";
 
 export type ModelSource = "reference" | "service" | "endpoint";
 export type ModelState = "imported" | "verified" | "tried" | "on_trial";
@@ -327,6 +328,8 @@ export interface CountedScenario {
   steps: ScenarioStep[];
   /** Why nothing is counted, when the forecast or a read refuses. */
   problem: string | null;
+  /** What will be missing with them: staff by shift, and stocks. Absent when nothing is held against what there is. */
+  supplies?: SupplyRead[];
 }
 
 export interface ForecastOptions {
@@ -337,6 +340,8 @@ export interface ForecastOptions {
   together: { of: string[]; after: CountedFigure; follows: CountedFollow[]; assumed: string[] } | null;
   /** The scenarios asked for, in the order they were named. Empty when none was. */
   scenarios?: CountedScenario[];
+  /** What will be missing with nothing done. Only where scenarios were asked for. */
+  supplies?: SupplyRead[];
   /** Why nothing is counted, when nothing is. */
   problem: string | null;
 }
@@ -360,7 +365,8 @@ export async function fetchForecastOptions(
 ): Promise<ForecastOptions> {
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out, not sent to fail.
   const site = siteId && siteId !== unitId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteId) ? `&site=${enc(siteId)}` : "";
-  const asked = sets ? `&sets=${enc(sets.map((s) => s.join(",")).join("|"))}` : "";
+  // With scenarios, what will be missing is counted too: a shift is read on the clock of the person looking.
+  const asked = sets ? `&sets=${enc(sets.map((s) => s.join(",")).join("|"))}&zone=${enc(myZone())}` : "";
   const listed = only && only.length > 0 ? `&only=${enc(only.join(","))}` : "";
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/options?unit=${enc(unitId)}&metric=${enc(metric)}&at=${enc(at)}${site}${asked}${listed}`);
 }

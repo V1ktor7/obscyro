@@ -101,6 +101,23 @@ const objectsValue = z.object({ name, ...selection, agg, property: z.string().tr
 const measureValue = z.object({ name, measure: z.string().trim().min(1).max(200), at: z.enum(["latest", "ahead"]) }).strict();
 const assumedValue = z.object({ name, assumed: z.number().finite(), says: z.string().trim().min(1).max(200) }).strict();
 
+/**
+ * What a formula is held against: what the hospital has of it (supplies.ts).
+ * `staff`: the formula gives how many people are needed at the same time.
+ * `stock`: it gives how much is used over `perHours` hours.
+ */
+const held = z
+  .object({
+    kind: z.enum(["staff", "stock"]),
+    perHours: z.number().int().min(1).max(168).nullable().default(null),
+    /** Hours between an order and its arrival. */
+    deliveryHours: z.number().int().min(0).max(24 * 90).nullable().default(null),
+    /** The measure of the twin that reads what there is. Null: a person types it, unit by unit. */
+    measure: z.string().trim().min(1).max(200).nullable().default(null),
+  })
+  .strict();
+export type Held = z.infer<typeof held>;
+
 const configOf = {
   objects: z.object({
     ...selection,
@@ -124,6 +141,7 @@ const configOf = {
     unit: slot.nullable().default(null),
     /** How far ahead of now a forecast is read, in hours: written, or taken from a number input. Needed when a name reads a forecast. */
     hoursAhead: z.union([z.number().min(0).max(AHEAD_MAX), z.object({ input: name }).strict()]).nullable().default(null),
+    held: held.nullish(),
   }),
   history: z.object({
     metric: z.string().trim().min(1).max(200),
@@ -264,6 +282,10 @@ export function readFunctionDraft(key: string, draft: FunctionTypeDraft, reserve
           `The formula writes ${hidden.join(", ")}. A number that is a hypothesis is declared as an assumed name, with what it stands for, so that the screens can say it. Only ${PLAIN_NUMBERS.join(", ")} may be written in a formula that reads a measure.`,
         );
       }
+    }
+    if (t.config.held) {
+      if (!measures.some((v) => v.at === "ahead")) throw invalid("Only a formula that reads a forecast can be held against what a hospital has: it says what will be needed.");
+      if (t.config.held.kind === "stock" && t.config.held.perHours === null) throw invalid("A stock is used up: say over how many hours the formula counts what is used (8 for a shift, 24 for a day).");
     }
     const numeric = t.inputs.filter((i) => i.kind === "number").map((i) => i.name);
     try {
@@ -801,6 +823,8 @@ export function missingForFunction(t: FunctionType, offer: FunctionOffer): strin
       const why = selection(v.type, [...v.where.map((f) => f.property), v.property]);
       if (why) return why;
     }
+    const has = t.config.held?.measure ?? null;
+    if (has !== null && !offer.metrics.some((m) => m.key === has)) return `The twin has no measure called "${has}", which was to read what each hospital has.`;
     return null;
   }
   if (t.block === "history") {

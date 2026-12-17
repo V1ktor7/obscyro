@@ -115,6 +115,7 @@ import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
 import type { TimelineSeries } from "./NetworkTimeline";
 import { PastActions, usePastActions, type NoteDraft } from "./PastActions";
+import { Supplies, useSupplies } from "./Supplies";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
@@ -1935,6 +1936,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     };
   }, [env, readUnitId, decisionsAsked]);
   const unitDecisions = decisionsHeld && decisionsHeld.unitId === readUnitId ? decisionsHeld.list : null;
+  // What the forecast on screen will ask for at that unit, held against the staff and the stocks it has.
+  const suppliesStamp = unitForecasts.find((f) => f.metric === badgeMetric)?.issuedAt ?? null;
+  const suppliesHere = useSupplies(env || null, readUnitId, badgeMetric, suppliesStamp);
   // What was really done at that unit, noted by a person: listed in the inspector with its estimated effect, and marked on the timeline.
   const pastHere = usePastActions(env || null, readUnitId);
   const doneMarks = useMemo(() => (pastHere.list ?? []).map((a) => ({ id: a.id, name: a.action.name, startedAt: a.startedAt, endedAt: a.endedAt })), [pastHere.list]);
@@ -3145,6 +3149,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             unit={badgeUnit ?? "number"}
             before={scenarioCounted?.before ?? null}
             counted={scenarioShown}
+            supplies={scenarioCounted?.supplies}
             options={scenarioCounted?.options ?? []}
             chart={scenarioShown && scenarioAt ? scenarioChart({ steps: scenarioShown.steps, at: scenarioAt, threshold: badgeRule?.threshold ?? null, now: scenarioNow }) : null}
             thresholdSaid={badgeRule ? `threshold, ${formatMetricValue(badgeRule.threshold, badgeUnit ?? "number")}` : null}
@@ -3189,6 +3194,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             onRecord={recordDecision}
             decisions={unitDecisions}
             onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
+            supplies={env && readUnitId && suppliesStamp ? <Supplies key={readUnitId} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} /> : null}
             pastActions={
               env && readUnitId ? (
                 <PastActions

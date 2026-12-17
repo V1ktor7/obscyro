@@ -267,6 +267,18 @@ describe("the form of a function type", () => {
     expect(withSiteInputs(full)).toMatchObject({ inputs: full.inputs, unit: { from: "" }, ahead: "6" });
   });
 
+  it("holds a formula that reads a forecast against what each hospital has, and no other", () => {
+    const base = { values: [{ name: "o", measure: "occupancy", at: "ahead" as const }], expression: "o", unit: { value: "CHUM" }, hoursAhead: 6 };
+    const stock = formula({ ...base, held: { kind: "stock", perHours: 8, deliveryHours: 48, measure: null } });
+    expect(draftOfFunction(formOfFunction(stock))).toMatchObject({ problems: [], draft: { config: { held: { kind: "stock", perHours: 8, deliveryHours: 48, measure: null } } } });
+    expect(draftOfFunction({ ...formOfFunction(stock), held: "staff", heldMeasure: "nurses_on_shift" }).draft.config).toMatchObject({ held: { kind: "staff", perHours: null, deliveryHours: null, measure: "nurses_on_shift" } });
+    expect(draftOfFunction({ ...formOfFunction(stock), perHours: "" }).problems).toHaveLength(1);
+    // Nothing is sent for a formula held against nothing, nor for one that reads no forecast.
+    expect(draftOfFunction(formOfFunction(formula(base))).draft.config).not.toHaveProperty("held");
+    expect(draftOfFunction(formOfFunction(formula({ ...base, values: [{ name: "o", measure: "occupancy", at: "latest" }], hoursAhead: null, held: stock.block === "formula" ? stock.config.held : null }))).draft.config).not.toHaveProperty("held");
+    expect(usedByLines(stock, usesOf(stock, []), (k) => k).join(" ")).toContain("Held against the stock each hospital has");
+    expect(usedByLines({ ...stock, active: false }, usesOf(stock, []), (k) => k).join(" ")).not.toContain("Held against");
+  });
   it("reads a choice's list by line or by comma, and a count needs no property", () => {
     const { draft } = draftOfFunction({
       ...formOfFunction(BY_SITE),

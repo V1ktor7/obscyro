@@ -137,6 +137,7 @@ export default function SiteInspector({
   onRecord,
   decisions = null,
   onDone,
+  supplies = null,
   pastActions = null,
   moment = 0,
   onClose,
@@ -210,6 +211,8 @@ export default function SiteInspector({
   decisions?: ForecastDecision[] | null;
   /** A recorded decision was carried out: the page opens the note of a past action with it. Left out, nothing offers it. */
   onDone?: (decision: ForecastDecision) => void;
+  /** What the forecast will ask for, held against what the site has: staff and supplies, drawn by the page under the forecast. */
+  supplies?: ReactNode;
   /** What was done at this site and what it changed, drawn by the page under what was decided. */
   pastActions?: ReactNode;
   /**
@@ -393,6 +396,7 @@ export default function SiteInspector({
                 </div>
               );
             })}
+            {supplies}
             {pastActions}
 
             {hourly.length > 0 ? (

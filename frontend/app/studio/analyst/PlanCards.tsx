@@ -7,6 +7,9 @@ import { cn } from "@/lib/cn";
 
 import type { CountedPlans, PlanCard } from "../analyst-api";
 import { clockText } from "../command/site-levers";
+import { SuppliesCompared } from "../command/Supplies";
+import { suppliesCompared } from "../command/supply-words";
+import type { SupplyRead } from "../supplies-api";
 import { formatMetricValue } from "../twin-ui";
 
 type Unit = Parameters<typeof formatMetricValue>[1];
@@ -27,14 +30,17 @@ export function PlanCards({ counted, onOpen, now = Date.now(), timeZone }: { cou
         {counted.unit.name} · {counted.metric.label}, peak {clockText(Date.parse(counted.at), now, timeZone)}. Expected, not measured. Not ranked.
       </p>
       {counted.plans.map((p, i) => (
-        <Plan key={`${i}-${p.name}`} plan={p} before={formatMetricValue(counted.before.value, unit)} say={(v) => formatMetricValue(v, unit)} now={now} timeZone={timeZone} onOpen={onOpen ? () => onOpen(counted, i) : undefined} />
+        <Plan key={`${i}-${p.name}`} plan={p} before={formatMetricValue(counted.before.value, unit)} supplies={counted.supplies} say={(v) => formatMetricValue(v, unit)} now={now} timeZone={timeZone} onOpen={onOpen ? () => onOpen(counted, i) : undefined} />
       ))}
-      <p className="text-[12px] leading-snug text-ink-muted">Staff and stocks are not in the twin: nobody checked whether there are people and supplies for it.</p>
+      {/* What was not checked is said: with nothing held against what the hospital has, nobody knows whether a plan can be carried out. */}
+      {suppliesCompared(counted.supplies, undefined).length === 0 ? (
+        <p className="text-[12px] leading-snug text-ink-muted">Nobody said what staff and supplies there are: whether a plan can be carried out was not checked.</p>
+      ) : null}
     </section>
   );
 }
 
-function Plan({ plan, before, say, now, timeZone, onOpen }: { plan: PlanCard; before: string; say: (v: number) => string; now: number; timeZone?: string; onOpen?: () => void }) {
+function Plan({ plan, before, supplies, say, now, timeZone, onOpen }: { plan: PlanCard; before: string; /** What will be missing with nothing done. */ supplies?: SupplyRead[]; say: (v: number) => string; now: number; timeZone?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const ready = plan.actions.reduce((t, a) => Math.max(t, Date.parse(a.readyAt)), now);
   const rests = plan.assumed.length;
@@ -66,6 +72,7 @@ function Plan({ plan, before, say, now, timeZone, onOpen }: { plan: PlanCard; be
           ))}
         </ul>
       ) : null}
+      <SuppliesCompared before={supplies} after={plan.supplies} timeZone={timeZone} />
       <div className="flex flex-wrap items-center gap-1.5">
         {plan.after ? (
           <span className={cn("rounded border px-1.5 py-px text-[12px]", plan.underThreshold ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>

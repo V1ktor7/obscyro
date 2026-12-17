@@ -9,6 +9,8 @@
 
 import { API_BASE, ApiError, apiFetch, getStoredKey } from "@/lib/auth";
 
+import type { SupplyRead } from "./supplies-api";
+
 const enc = encodeURIComponent;
 
 export interface AnalystStep {
@@ -544,6 +546,15 @@ export interface FormulaConfig {
   unit: FunctionSlot | null;
   /** How far ahead of now a forecast is read, in hours. Null when no name reads a forecast. */
   hoursAhead: number | { input: string } | null;
+  /** What the formula is held against: what each hospital has of it. Absent: nothing. */
+  held?: HeldConfig | null;
+}
+/** Staff are there at the same time; a stock is used up, so much over `perHours`. `measure` reads what there is; null, a person types it. */
+export interface HeldConfig {
+  kind: "staff" | "stock";
+  perHours: number | null;
+  deliveryHours: number | null;
+  measure: string | null;
 }
 export interface HistoryConfig {
   metric: string;
@@ -1052,6 +1063,8 @@ export interface PlanCard {
   assumed: string[];
   caution: string | null;
   left: { name: string; why: string }[];
+  /** What will be missing with the plan. */
+  supplies?: SupplyRead[];
 }
 
 export interface CountedPlans {
@@ -1061,6 +1074,7 @@ export interface CountedPlans {
   issuedAt: string;
   threshold: number | null;
   before: { value: number; low: number; high: number };
+  supplies?: SupplyRead[];
   plans: PlanCard[];
 }
 

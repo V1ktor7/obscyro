@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ANALYST_MODELS, analystOffBecause, config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
+import { clockNamed } from "../lib/zone.js";
 import { streamLines } from "../lib/ndjson.js";
 import { ANALYST_MODEL, anthropicModel, ask, converse, type AskFocus, type LoopEvent, type LoopResult } from "../services/analyst.js";
 import { isConfigured, listActionTypes } from "../services/action-types.js";
@@ -189,17 +190,6 @@ export function failureMessage(err: unknown): string {
   return "The analyst stopped on an error of ours before answering. Nothing was made up in its place.";
 }
 
-/** The clock days are counted on: the one named, when it is a real one; UTC when none is. */
-function clockNamed(zone: string | null): string {
-  if (!zone) return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-CA", { timeZone: zone });
-    return zone;
-  } catch {
-    throw BadRequest("ZONE_INVALID", `"${zone}" is not a clock this server knows. Send an IANA name such as America/Toronto, or none.`);
-  }
-}
-
 /** The journal's id travels with the last line, so a decision can name the exchange it rests on. */
 type Line<E> = E | { type: "failed"; message: string };
 const withExchange =
@@ -310,7 +300,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
           forecasts: (unitId) => shownForecasts(req.db, env, unitId),
           rules: () => listAlertRules(req.db, env.id),
           async count(a) {
-            const counted = await countOnForecast({ db: req.db, env, ...a });
+            const counted = await countOnForecast({ db: req.db, env, ...a, zone: clockNamed(req.body.zone) });
             if (!counted) throw new ToolError("That unit is not in this project.");
             return counted;
           },

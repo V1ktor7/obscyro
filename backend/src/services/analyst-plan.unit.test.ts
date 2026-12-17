@@ -6,6 +6,7 @@ import { Recorded, ToolError, type AnalystContext } from "./analyst-tools.js";
 import { checkAnswer } from "./analyst-verify.js";
 import { Ledger } from "./analyst-verify.js";
 import type { ForecastOption, ForecastOptions } from "./forecast-options.js";
+import type { SupplyRead } from "./supplies.js";
 import type { CountedScenario } from "./forecast-scenario.js";
 import type { ShownForecast } from "./forecast-trial.js";
 
@@ -44,6 +45,8 @@ const ctx = (over: Partial<PlanReads> = {}, asked: unknown[] = []): AnalystConte
       ...over,
     },
   }) as unknown as AnalystContext;
+const SHIFT = { shift: "evening" as const, from: "2026-12-17T21:00:00.000Z", to: "2026-12-18T05:00:00.000Z", need: { value: 10, low: 8, high: 12 }, have: 7, short: { value: 3, low: 1, high: 5 } };
+const SHORT: SupplyRead = { key: "nurses", label: "Nurses needed", kind: "staff", assumed: [], has: { basis: "example", staff: { night: 7, day: 12, evening: 7 }, quantity: null, at: "2026-12-17T12:00:00.000Z", note: null, by: null }, shifts: [SHIFT], worst: SHIFT, stock: null, perHours: null, deliveryHours: null, until: null, problem: null };
 const refuses = (re: RegExp) => (e: Error) => e instanceof ToolError && re.test(e.message);
 
 test("the peak is the worst step still ahead, on the bad side of the rule that fires first", () => {
@@ -75,10 +78,14 @@ test("forecast_ahead gives the peak with its range, how far the forecast goes, a
 
 test("forecast_ahead says why there is nothing to act on", async () => {
   await assert.rejects(Promise.resolve(forecastAhead.run(ctx(), { unit: "CHUM" })), refuses(/No model that may be shown forecasts anything at CHUM/));
-  const calm = ctx({ rules: async () => [{ metric: "occupancy", op: ">", threshold: 150 }], count: () => assert.fail("nothing is counted without a peak") as never });
+  const calm = ctx({ rules: async () => [{ metric: "occupancy", op: ">", threshold: 150 }], count: async () => ({ options: OPTIONS, scenarios: [], supplies: [SHORT] }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const out = (await forecastAhead.run(calm, { unit: "Hôpital Notre-Dame" })) as any;
   assert.deepEqual([out.peak.passes_the_threshold, out.actions], [false, []]);
+  // A shift can be short with no peak past the threshold: what will be missing is given all the same, and an example is said to be one.
+  const [nurses] = out.staff_and_supplies;
+  assert.deepEqual([nurses.worst_shift.needed, nurses.worst_shift.planned, nurses.worst_shift.short, nurses.shifts_short], [10, 7, 3, 1]);
+  assert.match(nurses.what_there_is_comes_from, /EXAMPLE/);
   await assert.rejects(Promise.resolve(countPlans.run(calm, { unit: "Hôpital Notre-Dame", plans: [{ name: "Start now", actions: ["overflow"] }] })), refuses(/no peak to plan for/));
 });
 

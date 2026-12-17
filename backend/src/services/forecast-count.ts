@@ -8,6 +8,7 @@ import { listFunctionTypes } from "./function-types.js";
 import type { PlacedUnit } from "./investigation.js";
 import type { EnvironmentRow } from "./ontology.js";
 import { listPastUses } from "./past-actions.js";
+import { inShort, levelsAt, scenarioReads, suppliedBy, suppliesOf, type SupplyRead } from "./supplies.js";
 import { getTwinNetwork, getUnitTree, metricValue } from "./twin.js";
 import { listTwinMetrics } from "./twin-metrics.js";
 
@@ -71,8 +72,10 @@ export async function countOnForecast(a: {
   at: Date;
   only?: string[];
   sets?: string[][];
+  /** The clock shifts are read on. With one, what will be missing is counted too: staff by shift, and stocks. */
+  zone?: string;
   now?: Date;
-}): Promise<{ unit: { id: string; name: string }; options: ForecastOptions; scenarios: CountedScenario[] } | null> {
+}): Promise<{ unit: { id: string; name: string }; options: ForecastOptions; scenarios: CountedScenario[]; supplies: SupplyRead[] } | null> {
   const { db, env, metric, at } = a;
   const now = a.now ?? new Date();
   const reads = functionReads(db, env);
@@ -102,5 +105,14 @@ export async function countOnForecast(a: {
   // Each scenario is the same count, on the options just counted: one after the other, since they share the reads.
   const scenarios: CountedScenario[] = [];
   for (const asked of a.sets ?? []) scenarios.push(await scenarioOf({ options, asked, functions, defs, unit, metric, at, reads, now }));
-  return { unit, options, scenarios };
+  // What will be missing as forecast, then with each scenario: the same read, through the reads of its actions.
+  let supplies: SupplyRead[] = [];
+  if (a.zone && suppliedBy(functions, metric).length > 0) {
+    const base = { db, project: env, types: functions, unit, metric, reads, levels: await levelsAt(db, env.id, unit.id), zone: a.zone, now };
+    supplies = (await suppliesOf(base)).map(inShort);
+    for (const s of scenarios) {
+      if (s.of.length > 0) s.supplies = (await suppliesOf({ ...base, readsAt: scenarioReads({ options: options.options, of: s.of, reads, defs, unit, now }) })).map(inShort);
+    }
+  }
+  return { unit, options, scenarios, supplies };
 }

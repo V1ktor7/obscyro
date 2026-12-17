@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { shiftsOf, stockOf, worstShift, type NeedHour } from "./supply-count.js";
+
+/**
+ * What will be missing: what is needed hour by hour, held against what there
+ * is. The figures are small enough to be checked by hand.
+ */
+
+const HOUR = 3_600_000;
+// Thursday 17 December 2026, 14:00 in Montréal: the day shift is under way.
+const NOW = Date.UTC(2026, 11, 17, 19);
+const flat = (n: number, value: number, from = NOW, spread = 2): NeedHour[] => Array.from({ length: n }, (_, i) => ({ at: from + i * HOUR, need: { value, low: value - spread, high: value + spread } }));
+const ZONE = "America/Toronto";
+const LEVEL = { night: 8, day: 12, evening: 10 };
+
+test("a shift needs the most its hours need, in whole people, on the clock of the place", () => {
+  const hours = flat(20, 10).map((h, i) => (i === 4 ? { ...h, need: { value: 12.2, low: 9, high: 15.5 } } : h));
+  const s = shiftsOf(hours, LEVEL, ZONE);
+  // 14:00 to 16:00 is what is left of the day, then the evening, the night, and two hours of the next day.
+  assert.deepEqual(
+    s.map((x) => [x.shift, (Date.parse(x.to) - Date.parse(x.from)) / HOUR]),
+    [["day", 2], ["evening", 8], ["night", 8], ["day", 2]],
+  );
+  assert.deepEqual(s[1]!.need, { value: 13, low: 9, high: 16 });
+  assert.deepEqual([s[1]!.have, s[1]!.short], [10, { value: 3, low: 0, high: 6 }]);
+  assert.deepEqual(s[0]!.short, { value: 0, low: 0, high: 0 });
+  assert.equal(worstShift(s), s[1]);
+});
+
+test("a shift nobody gave a figure for is not said to be short, nor to be covered", () => {
+  const s = shiftsOf(flat(20, 10), { ...LEVEL, evening: null }, ZONE);
+  assert.deepEqual([s[1]!.have, s[1]!.short], [null, null]);
+  // The night has 8 for the 10 it needs.
+  assert.equal(worstShift(s)!.shift, "night");
+  assert.ok(shiftsOf(flat(20, 10), null, ZONE).every((x) => x.short === null));
+  assert.equal(worstShift(shiftsOf(flat(20, 10), null, ZONE)), null);
+});
+
+test("a shift with no hour that could be computed is left out, and an hour missing is not a zero", () => {
+  const hours = flat(12, 10).map((h, i) => (i < 2 || i === 3 ? { ...h, need: null } : h));
+  const s = shiftsOf(hours, LEVEL, ZONE);
+  assert.deepEqual(s.map((x) => [x.shift, x.need.value]), [["evening", 10], ["night", 10]]);
+});
+
+const stock = (over: Partial<Parameters<typeof stockOf>[0]> = {}) => stockOf({ hours: flat(72, 80, NOW, 40), counted: 500, countedAt: NOW, perHours: 8, deliveryHours: 24, now: NOW, ...over });
+
+test("a stock runs out at the hour it reaches zero, sooner at the high end of the forecast", () => {
+  // 80 a shift is 10 an hour: 500 last 50 hours; at 120 a shift, 34 hours; at 40, past the forecast.
+  const s = stock();
+  assert.equal(s.runsOut!.at, new Date(NOW + 50 * HOUR).toISOString());
+  assert.equal(s.runsOut!.earliest, new Date(NOW + 34 * HOUR).toISOString());
+  assert.equal(s.runsOut!.latest, null);
+  assert.deepEqual(s.orderBy, { at: new Date(NOW + 26 * HOUR).toISOString(), on: "forecast" });
+  assert.deepEqual([s.uses.value, s.uses.low, s.uses.high], [720, 360, 1080]);
+  assert.deepEqual(s.points[49], { at: new Date(NOW + 50 * HOUR).toISOString(), left: 0, low: 0, high: 250 });
+  assert.equal(s.points.length, 72);
+});
+
+test("past the forecast only a pace is given, and an order rests on it under that name", () => {
+  const s = stock({ counted: 2400 });
+  assert.equal(s.runsOut, null);
+  assert.equal(s.paceDays, 10);
+  assert.deepEqual(s.orderBy, { at: new Date(NOW + 9 * 24 * HOUR).toISOString(), on: "pace" });
+  assert.equal(stock({ deliveryHours: null }).orderBy, null);
+});
+
+test("what was used since the count is taken off, and an hour with no reading is said", () => {
+  const since = flat(10, 80, NOW - 10 * HOUR, 0).map((h, i) => (i === 3 ? { ...h, need: null } : h));
+  const s = stock({ hours: [...since, ...flat(72, 80, NOW, 40)], countedAt: NOW - 10 * HOUR });
+  assert.deepEqual([s.usedSince, s.left, s.gaps], [90, 410, 1]);
+  assert.equal(s.runsOut!.at, new Date(NOW + 41 * HOUR).toISOString());
+});
+
+test("a stock already used up is out now, and one nothing uses does not run out", () => {
+  const gone = stock({ hours: [...flat(60, 80, NOW - 60 * HOUR, 0), ...flat(72, 80, NOW, 40)], countedAt: NOW - 60 * HOUR });
+  assert.deepEqual([gone.left, gone.runsOut!.at], [0, new Date(NOW).toISOString()]);
+  const still = stock({ hours: flat(72, 0, NOW, 0) });
+  assert.deepEqual([still.runsOut, still.paceDays, still.orderBy], [null, null, null]);
+});

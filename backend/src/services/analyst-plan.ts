@@ -5,6 +5,7 @@ import { SCENARIO_ACTIONS_MOST, type CountedScenario } from "./forecast-scenario
 import type { ShownForecast } from "./forecast-trial.js";
 import { Recorded, ToolError, obj, pick, type AnalystContext, type AnalystTool } from "./analyst-tools.js";
 import type { LiveMeasure, LiveUnit } from "./live-reading.js";
+import type { SupplyRead } from "./supplies.js";
 import { compareOp, type TwinAlertOp } from "./twin.js";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +34,7 @@ export interface PlanReads {
   forecasts(unitId: string): Promise<ShownForecast[]>;
   rules(): Promise<readonly Rule[]>;
   /** The count the Network page shows, at a unit and an instant, with each set counted at once. */
-  count(a: { unitId: string; metric: string; at: Date; sets: string[][] }): Promise<{ options: ForecastOptions; scenarios: CountedScenario[] }>;
+  count(a: { unitId: string; metric: string; at: Date; sets: string[][] }): Promise<{ options: ForecastOptions; scenarios: CountedScenario[]; supplies?: SupplyRead[] }>;
 }
 
 export const PLANS_MOST = 3;
@@ -132,6 +133,28 @@ function heading(a: Aimed, now: Date) {
   };
 }
 
+/** What will be missing, for the model: what is needed, what there is, where that figure comes from, and the worst of it. */
+export const suppliesSaid = (list: readonly SupplyRead[] | undefined, zone: string) =>
+  (list ?? []).map((s) => ({
+    what: s.label,
+    ...(s.has ? { what_there_is_comes_from: s.has.basis === "example" ? "an EXAMPLE typed to try the screen, not a real figure" : s.has.basis === "measured" ? "the twin's reading" : "a person who reported it" } : { what_there_is: "nobody said" }),
+    ...(s.kind === "staff" && s.has
+      ? s.worst
+        ? { worst_shift: { shift: s.worst.shift, starts: clock(new Date(s.worst.from), zone), needed: s.worst.need.value, planned: s.worst.have, short: s.worst.short!.value, short_between: [s.worst.short!.low, s.worst.short!.high] }, shifts_short: s.shifts.filter((x) => x.short && x.short.value > 0).length, shifts_read: s.shifts.length }
+        : { short: "no shift, at the likely value of the forecast" }
+      : {}),
+    ...(s.stock
+      ? {
+          left_now: s.stock.left,
+          runs_out: s.stock.runsOut?.at ? clock(new Date(s.stock.runsOut.at), zone) : "not within the forecast",
+          ...(s.stock.paceDays !== null ? { days_at_this_pace: s.stock.paceDays } : {}),
+          ...(s.stock.orderBy ? { order_before: clock(new Date(s.stock.orderBy.at), zone), order_rests_on: s.stock.orderBy.on } : {}),
+        }
+      : {}),
+    ...(s.assumed.length ? { need_assumes: s.assumed } : {}),
+    ...(s.problem ? { no_figure: s.problem } : {}),
+  }));
+
 const unitInput = { type: "string", description: "The unit's name or its id." };
 const measureInput = { type: "string", description: "The forecast measure, by name. Leave out when the unit has one." };
 
@@ -145,12 +168,14 @@ export const forecastAhead: AnalystTool = {
     const now = new Date();
     const a = await aim(ctx, input, now);
     const head = heading(a, now);
-    if (!a.peak.passes) return { ...head, actions: [], note: a.rule ? "The forecast does not pass the alert threshold: there is no peak to act on." : "No alert rule watches this measure, so nothing says what a shortage is." };
-    const { options } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets: [] });
-    if (!options.before) return { ...head, actions: [], note: options.problem ?? "Nothing could be counted on this forecast." };
+    const { options, supplies } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets: [] });
+    const missing = supplies?.length ? { staff_and_supplies: suppliesSaid(supplies, a.plan.zone) } : {};
+    if (!a.peak.passes) return { ...head, ...missing, actions: [], note: a.rule ? "The forecast does not pass the alert threshold: there is no peak to act on." : "No alert rule watches this measure, so nothing says what a shortage is." };
+    if (!options.before) return { ...head, ...missing, actions: [], note: options.problem ?? "Nothing could be counted on this forecast." };
     return {
       ...head,
       what_follows: followsOf(options.before.follows),
+      ...missing,
       actions: options.options.map((o) => ({
         key: o.key,
         name: o.name,
@@ -187,6 +212,8 @@ export interface PlanCard {
   /** What to know before believing the figure: a declared size larger than the site. Null when nothing. */
   caution: string | null;
   left: { name: string; why: string }[];
+  /** What will be missing with the plan: staff by shift, and stocks. */
+  supplies?: SupplyRead[];
 }
 
 /** What a `count_plans` step carries for the screen. */
@@ -197,6 +224,8 @@ export interface CountedPlans {
   issuedAt: string;
   threshold: number | null;
   before: { value: number; low: number; high: number };
+  /** What will be missing with nothing done. */
+  supplies?: SupplyRead[];
   plans: PlanCard[];
 }
 
@@ -238,7 +267,7 @@ export const countPlans: AnalystTool = {
     const a = await aim(ctx, input, now);
     if (!a.peak.passes) throw new ToolError("The forecast does not pass the alert threshold there: there is no peak to plan for. Say so.");
     const sets = input.plans.map((p) => [...new Set(p.actions)]);
-    const { options, scenarios } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets });
+    const { options, scenarios, supplies } = await a.plan.count({ unitId: a.unit.id, metric: a.measure.key, at: a.peak.at, sets });
     const before = options.before;
     if (!before) throw new ToolError(options.problem ?? "Nothing could be counted on this forecast.");
     const by = new Map(options.options.map((o) => [o.key, o]));
@@ -259,10 +288,12 @@ export const countPlans: AnalystTool = {
         assumed: s.assumed,
         caution: s.after && s.after.value <= 0 && before.value > 0 ? "The sizes declared take away everyone counted there: they are larger than this unit, so the figure is not to be believed as it is." : null,
         left: s.left.map((l) => ({ name: l.name ?? l.key, why: l.why })),
+        ...(s.supplies?.length ? { supplies: s.supplies } : {}),
       };
     });
     const result = {
       ...heading(a, now),
+      ...(supplies?.length ? { staff_and_supplies_with_no_plan: suppliesSaid(supplies, a.plan.zone) } : {}),
       plans: plans.map((p) => {
         const last = p.actions.reduce((t, x) => Math.max(t, Date.parse(x.readyAt)), now.getTime());
         return {
@@ -272,6 +303,7 @@ export const countPlans: AnalystTool = {
           peak_becomes: p.after ? { likely: rounded(p.after.value, unit), between: [rounded(p.after.low, unit), rounded(p.after.high, unit)] } : null,
           under_the_alert_threshold: p.underThreshold,
           what_follows: p.follows.filter((f) => f.after !== null).map((f) => ({ what: f.label, value: Math.round(f.after! * 10) / 10 })),
+          ...(p.supplies ? { staff_and_supplies: suppliesSaid(p.supplies, a.plan.zone) } : {}),
           assumes: p.assumed,
           ...(p.caution ? { caution: p.caution } : {}),
           ...(p.left.length ? { left_out: p.left } : {}),
@@ -285,6 +317,7 @@ export const countPlans: AnalystTool = {
       issuedAt: a.forecast.issuedAt,
       threshold: a.rule?.threshold ?? null,
       before: { value: before.value, low: before.low, high: before.high },
+      ...(supplies?.length ? { supplies } : {}),
       plans,
     };
     return new Recorded(result, record);
@@ -306,4 +339,4 @@ When the person asks for a plan, for a way to bring a figure down, or what to do
 2. If the peak passes the threshold, call count_plans once, with two or three plans that really differ: for example what can be in place soonest, the fewest actions that bring the peak under the threshold, and a fuller one. Use only actions that can be ready before the peak and have a figure. Never use one that carries a warning.
 3. Answer in two or three short paragraphs: the peak and when it comes; what sets the plans apart (how soon, how far down, what each leans on most); and what the twin does not know. The screen draws every plan as a card with its figures, its hours and a button that opens it in Scenario mode: do not list them all again.
 
-You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. When an action has past_uses, say what it gave then beside what is assumed of it: an estimate from that many uses, with its range, and no proof when clear is false. Staff and stocks are not in the twin: say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold, or no action can be ready in time, say so and propose no plan.`;
+You do not rank the plans and you do not choose one: a person does, with the button on the card. When a plan carries a caution, say it in the same sentence as its figure. When an action has past_uses, say what it gave then beside what is assumed of it: an estimate from that many uses, with its range, and no proof when clear is false. staff_and_supplies, when it is given, is what the project's formulas say will be needed held against what the hospital has: name the shift that is short and by how many, or when a stock runs out, and say it plainly when the figure is an example or nobody gave one. A plan that brings the peak down while a shift stays short is not enough: say so. When it is not given, say that nobody checked whether there are people and supplies to carry a plan out. If the peak does not pass the threshold, or no action can be ready in time, say so and propose no plan.`;

@@ -835,6 +835,43 @@ function FunctionTypeForm({
                 {f.ahead.startsWith("@") ? null : <input value={f.ahead} onChange={(e) => set("ahead", e.target.value)} inputMode="numeric" aria-label="Hours ahead: hours" className={cn(FIELD, "w-24")} />}
               </label>
             ) : null}
+            {f.values.some((v) => v.kind === "measure" && v.at === "ahead") ? (
+              <fieldset className="flex flex-col gap-2 rounded border border-line-soft p-2 sm:col-span-2">
+                <legend className={cn(LABEL, "px-1")}>Hold it against what each hospital has</legend>
+                <select value={f.held} onChange={(e) => set("held", e.target.value as FunctionForm["held"])} aria-label="What the result counts" className={cn(FIELD, "self-start")}>
+                  <option value="">No: it is only a figure</option>
+                  <option value="staff">Yes: it counts staff, present at the same time</option>
+                  <option value="stock">Yes: it counts a stock that is used up</option>
+                </select>
+                {f.held ? (
+                  <div className="flex flex-wrap gap-3">
+                    {f.held === "stock" ? (
+                      <>
+                        <label className="flex flex-col gap-1">
+                          <span className={LABEL}>The result covers, in hours</span>
+                          <input value={f.perHours} onChange={(e) => set("perHours", e.target.value)} inputMode="numeric" placeholder="8 for a shift" className={cn(FIELD, "w-32")} />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className={LABEL}>A delivery takes, in hours</span>
+                          <input value={f.deliveryHours} onChange={(e) => set("deliveryHours", e.target.value)} inputMode="numeric" placeholder="not known" className={cn(FIELD, "w-32")} />
+                        </label>
+                      </>
+                    ) : null}
+                    <label className="flex flex-col gap-1">
+                      <span className={LABEL}>What there is</span>
+                      <select value={f.heldMeasure} onChange={(e) => set("heldMeasure", e.target.value)} className={FIELD}>
+                        <option value="">typed for each hospital, on the Network page</option>
+                        {offer.metrics.map((m) => (
+                          <option key={m.key} value={m.key}>
+                            read by the twin: {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
+              </fieldset>
+            ) : null}
             {f.values.some((v) => v.kind === "measure") ? (
               <Hint label="When a value is assumed" className="sm:col-span-2">
                 A number that is a hypothesis is declared as an assumed value, so that every screen can say it beside the figure: a formula that reads a

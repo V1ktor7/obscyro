@@ -2,6 +2,7 @@ import { ToolError } from "./analyst-tools.js";
 import { followsOf } from "./forecast-follows.js";
 import { changedReads, type CountedFollow, type Figure, type ForecastOptions, type MeasureChange } from "./forecast-options.js";
 import { stepAt, type ForecastRead, type FunctionReads, type FunctionType } from "./function-types.js";
+import type { SupplyRead } from "./supplies.js";
 import type { MetricDef } from "./twin-metrics.js";
 
 // ---------------------------------------------------------------------------
@@ -58,6 +59,8 @@ export interface CountedScenario {
   steps: ScenarioStep[];
   /** Why nothing is counted, when the forecast or a read refuses. */
   problem: string | null;
+  /** What will be missing with them (supplies.ts), without its hours. Absent when it was not asked for. */
+  supplies?: SupplyRead[];
 }
 
 /** The sets of action keys a request names: "a,b|c" is two scenarios. An empty set is a scenario with no action yet. */

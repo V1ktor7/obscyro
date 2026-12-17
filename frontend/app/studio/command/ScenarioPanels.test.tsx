@@ -258,7 +258,7 @@ describe("a scenario against the forecast", () => {
     expect(screen.getByText("Open overflow stretchers: 10 units added to “Functional stretchers”")).toBeTruthy();
     expect(screen.getByText("Assumed · 5 patients, the most this type declares")).toBeTruthy();
     expect(screen.getByText("Not counted, Call in staff for the next shift: It needs 12 h once it is decided: too late for that instant.")).toBeTruthy();
-    expect(screen.getByText(/Staff, stocks and ward beds: the twin holds none of them\..*not a run of the engine\./)).toBeTruthy();
+    expect(screen.getByText(/The staff and the supplies an action itself takes, and ward beds: nothing here says them\..*not a run of the engine\./)).toBeTruthy();
   });
 
   it("records only a scenario that counts something, says before the click what it does not do, and after it what happens next", () => {

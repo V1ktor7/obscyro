@@ -1,4 +1,4 @@
-import type { FormulaValue, FunctionAgg, FunctionBlock, FunctionFilter, FunctionInput, FunctionSlot, FunctionType, FunctionTypeDraft } from "../analyst-api";
+import type { FormulaValue, FunctionAgg, FunctionBlock, FunctionFilter, FunctionInput, FunctionSlot, FunctionType, FunctionTypeDraft, HeldConfig } from "../analyst-api";
 
 // ---------------------------------------------------------------------------
 // Function types, as the ontology manager words and edits them. No screen here.
@@ -139,6 +139,13 @@ export interface FunctionForm {
   expression: string;
   /** formula: how far ahead of now a forecast is read. A number of hours, or "@<input>". */
   ahead: string;
+  /** formula: what its result is held against at each hospital. "": nothing. */
+  held: "" | "staff" | "stock";
+  /** stock: the hours the result covers, and those a delivery takes. */
+  perHours: string;
+  deliveryHours: string;
+  /** The measure that reads what there is; "" when a person types it. */
+  heldMeasure: string;
   // history
   metric: string;
   /** history: the unit read. formula: the site whose measures are read. */
@@ -213,6 +220,10 @@ export function blankFunctionForm(block: FunctionBlock = "aggregate"): FunctionF
     values: [],
     expression: "",
     ahead: "",
+    held: "",
+    perHours: "8",
+    deliveryHours: "",
+    heldMeasure: "",
     metric: "",
     unit: { on: "unit", from: "", value: "" },
     hours: "24",
@@ -261,6 +272,10 @@ export function formOfFunction(t: FunctionType): FunctionForm {
       as: t.config.as,
       unit: t.config.unit ? filterForm("unit", t.config.unit) : f.unit,
       ahead: ahead === null ? "" : typeof ahead === "number" ? String(ahead) : `@${ahead.input}`,
+      held: t.config.held?.kind ?? "",
+      perHours: text(t.config.held?.perHours ?? null) || f.perHours,
+      deliveryHours: text(t.config.held?.deliveryHours ?? null),
+      heldMeasure: t.config.held?.measure ?? "",
     };
   }
   if (t.block === "history") {
@@ -364,7 +379,18 @@ export function draftOfFunction(f: FunctionForm): { draft: FunctionTypeDraft; pr
     // An empty box is not "zero hours ahead": it is a question left open.
     if (forecast && f.ahead.trim() === "") problems.push("A formula that reads a forecast needs how far ahead: a number of hours, or an input to take it from.");
     const hoursAhead = !forecast || f.ahead.trim() === "" ? null : f.ahead.startsWith("@") ? { input: f.ahead.slice(1) } : whole(f.ahead, "How far ahead the forecast is read, in hours,", problems, 0, AHEAD_MAX);
-    config = { values, expression: f.expression.trim(), as: f.as, unit: measures.length > 0 ? slotOf(f.unit) : null, hoursAhead };
+    // Only what will be needed can be held against what there is: a formula that reads no forecast is held against nothing.
+    const stock = f.held === "stock";
+    const held: HeldConfig | null =
+      !forecast || f.held === ""
+        ? null
+        : {
+            kind: f.held,
+            perHours: stock ? whole(f.perHours, "The hours the result covers", problems, 1, 168) : null,
+            deliveryHours: stock && f.deliveryHours.trim() !== "" ? whole(f.deliveryHours, "The hours a delivery takes", problems, 0, 24 * 90) : null,
+            measure: f.heldMeasure || null,
+          };
+    config = { values, expression: f.expression.trim(), as: f.as, unit: measures.length > 0 ? slotOf(f.unit) : null, hoursAhead, ...(held ? { held } : {}) };
   } else if (f.block === "history") {
     if (!f.metric) problems.push("Pick the measure whose history it reads.");
     if (!f.unit.from && !f.unit.value.trim()) problems.push("Name the unit, or take it from an input.");
@@ -442,13 +468,21 @@ export function groupedByUse(types: readonly FunctionType[], actions: readonly S
   return USES.map((g) => ({ ...g, types: types.filter((t) => useOf(usesOf(t, actions)) === g.use) })).filter((g) => g.types.length > 0);
 }
 
+/** What a formula is held against, as its card says it. Null when nothing. */
+export function heldSaid(t: Partial<Pick<FunctionType, "block" | "config">>): string | null {
+  const held = t.block === "formula" ? ((t.config as { held?: HeldConfig | null }).held ?? null) : null;
+  if (!held) return null;
+  const what = held.kind === "staff" ? "the staff each hospital plans on a shift" : "the stock each hospital has";
+  return `Held against ${what}: read on the Network page, under “Staff and supplies”.`;
+}
+
 const quoted = (names: readonly string[]): string => names.map((n) => `« ${n} »`).join(", ");
 
 /**
  * What a function is used by, one sentence per use. A function that is
  * switched off is used by nothing: the sentence says what is left without it.
  */
-export function usedByLines(t: Pick<FunctionType, "active">, u: FunctionUses, measureLabel: (key: string) => string): string[] {
+export function usedByLines(t: Pick<FunctionType, "active"> & Partial<Pick<FunctionType, "block" | "config">>, u: FunctionUses, measureLabel: (key: string) => string): string[] {
   const lines: string[] = [];
   if (u.sizes === null) lines.push("The action types could not be read, so it is not said here whether an action is sized by it.");
   else if (u.sizes.length > 0) {
@@ -459,6 +493,8 @@ export function usedByLines(t: Pick<FunctionType, "active">, u: FunctionUses, me
     const of = u.follows.map(measureLabel).join(", ");
     lines.push(t.active ? `Follows the forecast of ${of}: read on the Network page, under “What follows”.` : `Reads the forecast of ${of}, and is not shown on the Network page while it is switched off.`);
   }
+  const held = heldSaid(t);
+  if (held && t.active) lines.push(held);
   if (t.active) lines.push(lines.length === 0 || (u.sizes === null && u.follows.length === 0) ? "A reading tool of the analyst." : "Also a reading tool of the analyst.");
   return lines;
 }

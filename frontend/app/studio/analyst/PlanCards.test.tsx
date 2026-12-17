@@ -47,7 +47,7 @@ describe("the plans of the analyst", () => {
     expect(within(screen.getByRole("article", { name: "Soonest" })).getByText("Still over the alert threshold")).toBeTruthy();
     fireEvent.click(fuller.getByRole("button", { name: "Open in Scenario" }));
     expect(onOpen).toHaveBeenCalledWith(COUNTED, 1);
-    expect(screen.getByText(/Staff and stocks are not in the twin/)).toBeTruthy();
+    expect(screen.getByText(/Nobody said what staff and supplies there are/)).toBeTruthy();
   });
 
   it("opens as scenarios of the map, the one picked on screen", () => {

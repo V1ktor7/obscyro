@@ -268,7 +268,7 @@ export function restsOn(counted: CountedScenario, options: readonly ForecastOpti
 }
 
 /** What no scenario counts, said every time: the limits of a count on a forecast. */
-export const NOT_COUNTED = "Staff, stocks and ward beds: the twin holds none of them. Nothing is routed and no stay ends sooner: it is a count hour by hour, not a run of the engine.";
+export const NOT_COUNTED = "The staff and the supplies an action itself takes, and ward beds: nothing here says them. Nothing is routed and no stay ends sooner: it is a count hour by hour, not a run of the engine.";
 
 /** What applying a scenario did: the actions recorded as decisions, and those refused with the server's words. */
 export interface Applied {

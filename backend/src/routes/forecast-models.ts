@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
+import { clockNamed } from "../lib/zone.js";
 import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
 import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
@@ -549,6 +550,8 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "still counted, so a transfer left out of the list still leaves less room to the next one. A key that " +
           "names no action type applying at the unit lists nothing; an absent or empty `only` lists every action " +
           "type that applies. " +
+          "`zone`, optional, is the clock shifts are read on (an IANA name): with it, `supplies` gives what will " +
+          "be missing at the unit as `/supplies` gives it, without its hours, and each scenario carries its own. " +
           "Reads only. Aggregate values about a unit, never about a person.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
@@ -557,6 +560,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           metric: z.string().trim().min(1).max(200),
           at: z.string().datetime(),
           site: z.string().uuid().optional(),
+          zone: z.string().trim().min(1).max(64).optional(),
           sets: z
             .string()
             .max(4000)
@@ -579,6 +583,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
             options: z.array(record),
             together: record.nullable(),
             scenarios: z.array(record),
+            supplies: z.array(record),
             problem: z.string().nullable(),
           }),
           404: errorEnvelope,
@@ -597,6 +602,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         at: new Date(req.query.at),
         only: readOnly(req.query.only),
         sets: readSets(req.query.sets),
+        zone: req.query.zone ? clockNamed(req.query.zone) : undefined,
       });
       if (!counted) throw NotFound("UNIT_NOT_FOUND", "That unit is not in this project.");
       const { unit, options: out, scenarios } = counted;
@@ -608,6 +614,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
         options: out.options.map(asRecord),
         together: out.together ? asRecord(out.together) : null,
         scenarios: scenarios.map(asRecord),
+        supplies: counted.supplies.map(asRecord),
         problem: out.problem,
       };
     },
