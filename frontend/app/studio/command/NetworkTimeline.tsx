@@ -255,7 +255,7 @@ export default function NetworkTimeline({
   const figures = behind ? laneFigures(behind) : null;
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   // What was picked and decided stands on the same axis as the series it was decided on.
-  const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
+  const lanes = series && plan ? decisionLanes({ ...plan, past: frame !== null, start, end, now, x0: LEFT, x1: RIGHT }) : null;
   // Where the cursor is held, the row of the axis is as high as a thumb.
   const axisH = onCursor ? 24 : AXIS_H;
   // A scenario has nothing to pick: its blocks take the lane, unless a decision stands there.
@@ -544,7 +544,7 @@ export default function NetworkTimeline({
           </svg>
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
           {onCursor ? <TimeCursor at={cursor} start={start} now={now} x0={LEFT} nowX={nowX} top={height - axisH} onMove={onCursor} onReach={onReach ?? noReach} /> : null}
-          {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} onPlace={onPlace} /> : null}
+          {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} past={frame !== null} onPlace={onPlace} /> : null}
           </div>
 
           <div className="mt-2.5 flex max-h-28 flex-wrap items-baseline gap-x-4 gap-y-0.5 overflow-y-auto text-[13px] leading-snug">

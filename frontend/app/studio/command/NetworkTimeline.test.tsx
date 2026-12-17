@@ -436,6 +436,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     const rect = bars(svg, "scenario")[0]!.querySelector("rect")!;
     expect(Number(rect.getAttribute("x"))).toBeCloseTo(70 + (820 * 21) / 38, 0);
     expect(Number(rect.getAttribute("width"))).toBeCloseTo((820 * 5) / 38, 0);
+    expect(bars(svg, "scenario")[0]!.querySelector("text")!.textContent).toBe("Divert ambulances · decided at that moment");
     expect(screen.queryByRole("button", { name: "72 h" })).toBeNull();
     expect(caption(container)).toContain("The scenario is an estimate of what did not happen.");
   });

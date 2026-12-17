@@ -328,14 +328,14 @@ export function WhatIfPanel({
                   return (
                     <div key={row.id ?? "forecast"} data-shown={shown || undefined} className="flex flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className={cn("min-w-0 truncate text-[13px]", row.id === null ? "text-scenario" : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
+                        <span className={cn("min-w-0 truncate text-[13px]", row.id === null ? (past ? "text-ink" : "text-scenario") : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
                           {row.label}
                         </span>
                         <span className="shrink-0 text-[22px] font-light leading-none tabular-nums text-ink">{row.value}</span>
                       </span>
                       {row.amount !== null && most > 0 ? (
                         <span aria-hidden="true" className="h-1.5 w-full rounded-full bg-line-strong">
-                          <span className={cn("block h-full rounded-full", row.id === null ? "bg-scenario" : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
+                          <span className={cn("block h-full rounded-full", row.id === null ? (past ? "bg-ink-muted" : "bg-scenario") : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
                         </span>
                       ) : null}
                       {row.note ? <span className="text-[13px] leading-snug text-ink-muted">{row.note}</span> : null}

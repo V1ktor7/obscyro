@@ -14,7 +14,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { cn } from "@/lib/cn";
 
-import type { DecisionLanes, LaneBar } from "./forecast-decisions";
+import { decideSaid, type DecisionLanes, type LaneBar } from "./forecast-decisions";
 import type { Place } from "./forecast-scenario";
 import { clockText } from "./site-levers";
 
@@ -48,6 +48,7 @@ export function PlanBlocks({
   x0,
   x1,
   start,
+  past = false,
   onPlace,
 }: {
   lanes: DecisionLanes;
@@ -61,6 +62,8 @@ export function PlanBlocks({
   end: number;
   x0: number;
   x1: number;
+  /** The plan starts from a moment behind now. */
+  past?: boolean;
   /** Null: back to as soon as it can be ready. */
   onPlace: (key: string, place: Place | null) => void;
 }) {
@@ -84,7 +87,7 @@ export function PlanBlocks({
         const left = x(p.from);
         const right = p.until === null ? x1 : x(Math.min(p.until, end));
         const hours = `${bare(p.from)} to ${p.until === null ? "the end" : bare(p.until)}`;
-        const by = p.from - leadMs - now < 60_000 ? "decide now" : `decide by ${bare(p.from - leadMs)}`;
+        const by = decideSaid(p.from - leadMs, now, past);
         const down = (part: "start" | "end") => (e: PointerEvent<HTMLElement>) => {
           if (e.button !== 0) return;
           e.stopPropagation();

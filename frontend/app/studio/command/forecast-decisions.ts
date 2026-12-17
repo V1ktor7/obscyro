@@ -202,6 +202,13 @@ function measuredStep(d: Followed, a: { aimed: number; decidedAt: number; now: n
 // The lanes of the timeline.
 // ---------------------------------------------------------------------------
 
+/** "decide by 09:20", "decide now", and for a plan on the past, the same once it is over. */
+export function decideSaid(by: number, now: number, past: boolean, timeZone?: string): string {
+  const at = clockText(by, now, timeZone).replace(/^at /, "");
+  if (past) return by - now < 60_000 ? "decided at that moment" : `decided by ${at}`;
+  return by - now < 60_000 ? "decide now" : `decide by ${at}`;
+}
+
 /** An action on a row of its own. In a scenario it can be placed in time. */
 export interface PlanItem {
   key: string;
@@ -231,6 +238,8 @@ export interface TimelinePlan {
   scenario?: string | null;
   /** In Scenario mode, the measure with the actions of that scenario counted, step by step. Null when it counts none. */
   curve?: { stepMs: number; points: { at: number; value: number }[] } | null;
+  /** The plan starts from a moment behind now: what had to be decided is said as over. */
+  past?: boolean;
 }
 
 /**
@@ -414,7 +423,7 @@ export function decisionLanes(a: TimelinePlan & { start: number; end: number; no
   const listed = a.peak ? a.others.filter((o) => o.readyAt < end) : [];
   const bare = (t: number) => clock(t).replace(/^at /, "");
   /** "decide by 09:20", or that it is now. */
-  const by = (o: PlanItem): string => (o.decideBy === undefined ? `ready ${clock(o.readyAt)}` : o.decideBy - now < 60_000 ? "decide now" : `decide by ${bare(o.decideBy)}`);
+  const by = (o: PlanItem): string => (o.decideBy === undefined ? `ready ${clock(o.readyAt)}` : decideSaid(o.decideBy, now, a.past === true, a.timeZone));
   // The mark is left out where it would stand on the words: they say the hour already.
   const mark = (o: PlanItem, b: LaneBar) => {
     if (o.decideBy === undefined || o.decideBy - now < 60_000 || o.decideBy >= end) return {};
