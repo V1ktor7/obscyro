@@ -66,11 +66,11 @@ export type Aggregate = "sum" | "avg" | "max" | "min" | "count";
  * kept in the same list because a board mixes them freely: an occupancy map
  * beside the curve that predicts it is the whole point.
  */
-export type CardKind = ChartKind | "map" | "series" | "compare";
-export type SourceKind = "dataset" | "twin" | "ontology" | "simulation" | "model";
+export type CardKind = ChartKind | "map" | "series" | "compare" | "analysis";
+export type SourceKind = "dataset" | "twin" | "ontology" | "simulation" | "model" | "series";
 
 const AGGREGATES: readonly Aggregate[] = ["sum", "avg", "max", "min", "count"];
-const KINDS: readonly CardKind[] = ["line", "bar", "number", "table", "map", "series", "compare"];
+const KINDS: readonly CardKind[] = ["line", "bar", "number", "table", "map", "series", "compare", "analysis"];
 
 /** Past this a line is drawing more points than the card has pixels. */
 const MAX_POINTS = 500;
@@ -89,7 +89,20 @@ export interface DashboardRow {
   updatedAt: string;
 }
 
+/** The question of an analysis card: its sites, its period, how it is drawn. No value is in it. */
+export interface AnalysisQuestion {
+  view: "time" | "before" | "profile" | "ranking";
+  step: "hour" | "day";
+  agg: "mean" | "max" | "last";
+  period: { days: number } | { from: string; to: string };
+  sites: { id: string; slot: number }[];
+  focus?: string | null;
+  shift?: "before" | "week";
+  rank?: "mean" | "max" | "over";
+}
+
 export interface CardConfig {
+  analysis?: AnalysisQuestion;
   x?: string | null;
   y?: string | null;
   agg?: Aggregate;
@@ -350,6 +363,7 @@ export function validateCard(input: CardInput): {
     map: ["twin"],
     series: ["simulation"],
     compare: ["model", "simulation"],
+    analysis: ["series"],
   };
   if (!EXPECTED[kind].includes(sourceKind)) {
     throw BadRequest(
@@ -383,6 +397,9 @@ export function validateCard(input: CardInput): {
     if (state === "scenario" && !cfg.scenarioId) {
       throw BadRequest("CARD_SCENARIO_REQUIRED", "A prediction map needs a branch.");
     }
+  }
+  if (kind === "analysis" && !cfg.analysis) {
+    throw BadRequest("CARD_ANALYSIS_REQUIRED", "An analysis needs its question: which sites, over which period, and how it is drawn.");
   }
   if (kind === "series") assertMeasure(cfg.measure);
   if (kind === "compare") {
@@ -734,6 +751,8 @@ export async function readCard(
 ): Promise<CardData> {
   const empty = EMPTY;
 
+  // The card holds the question, and the page asks it again through the series themselves (POST /series/read).
+  if (card.kind === "analysis") return empty;
   if (card.kind === "map") return readMapCard(db, projectId, card.config, ctx);
   if (card.kind === "series") return readSeriesCard(db, projectId, card);
   if (card.kind === "compare") return readCompareCard(db, projectId, card);
@@ -858,6 +877,7 @@ async function sourceNameOf(db: DbClient, card: CardRow): Promise<string> {
     if (card.sourceKind === "dataset") return (await getDataset(db, card.sourceId)).name;
     if (card.sourceKind === "model") return (await getModel(db, card.sourceId)).name;
     if (card.sourceKind === "twin") return "Network twin";
+    if (card.sourceKind === "series") return "Kept series";
     if (card.sourceKind === "simulation") return `Run ${card.sourceId.slice(0, 8)}`;
   } catch {
     return "(source deleted)";

@@ -10,10 +10,12 @@
 
 import { apiFetch } from "@/lib/auth";
 
+import type { Question, View } from "./analysis/analysis";
+
 const enc = encodeURIComponent;
 
-export type CardKind = "line" | "bar" | "number" | "table" | "map" | "series" | "compare";
-export type SourceKind = "dataset" | "twin" | "ontology" | "simulation" | "model";
+export type CardKind = "line" | "bar" | "number" | "table" | "map" | "series" | "compare" | "analysis";
+export type SourceKind = "dataset" | "twin" | "ontology" | "simulation" | "model" | "series";
 export type MapState = "live" | "run" | "scenario";
 export type TrajectoryMeasure = "S" | "E" | "I" | "R" | "isolationDemand";
 export type Aggregate = "sum" | "avg" | "max" | "min" | "count";
@@ -30,6 +32,8 @@ export interface Dashboard {
 }
 
 export interface CardConfig {
+  /** The question of a view kept from the Analysis page (`analysis/analysis.ts`): it is asked again each time. */
+  analysis?: Question & { view: View };
   x?: string | null;
   y?: string | null;
   agg?: Aggregate;

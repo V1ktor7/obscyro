@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
+  ChartSpline,
   GitCompareArrows,
   Hash,
   LayoutGrid,
@@ -61,6 +62,7 @@ const KIND_ICON: Record<CardKind, typeof TrendingUp> = {
   map: MapIcon,
   series: Activity,
   compare: GitCompareArrows,
+  analysis: ChartSpline,
 };
 
 /** What a card is added from. Each family reads one part of the platform. */
@@ -399,7 +401,7 @@ export default function DashboardsView() {
           {cards.length > 0 && (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               {cards.map((c) => (
-                <CardChart key={c.id} card={c} onRemove={() => onRemoveCard(c.id)} />
+                <CardChart key={c.id} card={c} env={env} onRemove={() => onRemoveCard(c.id)} />
               ))}
             </div>
           )}

@@ -52,6 +52,22 @@ const dashboardOut = z.object({
   updatedAt: z.string(),
 });
 
+/** The question an analysis card asks again each time it is opened. No value is kept. */
+const analysisConfig = z
+  .object({
+    view: z.enum(["time", "before", "profile", "ranking"]),
+    step: z.enum(["hour", "day"]),
+    agg: z.enum(["mean", "max", "last"]),
+    /** A period that moves with the clock, or one that does not. */
+    period: z.union([z.object({ days: z.number().int().min(1).max(400) }).strict(), z.object({ from: z.string().datetime(), to: z.string().datetime() }).strict()]),
+    /** The sites drawn, each with the colour it keeps. */
+    sites: z.array(z.object({ id: z.string().min(1).max(400), slot: z.number().int().min(0).max(5) }).strict()).max(6),
+    focus: z.string().max(400).nullable().default(null),
+    shift: z.enum(["before", "week"]).default("before"),
+    rank: z.enum(["mean", "max", "over"]).default("mean"),
+  })
+  .strict();
+
 const cardConfig = z.object({
   x: z.string().nullable().optional(),
   y: z.string().nullable().optional(),
@@ -65,10 +81,11 @@ const cardConfig = z.object({
   measure: z.enum(["S", "E", "I", "R", "isolationDemand"]).optional(),
   datasetId: z.string().uuid().optional(),
   steps: z.number().int().min(1).max(365).optional(),
+  analysis: analysisConfig.optional(),
 });
 
-const CARD_KINDS = ["line", "bar", "number", "table", "map", "series", "compare"] as const;
-const SOURCE_KINDS = ["dataset", "twin", "ontology", "simulation", "model"] as const;
+const CARD_KINDS = ["line", "bar", "number", "table", "map", "series", "compare", "analysis"] as const;
+const SOURCE_KINDS = ["dataset", "twin", "ontology", "simulation", "model", "series"] as const;
 
 const cardOut = z.object({
   id: z.string(),

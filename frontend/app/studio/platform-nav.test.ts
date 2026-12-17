@@ -114,7 +114,7 @@ describe("a page is named for what it shows", () => {
     expect(section.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
       [null, ["Network"]],
       ["Library", ["Events", "Profiles"]],
-      ["Dashboards", ["Boards"]],
+      ["Dashboards", ["Boards", "Analysis"]],
       ["Setup", ["Response", "Units"]],
     ]);
     // The section opens on the map, where the work is done.
@@ -180,8 +180,8 @@ describe("six sections instead of ten", () => {
       "/studio/admin?view=environments",
       "/studio/admin?view=keys",
     ];
-    // What came since: the alert rules, which were a dialog of the Units page and had no address.
-    const added = ["/studio/manager?view=rules"];
+    // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
+    const added = ["/studio/manager?view=rules", "/studio/analysis"];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
     expect([...now].sort()).toEqual([...before, ...added].sort());
   });
@@ -230,7 +230,7 @@ describe("what one person sees of a section", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
       ["Home", ["Overview"]],
       ["Data", ["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health", "Channels"]],
-      ["Twin", ["Boards"]],
+      ["Twin", ["Boards", "Analysis"]],
     ]);
   });
 
@@ -247,7 +247,7 @@ describe("what one person sees of a section", () => {
           "Proposals", "History", "Health issues", "Cleanup", "Configuration",
         ],
       ],
-      ["Twin", ["Boards"]],
+      ["Twin", ["Boards", "Analysis"]],
     ]);
     expect(seen(AUDITOR)).toEqual([
       ["Home", ["Overview"]],
@@ -290,8 +290,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(41);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(41);
+    expect(destinationsFor(OWNER)).toHaveLength(42);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(42);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

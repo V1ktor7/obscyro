@@ -19,6 +19,7 @@ import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 import type { Card } from "../dashboards-api";
+import { AnalysisCard } from "../analysis/AnalysisCard";
 import MapCard from "./MapCard";
 import {
   alignTo,
@@ -506,10 +507,13 @@ function CompareCard({ card }: { card: Card }) {
 
 export default function CardChart({
   card,
+  env = null,
   onRemove,
   className,
 }: {
   card: Card;
+  /** The project on screen: what an analysis reads its series in. */
+  env?: string | null;
   onRemove?: () => void;
   className?: string;
 }) {
@@ -542,6 +546,8 @@ export default function CardChart({
         <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-danger">
           {card.data.error}
         </div>
+      ) : card.kind === "analysis" ? (
+        <AnalysisCard card={card} env={env} />
       ) : card.kind === "line" ? (
         <LineCard card={card} />
       ) : card.kind === "bar" ? (
@@ -558,7 +564,7 @@ export default function CardChart({
         <TableCard card={card} />
       )}
 
-      {!card.data.error && (
+      {!card.data.error && card.kind !== "analysis" && (
         <Footprint
           read={card.data.rowsRead}
           skipped={card.data.rowsSkipped}

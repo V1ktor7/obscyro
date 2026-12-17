@@ -260,7 +260,10 @@ export const NAV_SECTIONS: NavSection[] = [
         // reach a project's datasets or its ontology, the twin or not.
         title: "Dashboards",
         capability: "dashboards",
-        items: [{ label: "Boards", href: "/studio/dashboards" }],
+        items: [
+          { label: "Boards", href: "/studio/dashboards" },
+          { label: "Analysis", href: "/studio/analysis" },
+        ],
       },
       {
         title: "Setup",
@@ -360,6 +363,7 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/live": "twin",
     "/studio/events": "twin",
     "/studio/profiles": "twin",
+    "/studio/analysis": "twin",
     "/studio/dashboards": "twin",
     // Reached from an alert or a signal, never from the rail: it has no entry of its own.
     "/studio/situation": "twin",

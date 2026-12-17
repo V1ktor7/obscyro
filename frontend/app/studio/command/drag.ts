@@ -15,8 +15,8 @@ import { useState, useSyncExternalStore, type DragEvent } from "react";
 // ---------------------------------------------------------------------------
 
 export interface Dragged {
-  /** A site of the map, a group of cards, a figure of the hover card, an action, an event. */
-  kind: "site" | "group" | "figure" | "action" | "event";
+  /** A site of the map, a group of cards, a figure of the hover card, an action, an event, a site of an analysis. */
+  kind: "site" | "group" | "figure" | "action" | "event" | "entity";
   id: string;
   /** Where it was taken from: a group of cards, a scenario. */
   from?: string;

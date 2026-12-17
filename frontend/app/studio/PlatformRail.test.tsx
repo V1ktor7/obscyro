@@ -125,7 +125,7 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={OWNER} />);
 
     const row = screen.getByRole("navigation", { name: "Twin navigation" });
-    expect(names(row)).toEqual(["Network", "Events", "Profiles", "Boards", "Response", "Units"]);
+    expect(names(row)).toEqual(["Network", "Events", "Profiles", "Boards", "Analysis", "Response", "Units"]);
     expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("Boards");
   });
 

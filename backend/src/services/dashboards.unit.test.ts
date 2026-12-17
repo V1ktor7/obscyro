@@ -28,6 +28,12 @@ describe("refusing a card that could not draw", () => {
   it("accepts a complete one", () => {
     assert.equal(validateCard(base).kind, "bar");
   });
+  it("keeps an analysis as a question on a series, and refuses one with no question", () => {
+    const card: CardInput = { ...base, kind: "analysis", sourceKind: "series", sourceId: "twin:occ", config: { analysis: { view: "time", step: "hour", agg: "mean", period: { days: 7 }, sites: [] } } };
+    assert.equal(validateCard(card).kind, "analysis");
+    assert.throws(() => validateCard({ ...card, config: {} }), /needs its question/);
+    assert.throws(() => validateCard({ ...card, sourceKind: "dataset" }), /reads from series/);
+  });
 
   it("refuses a chart with no measure", () => {
     // Stored, this draws an empty frame and says nothing about why.
