@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { extractPoints, noteOf, numberOf, type Extracted } from "./series-capture.js";
 import type { DbClient } from "../lib/db.js";
-import { GRID_MAX, STEP_MS, checkDraft, gridOf, knownAsOf, onGrid, quietOf, removeSeries, seriesDraft, seriesKeyFrom, withQuiet, type KeptPoint } from "./series.js";
+import { GRID_MAX, STEP_MS, checkDraft, gridOf, knownAsOf, onGrid, quietOf, removeSeries, seriesDraft, seriesKeyFrom, spokenOf, withQuiet, type KeptPoint } from "./series.js";
 
 /**
  * A history a model can read.
@@ -305,4 +305,12 @@ test("a source that says nothing leaves a gap, and one site that stands still ke
   assert.deepEqual([moved[18], moved[19]], [null, 95]);
   // With nothing known before, nothing is made up.
   assert.deepEqual(withQuiet([], quiet), []);
+});
+
+test("a file published every hour with the figures of the day before says nothing", () => {
+  const hours = (n: number, read: number, moved: number, from = 0) => Array.from({ length: n }, (_, h) => ({ at: from + h, read, moved }));
+  // A hundred sites of which sixty move in an hour, then three, then none: a tenth of the usual is the least.
+  assert.deepEqual(spokenOf([...hours(5, 107, 60), ...hours(2, 107, 3, 5), ...hours(3, 107, 0, 7), ...hours(1, 107, 58, 10)]), [0, 1, 2, 3, 4, 10]);
+  // One station whose value stands still was still read.
+  assert.deepEqual(spokenOf(hours(4, 1, 0)), [0, 1, 2, 3]);
 });

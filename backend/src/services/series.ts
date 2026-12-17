@@ -91,6 +91,31 @@ export interface Quiet {
 export const QUIET_TIMES = 3;
 const QUIET_HEARD_LEAST = 6;
 
+/** An hour a source was read in: its last instant, how many entities were read, and how many had moved. */
+export interface Heard {
+  at: number;
+  read: number;
+  moved: number;
+}
+
+/** From this many entities, all of them standing still is not a coincidence. */
+export const QUIET_CROWD = 10;
+
+/**
+ * The instants at which a source said something. With many entities, that is
+ * when their values move: a file published every hour with the figures of the
+ * day before says nothing. An hour where less than a tenth of the usual number
+ * moved is such an hour. With few, one value may well stand still, and being
+ * read is enough.
+ */
+export function spokenOf(heard: readonly Heard[]): number[] {
+  const crowd = heard.some((h) => h.read >= QUIET_CROWD);
+  if (!crowd) return heard.map((h) => h.at);
+  const moved = heard.map((h) => h.moved).filter((n) => n > 0).sort((a, b) => a - b);
+  const usual = moved[Math.floor(moved.length / 2)] ?? 0;
+  return heard.filter((h) => h.moved > 0 && h.moved >= usual / 10).map((h) => h.at);
+}
+
 /**
  * The stretches over which a source said nothing, from the instants it spoke
  * at (any entity, oldest first). How often it speaks is read from the source
@@ -489,6 +514,15 @@ const howToReadHeld = (hours: number): string =>
 export const HOW_TO_READ =
   "Each value holds until the next point. A step with no value is null: a gap, not a zero. Nothing is known before an entity's first point. Read as of an instant, only what had been written down by then is used.";
 
+/** Hour by hour, how many entities were read and how many had moved since they were read before. The first reading of each is no move. */
+const heardSql = (points: string): string => `
+  SELECT max(at) AS at, count(DISTINCT entity)::int AS read, count(DISTINCT entity) FILTER (WHERE n > 1 AND value IS DISTINCT FROM was)::int AS moved
+    FROM (SELECT entity, value, at,
+                 lag(value) OVER (PARTITION BY entity ORDER BY at, seen_at) AS was,
+                 row_number() OVER (PARTITION BY entity ORDER BY at, seen_at) AS n
+            FROM (${points}) p) x
+   GROUP BY date_trunc('hour', at) ORDER BY 1`;
+
 /** How far before a stretch the instants a source spoke at are read. */
 const QUIET_BACK_MS = 10 * 24 * 3_600_000;
 
@@ -586,8 +620,8 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
   const quietIn = async (sql: string, params: unknown[]): Promise<Quiet[]> => {
     if (!req.quiet) return [];
     const until = Math.min(g.to.getTime(), (g.asOf ?? new Date()).getTime());
-    const { rows } = await db.query<{ at: Date }>(sql, [...params, known, new Date(g.from.getTime() - QUIET_BACK_MS).toISOString(), g.to.toISOString()]);
-    return quietOf(rows.map((r) => r.at.getTime()), until);
+    const { rows } = await db.query<{ at: Date; read: number; moved: number }>(sql, [...params, known, new Date(g.from.getTime() - QUIET_BACK_MS).toISOString(), g.to.toISOString()]);
+    return quietOf(spokenOf(rows.map((r) => ({ at: r.at.getTime(), read: Number(r.read), moved: Number(r.moved) }))), until);
   };
 
   if (req.key.startsWith(TWIN_PREFIX)) {
@@ -619,7 +653,7 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
       ),
       db.query<{ entity: string; first_at: Date }>(`SELECT unit_instance_id AS entity, min(${at}) AS first_at FROM app.twin_reading WHERE ${where} GROUP BY 1`, [project.id, metric, entities, known]),
     ]);
-    const quiet = await quietIn(`SELECT max(${at}) AS at FROM app.twin_reading WHERE project_id = $1 AND metric = $2 AND recorded_at <= $3 AND ${at} >= $4 AND ${at} < $5 GROUP BY date_trunc('hour', ${at}) ORDER BY 1`, [project.id, metric]);
+    const quiet = await quietIn(heardSql(`SELECT unit_instance_id AS entity, value, ${at} AS at, recorded_at AS seen_at FROM app.twin_reading WHERE project_id = $1 AND metric = $2 AND recorded_at <= $3 AND ${at} >= $4 AND ${at} < $5`), [project.id, metric]);
     const def = metrics.find((m) => m.key === metric);
     return answer(
       def?.label ?? metric,
@@ -649,7 +683,7 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
     ),
     db.query<{ entity: string; first_at: Date }>(`SELECT entity, min(at) AS first_at FROM app.series_point WHERE ${where} GROUP BY 1`, [def.id, entities, known]),
   ]);
-  const quiet = await quietIn(`SELECT max(at) AS at FROM app.series_point WHERE series_id = $1 AND seen_at <= $2 AND at >= $3 AND at < $4 GROUP BY date_trunc('hour', at) ORDER BY 1`, [def.id]);
+  const quiet = await quietIn(heardSql(`SELECT entity, value, at, seen_at FROM app.series_point WHERE series_id = $1 AND seen_at <= $2 AND at >= $3 AND at < $4`), [def.id]);
   return answer(
     def.label,
     "dataset",
