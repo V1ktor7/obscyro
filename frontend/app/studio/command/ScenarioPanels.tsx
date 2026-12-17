@@ -255,7 +255,7 @@ export function WhatIfPanel({
                         <span className="text-[13px] tabular-nums text-ink-body">{r.says}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className={cn("rounded border px-1.5 py-px text-[13px]", r.atOnce ? "border-ok-line bg-ok-soft text-ok-ink" : "border-line bg-surface text-ink-body")}>{r.ready}</span>
-                          {r.decideBy ? <span className="text-[13px] text-warn-ink">{r.decideBy}</span> : null}
+                          {r.decideBy ? <span className="text-[13px] text-warn-ink">{past ? r.decideBy.replace(/^Decide by/, "Had to be decided by") : r.decideBy}</span> : null}
                           {r.placed && onPlace ? (
                             <button type="button" onClick={() => onPlace(r.key, null)} className="rounded-full border border-line px-2.5 py-px text-[13px] text-ink-body">
                               As soon as ready
@@ -628,7 +628,7 @@ export function ScenarioResult({
             ))}
           </div>
         ) : null}
-        {counted && recorded === 0 && many === 0 && (counted.placed?.length ?? 0) > 0 ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Nothing of this plan is in place at the peak, so there is no decision to record for it.</p> : null}
+        {!past && counted && recorded === 0 && many === 0 && (counted.placed?.length ?? 0) > 0 ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Nothing of this plan is in place at the peak, so there is no decision to record for it.</p> : null}
         {keep?.says ? (
           <p role="alert" className="text-[14px] leading-snug text-danger-ink">
             {keep.says}
