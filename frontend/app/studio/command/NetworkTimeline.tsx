@@ -104,6 +104,8 @@ const FEEDS_Y = 34;
 /** The height of the series. */
 const SERIES_H = 60;
 /** The lane of what was picked or decided, and each row of the other actions under it. */
+/** What a date takes at an end of the axis. The cursor, which carries its own, is kept clear of it. */
+const DATE_W = 108;
 const OTHER_ROW = 25;
 const BAR_H = 21;
 /** Under the lanes, the line where the ends of the axis are named. */
@@ -524,7 +526,7 @@ export default function NetworkTimeline({
             ) : null}
 
             <text x={LEFT} y={height - (onCursor ? 8 : 3)} fontSize="12" className="fill-ink-muted">
-              {frame ? pastSaid(start) : `−${spanLabel(windowHours)}`}
+              {frame ? (onCursor && nowX - LEFT < DATE_W + DATE_W / 2 ? null : pastSaid(start)) : `−${spanLabel(windowHours)}`}
             </text>
             {frame ? (
               <>
@@ -536,7 +538,7 @@ export default function NetworkTimeline({
                   </text>
                 )}
                 <text x={RIGHT} y={height - (onCursor ? 8 : 3)} textAnchor="end" fontSize="12" className="fill-ink-muted">
-                  {pastSaid(end)}
+                  {onCursor && RIGHT - nowX < DATE_W + DATE_W / 2 ? null : pastSaid(end)}
                 </text>
               </>
             ) : forecast ? (
@@ -561,7 +563,7 @@ export default function NetworkTimeline({
             )}
           </svg>
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
-          {onCursor ? <TimeCursor at={cursor} start={start} end={frame ? end : now} now={Date.now()} x0={LEFT} x1={frame ? RIGHT : nowX} top={height - axisH} onMove={onCursor} onHold={onHold} onReach={onReach ?? noReach} /> : null}
+          {onCursor ? <TimeCursor at={cursor} start={start} end={frame ? end : now} now={Date.now()} x0={LEFT} x1={frame ? RIGHT : nowX} ends={frame ? DATE_W : undefined} top={height - axisH} onMove={onCursor} onHold={onHold} onReach={onReach ?? noReach} /> : null}
           {lanes?.scenario && onPlace ? <PlanBlocks lanes={lanes} top={OTHER_Y} row={OTHER_ROW} height={BAR_H} now={now} start={start} end={end} x0={LEFT} x1={RIGHT} last={frame?.last} past={frame !== null} onPlace={onPlace} /> : null}
           {series && plan?.scenario && onDropAction ? (
             <PlanDrop

@@ -538,12 +538,15 @@ export function ScenarioResult({
                     </text>
                   </>
                 ) : null}
-                {chart.starts.map((s) => (
+                {chart.starts.map((s, i) => (
                   <g key={s.label}>
                     <line x1={s.x} y1={12} x2={s.x} y2={chart.height - 16} className="stroke-teal" strokeWidth="1" strokeDasharray="2 3" strokeOpacity="0.6" />
-                    <text x={s.x} y={chart.height - 4} textAnchor="middle" fontSize="11" className="fill-teal">
-                      {s.label}
-                    </text>
+                    {/* Two hours too close to be read apart: the first is written, both lines stay. */}
+                    {chart.starts.some((o, j) => j < i && Math.abs(o.x - s.x) < 60) ? null : (
+                      <text x={s.x} y={chart.height - 4} textAnchor="middle" fontSize="11" className="fill-teal">
+                        {s.label}
+                      </text>
+                    )}
                   </g>
                 ))}
                 <polyline fill="none" points={chart.before} className={past ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.6" strokeDasharray="5 3" />

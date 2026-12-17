@@ -22,6 +22,7 @@ export function TimeCursor({
   x0,
   x1,
   top,
+  ends,
   onMove,
   onHold,
   onReach,
@@ -37,6 +38,8 @@ export function TimeCursor({
   x1: number;
   /** The top of the axis row: the cursor runs over the lanes above it, and is held there. */
   top: number;
+  /** The room taken by a date at each end, in pixels. */
+  ends?: number;
   onMove: (at: number | null) => void;
   /** The hand takes the cursor, and lets it go: what is heavy to work out waits for the second. */
   onHold?: (held: boolean) => void;
@@ -81,7 +84,8 @@ export function TimeCursor({
     <>
       {/* The row of the axis can be pressed anywhere in the past. The lanes keep their own titles. */}
       <div data-past-strip="true" title="Press or drag to see the network as it was" onPointerEnter={onReach} style={{ left: x0, width: Math.max(0, x1 - x0), top }} className="absolute h-[22px] cursor-ew-resize touch-none" {...hold}>
-        <span aria-hidden="true" className="absolute inset-y-0 left-12 right-0 my-auto h-[3px] rounded-full bg-line-strong" />
+        {/* It stops short of what is written at both ends: a date where the axis stops behind now, the length of the window elsewhere. */}
+        <span aria-hidden="true" style={{ left: ends ?? 48, right: ends ?? 0 }} className="absolute inset-y-0 my-auto h-[3px] rounded-full bg-line-strong" />
       </div>
       {at !== null ? <span aria-hidden="true" style={{ left: x, height: top }} className="pointer-events-none absolute top-0 w-px bg-ink" /> : null}
       <div
