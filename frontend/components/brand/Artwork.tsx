@@ -19,8 +19,8 @@ const A3 = "var(--art-3)";
 const A4 = "var(--art-4)";
 const A5 = "var(--art-5)";
 // The outline of every figure, and the fill of an empty panel: the theme's text and its panel grey.
-const INK = "#f4f4f4";
-const PANEL = "#262626";
+const INK = "#f2f5f3";
+const PANEL = "#141816";
 
 export type ArtName = "converge" | "network" | "surge" | "ledger";
 

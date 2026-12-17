@@ -240,7 +240,7 @@ export default function WebhookNodeForm({
           type="button"
           disabled={busy}
           onClick={() => createSource(false)}
-          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:opacity-40"
+          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:opacity-40"
         >
           {busy ? "Creating…" : "Create webhook"}
         </button>
@@ -459,7 +459,7 @@ export default function WebhookNodeForm({
           type="button"
           disabled={busy}
           onClick={save}
-          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:opacity-40"
+          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:opacity-40"
         >
           {busy ? "Saving…" : "Save"}
         </button>

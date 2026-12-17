@@ -27,9 +27,9 @@ const PAIRS: [number, number][] = [
   [5, 4],
 ];
 
-const INK = "#f4f4f4";
+const INK = "#f2f5f3";
 const HAIR = "rgba(244,244,244,0.16)";
-const ACCENT = "#4589ff";
+const ACCENT = "#8caac8";
 
 const W = 620;
 const H = 300;

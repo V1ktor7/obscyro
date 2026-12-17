@@ -239,7 +239,7 @@ export default function CommandTreemap({
                 width: rect.w,
                 height: rect.h,
                 background: tone.bg,
-                borderColor: selected ? "#4589ff" : tone.border,
+                borderColor: selected ? "#8caac8" : tone.border,
               }}
             >
               <span className="flex items-start gap-1">
@@ -289,11 +289,11 @@ export default function CommandTreemap({
         <span>·</span>
         <span>color = occupancy</span>
         <span className="ml-auto flex items-center gap-1">
-          <span className="h-2 w-3.5 rounded-sm" style={{ background: "#12301c" }} />
+          <span className="h-2 w-3.5 rounded-sm" style={{ background: "#122c1a" }} />
           &lt;80%
-          <span className="ml-1 h-2 w-3.5 rounded-sm" style={{ background: "#33290a" }} />
+          <span className="ml-1 h-2 w-3.5 rounded-sm" style={{ background: "#30200e" }} />
           80–95%
-          <span className="ml-1 h-2 w-3.5 rounded-sm" style={{ background: "#3b1518" }} />
+          <span className="ml-1 h-2 w-3.5 rounded-sm" style={{ background: "#3e1815" }} />
           &ge;95%
         </span>
       </div>

@@ -77,7 +77,7 @@ export function SearchedSources({ env, locked }: { env: string; locked: boolean 
               </p>
             ) : null}
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-white disabled:opacity-60">
+              <button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-inverse disabled:opacity-60">
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null} Save
               </button>
               <button type="button" disabled={saving} onClick={() => setText(sources.defaults.join("\n"))} className={BUTTON}>

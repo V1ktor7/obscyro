@@ -257,7 +257,7 @@ export default function LinkBehaviourDialog({
             type="button"
             disabled={saving}
             onClick={() => void save()}
-            className="flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+            className="flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
           >
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
             Save

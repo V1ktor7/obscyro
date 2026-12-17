@@ -37,8 +37,8 @@ describe("colourOf", () => {
     // The key is not blessed: a deployment naming it `color` or `teinte` gets
     // the same map without a code change. That is what an editable ontology
     // buys, and hard-coding `couleur` would spend it.
-    expect(colourOf({ couleur: "#2f80ed" })).toBe("#2f80ed");
-    expect(colourOf({ color: "#2f80ed" })).toBe("#2f80ed");
+    expect(colourOf({ couleur: "#8caac8" })).toBe("#8caac8");
+    expect(colourOf({ color: "#8caac8" })).toBe("#8caac8");
     expect(colourOf({ teinte_affichage: "#abc" })).toBe("#abc");
   });
 
@@ -49,9 +49,9 @@ describe("colourOf", () => {
   it("is stable when two properties both hold one", () => {
     // JSON key order is not a contract; a polygon that changes colour between
     // two renders of the same data is a bug nobody can reproduce.
-    const props = { zeta: "#111111", alpha: "#222222" };
-    expect(colourOf(props)).toBe("#222222");
-    expect(colourOf({ alpha: "#222222", zeta: "#111111" })).toBe("#222222");
+    const props = { zeta: "#080a09", alpha: "#141816" };
+    expect(colourOf(props)).toBe("#141816");
+    expect(colourOf({ alpha: "#141816", zeta: "#080a09" })).toBe("#141816");
   });
 
   it("says nothing rather than picking a colour", () => {
@@ -99,10 +99,10 @@ describe("which shapes reach the map", () => {
 
 describe("what each feature carries", () => {
   it("passes the declared colour through to the paint", () => {
-    const fc = shapeFeatures([shape({ properties: { couleur: "#2f80ed" } })], {
+    const fc = shapeFeatures([shape({ properties: { couleur: "#8caac8" } })], {
       axis: "territoire",
     });
-    expect(fc.features[0]!.properties.couleur).toBe("#2f80ed");
+    expect(fc.features[0]!.properties.couleur).toBe("#8caac8");
   });
 
   it("always carries a colour, so the paint expression never runs dry", () => {

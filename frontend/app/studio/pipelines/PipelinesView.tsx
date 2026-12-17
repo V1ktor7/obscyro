@@ -381,7 +381,7 @@ export default function PipelinesView() {
             type="button"
             disabled={!current || busy !== null}
             onClick={() => void handleRun()}
-            className="flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-2.5 py-1 text-xs font-medium text-inverse disabled:opacity-50"
           >
             {busy === "run" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
             Run
@@ -527,7 +527,7 @@ const Canvas = function Canvas({
     <div
       className="relative min-w-0 flex-1 overflow-auto bg-canvas"
       style={{
-        backgroundImage: "radial-gradient(#393939 1px, transparent 1px)",
+        backgroundImage: "radial-gradient(#2c322f 1px, transparent 1px)",
         backgroundSize: "16px 16px",
       }}
       onClick={() => connecting && onCancelConnect()}
@@ -544,7 +544,7 @@ const Canvas = function Canvas({
             markerHeight="5"
             orient="auto"
           >
-            <path d="M0,0 L10,5 L0,10 z" fill="#a8a8a8" />
+            <path d="M0,0 L10,5 L0,10 z" fill="#a3aba6" />
           </marker>
         </defs>
         {edges.map((e, i) => {
@@ -561,7 +561,7 @@ const Canvas = function Canvas({
               key={i}
               d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 8},${y2}`}
               fill="none"
-              stroke="#a8a8a8"
+              stroke="#a3aba6"
               strokeWidth={1.6}
               markerEnd="url(#pipe-arrow)"
             />

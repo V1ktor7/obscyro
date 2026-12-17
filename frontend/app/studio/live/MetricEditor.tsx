@@ -335,7 +335,7 @@ export default function MetricEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => void save()}
-                  className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
                 >
                   {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                   Save

@@ -380,7 +380,7 @@ export default function InvestigateTab({
             {onAskPlan && !working && asksForPlan(draft) ? (
               <div role="status" className="flex flex-col gap-1.5 rounded border border-teal/60 bg-canvas p-2 text-[12px] leading-snug text-ink-body">
                 <p>This tab looks for events published on the web. A plan is made in Ask, from the forecast and your declared actions.</p>
-                <button type="button" onClick={() => onAskPlan(draft.trim())} className="self-start rounded bg-brand px-2.5 py-1.5 font-semibold text-white">
+                <button type="button" onClick={() => onAskPlan(draft.trim())} className="self-start rounded bg-brand px-2.5 py-1.5 font-semibold text-inverse">
                   Make the plan in Ask
                 </button>
               </div>
@@ -395,7 +395,7 @@ export default function InvestigateTab({
                   type="button"
                   disabled={draft.trim().length < 3}
                   onClick={() => void run()}
-                  className="flex items-center gap-1 whitespace-nowrap rounded bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
+                  className="flex items-center gap-1 whitespace-nowrap rounded bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-inverse disabled:opacity-50"
                 >
                   <Search className="h-3.5 w-3.5" aria-hidden="true" /> Investigate this span
                 </button>
@@ -665,7 +665,7 @@ export default function InvestigateTab({
                                     type="button"
                                     disabled={acting !== null}
                                     onClick={() => void accept(c)}
-                                    className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-white disabled:opacity-60"
+                                    className="flex items-center gap-1 rounded bg-brand px-2 py-1 text-[12px] font-semibold text-inverse disabled:opacity-60"
                                   >
                                     {acting === c.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="h-3 w-3" aria-hidden="true" />}
                                     Accept into the calendar

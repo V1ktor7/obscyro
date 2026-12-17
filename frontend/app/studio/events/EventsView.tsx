@@ -587,7 +587,7 @@ export default function EventsView() {
               <button
                 type="button"
                 onClick={() => setComposing("new")}
-                className="rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:bg-brand-deep"
+                className="rounded-md bg-brand px-3 py-1.5 text-xs text-inverse hover:bg-brand-deep"
               >
                 Create an event
               </button>
@@ -768,7 +768,7 @@ export default function EventsView() {
               disabled={
               running || !!blockedBecause || responses.length + chosenPolicies.length === 0
             }
-              className="rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+              className="rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
             >
               {running ? `Running… ${elapsed}s` : "Compare responses"}
             </button>

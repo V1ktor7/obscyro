@@ -53,8 +53,8 @@ function Spark({ p, tw, ctx }: { p: Profile; tw: BuilderTwin; ctx: Ctx }) {
     const hi = c.curves.high.map((y, k) => `${X(k)},${Y(y)}`), lo = c.curves.low.map((y, k) => `${X(k)},${Y(y)}`).reverse();
     return (
       <svg viewBox="0 0 240 34" preserveAspectRatio="none" aria-hidden="true" className="h-8 w-full">
-        <polygon points={[...hi, ...lo].join(" ")} fill="#4589ff" fillOpacity={0.14} />
-        <path d={v.map((y, k) => `${k ? "L" : "M"}${X(k)},${Y(y)}`).join(" ")} fill="none" stroke="#4589ff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <polygon points={[...hi, ...lo].join(" ")} fill="#8caac8" fillOpacity={0.14} />
+        <path d={v.map((y, k) => `${k ? "L" : "M"}${X(k)},${Y(y)}`).join(" ")} fill="none" stroke="#8caac8" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
       </svg>
     );
   }
@@ -76,13 +76,13 @@ function CurveChart({ c, label }: { c: Pick<Coef, "curves" | "icu" | "days" | "f
   return (
     <>
       <svg viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label="Arrivals per 1,000 residents a day, by day of the episode" className="block h-auto w-full rounded-md border border-line-soft bg-surface">
-        {[0, 0.5, 1].map((fr) => { const v = (top / 1.08) * fr; return <g key={fr}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#2c2c2c" /><text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="10" fill="#a8a8a8">{sig(v)}</text></g>; })}
-        {[0, Math.round((n - 1) / 2), n - 1].map((d) => <text key={d} x={X(d)} y={Hh - 5} textAnchor="middle" fontSize="10" fill="#a8a8a8">{c.from ? addDays(c.from, d).slice(5) : `day ${d}`}</text>)}
-        {range ? <polygon points={[...pts(c.curves!.high), ...pts(c.curves!.low).reverse()].join(" ")} fill="#4589ff" fillOpacity={0.14} /> : null}
-        <polyline points={pts(c.curves!.central).join(" ")} fill="none" stroke="#4589ff" strokeWidth={1.8} />
-        {c.icu ? <polyline points={pts(c.icu).join(" ")} fill="none" stroke="#ff8389" strokeWidth={1.3} strokeDasharray="4 3" /> : null}
+        {[0, 0.5, 1].map((fr) => { const v = (top / 1.08) * fr; return <g key={fr}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#1e2421" /><text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="10" fill="#a3aba6">{sig(v)}</text></g>; })}
+        {[0, Math.round((n - 1) / 2), n - 1].map((d) => <text key={d} x={X(d)} y={Hh - 5} textAnchor="middle" fontSize="10" fill="#a3aba6">{c.from ? addDays(c.from, d).slice(5) : `day ${d}`}</text>)}
+        {range ? <polygon points={[...pts(c.curves!.high), ...pts(c.curves!.low).reverse()].join(" ")} fill="#8caac8" fillOpacity={0.14} /> : null}
+        <polyline points={pts(c.curves!.central).join(" ")} fill="none" stroke="#8caac8" strokeWidth={1.8} />
+        {c.icu ? <polyline points={pts(c.icu).join(" ")} fill="none" stroke="#ff8a80" strokeWidth={1.3} strokeDasharray="4 3" /> : null}
       </svg>
-      <Key items={[["#4589ff", range ? "central: the median region" : label ?? "per 1,000 residents, a day"], ...(range ? [["#4589ff", "10th to 90th percentile of the regions", "band"] as [string, string, "band"]] : []), ...(c.icu ? [["#ff8389", "intensive care (reference only)", "dash"] as [string, string, "dash"]] : [])]} />
+      <Key items={[["#8caac8", range ? "central: the median region" : label ?? "per 1,000 residents, a day"], ...(range ? [["#8caac8", "10th to 90th percentile of the regions", "band"] as [string, string, "band"]] : []), ...(c.icu ? [["#ff8a80", "intensive care (reference only)", "dash"] as [string, string, "dash"]] : [])]} />
     </>
   );
 }
@@ -94,10 +94,10 @@ function ItemsTimeline({ items, tw }: { items: Item[]; tw: BuilderTwin }) {
     <svg viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label="When each change applies" className="block h-auto w-full rounded-md border border-line-soft bg-surface">
       {items.map((it, k) => {
         const [a, b] = wins[k]!, y = 4 + k * rowH, col = TINTS[k % TINTS.length]![1];
-        return <g key={k}><text x={6} y={y + 13} fontSize="10.5" fill="#e0e0e0">{itemLabel(it, tw).slice(0, 26)}</text><rect x={X(a)} y={y + 3} width={Math.max(3, X(b + 1) - X(a))} height={14} rx={3} fill={col} fillOpacity={0.25} stroke={col} /></g>;
+        return <g key={k}><text x={6} y={y + 13} fontSize="10.5" fill="#dde4df">{itemLabel(it, tw).slice(0, 26)}</text><rect x={X(a)} y={y + 3} width={Math.max(3, X(b + 1) - X(a))} height={14} rx={3} fill={col} fillOpacity={0.25} stroke={col} /></g>;
       })}
-      <text x={L} y={Hh - 4} fontSize="10" fill="#a8a8a8">day 0</text>
-      <text x={W - 6} y={Hh - 4} textAnchor="end" fontSize="10" fill="#a8a8a8">day {end - 1}</text>
+      <text x={L} y={Hh - 4} fontSize="10" fill="#a3aba6">day 0</text>
+      <text x={W - 6} y={Hh - 4} textAnchor="end" fontSize="10" fill="#a3aba6">day {end - 1}</text>
     </svg>
   );
 }

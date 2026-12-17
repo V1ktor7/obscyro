@@ -1195,7 +1195,7 @@ function AlertRibbon({
               y1={h / 2}
               x2={width - 20}
               y2={h / 2}
-              stroke="#333333"
+              stroke="#262b28"
             />
             {[15, 10, 5, 0].map((m) => (
               <g key={m}>
@@ -1204,7 +1204,7 @@ function AlertRibbon({
                   y1={h / 2 - 4}
                   x2={x(m)}
                   y2={h / 2 + 4}
-                  stroke="#393939"
+                  stroke="#2c322f"
                 />
                 <text
                   x={x(m)}

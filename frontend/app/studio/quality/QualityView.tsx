@@ -165,7 +165,7 @@ export default function QualityView() {
                         : "border-line bg-surface",
                   )}
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] text-white">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] text-inverse">
                     {layer.layer}
                   </span>
                   <div className="min-w-0 flex-1">

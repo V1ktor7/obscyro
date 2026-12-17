@@ -294,7 +294,7 @@ export default function ForecastTab({
             type="button"
             onClick={() => void fit()}
             disabled={!ready || busy}
-            className="flex w-full items-center justify-center gap-2 rounded bg-brand px-3 py-2 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 rounded bg-brand px-3 py-2 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-40"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             {busy ? "Scoring…" : "Score and train"}
@@ -499,7 +499,7 @@ function Result({
                 })
                 .join(" ")}
               fill="none"
-              stroke="#4589ff"
+              stroke="#8caac8"
               strokeWidth={1.6}
             />
           </svg>

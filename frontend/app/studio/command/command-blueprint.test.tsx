@@ -32,7 +32,7 @@ describe("occupancy over capacity", () => {
   it("reads as critical past the threshold, not merely at the top of the ring", () => {
     const { container } = render(<GaugeArc pct={137} />);
     const arc = container.querySelectorAll("circle")[1]!;
-    expect(arc.getAttribute("stroke")).toBe("#fa4d56");
+    expect(arc.getAttribute("stroke")).toBe("#ff4a3d");
   });
 
   it("says nothing at all when the figure is missing", () => {

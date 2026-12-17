@@ -148,7 +148,7 @@ export default function CommandTree({
       <div className="relative" style={{ width, height }}>
         <svg className="pointer-events-none absolute inset-0" width={width} height={height}>
           {edges.map((e, i) => (
-            <path key={i} d={elbow(e)} fill="none" stroke="#6f6f6f" strokeWidth={1.3} />
+            <path key={i} d={elbow(e)} fill="none" stroke="#78807b" strokeWidth={1.3} />
           ))}
         </svg>
 
@@ -173,8 +173,8 @@ export default function CommandTree({
                 top: y,
                 width: NODE_W,
                 height: NODE_H,
-                background: isLeaf ? tone.bg : "#262626",
-                borderColor: selected ? "#4589ff" : isLeaf ? tone.border : "#393939",
+                background: isLeaf ? tone.bg : "#141816",
+                borderColor: selected ? "#8caac8" : isLeaf ? tone.border : "#2c322f",
               }}
             >
               <button
@@ -190,11 +190,11 @@ export default function CommandTree({
                   <NodeIcon
                     kind={n.kind}
                     className="h-3.5 w-3.5 shrink-0"
-                    style={{ color: isLeaf ? tone.text : "#a8a8a8" }}
+                    style={{ color: isLeaf ? tone.text : "#a3aba6" }}
                   />
                   <span
                     className="truncate text-[12px] font-medium"
-                    style={{ color: isLeaf ? tone.text : "#f4f4f4" }}
+                    style={{ color: isLeaf ? tone.text : "#f2f5f3" }}
                     title={n.name}
                   >
                     {n.name}
@@ -206,7 +206,7 @@ export default function CommandTree({
                   </span>
                   <span
                     className="text-[13px] font-semibold leading-none"
-                    style={{ color: isLeaf ? tone.text : "#e0e0e0" }}
+                    style={{ color: isLeaf ? tone.text : "#dde4df" }}
                   >
                     {isLeaf ? metricVal : `${node.children.length}`}
                   </span>

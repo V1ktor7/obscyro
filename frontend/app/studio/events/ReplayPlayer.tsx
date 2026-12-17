@@ -137,7 +137,7 @@ export default function ReplayPlayer({
             if (step >= frames.length - 1) setStep(0);
             setPlaying((p) => !p);
           }}
-          className="rounded-md bg-brand px-3 py-1 text-xs text-white hover:bg-brand-deep"
+          className="rounded-md bg-brand px-3 py-1 text-xs text-inverse hover:bg-brand-deep"
         >
           {playing ? "Pause" : "Play"}
         </button>
@@ -235,7 +235,7 @@ export default function ReplayPlayer({
           y1={0}
           x2={(step / Math.max(1, frames.length - 1)) * W}
           y2={70}
-          stroke="#a8a8a8"
+          stroke="#a3aba6"
           strokeWidth={1}
         />
       </svg>

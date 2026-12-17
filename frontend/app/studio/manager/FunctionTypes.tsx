@@ -378,7 +378,7 @@ function TryPanel({ env, type, onClose }: { env: string; type: FunctionType; onC
             )}
           </label>
         ))}
-        <button type="submit" disabled={running} className="flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-60">
+        <button type="submit" disabled={running} className="flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-60">
           {running ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
           Run it once
         </button>
@@ -955,7 +955,7 @@ function FunctionTypeForm({
       ) : null}
 
       <div className="flex gap-2">
-        <button type="submit" disabled={saving} className="flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-60">
+        <button type="submit" disabled={saving} className="flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-60">
           {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
           Save
         </button>

@@ -229,7 +229,7 @@ function Fill({ fill: f, supply: s, now, onDecide, decided }: { fill: SupplyFill
           </button>
         ) : (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <button type="button" disabled={state === "recording"} onClick={record} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-50">
+            <button type="button" disabled={state === "recording"} onClick={record} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
               {state === "recording" ? "Recording…" : "Record the decision"}
             </button>
             <button type="button" disabled={state === "recording"} onClick={() => setState("idle")} className={BUTTON}>
@@ -437,7 +437,7 @@ function LevelForm({ supply: s, onCancel, onSave }: { supply: SupplyRead; onCanc
         </p>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        <button type="submit" disabled={busy || !filled || !basis} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-50">
+        <button type="submit" disabled={busy || !filled || !basis} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
           {busy ? "Saving…" : "Save"}
         </button>
         <button type="button" disabled={busy} onClick={onCancel} className={BUTTON}>

@@ -314,8 +314,8 @@ export default function NetworkTimeline({
                 : "Timeline lanes for alerts and feed events"
             }
           >
-            <line x1={LEFT} y1={ALERTS_Y} x2={RIGHT} y2={ALERTS_Y} stroke="#333333" strokeWidth="1" />
-            <line x1={LEFT} y1={FEEDS_Y} x2={RIGHT} y2={FEEDS_Y} stroke="#333333" strokeWidth="1" />
+            <line x1={LEFT} y1={ALERTS_Y} x2={RIGHT} y2={ALERTS_Y} stroke="#262b28" strokeWidth="1" />
+            <line x1={LEFT} y1={FEEDS_Y} x2={RIGHT} y2={FEEDS_Y} stroke="#262b28" strokeWidth="1" />
             <text x={0} y={ALERTS_Y + 4} fontSize="11" className="fill-ink-muted">
               Alerts
             </text>
@@ -328,14 +328,14 @@ export default function NetworkTimeline({
                 cx={x(a.createdAt!)}
                 cy={ALERTS_Y}
                 r={a.severity === "critical" ? 5 : 4}
-                fill={a.severity === "critical" ? "#fa4d56" : a.severity === "warn" ? "#f1c21b" : "#4589ff"}
+                fill={a.severity === "critical" ? "#ff4a3d" : a.severity === "warn" ? "#f5a04a" : "#8caac8"}
                 opacity="0.85"
               >
                 <title>{a.message}</title>
               </circle>
             ))}
             {feeds.map((e) => (
-              <rect key={e.id} x={x(e.receivedAt) - 1} y={FEEDS_Y - 5} width={2} height={10} fill="#4589ff" opacity="0.6">
+              <rect key={e.id} x={x(e.receivedAt) - 1} y={FEEDS_Y - 5} width={2} height={10} fill="#8caac8" opacity="0.6">
                 <title>ingest event · {new Date(e.receivedAt).toLocaleString()}</title>
               </rect>
             ))}

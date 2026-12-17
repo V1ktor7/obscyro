@@ -24,7 +24,7 @@ describe("a picture that leaves the page", () => {
   });
 
   it("carries a background, because a transparent PNG on a dark slide is a hole", () => {
-    expect(standaloneSvg(svg(), "#f4f6f6")).toContain('fill="f4f6f6"'.replace("f4", "#f4"));
+    expect(standaloneSvg(svg(), "#f2f5f3")).toContain('fill="#f2f5f3"');
   });
 
   it("declares the namespace, or nothing will open it", () => {

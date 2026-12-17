@@ -60,6 +60,6 @@ describe("the key of the colours of the map, under the badge measure of the Laye
       (s) => s.style.background,
     );
     // over, near, absent: the three fills of site-metric; the sensor swatch is an outline.
-    expect(painted).toEqual(["rgb(250, 77, 86)", "rgb(241, 194, 27)", "rgb(111, 111, 111)", ""]);
+    expect(painted).toEqual(["rgb(255, 74, 61)", "rgb(245, 160, 74)", "rgb(120, 128, 123)", ""]);
   });
 });

@@ -67,7 +67,7 @@ export function FormulaAlert({
       {alert.recommendation ? <p className="m-0">{alert.recommendation}</p> : null}
       {supplies ? <p className="m-0">What is missing and what can be done are in the panel of the site, under “Staff and supplies”.</p> : null}
       <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={onSite} className="rounded bg-brand px-2.5 py-1 font-medium text-white hover:bg-brand-deep">
+        <button type="button" onClick={onSite} className="rounded bg-brand px-2.5 py-1 font-medium text-inverse hover:bg-brand-deep">
           See the site
         </button>
         {onDismiss ? (

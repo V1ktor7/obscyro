@@ -290,7 +290,7 @@ export default function DashboardsView() {
                 type="button"
                 disabled={busy || !newName.trim()}
                 onClick={() => void onCreateBoard(newName)}
-                className="rounded border border-brand bg-brand px-2 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+                className="rounded border border-brand bg-brand px-2 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-40"
               >
                 Create
               </button>
@@ -349,7 +349,7 @@ export default function DashboardsView() {
                 type="button"
                 onClick={() => setPicking(true)}
                 disabled={busy}
-                className="rounded border border-brand bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+                className="rounded border border-brand bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-40"
               >
                 Add a card
               </button>
@@ -832,7 +832,7 @@ function CardPicker({
             type="button"
             disabled={!ready || busy}
             onClick={submit}
-            className="rounded border border-brand bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+            className="rounded border border-brand bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-40"
           >
             Add
           </button>

@@ -70,7 +70,7 @@ export default function WhereItLands({ tw, picture, colour, onPickSite, onPickPo
           "circle-stroke-color": ["get", "stroke"], "circle-stroke-width": ["get", "sw"], "circle-stroke-opacity": ["get", "so"] } });
         map.addLayer({ id: "wil-ring", type: "line", source: "wil-ring", paint: { "line-color": colour, "line-width": 1.4, "line-dasharray": [3, 2] } });
         map.addLayer({ id: "wil-front", type: "line", source: "wil-front", paint: { "line-color": colour, "line-width": 2 } });
-        map.addLayer({ id: "wil-centre", type: "circle", source: "wil-centre", paint: { "circle-radius": 5, "circle-color": "#161616", "circle-stroke-color": colour, "circle-stroke-width": 2.5 } });
+        map.addLayer({ id: "wil-centre", type: "circle", source: "wil-centre", paint: { "circle-radius": 5, "circle-color": "#080a09", "circle-stroke-color": colour, "circle-stroke-width": 2.5 } });
         setReady(true);
       });
       const show = (ev: MapLayerMouseEvent) => {

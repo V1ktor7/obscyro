@@ -558,7 +558,7 @@ export function ScenarioResult({
                 {applying.earlier ? <p className="text-[12px] leading-snug text-ink">Decided on an earlier forecast, with the figures it gave then.</p> : null}
                 <DecisionSteps steps={applying.steps} />
                 {onSeeLive ? (
-                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[13px] font-medium text-white hover:bg-brand-deep">
+                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[13px] font-medium text-inverse hover:bg-brand-deep">
                     Follow {recorded === 1 ? "it" : "them"} on the live map
                   </button>
                 ) : null}
@@ -584,7 +584,7 @@ export function ScenarioResult({
               </p>
             ))}
             {applying.unread ? <p className="text-[12px] leading-snug text-ink-muted">The decisions already recorded here are not read yet.</p> : null}
-            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[13px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
+            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[13px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
               {applying.busy ? "Recording…" : recorded > 0 ? `Decide: record the ${left} not recorded` : left > 1 ? `Decide: record these ${left} actions` : "Decide: record this action"}
             </button>
             {/* What the click does and does not do, read before it. */}

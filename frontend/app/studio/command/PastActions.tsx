@@ -227,7 +227,7 @@ function NoteForm({ env, unitId, draft, onCancel, onNoted }: { env: string; unit
         </p>
       ) : null}
       <div className="flex gap-1.5">
-        <button type="submit" disabled={busy || !action || !start} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-50">
+        <button type="submit" disabled={busy || !action || !start} className="rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50">
           {busy ? "Noting…" : "Note it"}
         </button>
         <button type="button" onClick={onCancel} disabled={busy} className={BUTTON}>

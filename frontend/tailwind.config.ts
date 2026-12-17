@@ -12,12 +12,12 @@ import typography from "@tailwindcss/typography";
 const studio = (name: string) => `rgb(var(--s-${name}) / <alpha-value>)`;
 
 /**
- * Brand blue is three blues once the ground is dark.
+ * Brand is three colours, by what is being painted.
  *
- * A filled button wants the deep one (white text has to stay readable on it), a
- * link wants the pale one (it is text on a dark panel), and a one-pixel outline
- * wants the one in between. The class name stays `brand` everywhere; what it
- * gives depends on what is being painted.
+ * A filled button is light, and what is written on it is dark
+ * (`text-inverse`); a link is a pale blue (it is text on a dark panel); a
+ * one-pixel outline is the blue in between. The class name is `brand`
+ * everywhere.
  */
 const brandText = { brand: { DEFAULT: studio("brand-text"), deep: studio("brand-text-deep") } };
 const brandEdge = { brand: { DEFAULT: studio("brand-edge"), deep: studio("brand-text") } };
@@ -48,7 +48,7 @@ const config: Config = {
         //
         // Every colour the product paints with has a name here and a value in
         // `app/globals.css`. A screen never writes a hex value: it names a
-        // role, and the theme (IBM Carbon Gray 100, dark) says what that role
+        // role, and the theme (dark glass) says what that role
         // looks like. The public pages use the same roles.
         ink: {
           DEFAULT: studio("ink"), // headings, primary text
@@ -119,6 +119,9 @@ const config: Config = {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
+      // Outfit is a variable face: a weight is picked for how it reads thin on a
+      // dark ground, not for its name.
+      fontWeight: { light: "200", normal: "350", medium: "430", semibold: "500", bold: "600" },
       letterSpacing: {
         "widest-x": "0.2em",
         "widest-xx": "0.3em",
@@ -138,9 +141,8 @@ const config: Config = {
       stroke: brandEdge,
       // A fill that carries white text: the pale purple of `scenario` cannot.
       backgroundColor: { scenario: { DEFAULT: studio("scenario-fill") } },
-      // Corners are square. Each radius reads a variable the theme sets to
-      // zero (Tailwind's own value is only the fallback). `rounded-full` is
-      // untouched: a dot and a pill stay round.
+      // Corners are round. Each radius reads a variable the theme sets
+      // (Tailwind's own value is only the fallback).
       borderRadius: {
         sm: "var(--radius-sm, 0.125rem)",
         DEFAULT: "var(--radius, 0.25rem)",

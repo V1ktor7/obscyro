@@ -54,7 +54,7 @@ export default function NameField({
         type="button"
         onClick={() => onSubmit(value)}
         disabled={busy || !value.trim()}
-        className="rounded bg-brand px-2 py-1 text-[12px] text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+        className="rounded bg-brand px-2 py-1 text-[12px] text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
       >
         {busy ? "…" : action}
       </button>

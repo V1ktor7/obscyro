@@ -97,11 +97,11 @@ export interface OccTone {
   border: string;
 }
 
-const TONE_OK: OccTone = { bg: "#12301c", text: "#6fdc8c", bar: "#42be65", border: "#1f5b33" };
-const TONE_WARN: OccTone = { bg: "#33290a", text: "#fddc69", bar: "#f1c21b", border: "#684e00" };
-const TONE_CRIT: OccTone = { bg: "#3b1518", text: "#ff8389", bar: "#fa4d56", border: "#75252b" };
-const TONE_NONE: OccTone = { bg: "#2c2c2c", text: "#c6c6c6", bar: "#6f6f6f", border: "#393939" };
-const TONE_INFO: OccTone = { bg: "#16305f", text: "#78a9ff", bar: "#4589ff", border: "#2a4f8f" };
+const TONE_OK: OccTone = { bg: "#122c1a", text: "#8fe09b", bar: "#4fcb5c", border: "#245430" };
+const TONE_WARN: OccTone = { bg: "#30200e", text: "#f9c98f", bar: "#f5a04a", border: "#684418" };
+const TONE_CRIT: OccTone = { bg: "#3e1815", text: "#ff8a80", bar: "#ff4a3d", border: "#742a24" };
+const TONE_NONE: OccTone = { bg: "#1e2421", text: "#c9d0cb", bar: "#78807b", border: "#2c322f" };
+const TONE_INFO: OccTone = { bg: "#262b28", text: "#a8c7e6", bar: "#8caac8", border: "#454d48" };
 
 /** Color a unit by occupancy: green <80, amber 80–95, red ≥95, neutral if none. */
 export function occTone(node: TwinUnitNode): OccTone {

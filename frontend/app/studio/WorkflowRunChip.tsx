@@ -47,7 +47,7 @@ export default function WorkflowRunChip({
           e.stopPropagation();
           onRun();
         }}
-        className="rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
+        className="rounded bg-brand px-2 py-0.5 text-[11px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50"
       >
         Run
       </button>

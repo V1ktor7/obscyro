@@ -21,8 +21,8 @@
 export const SITE_ID = "siteId";
 
 // The dark values of `ok-ink` and `ink-muted`: a marker is built outside the theme's classes.
-const ROOM = "#6fdc8c";
-const NO_ROOM = "#c6c6c6";
+const ROOM = "#8fe09b";
+const NO_ROOM = "#c9d0cb";
 
 /**
  * Shows the name of the selected site and hides every other one. The selected

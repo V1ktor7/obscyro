@@ -555,7 +555,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
           type="button"
           disabled={running !== null}
           onClick={() => void execute(true)}
-          className="flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           {running === "run" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
           Run flow
@@ -588,7 +588,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
         onPointerDown={() => setSelectedId(null)}
         className="relative min-h-0 flex-1 overflow-auto"
         style={{
-          backgroundImage: "radial-gradient(#393939 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(#2c322f 1px, transparent 1px)",
           backgroundSize: "18px 18px",
         }}
       >
@@ -606,7 +606,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
               };
               return (
                 <g key={e.id}>
-                  <path d={pathD(g)} fill="none" stroke="#a8a8a8" strokeWidth={1.4} />
+                  <path d={pathD(g)} fill="none" stroke="#a3aba6" strokeWidth={1.4} />
                   <path
                     d={pathD(g)}
                     fill="none"
@@ -632,7 +632,7 @@ export default function DataStudioView({ onOpenLegacy }: { onOpenLegacy: () => v
                     c2: { x: 0, y: 0 },
                   };
                   return (
-                    <path d={pathD(g)} fill="none" stroke="#4589ff" strokeWidth={1.4} strokeDasharray="4 3" />
+                    <path d={pathD(g)} fill="none" stroke="#8caac8" strokeWidth={1.4} strokeDasharray="4 3" />
                   );
                 })()
               : null}

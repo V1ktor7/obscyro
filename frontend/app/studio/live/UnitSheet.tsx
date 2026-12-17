@@ -80,7 +80,7 @@ const PILL = "inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 t
 const ACTION =
   "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-hover";
 const PRIMARY =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-brand bg-brand px-3 text-[13px] font-semibold text-white hover:bg-brand-deep";
+  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-brand bg-brand px-3 text-[13px] font-semibold text-inverse hover:bg-brand-deep";
 
 export default function UnitSheet({
   unit,

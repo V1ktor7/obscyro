@@ -23,7 +23,7 @@ import { cn } from "@/lib/cn";
 export const GRAPH_NODE_W = 168;
 
 /** Edge stroke and arrowhead. Reads on white without competing with the nodes. */
-export const GRAPH_EDGE = "#a8a8a8";
+export const GRAPH_EDGE = "#a3aba6";
 
 type GraphNodeProps = {
   name: string;

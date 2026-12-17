@@ -508,7 +508,7 @@ export default function SiteInspector({
             <button
               type="button"
               onClick={onDrillIn}
-              className="flex items-center gap-1.5 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep"
+              className="flex items-center gap-1.5 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
             >
               <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
               Open unit canvas
@@ -1271,7 +1271,7 @@ function Levers({
                     type="button"
                     disabled={recording.state === "recording"}
                     onClick={record}
-                    className="mt-1 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-60"
+                    className="mt-1 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-60"
                   >
                     {recording.state === "recording" ? "Recording…" : "Record the decision"}
                   </button>

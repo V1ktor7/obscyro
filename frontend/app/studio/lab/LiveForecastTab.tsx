@@ -30,7 +30,7 @@ import { RULE, addDays, buildLoop, madeOf, targetOf, type Loop } from "./loop-ru
 import { Hint } from "../Hint";
 
 const BTN = "inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1 text-[12px] text-ink-body hover:border-brand hover:text-brand disabled:opacity-50";
-const BTN_P = "inline-flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:opacity-50";
+const BTN_P = "inline-flex items-center gap-1.5 rounded bg-brand px-2.5 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:opacity-50";
 const PANEL = "rounded-md border border-line bg-surface p-3";
 const H2 = "text-[13px] font-semibold text-ink";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-[12px] text-ink focus:border-brand focus:outline-none";
@@ -82,30 +82,30 @@ function Chart({ L: loop, day, spec, h, real, unit }: { L: Loop; day: string; sp
     <svg viewBox={`0 0 ${W} ${Hh}`} className="h-auto w-full" role="img" aria-label={`${unit} known, forecasts made this morning and earlier forecasts at ${h} days`}>
       {grid.map((v) => (
         <g key={v}>
-          <line x1={Lp} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#2c2c2c" />
-          <text x={Lp - 5} y={Y(v) + 3} textAnchor="end" fontSize={10} fill="#a8a8a8">{v}</text>
+          <line x1={Lp} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#1e2421" />
+          <text x={Lp - 5} y={Y(v) + 3} textAnchor="end" fontSize={10} fill="#a3aba6">{v}</text>
         </g>
       ))}
-      {days.map((s, k) => (s.endsWith("-01") || s.endsWith("-15") ? <text key={s} x={X(k)} y={Hh - 6} textAnchor="middle" fontSize={10} fill="#a8a8a8">{shortLabel(s)}</text> : null))}
-      <rect x={xm} y={T} width={Math.max(0, W - R - xm)} height={Hh - T - B} fill="#303030" />
+      {days.map((s, k) => (s.endsWith("-01") || s.endsWith("-15") ? <text key={s} x={X(k)} y={Hh - 6} textAnchor="middle" fontSize={10} fill="#a3aba6">{shortLabel(s)}</text> : null))}
+      <rect x={xm} y={T} width={Math.max(0, W - R - xm)} height={Hh - T - B} fill="#1e2421" />
       {bands.length > 1 ? (
         <polygon
           points={[...bands.map((p) => `${X(at(p.s)).toFixed(1)},${Y(p.f + p.b![1]).toFixed(1)}`), ...bands.slice().reverse().map((p) => `${X(at(p.s)).toFixed(1)},${Y(p.f + p.b![0]).toFixed(1)}`)].join(" ")}
-          fill="#4589ff" fillOpacity={0.13}
+          fill="#8caac8" fillOpacity={0.13}
         />
       ) : null}
-      {real ? <path d={path(days.map((s) => (s >= yday ? loop.obs(s) : null)))} fill="none" stroke="#a8a8a8" strokeWidth={1.4} strokeDasharray="3 3" /> : null}
-      <path d={path(days.map((s) => (s < day ? loop.obs(s) : null)))} fill="none" stroke="#f4f4f4" strokeWidth={1.6} />
-      {past.map((v, k) => (v == null ? null : <circle key={k} cx={X(k)} cy={Y(v)} r={2.2} fill="#f1c21b" />))}
+      {real ? <path d={path(days.map((s) => (s >= yday ? loop.obs(s) : null)))} fill="none" stroke="#a3aba6" strokeWidth={1.4} strokeDasharray="3 3" /> : null}
+      <path d={path(days.map((s) => (s < day ? loop.obs(s) : null)))} fill="none" stroke="#f2f5f3" strokeWidth={1.6} />
+      {past.map((v, k) => (v == null ? null : <circle key={k} cx={X(k)} cy={Y(v)} r={2.2} fill="#f5a04a" />))}
       {last != null && pts.length ? (
         <>
-          <line x1={X(at(yday))} x2={X(at(pts[pts.length - 1]!.s))} y1={Y(last)} y2={Y(last)} stroke="#a8a8a8" strokeWidth={1.2} strokeDasharray="6 4" />
-          <path d={`M${X(at(yday)).toFixed(1)},${Y(last).toFixed(1)} ${pts.map((p) => `L${X(at(p.s)).toFixed(1)},${Y(p.f).toFixed(1)}`).join(" ")}`} fill="none" stroke="#4589ff" strokeWidth={2} />
-          {pts.map((p) => <circle key={p.h} cx={X(at(p.s))} cy={Y(p.f)} r={p.h === h ? 4.2 : 3} fill={p.h === h ? "#4589ff" : "#262626"} stroke="#4589ff" strokeWidth={1.6} />)}
+          <line x1={X(at(yday))} x2={X(at(pts[pts.length - 1]!.s))} y1={Y(last)} y2={Y(last)} stroke="#a3aba6" strokeWidth={1.2} strokeDasharray="6 4" />
+          <path d={`M${X(at(yday)).toFixed(1)},${Y(last).toFixed(1)} ${pts.map((p) => `L${X(at(p.s)).toFixed(1)},${Y(p.f).toFixed(1)}`).join(" ")}`} fill="none" stroke="#8caac8" strokeWidth={2} />
+          {pts.map((p) => <circle key={p.h} cx={X(at(p.s))} cy={Y(p.f)} r={p.h === h ? 4.2 : 3} fill={p.h === h ? "#8caac8" : "#141816"} stroke="#8caac8" strokeWidth={1.6} />)}
         </>
       ) : null}
-      <line x1={xm} x2={xm} y1={T} y2={Hh - B} stroke="#f4f4f4" />
-      <text x={xm + 4} y={T + 10} fontSize={10} fill="#f4f4f4">this morning</text>
+      <line x1={xm} x2={xm} y1={T} y2={Hh - B} stroke="#f2f5f3" />
+      <text x={xm + 4} y={T + 10} fontSize={10} fill="#f2f5f3">this morning</text>
     </svg>
   );
 }
@@ -425,18 +425,18 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
               <span className="text-ink-muted">Earlier forecasts shown at</span>
               <span className="inline-flex overflow-hidden rounded border border-line">
                 {L.horizons.map((hh) => (
-                  <button key={hh} type="button" onClick={() => setH(hh)} className={cn("px-2 py-0.5 text-[12px]", hh === h ? "bg-brand text-white" : "bg-surface hover:bg-surface-hover")}>{hh} d</button>
+                  <button key={hh} type="button" onClick={() => setH(hh)} className={cn("px-2 py-0.5 text-[12px]", hh === h ? "bg-brand text-inverse" : "bg-surface hover:bg-surface-hover")}>{hh} d</button>
                 ))}
               </span>
               <label className="ml-2 inline-flex items-center gap-1.5"><input type="checkbox" checked={real} onChange={(e) => setReal(e.target.checked)} />Show what happened next</label>
             </div>
             <Legend items={[
-              ["#f4f4f4", `${unit}, as known that morning`, "line"],
-              ...(real ? [["#a8a8a8", "what happened next (not known that morning)", "dash"] as [string, string, "dash"]] : []),
-              ["#f1c21b", `what was forecast ${h} day${h === 1 ? "" : "s"} earlier`, "dots"],
-              ["#4589ff", "this morning's forecast", "line"],
-              ["#4589ff", "80 % of our own past errors", "band"],
-              ["#a8a8a8", "naive: same as yesterday", "dash"],
+              ["#f2f5f3", `${unit}, as known that morning`, "line"],
+              ...(real ? [["#a3aba6", "what happened next (not known that morning)", "dash"] as [string, string, "dash"]] : []),
+              ["#f5a04a", `what was forecast ${h} day${h === 1 ? "" : "s"} earlier`, "dots"],
+              ["#8caac8", "this morning's forecast", "line"],
+              ["#8caac8", "80 % of our own past errors", "band"],
+              ["#a3aba6", "naive: same as yesterday", "dash"],
             ]} />
           </section>
 

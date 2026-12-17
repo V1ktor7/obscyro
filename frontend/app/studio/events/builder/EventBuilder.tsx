@@ -121,7 +121,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const checks = useMemo(() => eventChecks(items, tw, ctx, name), [items, tw, ctx, name, rev]);
   const editingWhere = !!open && open.key === sel && open.k === "where";
-  const fg = selIt ? colourOf(selIt.key) : "#4589ff";
+  const fg = selIt ? colourOf(selIt.key) : "#8caac8";
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const picture = useMemo(() => mapPicture(selIt, tw, ctx, dayIn, editingWhere, fg), [selIt, tw, ctx, dayIn, editingWhere, fg, rev]);
 

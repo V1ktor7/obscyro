@@ -29,7 +29,7 @@ const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-ink-faint"
 const BTN =
   "flex h-7 items-center gap-1.5 border border-line-strong bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60";
 const BTN_PRIMARY =
-  "flex h-7 items-center gap-1.5 bg-brand px-2.5 text-[12px] font-semibold text-white hover:bg-brand-deep disabled:opacity-60";
+  "flex h-7 items-center gap-1.5 bg-brand px-2.5 text-[12px] font-semibold text-inverse hover:bg-brand-deep disabled:opacity-60";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });

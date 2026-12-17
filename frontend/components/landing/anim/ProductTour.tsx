@@ -316,7 +316,7 @@ function PipelineScreen({ t }: { t: number }) {
               key={i}
               d={`M${p0.x},${p0.y} C${mid},${p0.y} ${mid},${p1.y} ${p1.x},${p1.y}`}
               fill="none"
-              stroke={on ? "#4589ff" : "#393939"}
+              stroke={on ? "#8caac8" : "#2c322f"}
               strokeWidth={on ? 1.4 : 1}
             />
           );
@@ -330,8 +330,8 @@ function PipelineScreen({ t }: { t: number }) {
                 y={n.y}
                 width={BW}
                 height={BH}
-                fill="#262626"
-                stroke={on ? "#4589ff" : "#393939"}
+                fill="#141816"
+                stroke={on ? "#8caac8" : "#2c322f"}
                 strokeWidth={1.2}
               />
               <text
@@ -339,14 +339,14 @@ function PipelineScreen({ t }: { t: number }) {
                 y={n.y + BH / 2 + 3.2}
                 textAnchor="middle"
                 fontSize="9"
-                fill={on ? "#f4f4f4" : "#a8a8a8"}
+                fill={on ? "#f2f5f3" : "#a3aba6"}
               >
                 {n.label}
               </text>
             </g>
           );
         })}
-        <text x={10} y={H - 8} fontSize="8" fill="#a8a8a8">
+        <text x={10} y={H - 8} fontSize="8" fill="#a3aba6">
           {t > 0.9 ? "Run complete" : "Running…"}
         </text>
       </svg>
@@ -401,7 +401,7 @@ function OntologyScreen({ t }: { t: number }) {
               <path
                 d={`M${p0.x},${p0.y} C${mid},${p0.y} ${mid},${p1.y} ${p1.x},${p1.y}`}
                 fill="none"
-                stroke="#4589ff"
+                stroke="#8caac8"
                 strokeWidth={1.2}
               />
               <text
@@ -409,7 +409,7 @@ function OntologyScreen({ t }: { t: number }) {
                 y={(p0.y + p1.y) / 2 - 4}
                 textAnchor="middle"
                 fontSize="7.5"
-                fill="#c6c6c6"
+                fill="#c9d0cb"
               >
                 {l.label}
               </text>
@@ -426,8 +426,8 @@ function OntologyScreen({ t }: { t: number }) {
                 y={ty.y}
                 width={BW}
                 height={boxH(i)}
-                fill="#262626"
-                stroke="#393939"
+                fill="#141816"
+                stroke="#2c322f"
                 strokeWidth={1.1}
               />
               <line
@@ -435,10 +435,10 @@ function OntologyScreen({ t }: { t: number }) {
                 y1={ty.y + head}
                 x2={ty.x + BW}
                 y2={ty.y + head}
-                stroke="#393939"
+                stroke="#2c322f"
                 strokeWidth={1.1}
               />
-              <text x={ty.x + 7} y={ty.y + 11.5} fontSize="8.5" fill="#f4f4f4">
+              <text x={ty.x + 7} y={ty.y + 11.5} fontSize="8.5" fill="#f2f5f3">
                 {ty.name}
               </text>
               {ty.props.map((prop, k) => (
@@ -448,13 +448,13 @@ function OntologyScreen({ t }: { t: number }) {
                     y={ty.y + head + 5 + k * rowH}
                     width={3}
                     height={3}
-                    fill="#4589ff"
+                    fill="#8caac8"
                   />
                   <text
                     x={ty.x + 14}
                     y={ty.y + head + 8 + k * rowH}
                     fontSize="7.5"
-                    fill="#c6c6c6"
+                    fill="#c9d0cb"
                   >
                     {prop}
                   </text>
@@ -481,10 +481,10 @@ function TwinScreen({ t }: { t: number }) {
     <div className="relative h-full overflow-hidden border border-line bg-canvas-raised">
       <svg viewBox="0 0 100 80" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
         {[20, 40, 60].map((y) => (
-          <line key={y} x1={0} y1={y} x2={100} y2={y} stroke="#2c2c2c" strokeWidth={0.4} vectorEffect="non-scaling-stroke" />
+          <line key={y} x1={0} y1={y} x2={100} y2={y} stroke="#1e2421" strokeWidth={0.4} vectorEffect="non-scaling-stroke" />
         ))}
         {[25, 50, 75].map((x) => (
-          <line key={x} x1={x} y1={0} x2={x} y2={80} stroke="#2c2c2c" strokeWidth={0.4} vectorEffect="non-scaling-stroke" />
+          <line key={x} x1={x} y1={0} x2={x} y2={80} stroke="#1e2421" strokeWidth={0.4} vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       {sites.map((s, i) => {
@@ -555,7 +555,7 @@ function DashboardScreen({ t }: { t: number }) {
               .filter(Boolean)
               .join(" ")}
             fill="none"
-            stroke="#4589ff"
+            stroke="#8caac8"
             strokeWidth={1.6}
             vectorEffect="non-scaling-stroke"
           />

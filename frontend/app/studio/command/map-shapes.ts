@@ -104,16 +104,16 @@ export interface ShapeFeatureCollection {
  * palette of six is never the reason two neighbours end up alike.
  */
 export const AUTO_TINTS = [
-  "#4589ff",
-  "#42be65",
+  "#8caac8",
+  "#4fcb5c",
   "#ff832b",
-  "#be95ff",
-  "#fa4d56",
-  "#08bdba",
+  "#b9a7ff",
+  "#ff4a3d",
+  "#3fb8aa",
 ] as const;
 
 /** Used only when a shape has no neighbours and no declaration to go on. */
-export const UNCOLOURED = "#8d8d8d";
+export const UNCOLOURED = "#8c9590";
 
 /**
  * The ramp a played run is drawn with: one hue family, pale to deep.
@@ -124,7 +124,7 @@ export const UNCOLOURED = "#8d8d8d";
  * at a glance, so this one only ever gets brighter and warmer: on a dark
  * basemap the low end stays near the ground and the high end stands out.
  */
-export const WAVE_RAMP = ["#3d3212", "#d2861b", "#fa4d56"] as const;
+export const WAVE_RAMP = ["#3c280f", "#d2861b", "#ff4a3d"] as const;
 
 /** Vertices are matched at ~10 cm, which is finer than the source's precision. */
 function vertexKeys(geometry: InstanceShape["geometry"]): string[] {

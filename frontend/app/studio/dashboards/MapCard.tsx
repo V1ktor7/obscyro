@@ -27,7 +27,7 @@ const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 const STYLE = "mapbox://styles/mapbox/dark-v11";
 
 /** Quiet to loaded. Ends at the danger red the rest of the studio uses. */
-const RAMP = ["#4589ff", "#33b1ff", "#f1c21b", "#ff832b", "#fa4d56"];
+const RAMP = ["#8caac8", "#8fc4dc", "#f5a04a", "#ff832b", "#ff4a3d"];
 
 function colourAt(t: number): string {
   const i = Math.min(RAMP.length - 1, Math.max(0, Math.round(t * (RAMP.length - 1))));
@@ -52,7 +52,7 @@ export default function MapCard({ card }: { card: Card }) {
           name: s.name,
           // A site with no reading gets no ramp colour at all; the layer draws
           // it hollow so it cannot be mistaken for the quiet end of the scale.
-          colour: t == null ? "#161616" : colourAt(t),
+          colour: t == null ? "#080a09" : colourAt(t),
           read: t == null ? 0 : 1,
           label:
             s.value == null
@@ -96,7 +96,7 @@ export default function MapCard({ card }: { card: Card }) {
             "circle-color": ["get", "colour"],
             "circle-opacity": ["case", ["==", ["get", "read"], 1], 0.9, 0.15],
             "circle-stroke-width": 1.5,
-            "circle-stroke-color": ["case", ["==", ["get", "read"], 1], "#161616", "#a8a8a8"],
+            "circle-stroke-color": ["case", ["==", ["get", "read"], 1], "#080a09", "#a3aba6"],
           },
         });
         setReady(true);

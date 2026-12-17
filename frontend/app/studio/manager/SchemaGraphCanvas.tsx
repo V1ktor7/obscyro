@@ -215,7 +215,7 @@ export default function SchemaGraphCanvas({
                     textAnchor="middle"
                     className="fill-ink-muted"
                     fontSize={11}
-                    stroke="#161616"
+                    stroke="#080a09"
                     strokeWidth={3}
                     paintOrder="stroke"
                   >
@@ -236,7 +236,7 @@ export default function SchemaGraphCanvas({
                 <path
                   d={pathD(g)}
                   fill="none"
-                  stroke="#4589ff"
+                  stroke="#8caac8"
                   strokeWidth={1.5}
                   strokeDasharray="6 4"
                 />

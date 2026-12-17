@@ -153,12 +153,12 @@ const TYPE_ICONS: [RegExp, LucideIcon][] = [
  * that is not there.
  */
 const TYPE_TINTS = [
-  { bg: "bg-[#16305f]", text: "text-[#a6c8ff]", bgHex: "#16305f", fgHex: "#a6c8ff" },
-  { bg: "bg-[#12301c]", text: "text-[#6fdc8c]", bgHex: "#12301c", fgHex: "#6fdc8c" },
-  { bg: "bg-[#33290a]", text: "text-[#fddc69]", bgHex: "#33290a", fgHex: "#fddc69" },
-  { bg: "bg-[#2a1f45]", text: "text-[#be95ff]", bgHex: "#2a1f45", fgHex: "#be95ff" },
+  { bg: "bg-[#262b28]", text: "text-[#c9ddf0]", bgHex: "#262b28", fgHex: "#c9ddf0" },
+  { bg: "bg-[#122c1a]", text: "text-[#8fe09b]", bgHex: "#122c1a", fgHex: "#8fe09b" },
+  { bg: "bg-[#30200e]", text: "text-[#f9c98f]", bgHex: "#30200e", fgHex: "#f9c98f" },
+  { bg: "bg-[#241f3a]", text: "text-[#b9a7ff]", bgHex: "#241f3a", fgHex: "#b9a7ff" },
   { bg: "bg-[#3a1528]", text: "text-[#ffafd2]", bgHex: "#3a1528", fgHex: "#ffafd2" },
-  { bg: "bg-[#0b3233]", text: "text-[#3ddbd9]", bgHex: "#0b3233", fgHex: "#3ddbd9" },
+  { bg: "bg-[#0e2e2b]", text: "text-[#5ed6c8]", bgHex: "#0e2e2b", fgHex: "#5ed6c8" },
 ];
 
 function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)[number] } {
@@ -594,7 +594,7 @@ export default function ManagerView() {
             type="button"
             disabled={!env}
             onClick={() => setNewMenuOpen((v) => !v)}
-            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
           >
             <Plus className="h-3.5 w-3.5" />
             New
@@ -678,7 +678,7 @@ export default function ManagerView() {
                 type="button"
                 disabled={!selectedType}
                 onClick={() => setPanel("newInstance")}
-                className="rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                className="rounded-md bg-brand px-3 py-1.5 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
               >
                 + Instance
               </button>
@@ -1082,7 +1082,7 @@ function GroupThumb({ group }: { group: TypeGroup }) {
             y1={a[1] + boxH / 2}
             x2={b[0] + boxW / 2}
             y2={b[1] + boxH / 2}
-            stroke="#6f6f6f"
+            stroke="#78807b"
             strokeWidth="1"
           />
         );
@@ -1269,7 +1269,7 @@ function DiscoverView({
             <button
               type="button"
               onClick={onNewType}
-              className="mt-1 flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep"
+              className="mt-1 flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
             >
               <Plus className="h-3.5 w-3.5" />
               New object type
@@ -1551,7 +1551,7 @@ export function ResourcePages({
           <button
             type="button"
             onClick={onNewLinkType}
-            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep"
+            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
           >
             <Plus className="h-3.5 w-3.5" />
             New link type
@@ -1884,7 +1884,7 @@ export function ResourcePages({
                 type="button"
                 disabled={!importFrom || importing}
                 onClick={() => void handleImport()}
-                className="shrink-0 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                className="shrink-0 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
               >
                 {importing ? "Importing…" : "Import"}
               </button>
@@ -2040,7 +2040,7 @@ function EnvironmentCreator({
           type="button"
           onClick={submit}
           disabled={busy || !name.trim()}
-          className="w-full rounded-md bg-brand px-2.5 py-1.5 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="w-full rounded-md bg-brand px-2.5 py-1.5 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           Add environment
         </button>
@@ -2477,7 +2477,7 @@ function TypeEditorPanel({
           type="button"
           onClick={save}
           disabled={busy}
-          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           {mode === "create" ? "Create type" : "Save changes"}
         </button>
@@ -2613,7 +2613,7 @@ function LinkTypeEditorPanel({
           type="button"
           onClick={save}
           disabled={busy}
-          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           Create relationship
         </button>
@@ -2726,7 +2726,7 @@ function InstanceEditorPanel({
           type="button"
           onClick={save}
           disabled={busy}
-          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           {initial ? "Save changes" : "Create instance"}
         </button>
@@ -2865,7 +2865,7 @@ function InstanceDetailPanel({
           type="button"
           onClick={() => setEditing(true)}
           disabled={!typeDef}
-          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="flex-1 rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           Edit
         </button>
@@ -2988,7 +2988,7 @@ function LinkInstancePanel({
           type="button"
           onClick={save}
           disabled={busy}
-          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="w-full rounded-md bg-brand px-3 py-2 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           Create link
         </button>

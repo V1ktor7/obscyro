@@ -125,7 +125,7 @@ export default function NotebookTab({
           type="button"
           onClick={() => void run()}
           disabled={busy || !env || !code.trim()}
-          className="ml-auto flex items-center gap-1.5 rounded bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+          className="ml-auto flex items-center gap-1.5 rounded bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-40"
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
           {busy ? "Running…" : "Run"}

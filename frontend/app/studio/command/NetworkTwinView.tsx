@@ -76,7 +76,7 @@ import {
   type TwinNetworkSnapshot,
 } from "@/lib/platform-api";
 import { OVERLAY_BAR } from "../map-overlay";
-import { GLOBE_ZOOM, MAPBOX_TOKEN, STYLE_SATELLITE, STYLE_STANDARD } from "../map-style";
+import { GLOBE_ZOOM, MAPBOX_TOKEN, STYLE_SATELLITE, STYLE_STANDARD, darkenImagery } from "../map-style";
 import { useAlertFeed } from "../AlertFeed";
 import { AHEAD_PARAM, asTwinAlerts } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
@@ -185,12 +185,12 @@ const MONTREAL: [number, number] = [-73.5673, 45.5017];
  * without relying on colour alone.
  */
 const LAYER_STYLES: { color: string; width: number; dash?: number[] }[] = [
-  { color: "#4589ff", width: 3 },
-  { color: "#f1c21b", width: 2.5, dash: [1.5, 1.5] },
-  { color: "#a56eff", width: 1.8, dash: [0.8, 2.2] },
-  { color: "#42be65", width: 2.2, dash: [3, 1.5] },
-  { color: "#fa4d56", width: 2, dash: [2, 2] },
-  { color: "#a8a8a8", width: 1.6, dash: [1, 3] },
+  { color: "#8caac8", width: 3 },
+  { color: "#f5a04a", width: 2.5, dash: [1.5, 1.5] },
+  { color: "#9a82f0", width: 1.8, dash: [0.8, 2.2] },
+  { color: "#4fcb5c", width: 2.2, dash: [3, 1.5] },
+  { color: "#ff4a3d", width: 2, dash: [2, 2] },
+  { color: "#a3aba6", width: 1.6, dash: [1, 3] },
 ];
 
 function stylesKey(env: string): string {
@@ -454,7 +454,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const [treeSnap, setTreeSnap] = useState<TwinTreeSnapshot | null>(null);
   const [layers, setLayers] = useState<LayerToggles>({});
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
-  const [styleMode, setStyleMode] = useState<"standard" | "satellite">("standard");
+  const [styleMode, setStyleMode] = useState<"standard" | "satellite">("satellite");
   const [savedViews, setSavedViews] = useState<SavedView[]>([]);
   const [windowHours, setWindowHours] = useState(72);
   // The analyst's panel, under the inspector. Opening it folds the inspector.
@@ -853,7 +853,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       mapboxgl.accessToken = MAPBOX_TOKEN;
       const map = new mapboxgl.Map({
         container: containerRef.current,
-        style: STYLE_STANDARD,
+        style: STYLE_SATELLITE,
         center: MONTREAL,
         zoom: GLOBE_ZOOM,
         pitch: 0,
@@ -883,6 +883,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         ready();
       });
       map.on("style.load", () => {
+        darkenImagery(map);
         // Shapes first so the arcs land on top of them: `setStyle` drops every
         // source and layer, and insertion order is what decides who covers whom.
         ensureShapeLayers(map);
@@ -1068,7 +1069,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           "text-opacity": ["case", ["get", "dimmed"], 0.25, 1],
           // The halo is what makes a label legible, and it takes the colour
           // of the ground under it: both basemaps are dark.
-          "text-halo-color": styleMode === "satellite" ? "#0b0f14" : "#161616",
+          "text-halo-color": styleMode === "satellite" ? "#080a09" : "#080a09",
           "text-halo-width": 1.6,
         },
       });
@@ -1088,7 +1089,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         paint: {
           "circle-radius": ["+", ["get", "r"], ["get", "queue"]],
           "circle-color": "rgba(0,0,0,0)",
-          "circle-stroke-color": "#fa4d56",
+          "circle-stroke-color": "#ff4a3d",
           "circle-stroke-width": 1.2,
           "circle-stroke-opacity": 0.45,
         },
@@ -1103,7 +1104,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           "circle-radius": ["get", "r"],
           "circle-color": ["get", "colour"],
           "circle-opacity": 0.9,
-          "circle-stroke-color": "#161616",
+          "circle-stroke-color": "#080a09",
           "circle-stroke-width": 0.8,
         },
       });
@@ -1119,7 +1120,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         type: "line",
         source: AROUND_SRC,
         filter: ["==", ["get", "kind"], "sent"],
-        paint: { "line-color": "#be95ff", "line-width": 2, "line-dasharray": [2, 1.5] },
+        paint: { "line-color": "#b9a7ff", "line-width": 2, "line-dasharray": [2, 1.5] },
       });
     }
     if (!map.getLayer(AROUND_TAG)) {
@@ -1136,8 +1137,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           "text-ignore-placement": true,
         },
         paint: {
-          "text-color": "#be95ff",
-          "text-halo-color": "#161616",
+          "text-color": "#b9a7ff",
+          "text-halo-color": "#080a09",
           "text-halo-width": 1.6,
         },
       });
@@ -1151,7 +1152,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         type: "fill",
         source: DRAW_SRC,
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": "#4589ff", "fill-opacity": 0.14 },
+        paint: { "fill-color": "#8caac8", "fill-opacity": 0.14 },
       });
     }
     if (!map.getLayer(DRAW_LINE)) {
@@ -1161,7 +1162,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         source: DRAW_SRC,
         filter: ["!=", ["geometry-type"], "Point"],
         paint: {
-          "line-color": "#4589ff",
+          "line-color": "#8caac8",
           "line-width": 2,
           "line-dasharray": [2, 1.5],
         },
@@ -1175,8 +1176,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         filter: ["==", ["geometry-type"], "Point"],
         paint: {
           "circle-radius": 4,
-          "circle-color": "#161616",
-          "circle-stroke-color": "#4589ff",
+          "circle-color": "#080a09",
+          "circle-stroke-color": "#8caac8",
           "circle-stroke-width": 2,
         },
       });
@@ -1383,7 +1384,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         const el = document.createElement("div");
         const sev = site.worstAlertSeverity;
         const ring =
-          sev === "critical" ? "#fa4d56" : sev === "warn" ? "#f1c21b" : "#42be65";
+          sev === "critical" ? "#ff4a3d" : sev === "warn" ? "#f5a04a" : "#4fcb5c";
         // A 38px white disc with the name always above it works for a dozen
         // sites and collapses into a wall of overlapping labels at 190. Three
         // changes, each carrying one fact instead of stacking them:
@@ -1426,7 +1427,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         const paint = scenarioPaint(dotPaint(shown, paintedSites.get(site.id) ?? null, momentShown), inPlan);
         const fill = bandColour(bandFor(paint.value, badgeRule));
         const alerted = site.openAlertCount > 0;
-        const outline = paint.from === "scenario" ? "2px solid #3ddbd9" : paint.from === "forecast" ? "2px solid #be95ff" : alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)";
+        const outline = paint.from === "scenario" ? "2px solid #5ed6c8" : paint.from === "forecast" ? "2px solid #b9a7ff" : alerted ? `2px solid ${ring}` : "1px solid rgba(255,255,255,.9)";
         const opacity = paint.dimmed ? ".3" : ".85";
         // After the reading, what the forecast says: its value at the moment
         // picked, or its peak while the map shows readings and a shortage is forecast.
@@ -1436,7 +1437,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         el.innerHTML = `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
             <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};background:${fill};opacity:${opacity};border:${outline};box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>
-            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f4f4f4;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}${planText ? ` · <span style="color:#3ddbd9">${planText}</span>` : ""}</div>
+            <div class="site-name" style="display:none;position:absolute;bottom:${size + 4}px;font-size:11px;font-weight:600;color:#f2f5f3;background:rgba(38,38,38,.96);padding:1px 6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);">${site.name}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}${planText ? ` · <span style="color:#5ed6c8">${planText}</span>` : ""}</div>
             <div class="site-tag" style="display:none;position:absolute;top:${size + 3}px;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;background:rgba(22,22,22,.94);padding:0 5px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);"></div>
           </div>`;
         el.dataset[SITE_ID] = site.id;
@@ -2471,7 +2472,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             "flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-medium",
             placing?.mode === "add"
               ? "bg-brand-soft text-brand-deep"
-              : "bg-brand text-white hover:bg-brand-deep disabled:bg-ink-ghost",
+              : "bg-brand text-inverse hover:bg-brand-deep disabled:bg-ink-ghost",
           )}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -2760,7 +2761,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 >
                   <span
                     className="h-[3px] w-4 shrink-0 rounded"
-                    style={{ background: on ? style.color : "#393939" }}
+                    style={{ background: on ? style.color : "#2c322f" }}
                   />
                   <span className="min-w-0 flex-1 truncate">{linkType}</span>
                   <span className="shrink-0 text-[11px] tabular-nums text-ink-faint">{count}</span>
@@ -3035,7 +3036,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                       type="button"
                       disabled={savingSite}
                       onClick={() => void createSite()}
-                      className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                      className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
                     >
                       {savingSite ? "Creating…" : "Create site"}
                     </button>
@@ -3084,7 +3085,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                       type="button"
                       disabled={savingShape || pointsStillNeeded(drawArea.points) > 0}
                       onClick={() => void saveArea()}
-                      className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                      className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
                     >
                       {savingShape ? "Saving…" : "Save area"}
                     </button>
@@ -3434,7 +3435,7 @@ function FlowPanel({
           type="button"
           disabled={!ready}
           onClick={() => onSave(relationship, defining)}
-          className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           {busy ? "Saving…" : defining ? "Define & draw" : "Draw flow"}
         </button>

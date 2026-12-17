@@ -175,7 +175,7 @@ export function AskTab({
             <button
               type="submit"
               disabled={draft.trim().length < 3}
-              className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
+              className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-[12px] font-semibold text-inverse disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" /> Ask
             </button>

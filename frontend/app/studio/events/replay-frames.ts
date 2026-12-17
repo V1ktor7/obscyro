@@ -117,9 +117,9 @@ export function bandOf(worst: number): "quiet" | "busy" | "strained" | "full" {
 }
 
 export const BAND_COLOUR: Record<ReturnType<typeof bandOf>, string> = {
-  quiet: "#42be65",
-  busy: "#f1c21b",
-  strained: "#fa4d56",
+  quiet: "#4fcb5c",
+  busy: "#f5a04a",
+  strained: "#ff4a3d",
   full: "#ee5396",
 };
 

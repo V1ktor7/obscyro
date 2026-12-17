@@ -303,7 +303,7 @@ export default function ResponseView() {
             onClick={() =>
               void act(() => seedSignalConfig(selectedEnv!), "seed")
             }
-            className="mt-4 inline-flex items-center gap-2 rounded border border-brand-deep bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+            className="mt-4 inline-flex items-center gap-2 rounded border border-brand-deep bg-brand px-3 py-1.5 text-xs font-medium text-inverse disabled:opacity-50"
           >
             {busy === "seed" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             Installer le jeu de départ
@@ -647,7 +647,7 @@ function CloseClearedDialog({
             type="button"
             disabled={!ready}
             onClick={() => onConfirm(reason.trim())}
-            className="rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
+            className="rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
           >
             Close {what}
           </button>
@@ -775,7 +775,7 @@ function NewDomainDialog({
                 defaultSeverity: severity,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
           >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
             Créer
@@ -909,7 +909,7 @@ function Detail({
               className={cn(
                 "rounded px-1.5 py-0.5 text-[11px]",
                 s.id === signal.stageId
-                  ? "bg-brand font-semibold text-white"
+                  ? "bg-brand font-semibold text-inverse"
                   : i < idx
                     ? "bg-ok-soft text-ok-ink"
                     : "bg-canvas-raised text-ink-faint",
@@ -968,7 +968,7 @@ function Detail({
               type="button"
               disabled={busy !== null || !next}
               onClick={() => onMove("forward")}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded border border-brand-deep bg-brand px-2 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded border border-brand-deep bg-brand px-2 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40"
             >
               {busy === "forward" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               {next?.isTerminal ? `Clore — ${next.name}` : "Avancer →"}

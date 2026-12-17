@@ -61,7 +61,7 @@ import { Hint } from "../Hint";
 const LABEL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
 const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-body hover:border-brand disabled:opacity-50";
-const PRIMARY = "flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-deep disabled:opacity-60";
+const PRIMARY = "flex items-center gap-1 rounded bg-brand px-2.5 py-1 text-xs font-medium text-inverse hover:bg-brand-deep disabled:opacity-60";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 const RHYTHMS = [1, 3, 6, 12, 24];
 

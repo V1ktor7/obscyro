@@ -645,7 +645,7 @@ function RuleForm({
       ) : null}
 
       <div className="flex gap-2 border-t border-line-soft pt-2.5">
-        <button type="submit" disabled={busy || metrics.length === 0} className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">
+        <button type="submit" disabled={busy || metrics.length === 0} className="inline-flex items-center gap-1.5 rounded border border-brand-deep bg-brand px-3 py-1.5 text-[12px] font-medium text-inverse disabled:opacity-40">
           {busy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
           Save
         </button>

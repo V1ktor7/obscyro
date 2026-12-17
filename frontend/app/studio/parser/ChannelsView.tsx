@@ -438,7 +438,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
           type="button"
           disabled={!env}
           onClick={() => setShowNewForm((v) => !v)}
-          className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           <Plus className="h-3.5 w-3.5" />
           New channel
@@ -492,7 +492,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                 type="button"
                 disabled={!newName.trim() || busy}
                 onClick={() => void handleCreate()}
-                className="rounded bg-brand px-2 py-1 text-[12px] font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                className="rounded bg-brand px-2 py-1 text-[12px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
               >
                 Create channel
               </button>
@@ -572,7 +572,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSaveSteps()}
-                    className="rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                    className="rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
                   >
                     Save changes
                   </button>
@@ -847,7 +847,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
                   type="button"
                   disabled={runStage !== null && runStage !== "done" && !runError}
                   onClick={() => void handleTestRun()}
-                  className="flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                  className="flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
                 >
                   {runStage !== null && runStage !== "done" && !runError ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -991,7 +991,7 @@ export default function ChannelsView({ onOpenGraph }: { onOpenGraph: () => void 
 
 function StatCard({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
+    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
       <p
         className={cn(
           "text-[11px] font-medium uppercase tracking-wide",
@@ -1300,7 +1300,7 @@ function StepConfigForm({
                   type="button"
                   disabled={intake.provisioning}
                   onClick={intake.onProvision}
-                  className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+                  className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
                 >
                   {intake.provisioning ? (
                     <Loader2 className="h-3 w-3 animate-spin" />

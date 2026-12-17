@@ -16,7 +16,7 @@
  * because the drawing is coloured for it), and the width and height are
  * written from the viewBox rather than left to the CSS that sized it.
  */
-export function standaloneSvg(svg: SVGSVGElement, background = "#161616"): string {
+export function standaloneSvg(svg: SVGSVGElement, background = "#080a09"): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const box = svg.viewBox.baseVal;
   const w = box && box.width ? box.width : svg.clientWidth || 800;

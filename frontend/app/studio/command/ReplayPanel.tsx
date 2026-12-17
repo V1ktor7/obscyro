@@ -280,7 +280,7 @@ export default function ReplayPanel({
         type="button"
         onClick={() => void go("trunk")}
         disabled={!eventId || !!busy}
-        className="rounded-md bg-brand px-3 py-1.5 text-[12px] text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+        className="rounded-md bg-brand px-3 py-1.5 text-[12px] text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
       >
         {busy === "trunk" ? `Running… ${elapsed}s` : runs.length ? "Start over" : "Run"}
       </button>
@@ -487,7 +487,7 @@ export default function ReplayPanel({
               type="button"
               onClick={() => void go("branch")}
               disabled={!branchWith || !!busy}
-              className="rounded-md border border-brand px-3 py-1.5 text-[12px] text-brand hover:bg-brand hover:text-white disabled:border-line disabled:text-ink-ghost"
+              className="rounded-md border border-brand px-3 py-1.5 text-[12px] text-brand hover:bg-brand hover:text-inverse disabled:border-line disabled:text-ink-ghost"
             >
               {busy === "branch" ? `Running… ${elapsed}s` : "Branch here"}
             </button>
@@ -526,7 +526,7 @@ function Verdict({ trunk, branch }: { trunk: Run; branch: Run }) {
   );
 }
 
-const LINE = ["#78a9ff", "#fa4d56", "#42be65", "#be95ff", "#f1c21b"];
+const LINE = ["#a8c7e6", "#ff4a3d", "#4fcb5c", "#b9a7ff", "#f5a04a"];
 
 function QueueChart({ runs, showing, step }: { runs: Run[]; showing: string; step: number }) {
   const W = 240;
@@ -547,7 +547,7 @@ function QueueChart({ runs, showing, step }: { runs: Run[]; showing: string; ste
           points={r.frames.map((f, j) => `${x(j)},${y(f.waiting)}`).join(" ")}
         />
       ))}
-      <line x1={x(step)} y1={0} x2={x(step)} y2={H} stroke="#a8a8a8" strokeWidth={1} />
+      <line x1={x(step)} y1={0} x2={x(step)} y2={H} stroke="#a3aba6" strokeWidth={1} />
     </svg>
   );
 }

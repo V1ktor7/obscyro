@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 /*
- * The theme: IBM Carbon Gray 100, for the Studio and for the public site.
+ * The theme: dark glass, for the Studio and for the public site.
  *
- * A dark ground (Gray 100), panels one step lighter (Gray 90), one blue, and
- * square corners. Colour is kept for what it means: red for a queue or a site
- * over capacity, yellow for what needs a look, green for what was checked,
+ * A ground close to black with a little green in it, panels one step lighter,
+ * round corners, thin type, and one light button. Colour is kept for what it
+ * means: red for a queue or a site over capacity, orange for what needs a look
+ * or will be missing, green for what was checked,
  * purple for what is a model's output and not the network.
  *
  * It is set once, here, on the root. A screen only ever names a role
@@ -19,67 +20,67 @@
  * (`bg-surface/95`, `border-danger/40`).
  *
  * Text sizes in the Studio are small, so the greys used for text are the ones
- * that keep a 4.5:1 contrast on a panel: #a8a8a8 is the faintest text there is.
+ * that keep a 4.5:1 contrast on a panel: #a3aba6 is the faintest text there is.
  */
 :root {
   color-scheme: dark;
 
-  --s-ink: 244 244 244; /* Gray 10 */
-  --s-ink-body: 224 224 224; /* Gray 20 */
-  --s-ink-muted: 198 198 198; /* Gray 30 */
-  --s-ink-faint: 168 168 168; /* Gray 40 */
-  --s-ink-ghost: 111 111 111; /* Gray 60 */
-  --s-inverse: 22 22 22;
-  --s-line: 57 57 57; /* Gray 80 */
-  --s-line-soft: 51 51 51;
-  --s-line-faint: 44 44 44;
-  --s-line-strong: 82 82 82; /* Gray 70 */
-  --s-canvas: 22 22 22; /* Gray 100: the ground */
-  --s-canvas-raised: 48 48 48;
-  --s-surface: 38 38 38; /* Gray 90: panels */
-  --s-surface-hover: 51 51 51;
-  --s-brand: 15 98 254; /* Blue 60: a filled button */
-  --s-brand-deep: 3 83 233;
-  --s-brand-soft: 22 48 95;
-  --s-brand-line: 42 79 143;
-  --s-brand-text: 120 169 255; /* Blue 40: a link */
-  --s-brand-text-deep: 166 200 255; /* Blue 30: text on brand-soft */
-  --s-brand-edge: 69 137 255; /* Blue 50: an outline, a mark */
-  --s-ok: 66 190 101; /* Green 40 */
-  --s-ok-soft: 18 48 28;
-  --s-ok-line: 31 91 51;
-  --s-ok-ink: 111 220 140; /* Green 30 */
-  --s-warn: 241 194 27; /* Yellow 30 */
-  --s-warn-soft: 51 41 10;
-  --s-warn-line: 104 78 0; /* Yellow 70 */
-  --s-warn-ink: 253 220 105; /* Yellow 20 */
-  --s-danger: 250 77 86; /* Red 50 */
-  --s-danger-soft: 59 21 24;
-  --s-danger-line: 117 37 43;
-  --s-danger-ink: 255 179 184; /* Red 30 */
-  --s-scenario: 190 149 255; /* Purple 40 */
-  --s-scenario-fill: 138 63 252; /* Purple 60 */
-  --s-scenario-soft: 42 31 69;
-  --s-scenario-line: 90 63 160;
-  --s-teal: 61 219 217; /* Teal 30 */
-  --s-teal-soft: 11 50 51;
+  --s-ink: 242 245 243;
+  --s-ink-body: 221 228 223;
+  --s-ink-muted: 201 208 203;
+  --s-ink-faint: 163 171 166;
+  --s-ink-ghost: 120 128 123;
+  --s-inverse: 11 13 12;
+  --s-line: 44 50 47;
+  --s-line-soft: 38 43 40;
+  --s-line-faint: 30 36 33;
+  --s-line-strong: 69 77 72;
+  --s-canvas: 8 10 9;
+  --s-canvas-raised: 30 36 33;
+  --s-surface: 20 24 22;
+  --s-surface-hover: 38 43 40;
+  --s-brand: 242 245 243;
+  --s-brand-deep: 201 208 203;
+  --s-brand-soft: 38 43 40;
+  --s-brand-line: 69 77 72;
+  --s-brand-text: 168 199 230;
+  --s-brand-text-deep: 242 245 243;
+  --s-brand-edge: 140 170 200;
+  --s-ok: 79 203 92;
+  --s-ok-soft: 18 44 26;
+  --s-ok-line: 36 84 48;
+  --s-ok-ink: 143 224 155;
+  --s-warn: 245 160 74;
+  --s-warn-soft: 48 32 14;
+  --s-warn-line: 104 68 24;
+  --s-warn-ink: 249 201 143;
+  --s-danger: 255 74 61;
+  --s-danger-soft: 62 24 21;
+  --s-danger-line: 116 42 36;
+  --s-danger-ink: 255 180 170;
+  --s-scenario: 185 167 255;
+  --s-scenario-fill: 120 88 230;
+  --s-scenario-soft: 36 31 58;
+  --s-scenario-line: 82 70 140;
+  --s-teal: 94 214 200;
+  --s-teal-soft: 14 46 43;
 
   /* What the public pages and the shared components (Button, Card, the prose
      styles) read. The same greys and the same blue, under their older names. */
-  --bg-primary: #161616;
-  --bg-secondary: #262626;
-  --bg-tertiary: #393939;
-  --text-primary: #f4f4f4;
-  --text-secondary: #c6c6c6;
-  --border-subtle: #393939;
-  --accent: #0f62fe;
-  --accent-fg: #ffffff;
-  --card-bg: #262626;
-  --code-bg: #262626;
-  --code-fg: #f4f4f4;
+  --bg-primary: #080a09;
+  --bg-secondary: #141816;
+  --bg-tertiary: #262b28;
+  --text-primary: #f2f5f3;
+  --text-secondary: #c9d0cb;
+  --border-subtle: #2c322f;
+  --accent: #f2f5f3;
+  --accent-fg: #0b0d0c;
+  --card-bg: #141816;
+  --code-bg: #101412;
+  --code-fg: #f2f5f3;
 
   /* Saturation: a threshold crossed, a bed that is not there. */
-  --pressure: #fa4d56;
+  --pressure: #ff4a3d;
 
   /*
    * A palette to draw with, not to decorate with. These five are for the
@@ -87,21 +88,21 @@
    * interface stays grey, and colour lives inside the artwork, which is how a
    * technical illustration earns it.
    */
-  --art-1: #4589ff;
-  --art-2: #78a9ff;
-  --art-3: #be95ff;
-  --art-4: #08bdba;
+  --art-1: #8caac8;
+  --art-2: #a8c7e6;
+  --art-3: #b9a7ff;
+  --art-4: #5ed6c8;
   --art-5: #ffd6a5;
 
-  /* Square corners. Each Tailwind radius reads one of these (see the config);
+  /* Round corners. Each Tailwind radius reads one of these (see the config);
      `rounded-full` does not, so a dot and a pill stay round. */
-  --radius-sm: 0px;
-  --radius: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 22px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
 }
 
 * {
@@ -111,24 +112,25 @@
 html {
   scroll-behavior: smooth;
   /* What shows when a page is pulled past its edge. */
-  background-color: #161616;
+  background-color: #080a09;
 }
 
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  /* IBM Plex, the face the theme was drawn for (set in app/layout.tsx). */
+  /* Outfit (set in app/layout.tsx): a round, even face that stays readable when it is thin. */
+  font-weight: 350;
   font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background-color: #0f62fe;
-  color: #ffffff;
+  background-color: #f2f5f3;
+  color: #0b0d0c;
 }
 
-/* Carbon's focus ring: white, inside the control. A control that draws its own
+/* The focus ring: white, inside the control. A control that draws its own
    (`focus:outline-none` with a border) keeps its own. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid #ffffff;
@@ -164,19 +166,19 @@ body {
   font-size: clamp(2.5rem, 6.2vw, 5.5rem);
   line-height: 1.05;
   letter-spacing: -0.025em;
-  font-weight: 600;
+  font-weight: 420;
 }
 .site .display-lg {
   font-size: clamp(2rem, 4.4vw, 3.5rem);
   line-height: 1.08;
   letter-spacing: -0.022em;
-  font-weight: 600;
+  font-weight: 420;
 }
 .site .display-md {
   font-size: clamp(1.5rem, 2.6vw, 2.25rem);
   line-height: 1.14;
   letter-spacing: -0.018em;
-  font-weight: 600;
+  font-weight: 420;
 }
 .site .body-lg {
   font-size: clamp(1.0625rem, 1.35vw, 1.3125rem);
@@ -198,8 +200,8 @@ body {
 
 /* A text link that ends in a chevron, and a filled button. Two CTA shapes for
    the whole site — a third would be a decision nobody could explain. The link
-   is the pale blue (it is text on a dark ground); the button is the deep one
-   (white text has to stay readable on it). */
+   is the pale blue (it is text on a dark ground); the button is light, with dark
+   text on it. */
 .site .link-cta {
   color: rgb(var(--s-brand-text));
   font-size: 1.0625rem;
@@ -215,29 +217,26 @@ body {
 /*
  * Shape vocabulary, taken from the mark.
  *
- * The logo is two true circles and straight-cut letterforms. There is no soft
- * rectangle anywhere in it, and a soft rectangle is precisely the shape a page
- * reaches for when nobody decided. So: a thing is either a real circle or a
- * sharp panel, and nothing sits in between.
+ * The logo is two true circles. A button is a pill and a panel is a rectangle
+ * with a wide corner, as in the Studio.
  */
 .site .panel {
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   background: var(--bg-secondary);
 }
 .site .panel-outline {
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   background: var(--bg-primary);
 }
 
 /*
- * Square. The name stays `pill` because a hundred call sites use it; the shape
- * does not.
+ * The one filled button of the site.
  */
 .site .pill {
   background: var(--accent);
   color: var(--accent-fg);
-  border-radius: 0;
+  border-radius: 999px;
   padding: 0.85rem 1.25rem;
   font-size: 1.0625rem;
   letter-spacing: -0.004em;
@@ -290,7 +289,7 @@ figure[data-rehype-pretty-code-figure] > pre {
   line-height: 1.65;
   overflow-x: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 1rem 0;
 }
 

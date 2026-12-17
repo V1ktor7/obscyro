@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const BTN = "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-xs text-ink-body hover:border-brand hover:text-brand-deep disabled:cursor-not-allowed disabled:opacity-50";
-export const BTN_P = "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand-deep bg-brand px-3 text-xs font-medium text-white hover:bg-brand-deep disabled:cursor-not-allowed disabled:border-ink-ghost disabled:bg-ink-ghost";
+export const BTN_P = "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-brand-deep bg-brand px-3 text-xs font-medium text-inverse hover:bg-brand-deep disabled:cursor-not-allowed disabled:border-ink-ghost disabled:bg-ink-ghost";
 export const BTN_SM = "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-line bg-surface px-2 text-[12px] text-ink-body hover:border-brand hover:text-brand-deep";
 export const IN = "h-[26px] rounded border border-line bg-surface px-2 text-xs text-ink focus:border-brand focus:outline-none";
 export const LBL = "text-[11px] font-medium uppercase tracking-wide text-ink-faint";
@@ -105,13 +105,13 @@ export function MiniChart({ series, horizon, day, label, zero = true, height = 1
         const v = lo + (top / 1.08 - lo) * fr;
         return (
           <g key={fr}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#2c2c2c" />
-            <text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="10" fill="#a8a8a8">{Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(2))}</text>
+            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#1e2421" />
+            <text x={L - 4} y={Y(v) + 3} textAnchor="end" fontSize="10" fill="#a3aba6">{Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(2))}</text>
           </g>
         );
       })}
       {Array.from({ length: Math.ceil(horizon / every) }, (_, k) => k * every).map((t) => (
-        <text key={t} x={X(t + 0.5)} y={Hh - 5} textAnchor="middle" fontSize="10" fill="#a8a8a8">{t}</text>
+        <text key={t} x={X(t + 0.5)} y={Hh - 5} textAnchor="middle" fontSize="10" fill="#a3aba6">{t}</text>
       ))}
       {series.map((s, k) => {
         if (s.band) {
@@ -129,7 +129,7 @@ export function MiniChart({ series, horizon, day, label, zero = true, height = 1
           </g>
         );
       })}
-      <line x1={X(day + 0.5)} x2={X(day + 0.5)} y1={T} y2={Hh - B} stroke="#f4f4f4" />
+      <line x1={X(day + 0.5)} x2={X(day + 0.5)} y1={T} y2={Hh - B} stroke="#f2f5f3" />
     </svg>
   );
 }
@@ -155,4 +155,4 @@ export function Key({ items }: { items: [string, string, ("dash" | "dots" | "ban
 }
 
 /** The six categorical tints the Studio gives types: they mean nothing, they only tell changes apart. */
-export const TINTS: [string, string][] = [["#16305f", "#a6c8ff"], ["#12301c", "#6fdc8c"], ["#33290a", "#fddc69"], ["#2a1f45", "#be95ff"], ["#3a1528", "#ffafd2"], ["#0b3233", "#3ddbd9"]];
+export const TINTS: [string, string][] = [["#262b28", "#c9ddf0"], ["#122c1a", "#8fe09b"], ["#30200e", "#f9c98f"], ["#241f3a", "#b9a7ff"], ["#3a1528", "#ffafd2"], ["#0e2e2b", "#5ed6c8"]];

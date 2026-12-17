@@ -43,7 +43,7 @@ export default function EventLibrary({
         <button
           type="button"
           onClick={onCreate}
-          className="rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:bg-brand-deep"
+          className="rounded-md bg-brand px-3 py-1.5 text-xs text-inverse hover:bg-brand-deep"
         >
           Create an event
         </button>
@@ -110,7 +110,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       <button
         type="button"
         onClick={onCreate}
-        className="mt-3 rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:bg-brand-deep"
+        className="mt-3 rounded-md bg-brand px-3 py-1.5 text-xs text-inverse hover:bg-brand-deep"
       >
         Create your first event
       </button>

@@ -223,23 +223,23 @@ const NODE_ACCENTS: Record<
   NodeType,
   { text: string; bar: string; border: string; hex: string }
 > = {
-  input: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#33b1ff" },
-  dataset: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#33b1ff" },
-  rest: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#33b1ff" },
-  source: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#33b1ff" },
-  webhook: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#33b1ff" },
-  formatDetect: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f1c21b" },
-  transform: { text: "text-teal", bar: "bg-teal", border: "border-teal", hex: "#33b1ff" },
-  mapping: { text: "text-indigo-300", bar: "bg-indigo-400", border: "border-indigo-400", hex: "#818cf8" },
-  validation: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f1c21b" },
-  concept: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#a56eff" },
-  context: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#a56eff" },
-  decision: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f1c21b" },
-  saveOntology: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#c6c6c6" },
-  ontologySource: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#c6c6c6" },
-  terminology: { text: "text-teal", bar: "bg-teal", border: "border-teal", hex: "#08bdba" },
-  output: { text: "text-ok-ink", bar: "bg-ok", border: "border-ok", hex: "#42be65" },
-  custom: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#a8a8a8" },
+  input: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
+  dataset: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
+  rest: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
+  source: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
+  webhook: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
+  formatDetect: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f5a04a" },
+  transform: { text: "text-teal", bar: "bg-teal", border: "border-teal", hex: "#8fc4dc" },
+  mapping: { text: "text-indigo-300", bar: "bg-indigo-400", border: "border-indigo-400", hex: "#b9a7ff" },
+  validation: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f5a04a" },
+  concept: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#9a82f0" },
+  context: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#9a82f0" },
+  decision: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f5a04a" },
+  saveOntology: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#c9d0cb" },
+  ontologySource: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#c9d0cb" },
+  terminology: { text: "text-teal", bar: "bg-teal", border: "border-teal", hex: "#3fb8aa" },
+  output: { text: "text-ok-ink", bar: "bg-ok", border: "border-ok", hex: "#4fcb5c" },
+  custom: { text: "text-ink-muted", bar: "bg-ink-ghost", border: "border-line-strong", hex: "#a3aba6" },
 };
 
 const DEMO_RESULTS: DemoResult[] = [
@@ -2190,7 +2190,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
               "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors",
               running
                 ? "bg-indigo-400 text-inverse"
-                : "bg-indigo-600 text-white hover:bg-indigo-400",
+                : "bg-brand text-inverse hover:bg-brand-deep",
             )}
           >
             <svg
@@ -2312,7 +2312,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                       d={pathD(g)}
                       fill="none"
                       stroke={
-                        active ? ACCENT_HEX : selected ? "#c6c6c6" : EDGE_HEX
+                        active ? ACCENT_HEX : selected ? "#c9d0cb" : EDGE_HEX
                       }
                       strokeWidth={active || selected ? 2.5 : 1.5}
                     />
@@ -2341,13 +2341,13 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                           cx={mid.x}
                           cy={mid.y}
                           r={9}
-                          fill="#262626"
-                          stroke="#c6c6c6"
+                          fill="#141816"
+                          stroke="#c9d0cb"
                           strokeWidth={1.5}
                         />
                         <path
                           d={`M ${mid.x - 3.5},${mid.y - 3.5} L ${mid.x + 3.5},${mid.y + 3.5} M ${mid.x + 3.5},${mid.y - 3.5} L ${mid.x - 3.5},${mid.y + 3.5}`}
-                          stroke="#c6c6c6"
+                          stroke="#c9d0cb"
                           strokeWidth={1.5}
                           strokeLinecap="round"
                         />
@@ -2386,7 +2386,7 @@ export default function StudioEditor({ variant }: { variant: StudioVariant }) {
                         d={pathD(g)}
                         fill="none"
                         stroke={
-                          pendingEdge.previewValid ? ACCENT_HEX : "#ff8389"
+                          pendingEdge.previewValid ? ACCENT_HEX : "#ff8a80"
                         }
                         strokeWidth={2}
                         strokeDasharray="5 4"
@@ -2822,7 +2822,7 @@ function Inspector({
             "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
             running
               ? "bg-line text-ink-faint"
-              : "bg-indigo-600 text-white hover:bg-indigo-400",
+              : "bg-brand text-inverse hover:bg-brand-deep",
           )}
         >
           <Play className="h-3 w-3" />
@@ -2871,7 +2871,7 @@ function Inspector({
                   className={cn(
                     "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                     mode === m
-                      ? "bg-brand text-white"
+                      ? "bg-brand text-inverse"
                       : "bg-canvas-raised text-ink-muted hover:bg-surface-hover",
                   )}
                 >
@@ -3321,7 +3321,7 @@ function LowCodeForm({
                   setNewTrigger("");
                 }
               }}
-              className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-deep"
+              className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
             >
               Add
             </button>

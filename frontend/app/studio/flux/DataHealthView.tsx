@@ -280,7 +280,7 @@ export default function DataHealthView() {
           type="button"
           disabled={!env || scanning}
           onClick={() => void handleScan()}
-          className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+          className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
         >
           {scanning ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -396,7 +396,7 @@ export default function DataHealthView() {
               {LAYER_META.map((l) => {
                 const count = byLayer.get(l.layer) ?? 0;
                 return (
-                  <div key={l.layer} className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
+                  <div key={l.layer} className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
                       L{l.layer} {l.label.split(" ")[0]}
                     </p>
@@ -488,7 +488,7 @@ export default function DataHealthView() {
 
 function StatCard({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
+    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
       <p
         className={cn(
           "text-[11px] font-medium uppercase tracking-wide",
@@ -544,35 +544,35 @@ function FlowDiagram({
       <path
         d="M112,48 H 208"
         fill="none"
-        stroke={stalled ? "#fa4d56" : "#4589ff"}
+        stroke={stalled ? "#ff4a3d" : "#8caac8"}
         strokeWidth="1.5"
         strokeDasharray={stalled ? "2 5" : "5 4"}
       />
-      <path d="M338,48 H 448" fill="none" stroke="#42be65" strokeWidth="1.5" strokeDasharray="5 4" />
-      <path d="M300,30 Q 330,10 388,10" fill="none" stroke="#f1c21b" strokeWidth="1.2" strokeDasharray="2 4" />
-      <rect x="8" y="28" width="104" height="40" rx="7" fill={stalled ? "#3b1518" : "#16305f"} />
-      <text x="60" y="45" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8389" : "#78a9ff"}>
+      <path d="M338,48 H 448" fill="none" stroke="#4fcb5c" strokeWidth="1.5" strokeDasharray="5 4" />
+      <path d="M300,30 Q 330,10 388,10" fill="none" stroke="#f5a04a" strokeWidth="1.2" strokeDasharray="2 4" />
+      <rect x="8" y="28" width="104" height="40" rx="7" fill={stalled ? "#3e1815" : "#262b28"} />
+      <text x="60" y="45" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8a80" : "#a8c7e6"}>
         {feed ? (feed.name.length > 16 ? `${feed.name.slice(0, 15)}…` : feed.name) : "feed"}
       </text>
-      <text x="60" y="58" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8389" : "#78a9ff"}>
+      <text x="60" y="58" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8a80" : "#a8c7e6"}>
         {feed ? (stalled ? "stalled" : feed.detail.length > 22 ? `${feed.detail.slice(0, 21)}…` : feed.detail) : ""}
       </text>
-      <rect x="208" y="28" width="130" height="40" rx="7" fill="#33290a" />
-      <text x="273" y="45" textAnchor="middle" fontSize="10" fill="#fddc69">
+      <rect x="208" y="28" width="130" height="40" rx="7" fill="#30200e" />
+      <text x="273" y="45" textAnchor="middle" fontSize="10" fill="#f9c98f">
         quality gate · L1–L6
       </text>
-      <text x="273" y="58" textAnchor="middle" fontSize="10" fill="#fddc69">
+      <text x="273" y="58" textAnchor="middle" fontSize="10" fill="#f9c98f">
         {openFlags} held back
       </text>
-      <rect x="448" y="28" width="130" height="40" rx="7" fill="#2a1f45" />
-      <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#be95ff">
+      <rect x="448" y="28" width="130" height="40" rx="7" fill="#241f3a" />
+      <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#b9a7ff">
         ontology
       </text>
-      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#be95ff">
+      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#b9a7ff">
         {savedToday.toLocaleString()} saved today
       </text>
-      <rect x="388" y="2" width="118" height="17" rx="5" fill="#33290a" />
-      <text x="447" y="14" textAnchor="middle" fontSize="10" fill="#fddc69">
+      <rect x="388" y="2" width="118" height="17" rx="5" fill="#30200e" />
+      <text x="447" y="14" textAnchor="middle" fontSize="10" fill="#f9c98f">
         flags → findings inbox
       </text>
     </svg>

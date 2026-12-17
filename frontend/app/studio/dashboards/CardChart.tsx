@@ -45,9 +45,9 @@ const PLOT: PlotBox = {
   padBottom: 34,
 };
 
-const AXIS = "#a8a8a8";
-const GRID = "#2c2c2c";
-const SERIES = "#4589ff";
+const AXIS = "#a3aba6";
+const GRID = "#1e2421";
+const SERIES = "#8caac8";
 
 function Empty({ note }: { note: string }) {
   return (
@@ -348,8 +348,8 @@ function TableCard({ card }: { card: Card }) {
 }
 
 
-const BAND = "#16305f";
-const REAL = "#f4f4f4";
+const BAND = "#262b28";
+const REAL = "#f2f5f3";
 
 /** The horizontal grid and its labels, shared by the two time-axis cards. */
 function Grid({ ticks, scale }: { ticks: number[]; scale: ReturnType<typeof scaleFor> }) {

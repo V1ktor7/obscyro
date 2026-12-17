@@ -89,14 +89,14 @@ export function ruleForMetric(
 }
 
 const COLOURS: Record<MetricBand, string> = {
-  absent: "#6f6f6f",
-  calm: "#42be65",
-  near: "#f1c21b",
-  over: "#fa4d56",
+  absent: "#78807b",
+  calm: "#4fcb5c",
+  near: "#f5a04a",
+  over: "#ff4a3d",
   // Deliberately not on the green–amber–red axis: a metric nobody thresholded
   // has no good or bad, and borrowing that axis would imply a judgement the
   // data does not carry.
-  unbanded: "#78a9ff",
+  unbanded: "#a8c7e6",
 };
 
 export function bandColour(band: MetricBand): string {

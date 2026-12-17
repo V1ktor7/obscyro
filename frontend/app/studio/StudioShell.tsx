@@ -317,12 +317,12 @@ export default function StudioShell({ children }: { children: ReactNode }) {
      */}
      <AlertFeedProvider env={selectedEnv} enabled={hasKey}>
       {/*
-        The colours, the type and the square corners all come from the theme
+        The colours, the type and the round corners all come from the theme
         (`:root` in globals.css). The shell is the ground: panels sit one step
         lighter on it.
       */}
       <div className="relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-canvas px-4">
+        <header className="flex h-12 shrink-0 items-center gap-3 bg-canvas px-4">
           <Link href="/studio/home" className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] tracking-tight">
             <span className="font-semibold text-ink">Obscyro</span>
             <span className="font-light text-ink-faint">Studio</span>
@@ -341,11 +341,11 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="mx-auto hidden h-8 w-[320px] items-center gap-2.5 border-b border-line-strong bg-surface px-3 text-[13px] text-ink-faint transition-colors hover:bg-surface-hover md:flex"
+            className="mx-auto hidden h-8 w-[320px] items-center gap-2.5 rounded-full bg-surface px-4 text-[13px] text-ink-faint transition-colors hover:bg-surface-hover md:flex"
           >
             <Search className="h-4 w-4" />
             Search or run a command
-            <kbd className="ml-auto border border-line-strong px-1 font-mono text-[12px]">
+            <kbd className="ml-auto rounded-sm border border-line-strong px-1 font-mono text-[12px]">
               ⌘K
             </kbd>
           </button>
@@ -384,11 +384,11 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         <AlertStrip env={selectedEnv} />
 
         <div className="flex min-h-0 flex-1">
-          <Suspense fallback={<div className="w-14 shrink-0 border-r border-line bg-canvas" />}>
+          <Suspense fallback={<div className="w-16 shrink-0 bg-canvas" />}>
             <PlatformRail capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
           </Suspense>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <Suspense fallback={<div className="h-11 shrink-0 border-b border-line bg-canvas" />}>
+            <Suspense fallback={<div className="h-12 shrink-0 bg-canvas" />}>
               <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
             </Suspense>
             {/* A page says what is selected on it; the analyst below hears it. */}
@@ -399,7 +399,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-canvas pl-4 pr-[120px] text-[12px] text-ink-faint">
+        <footer className="flex h-6 shrink-0 items-center gap-3 bg-canvas pl-4 pr-[120px] text-[12px] text-ink-faint">
           <span>{identity?.email ?? "—"}</span>
           {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}
           <span className="ml-auto">{selectedEnv ?? "no environment"}</span>

@@ -15,3 +15,17 @@ export const STYLE_SATELLITE = "mapbox://styles/mapbox/satellite-streets-v12";
 
 /** A map opens on the whole globe, turned towards the network, and stays there. */
 export const GLOBE_ZOOM = 1.6;
+
+/**
+ * The satellite imagery at night: nearly grey, and dark enough for the panels
+ * and the marks laid on it to be what one reads. Called each time a style is
+ * loaded; the street style has no imagery, and nothing is changed on it.
+ */
+export function darkenImagery(map: Pick<mapboxgl.Map, "getStyle" | "setPaintProperty">): void {
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (layer.type !== "raster") continue;
+    map.setPaintProperty(layer.id, "raster-saturation", -0.72);
+    map.setPaintProperty(layer.id, "raster-brightness-max", 0.5);
+    map.setPaintProperty(layer.id, "raster-contrast", 0.18);
+  }
+}

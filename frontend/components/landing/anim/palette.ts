@@ -10,7 +10,7 @@
  * text and the blue is the one that reads as a line on it.
  */
 export const SCENE = {
-  ink: "#f4f4f4",
+  ink: "#f2f5f3",
   hairline: "rgba(244,244,244,0.16)",
-  flow: "#4589ff",
+  flow: "#8caac8",
 } as const;

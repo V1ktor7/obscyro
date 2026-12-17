@@ -75,7 +75,7 @@ export function Sparkline({
   values,
   width = 64,
   height = 18,
-  stroke = "#4589ff",
+  stroke = "#8caac8",
   className,
 }: {
   values: number[];
@@ -117,7 +117,7 @@ export function KpiCell({
   spark?: number[];
 }) {
   return (
-    <div className="relative flex flex-col justify-center overflow-hidden rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#333333]">
+    <div className="relative flex flex-col justify-center overflow-hidden rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
       <MicroLabel>{label}</MicroLabel>
       <span
         className={cn(
@@ -200,7 +200,7 @@ export function GaugeArc({
   const off = c * (1 - drawn / 100);
   const color =
     pct == null
-      ? "#a8a8a8"
+      ? "#a3aba6"
       : pct >= 95
         ? SEV_HEX.critical
         : pct >= 80
@@ -213,7 +213,7 @@ export function GaugeArc({
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="#333333"
+        stroke="#262b28"
         strokeWidth={5}
       />
       <circle
@@ -244,7 +244,7 @@ export function GaugeArc({
  * legend shows — green <80, amber 80-95, red >=95 — so the rail, grid,
  * gauge, and canvas all agree on what "healthy" looks like.
  */
-export const OCC_OK_HEX = "#42be65";
+export const OCC_OK_HEX = "#4fcb5c";
 
 export function occFillColor(pct: number): string {
   if (pct >= 95) return SEV_HEX.critical;

@@ -156,7 +156,7 @@ export default function PolicyComposer({
             type="button"
             onClick={save}
             disabled={!!blocked || saving}
-            className="rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:bg-brand-deep disabled:bg-ink-ghost"
+            className="rounded-md bg-brand px-3 py-1.5 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
           >
             {saving ? "Saving…" : "Save"}
           </button>

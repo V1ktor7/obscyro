@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Outfit } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
 
 import SiteChrome from "@/components/site/SiteChrome";
@@ -8,14 +8,11 @@ import { SITE_URL } from "@/lib/site-url";
 
 import "./globals.css";
 
-// One family for the whole product, public pages and Studio: IBM Plex, the
-// face the theme (Carbon Gray 100) was drawn for. It has details a reader
-// notices without being able to name — the flat-topped a, the straight-legged
-// g — which is exactly what a default grotesque does not.
-const plex = IBM_Plex_Sans({
+// One family for the whole product, public pages and Studio: Outfit, round and
+// even, set thin for large figures. It is a variable font: the weights are
+// named in tailwind.config.ts.
+const outfit = Outfit({
   subsets: ["latin"],
-  // 300 is for large figures, which are set light.
-  weight: ["300", "400", "500", "600"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -72,7 +69,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#161616",
+  themeColor: "#080a09",
   colorScheme: "dark",
 };
 
@@ -84,7 +81,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${plex.variable} ${plexMono.variable} min-h-screen bg-bg-primary font-sans text-fg-primary antialiased`}
+        className={`${outfit.variable} ${plexMono.variable} min-h-screen bg-bg-primary font-sans text-fg-primary antialiased`}
       >
         <LocaleProvider>
           <SiteChrome>{children}</SiteChrome>
