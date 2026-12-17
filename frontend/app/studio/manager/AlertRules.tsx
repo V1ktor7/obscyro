@@ -164,8 +164,8 @@ export function AlertRulesPage({ env }: { env: string | null }) {
       <div className="flex flex-wrap items-start gap-4">
         <section aria-label="Rules" className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="text-[14px] font-semibold text-ink">When to raise an alert</h3>
-            <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{rules.length}</span>
+            <h3 className="text-[18px] font-normal text-ink">When to raise an alert</h3>
+            <span className="text-[14px] text-ink-muted">{rules.length}</span>
             <button type="button" disabled={editing !== null || metrics.length === 0} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
               <Plus className="h-3 w-3" aria-hidden="true" />
               Add a rule
@@ -189,9 +189,9 @@ export function AlertRulesPage({ env }: { env: string | null }) {
               // Counted apart: what it raised ahead is a forecast, never a signal.
               const raisedAhead = ruleAheadLines(r.ahead, tag !== null);
               return (
-                <li key={r.id} aria-label={title} className={cn("flex flex-col gap-1 rounded-md border bg-surface p-3", editing === r.id ? "border-brand" : "border-line")}>
+                <li key={r.id} aria-label={title} className={cn("flex flex-col gap-1 rounded-md border bg-surface p-4", editing === r.id ? "border-brand" : "border-line")}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14px] font-semibold text-ink">{title}</span>
+                    <span className="text-[16px] font-medium text-ink">{title}</span>
                     <span className={cn(CHIP, SEVERITY_CHIP[r.severity] ?? "border-line text-ink-muted")}>{r.severity}</span>
                     {tag ? <span className={cn(CHIP, "border-scenario-line bg-scenario-soft text-scenario")}>{tag}</span> : null}
                     <span className="ml-auto flex items-center gap-1.5">
@@ -395,7 +395,7 @@ function RuleForm({
       }}
       className="flex min-w-0 flex-[1_1_460px] flex-col gap-3 rounded-md border border-brand bg-surface p-3"
     >
-      <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
+      <h3 className="text-[18px] font-normal text-ink">{title}</h3>
 
       <p className={PART}>When</p>
       <div className="flex flex-wrap items-end gap-2">

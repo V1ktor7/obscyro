@@ -564,11 +564,11 @@ function FlowDiagram({
       <text x="273" y="58" textAnchor="middle" fontSize="10" fill="#f9c98f">
         {openFlags} held back
       </text>
-      <rect x="448" y="28" width="130" height="40" rx="7" fill="#241f3a" />
-      <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#b9a7ff">
+      <rect x="448" y="28" width="130" height="40" rx="7" fill="#232232" />
+      <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#b8b0e0">
         ontology
       </text>
-      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#b9a7ff">
+      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#b8b0e0">
         {savedToday.toLocaleString()} saved today
       </text>
       <rect x="388" y="2" width="118" height="17" rx="5" fill="#30200e" />

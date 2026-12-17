@@ -22,7 +22,7 @@ describe("the Live or Scenario switch at the head of the network map", () => {
     expect(picked).toEqual(["scenario"]);
     rerender(<WorldSwitch world="scenario" onPick={(w) => picked.push(w)} />);
     // The copy is marked in teal, never in the colour of the live network.
-    expect(screen.getByRole("button", { name: "Scenario" }).className).toMatch(/bg-teal-soft/);
+    expect(screen.getByRole("button", { name: "Scenario" }).className).toMatch(/bg-teal/);
     expect(screen.getByRole("button", { name: "Live" }).className).not.toMatch(/bg-brand-soft/);
   });
 });

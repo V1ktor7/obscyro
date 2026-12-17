@@ -35,6 +35,7 @@ import {
   type UnitSort,
 } from "./units-list";
 import { Hint } from "../Hint";
+import { calmName } from "../command/network-overview";
 
 // ---------------------------------------------------------------------------
 // The Units page: counters that filter, a ranked list, the selected unit's
@@ -78,16 +79,14 @@ export interface UnitsBoardProps {
 }
 
 const FIELD =
-  "h-8 min-w-0 max-w-full border-0 border-b border-line-strong bg-surface px-2.5 text-[14px] text-ink placeholder:text-ink-ghost";
+  "h-9 min-w-0 max-w-full rounded-full border border-line bg-canvas px-3.5 text-[14px] text-ink placeholder:text-ink-faint";
 /** Where the alert rules are set: a page of the ontology. */
 export const RULES_HREF = "/studio/manager?view=rules";
 
 const QUIET_BUTTON =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[14px] text-ink hover:bg-surface-hover";
-/** The mark of the line being read: the same blue edge as the page the rail is on. */
-const HERE = "shadow-[inset_3px_0_0_rgb(var(--s-brand-edge))]";
+  "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-line px-4 text-[14px] text-ink";
 const ROW_GRID =
-  "grid-cols-[10px_minmax(0,1fr)_64px] sm:grid-cols-[10px_minmax(0,1fr)_110px_64px_116px] xl:grid-cols-[10px_minmax(0,1fr)_190px_64px_116px]";
+  "grid-cols-[10px_minmax(0,1fr)_64px] sm:grid-cols-[10px_minmax(0,1fr)_110px_76px_116px] xl:grid-cols-[10px_minmax(0,1fr)_240px_84px_116px]";
 
 const CHIPS: { filter: UnitFilter; label: string }[] = [
   { filter: "all", label: "All units" },
@@ -256,8 +255,9 @@ export default function UnitsBoard({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas text-[14px] text-ink">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 sm:px-6">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto bg-canvas px-5 pb-4 pt-1 text-[14px] text-ink lg:overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-[46px] font-light leading-[1.05] tracking-[-0.02em] text-ink">Units</h1>
         <label className="flex min-w-0 items-center gap-2 text-xs text-ink-faint">
           Measure
           <select className={FIELD} value={measure.key} onChange={(e) => onMeasure(e.target.value)}>
@@ -268,42 +268,7 @@ export default function UnitsBoard({
             ))}
           </select>
         </label>
-        <div role="group" aria-label="Filter the units" className="flex flex-wrap gap-1.5">
-          {CHIPS.map((chip) => {
-            const on = filter === chip.filter;
-            const alarm = chip.filter === "alert" && counts.alert > 0;
-            return (
-              <button
-                key={chip.filter}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setFilter(chip.filter)}
-                className={cn(
-                  "inline-flex h-8 items-center whitespace-nowrap border px-3 text-[14px]",
-                  on
-                    ? alarm
-                      ? "border-danger bg-danger text-inverse"
-                      : "border-ink bg-ink text-inverse"
-                    : "border-line-strong text-ink-muted hover:bg-surface-hover",
-                )}
-              >
-                <span className="flex items-baseline gap-2">
-                  <b
-                    className={cn(
-                      "text-[15px] font-semibold tabular-nums",
-                      on ? "text-inverse" : alarm ? "text-danger" : "text-ink",
-                    )}
-                  >
-                    {counts[chip.filter]}
-                  </b>
-                  {chip.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
         <StatusChip
-          className="ml-auto"
           tone={stream === "stream" ? "ok" : stream === "poll" ? "warn" : "neutral"}
           dot={stream === "stream" ? "bg-ok" : stream === "poll" ? "bg-warn" : "bg-ink-ghost"}
           title={
@@ -316,52 +281,6 @@ export default function UnitsBoard({
         >
           {stream === "stream" ? "Live stream" : stream === "poll" ? "Polling" : "Connecting"}
         </StatusChip>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 sm:px-6">
-        <label className="sr-only" htmlFor="units-find">
-          Find a unit
-        </label>
-        <input
-          id="units-find"
-          type="search"
-          autoComplete="off"
-          placeholder="Find a unit by name"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className={cn(FIELD, "w-full sm:w-60")}
-        />
-        <label className="flex items-center gap-2 text-xs text-ink-faint">
-          Sort
-          <select className={FIELD} value={sort} onChange={(e) => setSort(e.target.value as UnitSort)}>
-            <option value="high">Highest first</option>
-            <option value="low">Lowest first</option>
-            <option value="name">Name, A to Z</option>
-          </select>
-        </label>
-        {kinds.length > 1 ? (
-          <label className="flex items-center gap-2 text-xs text-ink-faint">
-            Kind
-            <select className={FIELD} value={activeKind ?? ""} onChange={(e) => onKind(e.target.value || null)}>
-              <option value="">All kinds</option>
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <div role="group" aria-label="View" className="inline-flex border border-line-strong">
-          <ViewButton on={view === "list"} onClick={() => setView("list")}>
-            <List className="h-3.5 w-3.5" aria-hidden="true" />
-            List
-          </ViewButton>
-          <ViewButton on={view === "tiles"} onClick={() => setView("tiles")} divided>
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            Tiles
-          </ViewButton>
-        </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
           <button type="button" className={QUIET_BUTTON} onClick={onEditMeasures} title="Define what the twin measures">
             <SlidersHorizontal className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
@@ -379,14 +298,78 @@ export default function UnitsBoard({
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1">
-        <section aria-label="Units" className="min-h-0 min-w-0 overflow-y-auto">
-          {body}
+      <div role="group" aria-label="Filter the units" className="grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
+        {CHIPS.map((chip) => {
+          const on = filter === chip.filter;
+          const alarm = chip.filter === "alert" && counts.alert > 0;
+          return (
+            <button
+              key={chip.filter}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setFilter(chip.filter)}
+              className={cn("rounded-xl px-5 py-3 text-left transition-colors", on ? "picked" : "bg-surface/85 hover:bg-surface-hover")}
+            >
+              <span className="flex flex-row-reverse items-baseline justify-between gap-2 text-[14px] text-ink-body">
+                <b className={cn("text-[34px] font-light leading-none tabular-nums", alarm ? "text-danger-ink" : "text-ink")}>{counts[chip.filter]}</b>
+                {chip.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* With no unit read, the list takes the whole width. */}
+      <div className={cn("grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(320px,1fr)_auto] gap-3", selectedId && "lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[minmax(0,1fr)]")}>
+        <section aria-label="Units" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-surface">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-1.5 pt-4">
+            <label className="sr-only" htmlFor="units-find">
+              Find a unit
+            </label>
+            <input
+              id="units-find"
+              type="search"
+              autoComplete="off"
+              placeholder="Find a unit by name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={cn(FIELD, "w-full sm:w-60")}
+            />
+            <label className="flex items-center gap-2 text-xs text-ink-faint">
+              Sort
+              <select className={FIELD} value={sort} onChange={(e) => setSort(e.target.value as UnitSort)}>
+                <option value="high">Highest first</option>
+                <option value="low">Lowest first</option>
+                <option value="name">Name, A to Z</option>
+              </select>
+            </label>
+            {kinds.length > 1 ? (
+              <label className="flex items-center gap-2 text-xs text-ink-faint">
+                Kind
+                <select className={FIELD} value={activeKind ?? ""} onChange={(e) => onKind(e.target.value || null)}>
+                  <option value="">All kinds</option>
+                  {kinds.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <div role="group" aria-label="View" className="ml-auto inline-flex rounded-full bg-canvas/70 p-1">
+              <ViewButton on={view === "list"} onClick={() => setView("list")}>
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                List
+              </ViewButton>
+              <ViewButton on={view === "tiles"} onClick={() => setView("tiles")}>
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                Tiles
+              </ViewButton>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
         </section>
-        <aside
-          aria-label="Selected unit"
-          className="max-h-[46vh] min-h-0 overflow-y-auto border-t border-line bg-surface lg:max-h-none lg:border-l lg:border-t-0"
-        >
+        <aside aria-label="Selected unit" className="min-h-0 overflow-y-auto rounded-xl bg-surface">
           {sheet(selected, scale)}
         </aside>
       </div>
@@ -396,12 +379,10 @@ export default function UnitsBoard({
 
 function ViewButton({
   on,
-  divided,
   onClick,
   children,
 }: {
   on: boolean;
-  divided?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -411,9 +392,8 @@ function ViewButton({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex h-[30px] items-center gap-1.5 px-3 text-[14px]",
-        divided && "border-l border-line-strong",
-        on ? "bg-canvas-raised font-semibold text-ink" : "text-ink-muted hover:bg-surface-hover",
+        "inline-flex h-7 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
+        on ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink",
       )}
     >
       {children}
@@ -425,14 +405,14 @@ function ViewButton({
 
 function SectionHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <h3 className="sticky top-0 z-[1] m-0 flex min-h-8 items-center gap-2.5 border-b border-line bg-canvas px-4 py-1 text-[13px] font-normal uppercase tracking-[0.06em] text-ink-faint sm:pl-6">
+    <h3 className="sticky top-0 z-[1] m-0 flex min-h-10 items-center gap-2.5 bg-surface px-5 py-1 text-[14px] font-normal text-ink-muted">
       <span>{children}</span>
-      {aside ? <span className="ml-auto normal-case tracking-normal">{aside}</span> : null}
+      {aside ? <span className="ml-auto text-[13px] text-ink-faint">{aside}</span> : null}
     </h3>
   );
 }
 
-const Count = ({ n }: { n: number }) => <b className="font-semibold tabular-nums text-ink">{n}</b>;
+const Count = ({ n }: { n: number }) => <b className="font-medium tabular-nums text-ink">{n}</b>;
 
 const DOT: Record<UnitRow["band"], string> = {
   over: "bg-danger",
@@ -454,10 +434,10 @@ const FILL: Record<UnitRow["band"], string> = {
 /** A value against the list's scale, with a tick where the unit's alert would fire. */
 export function Bar({ row, scale, className }: { row: UnitRow; scale: BarScale | null; className?: string }) {
   return (
-    <span className={cn("relative block h-1.5 bg-line-strong", className)} aria-hidden="true">
+    <span className={cn("relative block h-1.5 rounded-full bg-line-strong", className)} aria-hidden="true">
       {row.value !== null && scale ? (
         <>
-          <span className={cn("block h-full", FILL[row.band])} style={{ width: `${barShare(row.value, scale)}%` }} />
+          <span className={cn("block h-full rounded-full", FILL[row.band])} style={{ width: `${barShare(row.value, scale)}%` }} />
           {row.rule ? (
             <span
               className="absolute -bottom-[3px] -top-[3px] w-px bg-ink"
@@ -530,9 +510,9 @@ function Row({
         aria-expanded={foldable ? open : undefined}
         onClick={onPick}
         className={cn(
-          "grid min-h-9 w-full items-center gap-3 border-b border-line-faint px-4 py-1.5 text-left sm:pl-6",
+          "grid min-h-11 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left",
           ROW_GRID,
-          selected ? cn("bg-surface", HERE) : "hover:bg-surface",
+          selected ? "bg-line-strong" : "hover:bg-surface-hover",
         )}
       >
         <span className={cn("h-2 w-2 rounded-full", DOT[row.band])} aria-hidden="true" />
@@ -544,7 +524,7 @@ function Row({
             />
           ) : null}
           {/* Never cut: a name wraps onto a second line before it loses its end. */}
-          <span className="min-w-0 break-words text-[14px] leading-snug text-ink">{row.name}</span>
+          <span className="min-w-0 break-words text-[15px] leading-snug text-ink">{calmName(row.name)}</span>
           <span className="shrink-0 text-[13px] text-ink-faint">
             {row.kind}
             {row.children > 0 ? ` · ${row.children} under it` : ""}
@@ -554,7 +534,7 @@ function Row({
         <span
           className={cn(
             "whitespace-nowrap text-right tabular-nums",
-            row.value === null ? "text-[13px] text-ink-ghost" : "text-[14px] font-semibold text-ink",
+            row.value === null ? "text-[13px] text-ink-faint" : cn("text-[20px] font-light", row.band === "over" ? "text-danger-ink" : "text-ink"),
           )}
         >
           {row.text}
@@ -622,7 +602,7 @@ function FlatList({
   // A search that finds one of them opens the group: a match must not stay folded away.
   const showSilent = silentOpen || filter === "silent" || searching;
   const list = (items: UnitRow[]) => (
-    <ul className="m-0 list-none p-0">
+    <ul className="m-0 list-none px-2 pb-2">
       {items.map((row) => (
         <Row key={row.id} row={row} scale={scale} selected={row.id === selectedId} onPick={() => onPick(row)} />
       ))}
@@ -658,7 +638,7 @@ function FlatList({
                   aria-expanded={showSilent}
                   onClick={onSilent}
                   disabled={searching}
-                  className="h-6 border border-line-strong px-2 text-[13px] text-ink hover:bg-surface-hover disabled:opacity-50"
+                  className="h-7 rounded-full border border-line px-3 text-[13px] text-ink disabled:opacity-50"
                 >
                   {showSilent ? "Hide" : "Show"}
                 </button>
@@ -713,7 +693,7 @@ function TreeList({
       <SectionHead aside={<span className="hidden sm:inline">a unit&apos;s value counts everything under it</span>}>
         <Count n={top} /> at the top · <Count n={rows.length - top} /> under them
       </SectionHead>
-      <ul className="m-0 list-none p-0">
+      <ul className="m-0 list-none px-2 pb-2">
         {lines.map(({ row, depth, open: isOpen }) => (
           <Row
             key={row.id}
@@ -742,8 +722,8 @@ const HEAT: Record<Heat, string> = {
   over2: "bg-danger/60 text-ink",
   over1: "bg-danger/30 text-danger-ink",
   near: "bg-warn-soft text-warn-ink",
-  calm: "bg-surface text-ink-muted",
-  plain: "bg-surface text-ink-muted",
+  calm: "bg-surface-hover text-ink-body",
+  plain: "bg-surface-hover text-ink-body",
 };
 
 function Tiles({
@@ -790,7 +770,7 @@ function Tiles({
       <SectionHead aside={<span className="hidden sm:inline">select a tile to read its unit</span>}>
         <Count n={drawn.length} /> {drawn.length === 1 ? "unit" : "units"} with a value · one tile each
       </SectionHead>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(54px,1fr))] gap-[3px] px-4 pb-1.5 pt-3.5 sm:pl-6">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-1.5 px-4 pb-1.5 pt-2">
         {drawn.map((row) => (
           <button
             key={row.id}
@@ -800,7 +780,7 @@ function Tiles({
             aria-current={row.id === selectedId ? "true" : undefined}
             onClick={() => onPick(row)}
             className={cn(
-              "h-11 overflow-hidden px-0.5 text-[14px] font-semibold tabular-nums",
+              "h-14 overflow-hidden rounded-lg px-0.5 text-[17px] tabular-nums",
               HEAT[heatOf(row)],
               row.id === selectedId
                 ? "outline outline-2 -outline-offset-2 outline-ink"
@@ -815,7 +795,7 @@ function Tiles({
         <div className="flex flex-wrap gap-x-[18px] gap-y-1.5 px-4 pb-1 pt-2 text-xs text-ink-faint sm:pl-6">
           {legend.map((step) => (
             <span key={step.heat} className="inline-flex items-center gap-1.5">
-              <i className={cn("h-3 w-3 border border-line-strong", HEAT[step.heat])} aria-hidden="true" />
+              <i className={cn("h-3 w-3 rounded-full", HEAT[step.heat])} aria-hidden="true" />
               {step.label}
             </span>
           ))}

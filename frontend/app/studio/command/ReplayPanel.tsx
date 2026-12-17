@@ -526,7 +526,7 @@ function Verdict({ trunk, branch }: { trunk: Run; branch: Run }) {
   );
 }
 
-const LINE = ["#a8c7e6", "#ff4a3d", "#4fcb5c", "#b9a7ff", "#f5a04a"];
+const LINE = ["#a8c7e6", "#ff4a3d", "#4fcb5c", "#b8b0e0", "#f5a04a"];
 
 function QueueChart({ runs, showing, step }: { runs: Run[]; showing: string; step: number }) {
   const W = 240;

@@ -230,7 +230,7 @@ const NODE_ACCENTS: Record<
   webhook: { text: "text-sky-300", bar: "bg-sky-400", border: "border-sky-400", hex: "#8fc4dc" },
   formatDetect: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f5a04a" },
   transform: { text: "text-teal", bar: "bg-teal", border: "border-teal", hex: "#8fc4dc" },
-  mapping: { text: "text-indigo-300", bar: "bg-indigo-400", border: "border-indigo-400", hex: "#b9a7ff" },
+  mapping: { text: "text-indigo-300", bar: "bg-indigo-400", border: "border-indigo-400", hex: "#b8b0e0" },
   validation: { text: "text-warn-ink", bar: "bg-warn", border: "border-warn", hex: "#f5a04a" },
   concept: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#9a82f0" },
   context: { text: "text-scenario", bar: "bg-scenario", border: "border-scenario-line", hex: "#9a82f0" },

@@ -158,7 +158,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
   };
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5 text-xs text-ink-body">
+    <div className="flex flex-col gap-6 text-xs text-ink-body">
       <div className="flex items-start gap-3">
         <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
           {declared ? "This project declared its own. The Network page sets them against a forecast." : "This project declared none: the four built-in types stand."}
@@ -178,8 +178,8 @@ export function ActionTypesPage({ env }: { env: string | null }) {
 
       <section aria-label="Action types" className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[14px] font-semibold text-ink">What may be done</h3>
-          <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{list.types.filter((t) => t.active).length} on</span>
+          <h3 className="text-[18px] font-normal text-ink">What may be done</h3>
+          <span className="text-[14px] text-ink-muted">{list.types.filter((t) => t.active).length} on</span>
           <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
             <Plus className="h-3 w-3" aria-hidden="true" />
             Add an action type
@@ -202,10 +202,10 @@ export function ActionTypesPage({ env }: { env: string | null }) {
           />
         ) : null}
 
-        <ul className="flex flex-col gap-2">
+        <ul className="grid gap-2 xl:grid-cols-2">
           {list.types.map((t) =>
             editing === t.key ? (
-              <li key={t.key}>
+              <li key={t.key} className="xl:col-span-2">
                 <TypeForm
                   initial={formOf(t)}
                   fixedEffect
@@ -220,9 +220,9 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                 />
               </li>
             ) : (
-              <li key={t.key} aria-label={t.name} className={cn("rounded-md border bg-surface p-3", t.active ? "border-line" : "border-line-soft opacity-70")}>
+              <li key={t.key} aria-label={t.name} className={cn("rounded-md border bg-surface p-4", t.active ? "border-line" : "border-line-soft opacity-70")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] font-semibold text-ink">{t.name}</span>
+                  <span className="text-[16px] font-medium text-ink">{t.name}</span>
                   <span className="rounded bg-brand-soft px-1.5 py-px text-[12px] font-medium text-brand-deep">{effectLabel(t.effect)}</span>
                   <span className="text-[12px] text-ink-faint">{standingOf(t)}</span>
                   <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The name the analyst gives it in a test">{t.key}</code>
@@ -256,7 +256,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                 <UsesLine uses={uses.filter((u) => u.key === t.key)} />
                 {!t.active ? <p className="mt-1 text-[13px] text-ink-muted">Switched off: it is not set against a forecast.</p> : null}
                 {t.missing ? (
-                  <p role="alert" className="mt-1.5 rounded bg-warn-soft px-2 py-1 text-[13px] text-warn-ink">
+                  <p role="alert" className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn-ink">
                     {effectRuns(t.effect) ? "The simulation engine cannot run it on this twin." : "Points at something this project does not hold."} {t.missing}
                   </p>
                 ) : null}
@@ -296,9 +296,9 @@ function NoticeSection({ types }: { types: ActionType[] }) {
   const board = noticeBoard(types, notice);
   const allOpen = allOpenText(board);
   return (
-    <section aria-label="What the notice buys" className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
+    <section aria-label="What the notice buys" className="flex flex-col gap-2 rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[14px] font-semibold text-ink">What the notice buys</h3>
+        <h3 className="text-[18px] font-normal text-ink">What the notice buys</h3>
         <span className="rounded border border-warn-line bg-warn-soft px-1.5 py-px text-[12px] font-medium text-warn-ink">Peak supposed</span>
         <div role="group" aria-label="Hours of notice before the peak" className="ml-auto flex overflow-hidden rounded-md border border-line">
           {NOTICES.map((h) => (
@@ -846,8 +846,8 @@ function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystTo
   return (
     <section aria-label="The analyst's tools" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-[14px] font-semibold text-ink">What the analyst can use</h3>
-        <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{tools.filter((t) => t.on).length} of {tools.length} on</span>
+        <h3 className="text-[18px] font-normal text-ink">What the analyst can use</h3>
+        <span className="text-[14px] text-ink-muted">{tools.filter((t) => t.on).length} of {tools.length} on</span>
       </div>
       <Hint label="What can be switched off">
         The analyst&apos;s own tools are code: each is tested, and every figure it returns is checked. A project can switch one off, and the

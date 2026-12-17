@@ -184,8 +184,8 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
       <div className="flex flex-wrap items-start gap-4">
         <section aria-label="Functions" className="flex min-w-0 flex-[1_1_440px] flex-col gap-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-[14px] font-semibold text-ink">How a figure is computed</h3>
-            <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{list.types.length}</span>
+            <h3 className="text-[18px] font-normal text-ink">How a figure is computed</h3>
+            <span className="text-[14px] text-ink-muted">{list.types.length}</span>
             <button type="button" disabled={editing !== null} onClick={() => setEditing("")} className={cn(BUTTON, "ml-auto")}>
               <Plus className="h-3 w-3" aria-hidden="true" />
               Add a function
@@ -206,10 +206,10 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
                     <li
                       key={t.key}
                       aria-label={t.label}
-                      className={cn("flex flex-col gap-1 rounded-md border bg-surface p-3", editing === t.key ? "border-brand" : t.active ? "border-line" : "border-line-soft opacity-70")}
+                      className={cn("flex flex-col gap-1 rounded-md border bg-surface p-4", editing === t.key ? "border-brand" : t.active ? "border-line" : "border-line-soft opacity-70")}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[14px] font-semibold text-ink">{t.label}</span>
+                        <span className="text-[16px] font-medium text-ink">{t.label}</span>
                         <span className="rounded bg-brand-soft px-1.5 py-px text-[12px] font-medium text-brand-deep">{blockLabel(t.block)}</span>
                         <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The function's name, as the analyst calls it">{t.key}</code>
                         {assumedOf(t).map((a) => (

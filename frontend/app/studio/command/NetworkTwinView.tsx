@@ -111,6 +111,7 @@ import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import { NetworkOverview } from "./NetworkOverview";
+import { SiteCards, useCardWidgets } from "./SiteCards";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
 import NetworkAnalyst from "./NetworkAnalyst";
@@ -1127,7 +1128,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         type: "line",
         source: AROUND_SRC,
         filter: ["==", ["get", "kind"], "sent"],
-        paint: { "line-color": "#b9a7ff", "line-width": 2, "line-dasharray": [2, 1.5] },
+        paint: { "line-color": "#b8b0e0", "line-width": 2, "line-dasharray": [2, 1.5] },
       });
     }
     if (!map.getLayer(AROUND_TAG)) {
@@ -1144,7 +1145,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           "text-ignore-placement": true,
         },
         paint: {
-          "text-color": "#b9a7ff",
+          "text-color": "#b8b0e0",
           "text-halo-color": "#080a09",
           "text-halo-width": 1.6,
         },
@@ -1261,6 +1262,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     [showQuiet, quietAll, selectedId],
   );
   // What the overview counts: every site the map draws.
+  const [cardWidgets, setCardWidgets] = useCardWidgets(env || null);
   const overviewSites = useMemo(() => (network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)), [network, hiddenIds, quietIds]);
   const momentSentence = useMemo(() => {
     if (momentShown === 0 || !network) return "";
@@ -1436,7 +1438,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         const paint = scenarioPaint(dotPaint(shown, paintedSites.get(site.id) ?? null, momentShown), inPlan);
         const fill = bandColour(bandFor(paint.value, badgeRule));
         const alerted = site.openAlertCount > 0;
-        const outline = paint.from === "scenario" ? "0 0 0 2px #5ed6c8" : paint.from === "forecast" ? "0 0 0 2px #b9a7ff" : alerted ? `0 0 0 2px ${ring}` : "0 0 0 1px rgba(8,10,9,.7)";
+        const outline = paint.from === "scenario" ? "0 0 0 2px #9ad8bf" : paint.from === "forecast" ? "0 0 0 2px #b8b0e0" : alerted ? `0 0 0 2px ${ring}` : "0 0 0 1px rgba(8,10,9,.7)";
         const opacity = paint.dimmed ? ".35" : "1";
         // After the reading, what the forecast says: its value at the moment
         // picked, or its peak while the map shows readings and a shortage is forecast.
@@ -1446,7 +1448,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         el.innerHTML = `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
             <div class="site-dot" style="width:${size}px;height:${size}px;border-radius:${sensor ? "2px" : "50%"};box-sizing:border-box;background:${site.id === selectedRef.current ? "#f2f5f3" : "#0b0d0c"};opacity:${opacity};border:${Math.max(4, Math.round(size * 0.3))}px solid ${fill};box-shadow:${outline},0 2px 8px rgba(0,0,0,.5);"></div>
-            <div class="site-name" style="display:none;position:absolute;bottom:${size + 8}px;font-size:13px;font-weight:400;color:#f2f5f3;background:rgba(20,24,22,.88);border-radius:14px;padding:5px 12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">${calmName(site.name)}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}${planText ? ` · <span style="color:#5ed6c8">${planText}</span>` : ""}</div>
+            <div class="site-name" style="display:none;position:absolute;bottom:${size + 8}px;font-size:13px;font-weight:400;color:#f2f5f3;background:rgba(20,24,22,.88);border-radius:14px;padding:5px 12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">${calmName(site.name)}${cap ? ` · ${cap}` : ""}${shown !== null ? ` · ${formatValue(shown, badgeUnit)}` : ""}${aheadText ? ` · ${aheadText}` : ""}${planText ? ` · <span style="color:#9ad8bf">${planText}</span>` : ""}</div>
             <div class="site-tag" style="display:none;position:absolute;top:${size + 3}px;font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;background:rgba(20,24,22,.9);border-radius:8px;padding:1px 7px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);"></div>
           </div>`;
         el.dataset[SITE_ID] = site.id;
@@ -2318,6 +2320,23 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     );
   }
 
+  // The same cards in both worlds. On the copy they stay the forecast with nothing done, and say so.
+  const siteCards = (note?: string) => (
+    <SiteCards
+      env={env || null}
+      sites={overviewSites}
+      map={{ measure: { key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? "number" }, rule: badgeRule, forecasts: forecastOfSite }}
+      measures={twinMetrics}
+      rules={alertRules}
+      widgets={cardWidgets}
+      onWidgets={setCardWidgets}
+      selectedId={selectedId}
+      now={mapClock}
+      note={note}
+      onPick={pickSite}
+    />
+  );
+
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
       {/* The map is the page. Everything else floats on it: the layer above
@@ -2348,7 +2367,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
 
       <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 px-5 pb-1 pt-2">
         {/* The frame says the map is a copy before any figure is read: teal, all the way round. */}
-        {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="absolute inset-0 border-[3px] border-teal" /> : null}
+        {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="scenario-frame absolute inset-0" /> : null}
         {error ? (
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[13px] text-danger-ink shadow-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
@@ -2369,41 +2388,6 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         </h1>
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <WorldSwitch world={world} onPick={pickWorld} />
-        {inScenario ? (
-          <span role="status" className="rounded border border-teal/60 bg-teal-soft px-2 py-0.5 text-[13px] text-teal">
-            nothing here is done
-          </span>
-        ) : null}
-        {inScenario && !scenarioBlocked ? (
-          <span role="group" aria-label="Scenario shown" className="flex shrink-0 flex-wrap overflow-hidden rounded border border-line">
-            {whatIf.drafts.map((d, i) => {
-              const title = scenarioTitle(i, d, scenarioCounted?.options ?? []);
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={d.id === draftShown.id}
-                  onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
-                  title={title}
-                  aria-label={title}
-                  className={cn("max-w-[15rem] truncate px-2 py-0.5 text-[13px]", d.id === draftShown.id ? "bg-teal-soft font-semibold text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
-                >
-                  {/* The one on screen says what it holds; the others are a letter, named on hover. */}
-                  {d.id === draftShown.id ? title : letterOf(i)}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              disabled={whatIf.drafts.length >= SCENARIOS_MOST}
-              onClick={() => changeWhatIf(addScenario)}
-              title="A new scenario that starts from the one on screen"
-              className="border-l border-dashed border-line px-2 py-0.5 text-[13px] text-brand hover:bg-surface-hover disabled:text-ink-ghost"
-            >
-              + New
-            </button>
-          </span>
-        ) : null}
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. Offered only for a measure a shown model
             forecasts, and not while a replay owns the fill. */}
@@ -2431,8 +2415,44 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         {momentSentence ? (
-          <span role="status" className="rounded border border-scenario-line bg-scenario-soft px-2 py-0.5 text-[13px] text-scenario">
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] backdrop-blur-xl text-scenario">
             {momentSentence}
+          </span>
+        ) : null}
+        {inScenario ? (
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] backdrop-blur-xl text-ink-body">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
+            nothing here is done
+          </span>
+        ) : null}
+        {inScenario && !scenarioBlocked ? (
+          <span role="group" aria-label="Scenario shown" className="flex min-h-9 shrink-0 flex-wrap overflow-hidden rounded-[18px] bg-surface/85 p-1 backdrop-blur-xl">
+            {whatIf.drafts.map((d, i) => {
+              const title = scenarioTitle(i, d, scenarioCounted?.options ?? []);
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-pressed={d.id === draftShown.id}
+                  onClick={() => changeWhatIf((w) => showScenario(w, d.id))}
+                  title={title}
+                  aria-label={title}
+                  className={cn("h-7 max-w-[15rem] truncate rounded-full px-3 text-[14px]", d.id === draftShown.id ? "bg-teal-soft text-teal" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
+                >
+                  {/* The one on screen says what it holds; the others are a letter, named on hover. */}
+                  {d.id === draftShown.id ? title : letterOf(i)}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              disabled={whatIf.drafts.length >= SCENARIOS_MOST}
+              onClick={() => changeWhatIf(addScenario)}
+              title="A new scenario that starts from the one on screen"
+              className="h-7 rounded-full px-3 text-[14px] text-ink-muted hover:bg-surface-hover hover:text-ink disabled:text-ink-ghost"
+            >
+              + New
+            </button>
           </span>
         ) : null}
         {network && !inScenario ? (
@@ -2588,8 +2608,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
 
           <div className={cn("col-start-1 row-start-2 flex min-h-0 items-start gap-2 xl:row-start-1", leftOpen ? cn("xl:row-span-3", MARKS_ROOM_WIDE) : "xl:row-span-2")}>
           {inScenario ? (
+            <div className="pointer-events-auto flex max-h-full min-h-0 w-[344px] shrink-0 flex-col gap-2 overflow-y-auto">
             <WhatIfPanel
-              className="w-[344px] shrink-0"
+              className="max-h-none shrink-0"
               open={whatIfOpen}
               onToggle={() => setWhatIfOpen((o) => !o)}
               siteName={selected?.name ?? null}
@@ -2613,6 +2634,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               onRemoveKept={(id) => (env ? removeKeptScenario(env, id) : Promise.reject(new Error("No project is open.")))}
               onKeptChanged={() => setKeptRead((n) => n + 1)}
             />
+            {siteCards("nothing done")}
+            </div>
           ) : null}
           {!railOpen && !inScenario ? (
           <button
@@ -2687,10 +2710,10 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               forecasts={forecastOfSite}
               measure={{ key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? "number" }}
               rule={badgeRule}
-              selectedId={selectedId}
               now={mapClock}
-              onPick={pickSite}
-            />
+            >
+              {siteCards()}
+            </NetworkOverview>
           ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface/90 backdrop-blur-xl">
           {panelTab === "alerts" && alertShown && alertMeasure && watchesFormula(alertShown.metric) ? (

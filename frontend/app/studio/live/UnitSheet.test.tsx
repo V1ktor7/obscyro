@@ -111,7 +111,7 @@ describe("the sheet of a unit", () => {
 
   it("gives the value, where it stands against its threshold, and the rule in words", () => {
     sheet();
-    expect(screen.getByRole("heading", { name: "HÔPITAL DU SUROÎT" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Hôpital du Suroît" })).toBeTruthy();
     expect(screen.getByText("Over the threshold")).toBeTruthy();
     expect(screen.getByText("150%")).toBeTruthy();
     expect(screen.getByText(/Stretcher occupancy/)).toBeTruthy();
@@ -267,7 +267,7 @@ describe("the sheet of a unit", () => {
 
   it("shows the name and the value at once, and says the rest is being read", () => {
     sheet({ detail: null });
-    expect(screen.getByRole("heading", { name: "HÔPITAL DU SUROÎT" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Hôpital du Suroît" })).toBeTruthy();
     expect(screen.getByText("150%")).toBeTruthy();
     expect(screen.getByText("Reading this unit…")).toBeTruthy();
     expect(screen.queryByText("Open alert")).toBeNull();

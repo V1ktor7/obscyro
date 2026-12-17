@@ -61,13 +61,13 @@ export interface ScenarioCandidate {
 
 function Section({ title, meta, open, onToggle, children }: { title: string; meta?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <div className="border-t border-line-soft">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 bg-canvas-raised px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-surface-hover">
+    <div>
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 px-4 py-2 text-left text-[15px] text-ink hover:bg-surface-hover">
         {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
         <span className="min-w-0 truncate">{title}</span>
         {meta ? <span className="ml-auto shrink-0 text-[13px] font-normal text-ink-muted">{meta}</span> : null}
       </button>
-      {open ? <div className="flex flex-col gap-2 px-3 py-2.5">{children}</div> : null}
+      {open ? <div className="flex flex-col gap-2 px-4 pb-3 pt-1">{children}</div> : null}
     </div>
   );
 }
@@ -187,9 +187,9 @@ export function WhatIfPanel({
   const most = Math.max(0, ...compared.map((r) => r.amount ?? 0));
 
   return (
-    <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
+    <OverlayPanel title="What if" meta={siteName ?? "no site selected"} open={open} onToggle={onToggle} className={className}>
       {blocked ? (
-        <div className="flex flex-col gap-2 px-3 py-2.5">
+        <div className="flex flex-col gap-2 px-4 py-3">
           <p className="text-[14px] leading-snug text-ink-body">{blocked}</p>
           {candidates.length > 0 ? (
             <>
@@ -197,7 +197,7 @@ export function WhatIfPanel({
               <ul className="flex flex-col gap-1">
                 {candidates.map((c) => (
                   <li key={c.siteId}>
-                    <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[14px] text-ink hover:border-teal">
+                    <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded-lg bg-surface-hover px-3 py-2 text-left text-[14px] text-ink hover:bg-line-strong">
                       <span className="min-w-0 truncate">{c.name}</span>
                       <span className="shrink-0 tabular-nums text-scenario">{c.says}</span>
                     </button>
@@ -210,7 +210,7 @@ export function WhatIfPanel({
         </div>
       ) : (
         <>
-          {head ? <p className="px-3 py-2 text-[13px] text-ink-muted">{head}</p> : null}
+          {head ? <p className="px-4 pb-1 pt-2 text-[13px] text-ink-muted">{head}</p> : null}
           {failed ? (
             <p role="alert" className="px-3 pb-2 text-[14px] leading-snug text-ink">
               Not counted: the server did not answer.
@@ -223,7 +223,7 @@ export function WhatIfPanel({
             <>
               <Section title={`Actions in scenario ${letter}`} meta={String(draft.actions.length)} open={show.actions} onToggle={() => setShow((s) => ({ ...s, actions: !s.actions }))}>
                 {rows.map((r) => (
-                  <div key={r.key} className={cn("flex flex-col gap-1 rounded border bg-canvas p-2", r.left ? "border-line" : "border-teal/70")}>
+                  <div key={r.key} className={cn("flex flex-col gap-1.5 rounded-lg px-3 py-2.5", r.left ? "bg-surface-hover/60" : "bg-surface-hover")}>
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 text-[14px] font-semibold text-ink">{r.name}</span>
                       <button type="button" onClick={() => onToggleAction(r.key)} aria-label={`Take ${r.name} out of scenario ${letter}`} title="Take it out of this scenario" className="shrink-0 rounded p-0.5 text-ink-faint hover:bg-surface-hover hover:text-ink">
@@ -246,7 +246,7 @@ export function WhatIfPanel({
                 ))}
                 {canAdd.length > 0 ? (
                   <>
-                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex items-center gap-1 rounded border border-dashed border-line px-2 py-1.5 text-left text-[14px] text-brand hover:border-brand">
+                    <button type="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)} className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-[14px] text-ink">
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add an action
                     </button>
@@ -260,7 +260,7 @@ export function WhatIfPanel({
                                 onToggleAction(o.key);
                                 setAdding(false);
                               }}
-                              className="flex w-full items-baseline justify-between gap-2 rounded border border-line bg-canvas px-2 py-1.5 text-left text-[14px] text-ink hover:border-teal"
+                              className="flex w-full items-baseline justify-between gap-2 rounded-lg bg-surface-hover px-3 py-2 text-left text-[14px] text-ink hover:bg-line-strong"
                             >
                               <span className="min-w-0">{o.name}</span>
                               <span className="shrink-0 text-[13px] text-ink-muted">{o.leadHours === 0 ? "ready now" : `${o.leadHours} h`}</span>
@@ -300,11 +300,11 @@ export function WhatIfPanel({
                         <span className={cn("min-w-0 truncate text-[13px]", row.id === null ? "text-scenario" : shown ? "font-semibold text-teal" : "text-ink-body")} title={row.label}>
                           {row.label}
                         </span>
-                        <span className="shrink-0 text-[14px] font-semibold tabular-nums text-ink">{row.value}</span>
+                        <span className="shrink-0 text-[22px] font-light leading-none tabular-nums text-ink">{row.value}</span>
                       </span>
                       {row.amount !== null && most > 0 ? (
-                        <span aria-hidden="true" className="h-1.5 w-full rounded-sm bg-canvas">
-                          <span className={cn("block h-full rounded-sm", row.id === null ? "bg-scenario" : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
+                        <span aria-hidden="true" className="h-1.5 w-full rounded-full bg-line-strong">
+                          <span className={cn("block h-full rounded-full", row.id === null ? "bg-scenario" : shown ? "bg-teal" : "bg-teal/40")} style={{ width: `${Math.max(0, (100 * row.amount) / most)}%` }} />
                         </span>
                       ) : null}
                       {row.note ? <span className="text-[13px] leading-snug text-ink-muted">{row.note}</span> : null}
@@ -316,7 +316,7 @@ export function WhatIfPanel({
               {kept.length > 0 ? (
                 <Section title="Kept" meta={kept.length} open={show.kept} onToggle={() => setShow((s) => ({ ...s, kept: !s.kept }))}>
                   {kept.map((row) => (
-                    <div key={row.id} role="group" aria-label={`Kept scenario: ${row.title}`} data-shown={row.shown || undefined} className={cn("flex flex-col gap-1 rounded border bg-canvas px-2 py-1.5", row.shown ? "border-2 border-teal" : "border-line")}>
+                    <div key={row.id} role="group" aria-label={`Kept scenario: ${row.title}`} data-shown={row.shown || undefined} className={cn("flex flex-col gap-1 rounded-lg bg-surface-hover px-3 py-2.5", row.shown && "ring-1 ring-teal")}>
                       <span className="text-[14px] leading-snug text-ink">{row.title}</span>
                       <span className="text-[13px] leading-snug text-ink-muted">{row.when}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
@@ -434,8 +434,8 @@ export function ScenarioResult({
   const { left } = applying;
   const recorded = applying.recorded.length;
   return (
-    <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={cn("border-teal/60", className)}>
-      <div className="flex flex-col gap-2.5 px-3 py-2.5">
+    <OverlayPanel title={`Scenario ${letter}, against the forecast`} open={open} onToggle={onToggle} className={className}>
+      <div className="flex flex-col gap-3 px-4 py-3">
         <p className="text-[13px] text-ink-muted">{where}</p>
         {!before ? (
           <p className="text-[14px] text-ink-muted">Counting…</p>
@@ -452,17 +452,17 @@ export function ScenarioResult({
         ) : (
           <>
             {/* The one thing to read: the peak without the scenario, and with it. */}
-            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}. Expected, not a measurement.`} className="flex items-end gap-3">
-              <span className="flex flex-col">
+            <div role="group" aria-label={`${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}. Expected, not a measurement.`} className="flex flex-wrap items-end gap-x-3 gap-y-1">
+              <span className="flex flex-col gap-1">
                 <span className="text-[13px] text-ink-muted">Forecast</span>
-                <span className="text-[20px] font-semibold leading-tight tabular-nums text-scenario">{fmt(before.value)}</span>
+                <span className="text-[40px] font-light leading-none tabular-nums text-scenario">{fmt(before.value)}</span>
               </span>
               <span aria-hidden="true" className="pb-0.5 text-[16px] text-ink-faint">
                 →
               </span>
-              <span className="flex flex-col">
+              <span className="flex flex-col gap-1">
                 <span className="text-[13px] text-ink-muted">With {letter}</span>
-                <span className="text-[20px] font-semibold leading-tight tabular-nums text-teal">{fmt(counted.after.value)}</span>
+                <span className="text-[40px] font-light leading-none tabular-nums text-teal">{fmt(counted.after.value)}</span>
               </span>
               <span className="ml-auto pb-1 text-[13px] text-ink-muted">expected, not measured</span>
             </div>
@@ -471,7 +471,7 @@ export function ScenarioResult({
                 role="img"
                 aria-label={`From now to the end of the forecast, two lines: the forecast as the model gave it, dashed, and scenario ${letter} under or over it. ${atSaid}: ${fmt(before.value)} as forecast, ${fmt(counted.after.value)} in scenario ${letter}.${thresholdSaid ? ` The line of the ${thresholdSaid} is drawn.` : ""}`}
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
-                className="block h-auto w-full rounded border border-line bg-canvas"
+                className="block h-auto w-full rounded-lg bg-canvas/60"
               >
                 {chart.thresholdY !== null && thresholdSaid ? (
                   <>
@@ -548,7 +548,7 @@ export function ScenarioResult({
           </>
         )}
         {recorded > 0 || applying.refused.length > 0 ? (
-          <div role="status" className={cn("flex flex-col gap-2 rounded border p-2.5", recorded > 0 ? "border-ok-line bg-ok-soft" : "border-line bg-canvas")}>
+          <div role="status" className={cn("flex flex-col gap-2 rounded-lg px-3 py-2.5", recorded > 0 ? "bg-ok-soft" : "bg-surface-hover")}>
             {recorded > 0 ? (
               <>
                 <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
@@ -558,7 +558,7 @@ export function ScenarioResult({
                 {applying.earlier ? <p className="text-[13px] leading-snug text-ink">Decided on an earlier forecast, with the figures it gave then.</p> : null}
                 <DecisionSteps steps={applying.steps} />
                 {onSeeLive ? (
-                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded bg-brand px-3 text-[14px] font-medium text-inverse hover:bg-brand-deep">
+                  <button type="button" onClick={onSeeLive} className="min-h-[36px] rounded-full bg-brand px-4 text-[14px] font-medium text-inverse hover:bg-brand-deep">
                     Follow {recorded === 1 ? "it" : "them"} on the live map
                   </button>
                 ) : null}
@@ -584,7 +584,7 @@ export function ScenarioResult({
               </p>
             ))}
             {applying.unread ? <p className="text-[13px] leading-snug text-ink-muted">The decisions already recorded here are not read yet.</p> : null}
-            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[36px] w-full rounded bg-brand px-3 text-[14px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
+            <button type="button" disabled={!canApply} onClick={onApply} className="min-h-[40px] w-full rounded-full bg-brand px-4 text-[14px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost disabled:text-ink-muted">
               {applying.busy ? "Recording…" : recorded > 0 ? `Decide: record the ${left} not recorded` : left > 1 ? `Decide: record these ${left} actions` : "Decide: record this action"}
             </button>
             {/* What the click does and does not do, read before it. */}
@@ -599,12 +599,12 @@ export function ScenarioResult({
               disabled={keep.state !== "no" || keep.onKeep === null}
               onClick={() => keep.onKeep?.()}
               title="Keeps the list of its actions, to open it again later"
-              className="min-h-[32px] flex-1 rounded border border-line px-3 text-[13px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
+              className="min-h-[36px] flex-1 rounded-full border border-line px-3 text-[14px] text-ink hover:border-brand disabled:border-line-soft disabled:text-ink-muted"
             >
               {keep.state === "yes" ? `Scenario ${letter} is kept` : keep.state === "keeping" ? "Keeping…" : `Keep scenario ${letter}`}
             </button>
           ) : null}
-          <button type="button" onClick={onDiscard} className="min-h-[32px] flex-1 rounded border border-line px-3 text-[13px] text-ink hover:border-brand">
+          <button type="button" onClick={onDiscard} className="min-h-[36px] flex-1 rounded-full border border-line px-3 text-[14px] text-ink hover:border-brand">
             Discard scenario {letter}
           </button>
         </div>

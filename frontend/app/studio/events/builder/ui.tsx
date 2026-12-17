@@ -155,4 +155,4 @@ export function Key({ items }: { items: [string, string, ("dash" | "dots" | "ban
 }
 
 /** The six categorical tints the Studio gives types: they mean nothing, they only tell changes apart. */
-export const TINTS: [string, string][] = [["#262b28", "#c9ddf0"], ["#122c1a", "#8fe09b"], ["#30200e", "#f9c98f"], ["#241f3a", "#b9a7ff"], ["#3a1528", "#ffafd2"], ["#0e2e2b", "#5ed6c8"]];
+export const TINTS: [string, string][] = [["#262b28", "#c9ddf0"], ["#122c1a", "#8fe09b"], ["#30200e", "#f9c98f"], ["#232232", "#b8b0e0"], ["#3a1528", "#ffafd2"], ["#1c3029", "#9ad8bf"]];

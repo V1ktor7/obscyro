@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TwinNetworkSite } from "@/lib/platform-api";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { NetworkOverview } from "./NetworkOverview";
-import { busiest, calmName, cardsOf, heartOf, overAhead, tallyNow } from "./network-overview";
+import { SiteCards } from "./SiteCards";
+import { busiest, calmName, cardsOf, heartOf, overAhead, shiftsAhead, tallyNow, type CardOrder } from "./network-overview";
+import { addWidget, newWidget, readWidgets, type CardsWidget } from "./site-cards";
 
 /** The network at a glance: sites are counted, and a site with no reading is in no count. */
 
@@ -33,13 +36,23 @@ describe("what is counted", () => {
     expect(busiest(hours)).toMatchObject({ over: 3, at: FIRST + 2 * HOUR });
     expect(overAhead(new Map(), RULE, NOW)).toEqual([]);
   });
-  it("puts the site selected first, then those about to pass the threshold, then those past it", () => {
-    const ids = (selected: string | null) => cardsOf(SITES, FORECASTS, "occ", RULE, selected, NOW).map((c) => c.id);
-    expect(ids(null)).toEqual(["A", "C", "B"]);
-    expect(ids("B")).toEqual(["B", "A", "C"]);
-    expect(cardsOf(SITES, FORECASTS, "occ", RULE, null, NOW)[0]).toMatchObject({ over: false, crossesAt: FIRST + 2 * HOUR });
-    // A site with neither a reading nor a forecast is shown only when a person picked it.
-    expect(ids("D")[0]).toBe("D");
+  it("shows the sites the person's order asks for", () => {
+    const ids = (order: CardOrder, chosen: string[] = [], most = 4) => cardsOf(SITES, FORECASTS, "occ", RULE, NOW, { order, ids: chosen, most }).map((c) => c.id);
+    // About to pass the threshold, the soonest first, then past it.
+    expect(ids("soonest")).toEqual(["A", "C", "B"]);
+    expect(ids("highest")).toEqual(["B", "A", "C"]);
+    expect(ids("lowest")).toEqual(["C", "A", "B"]);
+    expect(ids("peak", [], 2)).toEqual(["B", "A"]);
+    // Chosen by hand: in the order they were named, and even with nothing read.
+    expect(ids("chosen", ["D", "A"])).toEqual(["D", "A"]);
+    expect(cardsOf(SITES, FORECASTS, "occ", RULE, NOW, { order: "soonest", ids: [], most: 4 })[0]).toMatchObject({ over: false, crossesAt: FIRST + 2 * HOUR, peak: 112 });
+  });
+  it("cuts the hours ahead into shifts of eight hours, each with its worst hour", () => {
+    const start = new Date(2026, 11, 17, 14).getTime();
+    const bars = shiftsAhead([90, 95, 101, null, 99], start, true);
+    expect(bars.map((b) => [b.key, b.peak])).toEqual([["D", 95], ["E", 101]]);
+    expect(shiftsAhead([90, 95], start, false)[0]!.peak).toBe(90);
+    expect(shiftsAhead(Array.from({ length: 72 }, () => 1), start, true)).toHaveLength(6);
   });
   it("opens the map where most of the sites stand", () => {
     expect(heartOf([[-73.6, 45.5], [-73.5, 45.5], [-71.2, 46.8]])).toEqual([expect.closeTo(-73.55), 45.5]);
@@ -53,16 +66,81 @@ describe("what is counted", () => {
 });
 
 describe("the column", () => {
-  it("says how many are past the threshold now and at the busiest hour, and a card selects its site", () => {
-    const onPick = vi.fn();
-    render(<NetworkOverview sites={SITES} forecasts={FORECASTS} measure={{ key: "occ", label: "Occupancy", unit: "percent" }} rule={RULE} selectedId={null} now={NOW} onPick={onPick} />);
+  it("says how many are past the threshold now and at the busiest hour", () => {
+    render(<NetworkOverview sites={SITES} forecasts={FORECASTS} measure={{ key: "occ", label: "Occupancy", unit: "percent" }} rule={RULE} now={NOW} />);
     expect(screen.getByText("of 3 sites past 100% now")).toBeTruthy();
     expect(screen.getByRole("img", { name: /The most: 3 of 3/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Hôpital B|HÔPITAL B/ }));
-    expect(onPick).toHaveBeenCalledWith("B");
   });
   it("says that nothing is watched when no rule is", () => {
-    render(<NetworkOverview sites={SITES} forecasts={new Map()} measure={{ key: "occ", label: "Occupancy", unit: "percent" }} rule={null} selectedId={null} now={NOW} onPick={vi.fn()} />);
+    render(<NetworkOverview sites={SITES} forecasts={new Map()} measure={{ key: "occ", label: "Occupancy", unit: "percent" }} rule={null} now={NOW} />);
     expect(screen.getByText(/nothing says what a shortage is/)).toBeTruthy();
+  });
+});
+
+describe("the cards, as a widget", () => {
+  function Cards({ first = [newWidget()], onPick = vi.fn(), seen }: { first?: CardsWidget[]; onPick?: (id: string) => void; seen?: (w: CardsWidget[]) => void }) {
+    const [widgets, setWidgets] = useState(first);
+    return (
+      <SiteCards
+        env={null}
+        sites={SITES}
+        map={{ measure: { key: "occ", label: "Occupancy", unit: "percent" }, rule: RULE, forecasts: FORECASTS }}
+        measures={[{ key: "occ", label: "Occupancy", unit: "percent" }, { key: "empty", label: "Nobody reads it", unit: "percent" }]}
+        rules={[{ metric: "occ", ...RULE }]}
+        widgets={widgets}
+        onWidgets={(w) => {
+          setWidgets(w);
+          seen?.(w);
+        }}
+        selectedId="B"
+        now={NOW}
+        onPick={onPick}
+      />
+    );
+  }
+  const cards = () => screen.getAllByRole("button").filter((b) => b.textContent!.includes("Hôpital"));
+
+  it("selects a site, and says that its bars are a forecast", () => {
+    const onPick = vi.fn();
+    render(<Cards onPick={onPick} />);
+    expect(screen.getByText("bars: forecast peak by shift")).toBeTruthy();
+    expect(cards()[2]!.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(cards()[0]!);
+    expect(onPick).toHaveBeenCalledWith("A");
+  });
+  it("lets the person choose the sites, how many, and what is drawn", () => {
+    const seen = vi.fn();
+    render(<Cards seen={seen} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose what these cards show" }));
+    // A measure no site has a value for is not offered.
+    expect(screen.queryByRole("option", { name: "Nobody reads it" })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sites" }), { target: { value: "highest" } });
+    expect(cards().map((b) => b.textContent!.includes("130%"))).toEqual([true, false, false]);
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    expect(cards()).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Curve" }));
+    expect(screen.getByText("line: forecast")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sites" }), { target: { value: "chosen" } });
+    expect(screen.getByText(/No site chosen yet/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a site to add" }), { target: { value: "hôpital c" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hôpital C" }));
+    expect(seen.mock.lastCall![0][0]).toMatchObject({ order: "chosen", ids: ["C"], most: 2, draw: "curve" });
+  });
+  it("adds a group and removes it, and keeps one at least", () => {
+    render(<Cards />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose what these cards show" }));
+    expect(screen.queryByRole("button", { name: "Remove this one" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add another group" }));
+    expect(screen.getAllByRole("region")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Remove this one" }));
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+  });
+  it("reads what the browser kept, and starts over from what it cannot read", () => {
+    expect(readWidgets(null)).toEqual([newWidget()]);
+    expect(readWidgets("{nonsense")).toEqual([newWidget()]);
+    expect(readWidgets(JSON.stringify([{ id: "x", order: "unknown" }]))).toEqual([newWidget()]);
+    const two = addWidget([newWidget()]);
+    expect(two.map((w) => w.order)).toEqual(["soonest", "peak"]);
+    expect(readWidgets(JSON.stringify(two))).toEqual(two);
   });
 });

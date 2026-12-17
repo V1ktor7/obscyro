@@ -51,19 +51,19 @@
   --s-ok-line: 24 58 34;
   --s-ok-ink: 143 224 155;
   --s-warn: 245 160 74;
-  --s-warn-soft: 48 32 14;
-  --s-warn-line: 64 43 18;
+  --s-warn-soft: 42 33 22;
+  --s-warn-line: 60 46 28;
   --s-warn-ink: 249 201 143;
   --s-danger: 255 74 61;
-  --s-danger-soft: 62 24 21;
+  --s-danger-soft: 54 27 24;
   --s-danger-line: 80 31 27;
   --s-danger-ink: 255 180 170;
-  --s-scenario: 185 167 255;
-  --s-scenario-fill: 120 88 230;
-  --s-scenario-soft: 36 31 58;
-  --s-scenario-line: 50 43 82;
-  --s-teal: 94 214 200;
-  --s-teal-soft: 14 46 43;
+  --s-scenario: 184 176 224;
+  --s-scenario-fill: 108 98 178;
+  --s-scenario-soft: 35 34 50;
+  --s-scenario-line: 52 50 74;
+  --s-teal: 154 216 191;
+  --s-teal-soft: 28 48 41;
 
   /* What the public pages and the shared components (Button, Card, the prose
      styles) read. The same greys and the same blue, under their older names. */
@@ -90,8 +90,8 @@
    */
   --art-1: #8caac8;
   --art-2: #a8c7e6;
-  --art-3: #b9a7ff;
-  --art-4: #5ed6c8;
+  --art-3: #b8b0e0;
+  --art-4: #9ad8bf;
   --art-5: #ffd6a5;
 
   /* Round corners. Each Tailwind radius reads one of these (see the config);
@@ -261,6 +261,27 @@ body {
 }
 .studio :is(button, a, summary).border-line:not(.border-dashed):not(:disabled):hover {
   background-color: rgb(var(--s-line-strong) / 0.8);
+}
+/* A little light behind the glass, on the pages that have no map. A page's own ground lets it through. */
+.studio {
+  background-image: radial-gradient(1200px 640px at 82% -14%, rgb(var(--s-line-strong) / 0.42), transparent 70%);
+}
+.studio :is(div, main, section).min-h-0.flex-1.bg-canvas {
+  background-color: transparent;
+}
+/* A box on a page is a pane of glass: a shape, not an outline. What floats over a page keeps its edge. */
+.studio :is(div, section, li, article, form).rounded-md.bg-surface:not(.shadow-lg):is(.border-line, .border-line-soft) {
+  border-color: transparent;
+  border-radius: 20px;
+  background-color: rgb(var(--s-surface) / 0.85);
+}
+/* The map of a scenario is a copy, and says so all the way round: a thin line and a light of its own. */
+.studio .scenario-frame {
+  box-shadow: inset 0 0 0 1px rgb(var(--s-teal) / 0.55), inset 0 0 110px rgb(var(--s-teal) / 0.14);
+}
+/* What a person picked among cards. */
+.studio .picked {
+  background-image: linear-gradient(165deg, rgb(124 138 128) 0%, rgb(58 68 61) 46%, rgb(23 28 25) 100%);
 }
 .studio * {
   scrollbar-width: thin;

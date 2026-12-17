@@ -137,7 +137,7 @@ describe("the Units page", () => {
   it("says a full name, its value, and how many alerts are open on it", () => {
     board();
     const row = document.getElementById("unit-row-suroit")!;
-    expect(within(row).getByText("HÔPITAL DU SUROÎT")).toBeTruthy();
+    expect(within(row).getByText("Hôpital du Suroît")).toBeTruthy();
     expect(within(row).getByText("150%")).toBeTruthy();
     expect(within(row).getByText("1 critical")).toBeTruthy();
     expect(within(document.getElementById("unit-row-verdun")!).queryByText(/critical/)).toBeNull();

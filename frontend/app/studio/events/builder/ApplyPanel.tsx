@@ -17,7 +17,7 @@ import { HELP, Key, MiniChart, Rich, type Series } from "./ui";
 import { arrivalsAt } from "./engine";
 import { Hint } from "../../Hint";
 
-const SEV_COLOURS = ["#a8c7e6", "#f9c98f", "#b9a7ff", "#5ed6c8", "#ff7eb6", "#8fe09b"];
+const SEV_COLOURS = ["#a8c7e6", "#f9c98f", "#b8b0e0", "#9ad8bf", "#ff7eb6", "#8fe09b"];
 
 function Big({ items }: { items: [string, string][] }) {
   return (

@@ -82,7 +82,7 @@ export function PriceListPage({ env }: { env: string | null }) {
   const { list } = read;
   const formulas = formulaRows(list);
   return (
-    <div className="flex max-w-5xl flex-col gap-5 text-xs text-ink-body">
+    <div className="flex flex-col gap-5 text-xs text-ink-body">
       <div className="flex items-start gap-3">
         <Hint label="What a cost formula is" className="min-w-0 flex-1">
           A function is a cost formula: a price written as a calculation in place of an amount. It belongs to a price row of the twin, and it

@@ -156,9 +156,9 @@ const TYPE_TINTS = [
   { bg: "bg-[#262b28]", text: "text-[#c9ddf0]", bgHex: "#262b28", fgHex: "#c9ddf0" },
   { bg: "bg-[#122c1a]", text: "text-[#8fe09b]", bgHex: "#122c1a", fgHex: "#8fe09b" },
   { bg: "bg-[#30200e]", text: "text-[#f9c98f]", bgHex: "#30200e", fgHex: "#f9c98f" },
-  { bg: "bg-[#241f3a]", text: "text-[#b9a7ff]", bgHex: "#241f3a", fgHex: "#b9a7ff" },
+  { bg: "bg-[#232232]", text: "text-[#b8b0e0]", bgHex: "#232232", fgHex: "#b8b0e0" },
   { bg: "bg-[#3a1528]", text: "text-[#ffafd2]", bgHex: "#3a1528", fgHex: "#ffafd2" },
-  { bg: "bg-[#0e2e2b]", text: "text-[#5ed6c8]", bgHex: "#0e2e2b", fgHex: "#5ed6c8" },
+  { bg: "bg-[#1c3029]", text: "text-[#9ad8bf]", bgHex: "#1c3029", fgHex: "#9ad8bf" },
 ];
 
 function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)[number] } {
@@ -557,18 +557,10 @@ export default function ManagerView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      {/* Top bar — title, global search, primary action */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-4 py-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded bg-brand-soft text-brand">
-            <Box className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[14px] font-semibold text-ink">
-            Ontology management
-          </span>
-        </div>
-        <div className="flex flex-1 justify-center">
-          <div className="flex w-full max-w-md items-center gap-2 rounded border border-line bg-canvas px-2.5 py-1.5 focus-within:border-brand">
+      {/* Search, the project, the primary action. The page's own title stands under them. */}
+      <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 pb-1">
+        <div className="flex flex-1">
+          <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface/85 px-4 focus-within:ring-1 focus-within:ring-brand-edge">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
             <input
               ref={searchRef}
@@ -578,14 +570,14 @@ export default function ManagerView() {
                 setView("discover");
               }}
               placeholder="Search object types by name or description…"
-              className="w-full bg-transparent text-xs text-ink placeholder:text-ink-faint focus:outline-none"
+              className="w-full bg-transparent text-[14px] text-ink placeholder:text-ink-faint focus:outline-none"
             />
             <kbd className="shrink-0 rounded border border-line bg-surface px-1 text-[12px] text-ink-muted">
               ⌘K
             </kbd>
           </div>
         </div>
-        <span className="hidden items-center gap-1.5 rounded border border-line px-2 py-1 text-[13px] text-ink-body md:flex">
+        <span className="hidden h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body md:flex">
           <GitFork className="h-3 w-3 text-ink-muted" />
           {env ?? "no environment"}
         </span>
@@ -594,7 +586,7 @@ export default function ManagerView() {
             type="button"
             disabled={!env}
             onClick={() => setNewMenuOpen((v) => !v)}
-            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
+            className="flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[14px] font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
           >
             <Plus className="h-3.5 w-3.5" />
             New
@@ -638,18 +630,19 @@ export default function ManagerView() {
       <div className="flex min-h-0 flex-1">
 
         {/* Center — discover / schema / instances */}
-      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+      <div className="flex min-w-0 flex-1 flex-col">
         {view === "schema" || view === "instances" ? (
-        <div className="flex items-center justify-between border-b border-line px-4 py-2">
-          <div className="flex rounded-md border border-line p-0.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-3 pt-2">
+          <h2 className={TITLE}>{view === "schema" ? "Schema graph" : "Instances"}</h2>
+          <div className="mr-auto flex rounded-full bg-surface/85 p-1">
             {(["schema", "instances"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
                 className={cn(
-                  "rounded px-3 py-1 text-xs font-medium capitalize transition-colors",
-                  view === v ? "bg-brand-soft text-brand-deep" : "text-ink-muted hover:text-ink",
+                  "rounded-full px-4 py-1 text-[14px] capitalize transition-colors",
+                  view === v ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink",
                 )}
               >
                 {v}
@@ -715,7 +708,7 @@ export default function ManagerView() {
         ) : null}
 
         {error ? (
-          <div className="border-b border-danger-line bg-danger-soft px-4 py-1.5 text-[13px] text-danger-ink">
+          <div className="mx-5 mb-2 rounded-lg bg-danger-soft px-4 py-2 text-[13px] text-danger-ink">
             {error}
           </div>
         ) : null}
@@ -968,6 +961,18 @@ export default function ManagerView() {
 // Discover — Foundry-style landing page of object type cards
 // ---------------------------------------------------------------------------
 
+/** The title of a page of the ontology, as large as the Network page's. */
+const TITLE = "text-[40px] font-light leading-[1.05] tracking-[-0.02em] text-ink";
+
+/** What the project holds, and the page that lists it. */
+const TOTALS = [
+  { key: "objectTypes", label: "Object types", view: "objectTypes" },
+  { key: "instances", label: "Objects", view: "instances" },
+  { key: "properties", label: "Properties", view: "properties" },
+  { key: "linkTypes", label: "Link types", view: "linkTypes" },
+  { key: "openFlags", label: "Health issues", view: "health" },
+] as const;
+
 function TypeCard({
   stat,
   favorite,
@@ -987,26 +992,19 @@ function TypeCard({
     <button
       type="button"
       onClick={onOpen}
-      className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3 text-left transition-colors hover:border-brand"
+      className="flex flex-col gap-2.5 rounded-xl bg-surface/85 p-4 text-left transition-colors hover:bg-surface-hover"
     >
       <div className="flex items-start gap-2.5">
         <span
           className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
             tint.bg,
             tint.text,
           )}
         >
           <Icon className="h-4 w-4" />
         </span>
-        <span className="min-w-0">
-          <span className="block truncate text-[14px] font-semibold text-ink">
-            {stat.name}
-          </span>
-          <span className="block text-[13px] text-ink-muted">
-            {stat.instanceCount.toLocaleString()} object{stat.instanceCount === 1 ? "" : "s"}
-          </span>
-        </span>
+        <span className="min-w-0 self-center truncate text-[16px] text-ink">{stat.name}</span>
         <span
           role="button"
           tabIndex={0}
@@ -1033,6 +1031,9 @@ function TypeCard({
         </span>
       </div>
       <div className="text-[13px] text-ink-muted">
+        <span className="mb-1 flex items-baseline gap-1.5 text-[14px]">
+          <span className="text-[30px] font-light leading-none tabular-nums text-ink">{stat.instanceCount.toLocaleString()}</span> object{stat.instanceCount === 1 ? "" : "s"}
+        </span>
         {stat.dependents} dependent{stat.dependents === 1 ? "" : "s"} · {stat.propertyCount}{" "}
         propert{stat.propertyCount === 1 ? "y" : "ies"}
       </div>
@@ -1122,8 +1123,8 @@ function DiscoverSection({
   return (
     <section>
       <div className="mb-2 flex items-center gap-2">
-        <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
-        <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">{count}</span>
+        <h3 className="text-[18px] font-normal text-ink">{title}</h3>
+        <span className="text-[16px] font-light tabular-nums text-ink-muted">{count}</span>
         {onSeeAll ? (
           <button
             type="button"
@@ -1135,7 +1136,7 @@ function DiscoverSection({
           </button>
         ) : null}
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{children}</div>
     </section>
   );
 }
@@ -1205,8 +1206,21 @@ function DiscoverView({
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-canvas p-4">
-      <div className="flex flex-col gap-5">
+    <div className="min-h-0 flex-1 overflow-auto bg-canvas px-5 pb-6 pt-2">
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
+          <h2 className={TITLE}>Discover</h2>
+          {summary && !q ? (
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+              {TOTALS.map((t) => (
+                <button key={t.key} type="button" onClick={() => onNavigate(t.view)} className="flex flex-col gap-2 rounded-xl bg-surface/85 px-5 py-3.5 text-left transition-colors hover:bg-surface-hover">
+                  <span className="text-[14px] text-ink-muted">{t.label}</span>
+                  <span className={cn("text-[34px] font-light leading-none tabular-nums", t.key === "openFlags" && summary.totals.openFlags > 0 ? "text-warn-ink" : "text-ink")}>{summary.totals[t.key].toLocaleString()}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         {q ? (
           <DiscoverSection title="Search results" count={filtered.length}>
             {filtered.map(card)}
@@ -1242,7 +1256,7 @@ function DiscoverView({
                     key={g.name}
                     type="button"
                     onClick={() => onNavigate("typeGroups")}
-                    className="flex flex-col items-center gap-1.5 rounded-md border border-line bg-surface p-3 transition-colors hover:border-brand"
+                    className="flex flex-col items-center gap-1.5 rounded-xl bg-surface/85 p-4 transition-colors hover:bg-surface-hover"
                   >
                     <GroupThumb group={g} />
                     <span className="text-xs font-medium text-ink">{g.name}</span>
@@ -1297,11 +1311,11 @@ function PageShell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-canvas p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+    <div className="min-h-0 flex-1 overflow-auto bg-canvas px-5 pb-6 pt-2">
+      <div className="mb-4 flex items-baseline gap-3">
+        <h2 className={TITLE}>{title}</h2>
         {count !== undefined ? (
-          <span className="rounded bg-line-faint px-1.5 text-[12px] text-ink-muted">
+          <span className="text-[20px] font-light tabular-nums text-ink-muted">
             {count.toLocaleString()}
           </span>
         ) : null}
@@ -1330,10 +1344,10 @@ function PlaceholderPage({
   );
 }
 
-const RESOURCE_TABLE = "w-full border-collapse rounded-md text-left text-xs";
+const RESOURCE_TABLE = "w-full border-collapse rounded-md text-left text-[14px]";
 const RESOURCE_TH =
-  "border-b border-line px-3 py-2 text-[12px] font-medium uppercase tracking-wide text-ink-faint";
-const RESOURCE_TD = "border-b border-line-soft px-3 py-2";
+  "border-b border-line px-5 py-3 text-[13px] font-normal text-ink-faint";
+const RESOURCE_TD = "border-b border-line-faint px-5 py-2.5";
 
 export function ResourcePages({
   view,
@@ -1632,7 +1646,7 @@ export function ResourcePages({
             Groups appear once object types are connected by link types.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {typeGroups.map((g) => (
               <div
                 key={g.name}
@@ -1954,9 +1968,9 @@ function FunctionsView({ env }: { env: string | null }) {
   return (
     <PageShell title="Functions">
       {/* One below the other, the tools written in the code stood under every declared card, where nobody scrolled. */}
-      <div role="tablist" aria-label="Functions" className="mb-4 flex flex-wrap gap-1 border-b border-line">
+      <div role="tablist" aria-label="Functions" className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-surface/85 p-1">
         {PARTS.map((p) => (
-          <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setPart(p.key)} className={cn("border-b-2 px-3 py-1.5 text-[14px]", part === p.key ? "border-brand font-semibold text-ink" : "border-transparent text-ink-muted hover:text-ink")}>
+          <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setPart(p.key)} className={cn("rounded-full px-4 py-1 text-[14px]", part === p.key ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink")}>
             {p.label}
           </button>
         ))}
@@ -2408,7 +2422,7 @@ function TypeEditorPanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
       <PanelHeader
         title={mode === "create" ? "New object type" : `Edit ${initial?.name}`}
         onClose={onClose}
@@ -2557,7 +2571,7 @@ function LinkTypeEditorPanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
       <PanelHeader title="New relationship" onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <Labelled label="Name">
@@ -2685,7 +2699,7 @@ function InstanceEditorPanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
       <PanelHeader
         title={initial ? `Edit ${typeDef.name}` : `New ${typeDef.name}`}
         onClose={onClose}
@@ -2796,7 +2810,7 @@ function InstanceDetailPanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
       <PanelHeader title={instanceLabel(object)} onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <SectionLabel>Properties</SectionLabel>
@@ -2949,7 +2963,7 @@ function LinkInstancePanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
       <PanelHeader title="Create link" onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <Labelled label="Relationship">

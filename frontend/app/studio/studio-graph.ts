@@ -14,7 +14,7 @@ export const DEFAULT_INPUT_MAX_CONNECTIONS = 1;
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 2;
 
-export const ACCENT_HEX = "#b9a7ff"; // indigo — active edges / travelling token
+export const ACCENT_HEX = "#b8b0e0"; // indigo — active edges / travelling token
 export const EDGE_HEX = "#454d48"; // slate-300 — idle edges
 
 export type Point = { x: number; y: number };

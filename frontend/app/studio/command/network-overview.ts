@@ -1,4 +1,4 @@
-import type { TwinNetworkSite } from "@/lib/platform-api";
+import type { TwinNetworkSite, TwinValueAge } from "@/lib/platform-api";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { STEP_MS } from "./site-forecast";
@@ -65,38 +65,100 @@ export function overAhead(forecasts: ReadonlyMap<string, UnitForecast>, rule: Ba
 /** The hour with the most sites past the threshold, the first of equals. */
 export const busiest = (hours: readonly HourCount[]): HourCount | null => hours.reduce<HourCount | null>((m, h) => (h.over > (m?.over ?? -1) ? h : m), null);
 
+/** What decides which sites the cards show. */
+export type CardOrder = "soonest" | "peak" | "highest" | "lowest" | "chosen";
+
+/** A coming shift of eight hours, on the clock of the person reading: night from 0, day from 8, evening from 16. */
+export interface ShiftBar {
+  key: "N" | "D" | "E";
+  at: number;
+  /** The worst hour forecast in it: the highest, or the lowest when the rule watches a floor. Null where the model left a hole. */
+  peak: number | null;
+}
+
 export interface SiteCard {
   id: string;
   name: string;
   value: number | null;
+  /** How old the value is. Null when the server does not date it. */
+  age: TwinValueAge | null;
   over: boolean;
   /** The first hour it is forecast past the threshold, when it is not past it now. */
   crossesAt: number | null;
+  /** The worst hour of the forecast. */
+  peak: number | null;
   /** The forecast, hour by hour from now: what its line is drawn from. */
   ahead: (number | null)[];
+  /** The same by shift. Empty for a forecast that is not hourly: a day has no shift. */
+  shifts: ShiftBar[];
+}
+
+const worse = (a: number | null, b: number | null, high: boolean) => (a === null ? b : b === null ? a : high ? Math.max(a, b) : Math.min(a, b));
+
+/** The worst forecast hour of each coming shift, the one under way counted from now. */
+export function shiftsAhead(ahead: readonly (number | null)[], first: number, high: boolean, most = 6): ShiftBar[] {
+  const out: ShiftBar[] = [];
+  for (let h = 0; h < ahead.length; h += 1) {
+    const at = first + h * HOUR;
+    const key = (["N", "D", "E"] as const)[Math.floor(new Date(at).getHours() / 8)]!;
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.peak = worse(last.peak, ahead[h]!, high);
+    else if (out.length === most) break;
+    else out.push({ key, at, peak: ahead[h]! });
+  }
+  return out;
 }
 
 /**
- * The sites to look at first: the one selected, then those that are fine now
- * and forecast past the threshold, the soonest first, then those past it, the
- * furthest first.
+ * The sites to show. "soonest": those that are fine now and forecast past the
+ * threshold, the soonest first, then those past it, the furthest first.
+ * "chosen": the ones a person named, in their order, with or without a value.
  */
-export function cardsOf(sites: readonly TwinNetworkSite[], forecasts: ReadonlyMap<string, UnitForecast>, metric: string, rule: BandRule | null, selectedId: string | null, now: number, most = 4): SiteCard[] {
+export function cardsOf(
+  sites: readonly TwinNetworkSite[],
+  forecasts: ReadonlyMap<string, UnitForecast>,
+  metric: string,
+  rule: BandRule | null,
+  now: number,
+  { order, ids, most }: { order: CardOrder; ids: readonly string[]; most: number },
+): SiteCard[] {
   const first = Math.floor(now / HOUR) * HOUR;
   const high = !rule || rule.op.startsWith(">");
   const cards = sites.flatMap((s): SiteCard[] => {
     const value = siteValue(s, metric);
     const f = forecasts.get(s.id);
-    if (value === null && !f && s.id !== selectedId) return [];
+    if (order === "chosen" ? !ids.includes(s.id) : value === null && !f) return [];
     const ahead = f ? Array.from({ length: 72 }, (_, h) => valueAt(f, first + h * HOUR)) : [];
     const over = value !== null && !!rule && wouldFire(value, rule);
     const h = over || !rule ? -1 : ahead.findIndex((v) => v !== null && wouldFire(v, rule));
-    return [{ id: s.id, name: s.name, value, over, crossesAt: h < 0 ? null : first + h * HOUR, ahead }];
+    return [
+      {
+        id: s.id,
+        name: s.name,
+        value,
+        age: s.metrics.valueAges?.[metric] ?? null,
+        over,
+        crossesAt: h < 0 ? null : first + h * HOUR,
+        peak: ahead.reduce<number | null>((m, v) => worse(m, v, high), null),
+        ahead,
+        shifts: f?.step === "hour" ? shiftsAhead(ahead, first, high) : [],
+      },
+    ];
   });
-  const rank = (c: SiteCard) => (c.id === selectedId ? 0 : c.crossesAt !== null ? 1 : c.over ? 2 : 3);
-  return cards
-    .sort((a, b) => rank(a) - rank(b) || (a.crossesAt ?? 0) - (b.crossesAt ?? 0) || (high ? (b.value ?? 0) - (a.value ?? 0) : (a.value ?? 0) - (b.value ?? 0)))
-    .slice(0, most);
+  // A site without the figure the order reads comes last, whichever way it is read.
+  const by = (of: (c: SiteCard) => number | null, down: boolean) => (a: SiteCard, b: SiteCard) => {
+    const [x, y] = [of(a), of(b)];
+    return x === null || y === null ? Number(x === null) - Number(y === null) : down ? y - x : x - y;
+  };
+  const rank = (c: SiteCard) => (c.crossesAt !== null ? 0 : c.over ? 1 : 2);
+  const compare: Record<CardOrder, (a: SiteCard, b: SiteCard) => number> = {
+    soonest: (a, b) => rank(a) - rank(b) || (a.crossesAt ?? 0) - (b.crossesAt ?? 0) || by((c) => c.value, high)(a, b),
+    peak: by((c) => c.peak, high),
+    highest: by((c) => c.value, true),
+    lowest: by((c) => c.value, false),
+    chosen: (a, b) => ids.indexOf(a.id) - ids.indexOf(b.id),
+  };
+  return cards.sort(compare[order]).slice(0, most);
 }
 
 const SMALL = new Set(["de", "du", "des", "la", "le", "les", "et", "d", "l", "à", "en", "sur"]);

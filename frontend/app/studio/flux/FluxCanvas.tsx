@@ -37,8 +37,8 @@ export default function FluxCanvas({
     <svg viewBox={`0 0 ${w} ${h}`} className="h-full w-full min-h-[180px]">
       <defs>
         <linearGradient id="flowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#b9a7ff" stopOpacity={0.2} />
-          <stop offset="100%" stopColor="#b9a7ff" stopOpacity={0.05} />
+          <stop offset="0%" stopColor="#b8b0e0" stopOpacity={0.2} />
+          <stop offset="100%" stopColor="#b8b0e0" stopOpacity={0.05} />
         </linearGradient>
       </defs>
 
@@ -54,7 +54,7 @@ export default function FluxCanvas({
               width={100}
               height={28}
               rx={4}
-              fill={pulse ? "#241f3a" : "#1e2421"}
+              fill={pulse ? "#232232" : "#1e2421"}
               stroke="#52468c"
               strokeWidth={1}
             />
@@ -69,7 +69,7 @@ export default function FluxCanvas({
               y1={y + 14}
               x2={stageStart - 8}
               y2={y + 14}
-              stroke="#b9a7ff"
+              stroke="#b8b0e0"
               strokeWidth={1}
               strokeDasharray={pulse ? "0" : "4 3"}
               opacity={0.5}
@@ -124,7 +124,7 @@ export default function FluxCanvas({
         stroke="#2c322f"
         strokeWidth={1}
       />
-      <text x={twinX + 85} y={32} fontSize={10} fill="#b9a7ff" textAnchor="middle" fontWeight={600}>
+      <text x={twinX + 85} y={32} fontSize={10} fill="#b8b0e0" textAnchor="middle" fontWeight={600}>
         Digital Twin
       </text>
       {types.slice(0, 8).map((t, i) => {
@@ -161,7 +161,7 @@ export default function FluxCanvas({
         y1={h / 2}
         x2={twinX - 4}
         y2={h / 2}
-        stroke="#b9a7ff"
+        stroke="#b8b0e0"
         strokeWidth={1.5}
         markerEnd="url(#arrow)"
         opacity={0.4 + (tick % 3) * 0.1}

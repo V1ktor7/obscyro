@@ -20,7 +20,7 @@ const WORLDS: { key: World; label: string; title: string }[] = [
 
 export default function WorldSwitch({ world, onPick }: { world: World; onPick: (world: World) => void }) {
   // The world one is in is marked in its own colour: teal is the copy, never mistaken for the live network.
-  const on = (w: World) => (w === "scenario" ? "bg-teal-soft font-semibold text-teal" : "bg-brand font-medium text-inverse");
+  const on = (w: World) => (w === "scenario" ? "bg-teal font-medium text-inverse" : "bg-brand font-medium text-inverse");
   const off = "text-ink-muted hover:bg-surface-hover hover:text-ink";
   return (
     <span role="group" aria-label="What the map shows" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">

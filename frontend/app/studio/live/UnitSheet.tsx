@@ -12,6 +12,7 @@ import { Bar } from "./UnitsBoard";
 import { BOX, historyView, windowLabel, type HistoryState } from "./unit-history";
 import { agePhrase, changeView, commonAge, commonSince, meanView, withheldPhrase, type ChangeView, type MeanView } from "./unit-trends";
 import { bandLabel, formatMeasure, ruleInWords, type BarScale, type Measure, type UnitRow } from "./units-list";
+import { calmName } from "../command/network-overview";
 
 // ---------------------------------------------------------------------------
 // A unit, in full, beside the list.
@@ -78,9 +79,9 @@ const ALERT_TAG: Record<TwinAlertSeverity, string> = {
 
 const PILL = "inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 text-[13px] font-semibold";
 const ACTION =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-line-strong px-3 text-[14px] text-ink hover:bg-surface-hover";
+  "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-line px-4 text-[14px] text-ink";
 const PRIMARY =
-  "inline-flex h-8 items-center gap-2 whitespace-nowrap border border-brand bg-brand px-3 text-[14px] font-semibold text-inverse hover:bg-brand-deep";
+  "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-brand bg-brand px-4 text-[14px] font-medium text-inverse hover:bg-brand-deep";
 
 export default function UnitSheet({
   unit,
@@ -138,7 +139,7 @@ export default function UnitSheet({
     // The room at the bottom keeps the last lines clear of the analyst's button, which floats over this corner.
     <div className="flex flex-col gap-[18px] px-5 pb-16 pt-[18px] text-[14px] text-ink-muted">
       <Block>
-        <h2 className="m-0 text-[15px] font-semibold leading-snug text-ink [text-wrap:balance]">{unit.name}</h2>
+        <h2 className="m-0 text-[20px] font-normal leading-snug text-ink [text-wrap:balance]">{calmName(unit.name)}</h2>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-faint">
           <span className={cn(PILL, TAG[unit.band])}>{bandLabel(unit.band, unit.rule)}</span>
           <span>
@@ -151,7 +152,7 @@ export default function UnitSheet({
       {unit.value !== null ? (
         <Block>
           <div className="flex items-baseline gap-2.5">
-            <b className="text-[44px] font-light leading-none tracking-[-1px] tabular-nums text-ink">{unit.text}</b>
+            <b className="text-[56px] font-light leading-none tracking-[-0.02em] tabular-nums text-ink">{unit.text}</b>
             <span className="text-xs text-ink-faint">
               {measure.label}
               <br />
@@ -193,7 +194,7 @@ export default function UnitSheet({
       {detail ? (
         <>
           <div>
-            <div className="grid grid-cols-2 gap-px border border-line bg-line">
+            <div className="grid grid-cols-2 gap-2">
               {/*
                 The unit as a whole: the oldest of everything it reads. Named
                 for what it is, because one value under it can be newer.
@@ -214,7 +215,7 @@ export default function UnitSheet({
               <Quiet>None.</Quiet>
             ) : (
               alerts.map((a) => (
-                <div key={a.id} className={cn("flex flex-col gap-2.5 border px-3 py-2.5", ALERT_BOX[a.severity])}>
+                <div key={a.id} className={cn("flex flex-col gap-2.5 rounded-lg border px-3.5 py-3", ALERT_BOX[a.severity])}>
                   <span className={cn(PILL, "self-start", ALERT_TAG[a.severity])}>{a.severity}</span>
                   <p className="m-0 text-ink">{a.message}</p>
                   <AlertAge alert={a} serverNow={detail.at} />
@@ -362,7 +363,7 @@ function History({ state, measure }: { state: HistoryState; measure: Measure }) 
             preserveAspectRatio="none"
             role="img"
             aria-label={`${measure.label} over the last ${windowLabel(h.hours)}: ${view.lines[0]}`}
-            className="h-14 min-w-0 flex-1 border border-line bg-surface text-brand"
+            className="h-16 min-w-0 flex-1 text-scenario"
           >
             {view.segments.map((points, i) => (
               <polyline key={i} points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
@@ -434,7 +435,7 @@ function Block({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       {title ? (
-        <h3 className="m-0 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-faint">{title}</h3>
+        <h3 className="m-0 text-[15px] font-normal text-ink">{title}</h3>
       ) : null}
       {children}
     </div>
@@ -443,9 +444,9 @@ function Block({ title, children }: { title?: string; children: ReactNode }) {
 
 function Fact({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 bg-surface px-3 py-2.5" title={title}>
+    <div className="flex flex-col gap-1 rounded-lg bg-surface-hover px-3.5 py-3" title={title}>
       <span className="text-[13px] text-ink-faint">{label}</span>
-      <b className="text-[15px] font-semibold tabular-nums text-ink">{children}</b>
+      <b className="text-[22px] font-light leading-none tabular-nums text-ink">{children}</b>
     </div>
   );
 }

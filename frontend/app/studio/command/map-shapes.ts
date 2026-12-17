@@ -105,11 +105,11 @@ export interface ShapeFeatureCollection {
  */
 export const AUTO_TINTS = [
   "#8caac8",
-  "#4fcb5c",
-  "#ff832b",
-  "#b9a7ff",
-  "#ff4a3d",
-  "#3fb8aa",
+  "#a9c7a0",
+  "#d8c49a",
+  "#b8b0e0",
+  "#c9a3a0",
+  "#9ad8bf",
 ] as const;
 
 /** Used only when a shape has no neighbours and no declaration to go on. */
