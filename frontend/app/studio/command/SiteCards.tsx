@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { ageNote } from "../live/unit-trends";
+import { hoursBefore, type PastRead } from "./map-past";
 import { useForecastsOfMeasures } from "./SiteHover";
 import { forecastBySite } from "./map-moment";
 import { dragged, putOn, useDrop } from "./drag";
@@ -26,6 +27,7 @@ import { computedNow, figureText, nowhereText, pastWord, ruleOf, type Figure } f
 import { clockText } from "./site-levers";
 import { siteValue, wouldFire, type BandRule } from "./site-metric";
 
+const NO_FORECAST: ReadonlyMap<string, UnitForecast> = new Map();
 const storeKey = (env: string) => `obscyro:site-cards:${env}`;
 
 /** The widgets of a project, as this browser kept them. */
@@ -65,6 +67,8 @@ export interface SiteCardsProps {
   onWidgets: (next: CardsWidget[]) => void;
   selectedId: string | null;
   now: number;
+  /** The page is at a moment behind now: the sites are as they were, and the bars are drawn from what was read before it. */
+  past?: { at: number; reads: ReadonlyMap<string, PastRead>; reading: boolean };
   /** Said beside what the bars are: in a scenario, that the cards are the forecast with nothing done. */
   note?: string;
   onPick: (siteId: string) => void;
@@ -98,6 +102,7 @@ function Widget({
   selectedId,
   now,
   note,
+  past,
   onPick,
   onChange,
   onRemove,
@@ -116,12 +121,17 @@ function Widget({
   const own = w.metric !== null && w.metric !== map.measure.key ? (measures.find((m) => m.key === w.metric) ?? null) : null;
   const measure = own ?? map.measure;
   const rule = useMemo(() => (own ? ruleOf(rules, own.key) : map.rule), [own, rules, map.rule]);
-  const read = useForecastsOfMeasures(env, own ? [own.key] : [], now);
+  const read = useForecastsOfMeasures(past ? null : env, own ? [own.key] : [], now);
   const figures = own ? read.get(own.key) : undefined;
   const forecasts = useMemo(() => (own ? forecastBySite(sites, figures?.forecasts ?? []) : map.forecasts), [own, sites, figures, map.forecasts]);
   const computed = useMemo(() => (own?.formula ? computedNow(sites, figures, now) : undefined), [own, sites, figures, now]);
-  const cards = useMemo(() => cardsOf(sites, forecasts, measure.key, rule, now, w, computed), [sites, forecasts, measure.key, rule, now, w, computed]);
-  const counting = own !== null && figures === undefined && env !== null;
+  const before = past?.reads.get(measure.key);
+  const cards = useMemo(
+    () => cardsOf(sites, past ? NO_FORECAST : forecasts, measure.key, rule, past?.at ?? now, w, computed, past ? (s) => hoursBefore(s, before, past.at) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sites, forecasts, measure.key, rule, now, w, computed, past?.at, before],
+  );
+  const counting = past ? past.reading && !before : own !== null && figures === undefined && env !== null;
   const shown = cards.map((c) => c.id);
   // A site from the map, from another group or from this one; or a whole group, when there are several.
   const drop = useDrop(
@@ -133,7 +143,7 @@ function Widget({
   // One scale for the cards of a widget: a taller bar is a higher figure, from a card to the next.
   const what = measure.formula ? "computed" : "forecast";
   const assumes = figures?.assumes ?? [];
-  const drawnAs = measure.formula === "measured" ? "computed on the last readings" : drawn ? (shifts ? `bars: ${what} peak by shift` : `line: ${what}`) : counting ? "" : `no ${measure.formula ? "hours ahead" : "forecast of this measure"}`;
+  const drawnAs = past ? (measure.formula ? "" : shifts ? "bars: measured peak by shift, before" : "line: measured, before") : measure.formula === "measured" ? "computed on the last readings" : drawn ? (shifts ? `bars: ${what} peak by shift` : `line: ${what}`) : counting ? "" : `no ${measure.formula ? "hours ahead" : "forecast of this measure"}`;
   const top = Math.max(rule?.threshold ?? 0, ...cards.flatMap((c) => c.shifts.flatMap((s) => (s.peak === null ? [] : [s.peak]))));
   return (
     <section
@@ -170,11 +180,11 @@ function Widget({
       {cards.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
           {cards.map((c) => (
-            <Card key={c.id} card={c} measure={measure} rule={rule} shifts={shifts} top={top} selected={c.id === selectedId} now={now} onPick={() => onPick(c.id)} takes={(id) => canTake(w, shown, id)} onPut={(id) => onChange(placeSite(w, shown, id, c.id))} from={w.id} />
+            <Card key={c.id} card={c} measure={measure} rule={rule} shifts={shifts} top={top} selected={c.id === selectedId} now={now} then={past?.at ?? null} onPick={() => onPick(c.id)} takes={(id) => canTake(w, shown, id)} onPut={(id) => onChange(placeSite(w, shown, id, c.id))} from={w.id} />
           ))}
         </div>
       ) : (
-        <p className="rounded-xl bg-surface/85 p-4 text-[13px] text-ink-muted backdrop-blur-xl">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : counting ? "Computing…" : nowhereText(measure)}</p>
+        <p className="rounded-xl bg-surface/85 p-4 text-[13px] text-ink-muted backdrop-blur-xl">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : counting ? (past ? "Reading the past…" : "Computing…") : past && measure.formula ? "A formula is not computed for the past." : nowhereText(measure)}</p>
       )}
     </section>
   );
@@ -301,18 +311,18 @@ function Choice<T extends string | number>({ label, value, options, onPick }: { 
   );
 }
 
-function Card({ card: c, measure, rule, shifts, top, selected, now, onPick, takes, onPut, from }: { card: SiteCard; measure: Figure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; onPick: () => void; takes: (id: string) => boolean; onPut: (id: string) => void; from: string }) {
+function Card({ card: c, measure, rule, shifts, top, selected, now, then, onPick, takes, onPut, from }: { card: SiteCard; measure: Figure; rule: BandRule | null; shifts: boolean; top: number; selected: boolean; now: number; then: number | null; onPick: () => void; takes: (id: string) => boolean; onPut: (id: string) => void; from: string }) {
   const drop = useDrop((d) => d.kind === "site" && d.id !== c.id && takes(d.id), (d) => onPut(d.id));
   const past = pastWord(measure.key, rule);
-  const said = c.over ? (measure.formula === "ahead" ? `${past} this hour` : `${past} now`) : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `${!rule || rule.op.startsWith(">") ? "Peak" : "Down to"} ${figureText(c.peak, measure)}` : c.value === null ? "No reading" : "";
+  const said = then !== null ? (c.over ? `${past} then` : c.value === null ? "No reading then" : c.peak !== null ? `Peak ${figureText(c.peak, measure)}` : "") : c.over ? (measure.formula === "ahead" ? `${past} this hour` : `${past} now`) : c.crossesAt !== null ? (c.crossesAt <= now ? `${past} this hour` : `${past} ${clockText(c.crossesAt, now)}`) : c.peak !== null ? `${!rule || rule.op.startsWith(">") ? "Peak" : "Down to"} ${figureText(c.peak, measure)}` : c.value === null ? "No reading" : "";
   // A computed figure has no age of its own: it says it is computed, and when it rests on an example.
-  const read = measure.formula ? (c.note ? "Computed on an example" : "Computed") : ageNote(c.age);
+  const read = then !== null ? (c.age?.seconds != null ? `Read ${clockText(then - c.age.seconds * 1000, then)}` : null) : measure.formula ? (c.note ? "Computed on an example" : "Computed") : ageNote(c.age);
   return (
     <button
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      title={c.shifts.length > 0 && shifts ? `${measure.formula ? "Computed" : "Forecast"} peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : figureText(s.peak, measure)}`).join(", ")}` : undefined}
+      title={c.shifts.length > 0 && shifts ? `${then !== null ? "Measured" : measure.formula ? "Computed" : "Forecast"} peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : figureText(s.peak, measure)}`).join(", ")}` : undefined}
       {...dragged({ kind: "site", id: c.id, from, label: calmName(c.name) })}
       {...drop.props}
       className={cn("flex min-h-[166px] cursor-grab flex-col gap-1 rounded-xl px-4 py-3.5 text-left transition-colors active:cursor-grabbing", drop.over && "ring-2 ring-brand", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
@@ -324,7 +334,7 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, onPick, take
         <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>{said}</span>
         <span className="text-[27px] font-light leading-none tabular-nums text-ink">{c.value === null ? "—" : figureText(c.value, measure)}</span>
       </span>
-      {shifts && c.shifts.length > 0 ? <Shifts bars={c.shifts} rule={rule} top={top} /> : <Spark values={c.ahead} threshold={rule?.threshold ?? null} />}
+      {shifts && c.shifts.length > 0 ? <Shifts bars={c.shifts} rule={rule} top={top} /> : <Spark values={c.ahead} threshold={rule?.threshold ?? null} measured={then !== null} />}
     </button>
   );
 }
@@ -385,8 +395,8 @@ function Shifts({ bars, rule, top }: { bars: readonly ShiftBar[]; rule: BandRule
   );
 }
 
-/** The forecast of a site over the hours ahead, against the threshold. Nothing is drawn where nothing is forecast. */
-function Spark({ values, threshold }: { values: readonly (number | null)[]; threshold: number | null }) {
+/** The forecast of a site over the hours ahead, or what was read before the moment on screen, against the threshold. Nothing is drawn where nothing is forecast. */
+function Spark({ values, threshold, measured }: { values: readonly (number | null)[]; threshold: number | null; measured: boolean }) {
   const known = values.flatMap((v) => (v === null ? [] : [v]));
   if (known.length < 2) return null;
   const all = threshold === null ? known : [...known, threshold];
@@ -396,7 +406,7 @@ function Spark({ values, threshold }: { values: readonly (number | null)[]; thre
   return (
     <svg aria-hidden="true" viewBox="0 0 130 34" width="100%" className="block">
       {threshold !== null ? <line x1="0" x2="130" y1={y(threshold)} y2={y(threshold)} className="stroke-ink" strokeOpacity="0.45" strokeDasharray="2 3" /> : null}
-      <polyline points={points} fill="none" className="stroke-scenario" strokeWidth="1.6" strokeLinejoin="round" />
+      <polyline points={points} fill="none" className={measured ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -125,6 +125,8 @@ export function cardsOf(
   { order, ids, most }: { order: CardOrder; ids: readonly string[]; most: number },
   /** For a formula, what it gives now at each site: nothing of it is a reading. */
   computed?: ReadonlyMap<string, number>,
+  /** At a moment behind now, the hours read before it: they take the place of a forecast, and nothing is said to cross a threshold ahead. */
+  before?: (site: TwinNetworkSite) => { first: number; values: (number | null)[] },
 ): SiteCard[] {
   const first = Math.floor(now / HOUR) * HOUR;
   const high = !rule || rule.op.startsWith(">");
@@ -132,9 +134,10 @@ export function cardsOf(
     const value = computed ? (computed.get(s.id) ?? null) : siteValue(s, metric);
     const f = forecasts.get(s.id);
     if (order === "chosen" ? !ids.includes(s.id) : value === null && !f) return [];
-    const ahead = f ? Array.from({ length: 72 }, (_, h) => valueAt(f, first + h * HOUR)) : [];
+    const behind = before?.(s);
+    const ahead = behind ? behind.values : f ? Array.from({ length: 72 }, (_, h) => valueAt(f, first + h * HOUR)) : [];
     const over = value !== null && !!rule && wouldFire(value, rule);
-    const h = over || !rule ? -1 : ahead.findIndex((v) => v !== null && wouldFire(v, rule));
+    const h = over || !rule || behind ? -1 : ahead.findIndex((v) => v !== null && wouldFire(v, rule));
     return [
       {
         id: s.id,
@@ -145,7 +148,7 @@ export function cardsOf(
         crossesAt: h < 0 ? null : first + h * HOUR,
         peak: ahead.reduce<number | null>((m, v) => worse(m, v, high), null),
         ahead,
-        shifts: f?.step === "hour" ? shiftsAhead(ahead, first, high) : [],
+        shifts: behind ? shiftsAhead(ahead, behind.first, high, 99).slice(-6) : f?.step === "hour" ? shiftsAhead(ahead, first, high) : [],
         note: f?.note ?? null,
       },
     ];

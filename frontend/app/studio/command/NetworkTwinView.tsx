@@ -39,6 +39,8 @@ import {
   Shapes,
   Spline,
   X,
+  Pause,
+  Play,
 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -117,6 +119,9 @@ import { SiteCards, useCardWidgets } from "./SiteCards";
 import { HoverChoice, SiteHover, useForecastsOfMeasures, useHoverKeys, type HoverMap } from "./SiteHover";
 import { computedNow, formulaFigures, ruleOf, type Figure } from "./site-figures";
 import { hoverLine, hoverMeasures } from "./site-hover";
+import { SiteThen } from "./SiteThen";
+import { overBehind, momentOf, pastSaid, readingAt, sitesAt } from "./map-past";
+import { usePast } from "./use-past";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
 import NetworkAnalyst from "./NetworkAnalyst";
@@ -1220,6 +1225,12 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // latest forecast of the painted measure, from shown models only: the server
   // decides which are shown, and an empty answer offers no moment to pick.
   const [moment, setMoment] = useState<Moment>(0);
+  // A moment behind now, when the cursor of the timeline was dragged there. `reached`: the pointer came near it.
+  const [pastAt, setPastAt] = useState<number | null>(null);
+  // The live network, or its copy a scenario is built on.
+  const [world, setWorld] = useState<World>("live");
+  const [playing, setPlaying] = useState(false);
+  const [reached, setReached] = useState(false);
   const [mapForecastsHeld, setMapForecastsHeld] = useState<{ key: string; forecasts: UnitForecast[] } | null>(null);
   // The instant "ahead" is counted from. It moves with each read, so a map left
   // open at +6 h keeps meaning six hours from now, not from when it was opened.
@@ -1244,11 +1255,14 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     };
   }, [env, badgeMetric]);
   // Kept with the measure they were read for: one measure's forecast never paints another.
-  const forecastOfSite = useMemo(
+  const liveForecasts = useMemo(
     () => forecastBySite(network?.sites ?? [], mapForecastsHeld && mapForecastsHeld.key === mapForecastsKey ? mapForecastsHeld.forecasts : []),
     [network, mapForecastsHeld, mapForecastsKey],
   );
   // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
+  const pastOn = pastAt !== null && !replayFrame && world !== "scenario";
+  // What a model says now is not of a moment behind now.
+  const forecastOfSite = pastOn ? NO_FORECASTS_AT_ALL : liveForecasts;
   const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
   const paintedSites = useMemo(() => paintedAhead(forecastOfSite, momentShown, mapClock), [forecastOfSite, momentShown, mapClock]);
   // The site a scenario is counted for, repainted from it (D10). Held here because
@@ -1263,8 +1277,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       flowEnds.add(f.fromId);
       flowEnds.add(f.toId);
     }
-    return quietSiteIds(network.sites, { metric: badgeMetric, forecast: forecastOfSite, flowEnds });
-  }, [network, badgeMetric, forecastOfSite]);
+    return quietSiteIds(network.sites, { metric: badgeMetric, forecast: liveForecasts, flowEnds });
+  }, [network, badgeMetric, liveForecasts]);
   const quietIds = useMemo(
     () => (showQuiet ? NO_QUIET : keepSelected(quietAll, selectedId)),
     [showQuiet, quietAll, selectedId],
@@ -1280,7 +1294,38 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const hoverForecasts = useForecastsOfMeasures(env || null, useMemo(() => hoverShown.filter((m) => m.key !== badgeMetric).map((m) => m.key), [hoverShown, badgeMetric]), mapClock);
   // A measure no site has a value for would be an empty line: it is offered only while it is chosen. A formula is computed once it is.
   const hoverOffered = useMemo(() => figures.filter((m) => m.formula || hoverKeys.includes(m.key) || (network?.sites ?? []).some((x) => siteValue(x, m.key) !== null)), [figures, hoverKeys, network]);
-  const overviewSites = useMemo(() => (network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)), [network, hiddenIds, quietIds]);
+  const liveSites = useMemo(() => (network?.sites ?? []).filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)), [network, hiddenIds, quietIds]);
+  // Behind now, every measure on screen is read over the window of the timeline, once. A formula is not computed for the past.
+  const pastMetrics = useMemo(
+    () => Array.from(new Set([badgeMetric, ...hoverShown.map((m) => m.key), ...cardWidgets.flatMap((w) => (w.metric ? [w.metric] : []))])).filter((k) => twinMetrics.some((m) => m.key === k)),
+    [badgeMetric, hoverShown, cardWidgets, twinMetrics],
+  );
+  const past = usePast(env || null, pastMetrics, windowHours, pastOn || reached);
+  const pastShown = pastOn ? Math.max(pastAt!, Date.now() - windowHours * 3_600_000) : null;
+  const overviewSites = useMemo(() => (pastShown === null ? liveSites : sitesAt(liveSites, past.reads, pastShown)), [liveSites, past.reads, pastShown]);
+  const pastRead = past.reads.get(badgeMetric);
+  // The count of the window does not move with the cursor: it is made once.
+  const pastCounts = useMemo(() => (pastOn ? overBehind(liveSites, pastRead, badgeRule, Date.now()) : []), [pastOn, liveSites, pastRead, badgeRule]);
+  const goPast = useCallback(
+    (at: number | null) => {
+      setPastAt(at);
+      if (at === null) setPlaying(false);
+    },
+    [],
+  );
+  const reach = useCallback(() => setReached(true), []);
+  // Played, the window runs by the hour up to now, and stops there.
+  useEffect(() => {
+    if (!playing || !pastOn) return;
+    const t = setInterval(() => {
+      setPastAt((was) => {
+        const next = was === null ? null : momentOf(was + 3_600_000, 0, Date.now());
+        if (next === null) setPlaying(false);
+        return next;
+      });
+    }, 450);
+    return () => clearInterval(t);
+  }, [playing, pastOn]);
   const momentSentence = useMemo(() => {
     if (momentShown === 0 || !network) return "";
     const drawn = network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id));
@@ -1503,6 +1548,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           .addTo(map);
         markersRef.current.push(marker);
       }
+      // Built again by a read of now while the page is behind it: painted as of then at once.
+      paintPastRef.current?.();
       // Markers built while an alert is open carry its tags at once.
       tagAround(markersRef.current.map((m) => m.getElement()), aroundTagsRef.current);
       if (!fittedRef.current && network.sites.length > 0) {
@@ -1517,7 +1564,31 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     return () => {
       mounted = false;
     };
-  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock, scenarioDot]);
+  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock, scenarioDot, pastOn]);
+
+  // The dots as they were. A cursor being dragged asks for this many times a second: the colour and the name change, and nothing else.
+  const paintPastRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    paintPastRef.current =
+      pastShown === null
+        ? null
+        : () => {
+            const then = new Map(overviewSites.map((s) => [s.id, s]));
+            for (const m of markersRef.current) {
+              const el = m.getElement();
+              const site = then.get(el.dataset[SITE_ID] ?? "");
+              const dot = el.querySelector<HTMLElement>(".site-dot");
+              const name = el.querySelector<HTMLElement>(".site-name");
+              if (!site || !dot) continue;
+              const value = siteValue(site, badgeMetric);
+              dot.style.borderColor = bandColour(bandFor(value, badgeRule));
+              dot.style.opacity = value === null ? ".35" : "1";
+              dot.style.boxShadow = "0 0 0 1px rgba(8,10,9,.7),0 2px 8px rgba(0,0,0,.5)";
+              if (name) name.textContent = `${calmName(site.name)}${value === null ? " · no reading then" : ` · ${formatValue(value, badgeUnit)} then`}`;
+            }
+          };
+    paintPastRef.current?.();
+  }, [pastShown, overviewSites, badgeMetric, badgeRule, badgeUnit]);
 
   // Flow arcs: update sources when flows or toggles change.
   useEffect(() => {
@@ -2027,7 +2098,6 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   // measure, and are gone when the page is left, unless one is kept: the
   // server then holds its list of actions, and no figure. The server counts
   // them: the page names the actions and computes no figure.
-  const [world, setWorld] = useState<World>("live");
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [scenarioHeld, setScenarioHeld] = useState<{ key: string; counted: ForecastOptions | null; at: number } | null>(null);
   // What was said of recording a scenario, by what was recorded: the unit, the measure, the peak and the actions.
@@ -2212,6 +2282,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
   const pickWorld = (next: World) => {
     setWorld(next);
     if (next !== "scenario") return;
+    // It starts from now.
+    goPast(null);
     // A scenario edits nothing of the twin: what was being placed or drawn is dropped.
     setPlacing(null);
     setDrawing(null);
@@ -2351,7 +2423,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     );
   }
 
-  const hoveredSite = hovered && positions.has(hovered.id) ? (network?.sites.find((x) => x.id === hovered.id) ?? null) : null;
+  const hoveredSite = hovered && positions.has(hovered.id) ? ((pastShown === null ? network?.sites : overviewSites)?.find((x) => x.id === hovered.id) ?? null) : null;
 
   const mapPad = coveredBy(leftOpen, rightOpen, timelineOpen, timelineSeries !== null);
 
@@ -2367,6 +2439,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
       onWidgets={setCardWidgets}
       selectedId={selectedId}
       now={mapClock}
+      past={pastShown === null ? undefined : { at: pastShown, reads: past.reads, reading: past.reading }}
       note={note}
       onPick={pickSite}
     />
@@ -2400,6 +2473,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(8_10_9/0.94)_0,rgb(8_10_9/0)_210px),linear-gradient(0deg,rgb(8_10_9/0.85)_0,rgb(8_10_9/0)_200px),linear-gradient(90deg,rgb(8_10_9/0.8)_0,rgb(8_10_9/0)_430px)]" />
         {/* Its light says the map is a copy before any figure is read. It follows the window, under the menus: a line here cut the page in two. */}
         {inScenario ? <div aria-hidden="true" data-scenario-frame="true" className="scenario-frame pointer-events-none absolute inset-0" /> : null}
+        {pastShown !== null ? <div aria-hidden="true" className="past-frame pointer-events-none absolute inset-0" /> : null}
         {hoveredSite && hovered && mapRef.current ? (
           <SiteHover
             map={mapRef.current as unknown as HoverMap}
@@ -2408,14 +2482,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             size={hovered.size}
             name={hoveredSite.name}
             capacity={capacityOf(hoveredSite)}
+            then={pastShown === null ? null : pastSaid(pastShown)}
             lines={hoverShown.flatMap((m) => {
+              if (pastShown !== null) {
+                const line = m.formula ? null : hoverLine(hoveredSite, undefined, m, m.key === badgeMetric ? badgeRule : ruleOf(alertRules, m.key), 0, pastShown);
+                const read = line && hoveredSite.contributingUnits.length === 1 ? readingAt(past.reads.get(m.key), hoveredSite.contributingUnits[0]!.id, pastShown) : null;
+                return line && read ? { ...line, readAt: clockText(read.at, pastShown) } : [];
+              }
               const own = m.key === badgeMetric;
               const read = hoverForecasts.get(m.key);
               const f = own ? forecastOfSite.get(hoveredSite.id) : forecastBySite([hoveredSite], read?.forecasts ?? []).get(hoveredSite.id);
               return hoverLine(hoveredSite, f, m, own ? badgeRule : ruleOf(alertRules, m.key), momentShown, mapClock, undefined, computedNow([hoveredSite], read, mapClock).get(hoveredSite.id)) ?? [];
             })}
-            pending={hoverShown.filter((m) => m.formula && !hoverForecasts.has(m.key)).map((m) => m.label)}
-            assumes={Array.from(new Set(hoverShown.flatMap((m) => (m.formula ? (hoverForecasts.get(m.key)?.assumes ?? []) : []))))}
+            pending={pastShown !== null ? (past.reading ? ["the past"] : []) : hoverShown.filter((m) => m.formula && !hoverForecasts.has(m.key)).map((m) => m.label)}
+            assumes={pastShown !== null ? [] : Array.from(new Set(hoverShown.flatMap((m) => (m.formula ? (hoverForecasts.get(m.key)?.assumes ?? []) : []))))}
             plan={hovered.plan}
           />
         ) : null}
@@ -2439,24 +2519,49 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         <h1 className="pointer-events-none w-full truncate text-[46px] font-light leading-[1.05] tracking-[-0.02em] text-ink">
           {inScenario ? "Scenario" : "Network"}
           {inScenario ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-teal">a copy of the network</span> : null}
+          {pastShown !== null ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-ink-body">as it was, {pastSaid(pastShown)}</span> : null}
         </h1>
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <WorldSwitch world={world} onPick={pickWorld} />
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. Offered only for a measure a shown model
             forecasts, and not while a replay owns the fill. */}
-        {forecastOfSite.size > 0 && !replayFrame ? (
+        {(liveForecasts.size > 0 || !inScenario) && !replayFrame ? (
           <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
-            {MOMENTS.map((m) => (
+            {/* Behind now, what was measured. A scenario starts from now: it has no past. */}
+            {!inScenario
+              ? PAST_JUMPS.map((h) => {
+                  const on = pastShown !== null && Math.abs(Date.now() - h * 3_600_000 - pastShown) < 10 * 60_000;
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        goPast(momentOf(Date.now() - h * 3_600_000, 0, Date.now()));
+                        setTimelineOpen(true);
+                      }}
+                      title={`The network as it was ${h} h ago, from the readings kept`}
+                      className={cn("rounded-full px-3 text-[14px]", on ? "bg-line-strong text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
+                    >
+                      −{h} h
+                    </button>
+                  );
+                })
+              : null}
+            {(liveForecasts.size > 0 ? MOMENTS : NOW_ONLY).map((m) => (
               <button
                 key={m}
                 type="button"
-                aria-pressed={momentShown === m}
-                onClick={() => setMoment(m)}
+                aria-pressed={pastShown === null && momentShown === m}
+                onClick={() => {
+                  goPast(null);
+                  setMoment(m);
+                }}
                 title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
                 className={cn(
                   "rounded-full px-3 text-[14px]",
-                  momentShown !== m
+                  pastShown !== null || momentShown !== m
                     ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
                     : m === 0
                       ? "bg-line-strong text-ink"
@@ -2466,6 +2571,20 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 {momentLabel(m)}
               </button>
             ))}
+          </span>
+        ) : null}
+        {pastShown !== null ? (
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 pl-1 pr-4 text-[14px] text-ink-body backdrop-blur-xl">
+            <button
+              type="button"
+              onClick={() => setPlaying((p) => !p)}
+              aria-label={playing ? "Pause" : "Play up to now"}
+              title={playing ? "Pause" : "Play up to now, hour by hour"}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-line-strong text-ink hover:bg-brand hover:text-inverse"
+            >
+              {playing ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            </button>
+            {past.failed && !pastRead ? "The past could not be read" : !pastRead ? "Reading the past…" : pastText(overviewSites, badgeMetric, pastRead.caughtUpTo !== null && pastShown <= pastRead.caughtUpTo)}
           </span>
         ) : null}
         {momentSentence ? (
@@ -2508,7 +2627,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             </button>
           </span>
         ) : null}
-        {network && !inScenario ? (
+        {network && !inScenario && pastShown === null ? (
           <span className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body backdrop-blur-xl">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             live · {hiddenIds.size > 0 || quietIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).length} of ` : ""}
@@ -2556,8 +2675,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
           </span>
         ) : null}
         <span className="flex-1" />
-        {/* What edits the twin is not offered on its copy. */}
-        {!inScenario ? (
+        {/* What edits the twin is not offered on its copy, nor on its past. */}
+        {!inScenario && pastShown === null ? (
         <>
         <button
           type="button"
@@ -2730,7 +2849,8 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 ["explorer", "Explorer"],
                 ["layers", "Layers"],
                 ["views", "Views"],
-                ["replay", "Replay"],
+                // It plays a simulated event. What really happened is on the cursor of the timeline.
+                ["replay", "Simulate"],
                 ["spread", "Spread"],
               ] as const
             ).map(([id, label]) => (
@@ -2765,6 +2885,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
               measure={{ key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? "number" }}
               rule={badgeRule}
               now={mapClock}
+              past={pastShown === null ? undefined : { at: pastShown, said: pastSaid(pastShown), counts: pastCounts }}
             >
               {siteCards()}
             </NetworkOverview>
@@ -3257,7 +3378,24 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
             }}
           />
         ) : null}
-        {selected && !inScenario ? (
+        {selected && pastShown !== null ? (
+          <SiteThen
+            then={overviewSites.find((s) => s.id === selected.id) ?? sitesAt([selected], past.reads, pastShown)[0]!}
+            now={selected}
+            figures={pastMetrics.flatMap((k) => figures.find((m) => m.key === k) ?? [])}
+            ruleOf={(k) => (k === badgeMetric ? badgeRule : ruleForMetric(alertRules, k))}
+            at={pastShown}
+            said={pastSaid(pastShown)}
+            reading={past.reading}
+            onNow={() => goPast(null)}
+            onClose={() => {
+              setActionPick(null);
+              setPicked(null);
+              setSelectedId(null);
+            }}
+          />
+        ) : null}
+        {selected && !inScenario && pastShown === null ? (
           <SiteInspector
             className={inspectorFolded ? "max-h-none shrink-0" : "max-h-none min-h-[6rem] shrink"}
             folded={inspectorFolded}
@@ -3415,6 +3553,9 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
                 }
               : undefined
           }
+          cursor={pastShown}
+          onCursor={inScenario || replayFrame ? undefined : goPast}
+          onReach={reach}
           series={timelineSeries}
           investigation={investigationHere}
           plan={planHere}
@@ -3584,6 +3725,17 @@ function DraftTab({ shown, takes, onTake, onClick, title, children }: { shown: b
       {children}
     </button>
   );
+}
+
+/** How far back one click goes, in hours. The cursor of the timeline goes anywhere between. */
+const PAST_JUMPS = [24, 6] as const;
+const NOW_ONLY = [0] as const;
+const NO_FORECASTS_AT_ALL: ReadonlyMap<string, UnitForecast> = new Map();
+
+/** What is shown of the past: measured, how many sites had nothing read then, and whether it was read back from a copy. */
+function pastText(sites: readonly TwinNetworkSite[], metric: string, caughtUp: boolean): string {
+  const without = sites.filter((s) => siteValue(s, metric) === null).length;
+  return ["measured", without > 0 ? `${without} site${without === 1 ? "" : "s"} with no reading then` : "", caughtUp ? "read back from kept files" : ""].filter(Boolean).join(" · ");
 }
 
 /** What the columns, the bar and the timeline cover of the map, in pixels. On a narrow screen the columns stand on it whole. */

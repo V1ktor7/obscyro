@@ -54,6 +54,7 @@ import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
 import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
+import { TimeCursor } from "./TimeCursor";
 import { dragged, useDrop } from "./drag";
 import { formatMetricValue } from "../twin-ui";
 import { decisionLanes, lanesText, moreText, type DecisionLanes, type LaneBar, type TimelinePlan } from "./forecast-decisions";
@@ -141,6 +142,7 @@ export interface DoneMark {
   endedAt: string | null;
 }
 const NONE_DONE: readonly DoneMark[] = [];
+const noReach = () => {};
 
 export default function NetworkTimeline({
   alerts,
@@ -154,6 +156,9 @@ export default function NetworkTimeline({
   plan,
   done = NONE_DONE,
   onPick,
+  cursor = null,
+  onCursor,
+  onReach,
   className,
 }: {
   alerts: TwinAlert[];
@@ -172,6 +177,12 @@ export default function NetworkTimeline({
   done?: readonly DoneMark[];
   /** Picks an action, or none. Left out, the bars are only read. */
   onPick?: (key: string | null) => void;
+  /** The moment the page is shown at. Null: now. */
+  cursor?: number | null;
+  /** Moves the page to a moment of the window. Left out, the timeline is only read. */
+  onCursor?: (at: number | null) => void;
+  /** The pointer is on the cursor: the past may be read before it is asked for. */
+  onReach?: () => void;
   className?: string;
 }) {
   const { ref, width } = useWidth(open);
@@ -233,7 +244,9 @@ export default function NetworkTimeline({
   const format = (v: number) => formatMetricValue(v, series?.unit ?? "number");
   // What was picked and decided stands on the same axis as the series it was decided on.
   const lanes = series && plan ? decisionLanes({ ...plan, start, end, now, x0: LEFT, x1: RIGHT }) : null;
-  const height = AXIS_H + (!series ? FEEDS_Y + 8 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
+  // Where the cursor is held, the row of the axis is as high as a thumb.
+  const axisH = onCursor ? 24 : AXIS_H;
+  const height = axisH + (!series ? FEEDS_Y + 8 : !lanes ? (eventsLane ? EVENTS_Y : BOX.y1) + 10 : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
   // Under the drawing, two kinds of words. `said` stays on screen: where the series stands, its figures, and each
   // limit of what is drawn that a person can act on. `how` explains the drawing, and is behind the fold.
   const said: string[] = [];
@@ -456,7 +469,7 @@ export default function NetworkTimeline({
                       </text>
                     ) : null}
                     {lanes.peakX !== null ? (
-                      <line x1={lanes.peakX} y1={BOX.y0 - 4} x2={lanes.peakX} y2={height - AXIS_H} className="stroke-scenario" strokeWidth="1" strokeDasharray="3 3">
+                      <line x1={lanes.peakX} y1={BOX.y0 - 4} x2={lanes.peakX} y2={height - axisH} className="stroke-scenario" strokeWidth="1" strokeDasharray="3 3">
                         <title>The peak of the forecast: what an action has to be ready for.</title>
                       </line>
                     ) : null}
@@ -467,29 +480,32 @@ export default function NetworkTimeline({
               </>
             ) : null}
 
-            <text x={LEFT} y={height - 3} fontSize="12" className="fill-ink-muted">
+            <text x={LEFT} y={height - (onCursor ? 8 : 3)} fontSize="12" className="fill-ink-muted">
               −{spanLabel(windowHours)}
             </text>
             {forecast ? (
               <>
                 {/* Where what was measured stops. Everything to its right is said by a model. */}
-                <line x1={nowX} y1={6} x2={nowX} y2={height - AXIS_H} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />
+                <line x1={nowX} y1={6} x2={nowX} y2={height - axisH} className="stroke-ink-faint" strokeWidth="1" strokeDasharray="2 2" />
                 {/* "now" sits left of its mark, so that it never runs into the label of what is ahead. */}
-                <text x={nowX - 3} y={height - 3} textAnchor="end" fontSize="12" className="fill-ink-muted">
-                  now
-                </text>
-                <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="12" className="fill-scenario">
+                {onCursor ? null : (
+                  <text x={nowX - 3} y={height - 3} textAnchor="end" fontSize="12" className="fill-ink-muted">
+                    now
+                  </text>
+                )}
+                <text x={RIGHT} y={height - (onCursor ? 8 : 3)} textAnchor="end" fontSize="12" className="fill-scenario">
                   +{aheadLabel(end - now)}
                   {RIGHT - nowX >= 120 ? " · forecast" : ""}
                 </text>
               </>
-            ) : (
+            ) : onCursor ? null : (
               <text x={RIGHT} y={height - 3} textAnchor="end" fontSize="12" className="fill-ink-muted">
                 now
               </text>
             )}
           </svg>
           {lanes && onPick && !lanes.scenario ? <PickByHand lanes={lanes} from={nowX} to={RIGHT} pickY={PICK_Y} otherY={OTHER_Y} onPick={onPick} /> : null}
+          {onCursor ? <TimeCursor at={cursor} start={start} now={now} x0={LEFT} nowX={nowX} top={height - axisH} onMove={onCursor} onReach={onReach ?? noReach} /> : null}
           {lanes?.scenario ? <ScenarioByHand lanes={lanes} otherY={OTHER_Y} /> : null}
           </div>
 

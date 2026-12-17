@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { DbClient } from "../lib/db.js";
-import { HISTORY_LIMIT, RECORD_EVERY_MS, SAME_READING_SECONDS, readUnitHistory, readingsNow, recordAllProjects, recordProject, recordReadings, type Reading } from "./twin-history.js";
+import { HISTORY_LIMIT, RECORD_EVERY_MS, SAME_READING_SECONDS, readEveryUnit, readUnitHistory, readingsNow, recordAllProjects, recordProject, recordReadings, type Reading } from "./twin-history.js";
 import type { UnitMetrics } from "./twin.js";
 
 // ---------------------------------------------------------------------------
@@ -209,4 +209,27 @@ test("a reading caught up from a kept copy says so, and so does a history that s
   assert.match(sql[0]!, /^SELECT value, observed_at, observed_basis, recorded_at, replayed FROM app\.twin_reading/);
   // The first reading ever, with whether it was caught up.
   assert.match(sql[2]!, /^SELECT recorded_at AS since, replayed FROM app\.twin_reading WHERE project_id = \$1 AND unit_instance_id = \$2 AND metric = \$3 ORDER BY recorded_at ASC LIMIT 1$/);
+});
+
+test("every unit is read at once: each with its own times and values, a gap kept as a gap", async () => {
+  const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
+  const { db, sql, params } = scriptDb([
+    [
+      { unit: "a", value: 97.12345, at: ago(80), replayed: true },
+      { unit: "a", value: null, at: ago(10), replayed: false },
+      { unit: "b", value: 130, at: ago(71), replayed: false },
+    ],
+  ]);
+  const h = await readEveryUnit(db, "p1", ["a", "b", "c"], "occupancy", 72, NOW);
+  // The reading in force when the window opens is before it. A unit never read is absent, not empty.
+  assert.deepEqual(h.units, [{ unit: "a", t: [-480, 3720], v: [97.123, null] }, { unit: "b", t: [60], v: [130] }]);
+  assert.deepEqual([h.from, h.caughtUpTo, h.hours], [ago(72).toISOString(), ago(80).toISOString(), 72]);
+  assert.deepEqual(params[0], ["p1", "occupancy", ["a", "b", "c"], ago(72)]);
+  assert.match(sql[0]!, /project_id = \$1 AND unit_instance_id = u\.id AND metric = \$2 AND recorded_at < \$4 ORDER BY recorded_at DESC LIMIT 1/);
+});
+
+test("a project with no unit asks the database nothing", async () => {
+  const { db, sql } = scriptDb([]);
+  assert.deepEqual((await readEveryUnit(db, "p1", [], "occupancy", 72, NOW)).units, []);
+  assert.equal(sql.length, 0);
 });

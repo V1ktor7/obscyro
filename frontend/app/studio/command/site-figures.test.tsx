@@ -31,7 +31,9 @@ const [NURSES, SHORT, LEFT, FREE] = formulaFigures([
   { metric: "fn:free", label: "Free places", looks: "measured" },
 ]) as [ReturnType<typeof formulaFigures>[number], ReturnType<typeof formulaFigures>[number], ReturnType<typeof formulaFigures>[number], ReturnType<typeof formulaFigures>[number]];
 
-beforeEach(() => api.fetchForecastsByUnit.mockReset());
+beforeEach(() => {
+  api.fetchForecastsByUnit.mockReset();
+});
 afterEach(cleanup);
 
 describe("a formula as a figure", () => {

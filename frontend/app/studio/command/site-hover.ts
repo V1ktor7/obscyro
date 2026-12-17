@@ -27,6 +27,8 @@ export interface HoverLine extends Figure {
   /** "read 2h ago", null when the server does not date it. */
   age: string | null;
   past: boolean;
+  /** On a page that is at a moment behind now, when the value was read: "at 14:50". */
+  readAt?: string;
   /** That a computed figure rests on an example of what the hospital has. */
   note: string | null;
 }

@@ -92,6 +92,7 @@ export function SiteHover({
   lines,
   pending = [],
   assumes = [],
+  then = null,
   plan,
 }: {
   map: HoverMap;
@@ -107,6 +108,8 @@ export function SiteHover({
   pending?: readonly string[];
   /** What the formulas shown take for granted. */
   assumes?: readonly string[];
+  /** The page is at a moment behind now: which. The figures are what was read then. */
+  then?: string | null;
   /** What the scenario on screen comes to here. */
   plan?: string | null;
 }) {
@@ -137,8 +140,9 @@ export function SiteHover({
     >
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 text-[16px] font-medium leading-tight text-ink">{calmName(name)}</span>
-        <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
+        {then ? null : <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-ink" aria-hidden="true" />}
       </div>
+      {then ? <span className="-mt-2 text-[13px] text-ink-muted">{then}</span> : null}
       {first ? (
         <div className="flex flex-col">
           <span className="text-[14px] leading-snug text-ink-body">{first.label}</span>
@@ -147,7 +151,7 @@ export function SiteHover({
           <Now line={first} className="mt-1.5" />
         </div>
       ) : pending.length === 0 ? (
-        <span className="text-[14px] text-ink-muted">No value here for what is chosen.</span>
+        <span className="text-[14px] text-ink-muted">{then ? "No reading here then." : "No value here for what is chosen."}</span>
       ) : null}
       {others.map((l) => (
         <div key={l.key} className="flex items-end justify-between gap-3 border-t border-line-soft pt-2.5">
@@ -170,6 +174,7 @@ export function SiteHover({
 /** A forecast, a computed figure and a reading are never the same words. */
 function When({ line }: { line: HoverLine }) {
   if (line.formula) return <span className="text-[13px] leading-snug text-scenario">{line.forecastAt ? `Computed ahead, ${line.forecastAt}` : "Computed now"}{line.note ? ` · ${line.note}` : ""}</span>;
+  if (line.readAt) return <span className="text-[13px] leading-snug text-ink-muted">Measured, {line.readAt}</span>;
   return line.forecastAt ? <span className="text-[13px] leading-snug text-scenario">Forecast, {line.forecastAt}</span> : <span className="text-[13px] leading-snug text-ink-muted">Now{line.age ? `, ${line.age}` : ""}</span>;
 }
 

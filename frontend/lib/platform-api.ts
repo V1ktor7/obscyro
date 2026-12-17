@@ -1420,6 +1420,22 @@ export async function fetchTwinUnitHistory(
   return apiFetch(`/v1/ontology/${encEnv(env)}/twin/units/${unitId}/history?${qs.toString()}`);
 }
 
+/** One measure at every unit over a window: `t` in minutes from `from`, `v` the value from then on, null for none. */
+export interface TwinReadings {
+  at: string;
+  metric: string;
+  hours: number;
+  from: string;
+  units: { unit: string; t: number[]; v: (number | null)[] }[];
+  /** The time of the last reading that was caught up from a kept copy of its source. */
+  caughtUpTo: string | null;
+}
+
+/** What the twin kept of a measure at every unit: what a map is drawn from at a moment behind now. */
+export async function fetchTwinReadings(env: string, metric: string, hours: number): Promise<TwinReadings> {
+  return apiFetch(`/v1/ontology/${encEnv(env)}/twin/readings?${new URLSearchParams({ metric, hours: String(hours) }).toString()}`);
+}
+
 /** An amount in whole cents, with its low and high ends. Without a declared range the three are the same. */
 export interface TwinPriceAmount {
   cents: number;

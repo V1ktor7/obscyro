@@ -349,6 +349,69 @@ export async function readReadingsBetween(
   };
 }
 
+/** How far back every unit can be read at once. */
+export const EVERY_UNIT_HOURS_MAX = 24 * 31;
+
+export interface EveryUnitHistory {
+  /** The server's clock when this was read. */
+  at: string;
+  metric: string;
+  hours: number;
+  /** The start of the window: `t` is counted from it. */
+  from: string;
+  /**
+   * For each unit with a reading, oldest first: `t`, the minutes from `from` to
+   * when the value was true, and `v`, the value. A null says the measure had none
+   * from then on. The reading in force when the window opens comes first, at a
+   * negative minute.
+   */
+  units: { unit: string; t: number[]; v: (number | null)[] }[];
+  /** The time of the last reading of the window that was caught up from a kept copy: the twin did not show those at the time. Null when there is none. */
+  caughtUpTo: string | null;
+}
+
+/**
+ * One measure at every unit over the last `hours`: what a map needs to be drawn
+ * as it was at any moment of the window, without asking again at each moment.
+ *
+ * Each reading stands where its source says it was true, as on the timeline of a
+ * unit, and at the time it was written down when the source does not say.
+ */
+export async function readEveryUnit(db: DbClient, projectId: string, unitIds: readonly string[], metric: string, hours: number, now: Date = new Date()): Promise<EveryUnitHistory> {
+  const from = new Date(now.getTime() - hours * 3_600_000);
+  // Unit by unit, on the index a unit's own history is read with: the other measures of the project are not walked through.
+  const { rows } =
+    unitIds.length === 0
+      ? { rows: [] as { unit: string; value: number | null; at: Date; replayed: boolean | null }[] }
+      : await db.query<{ unit: string; value: number | null; at: Date; replayed: boolean | null }>(
+          `SELECT u.id AS unit, r.value, r.at, r.replayed
+             FROM unnest($3::uuid[]) AS u(id)
+             CROSS JOIN LATERAL (
+               (SELECT value, COALESCE(observed_at, recorded_at) AS at, recorded_at, replayed
+                  FROM app.twin_reading
+                 WHERE project_id = $1 AND unit_instance_id = u.id AND metric = $2 AND recorded_at >= $4)
+               UNION ALL
+               (SELECT value, COALESCE(observed_at, recorded_at) AS at, recorded_at, replayed
+                  FROM app.twin_reading
+                 WHERE project_id = $1 AND unit_instance_id = u.id AND metric = $2 AND recorded_at < $4
+                 ORDER BY recorded_at DESC
+                 LIMIT 1)
+             ) r
+            ORDER BY u.id, r.at, r.recorded_at`,
+          [projectId, metric, unitIds, from],
+        );
+  const units: EveryUnitHistory["units"] = [];
+  let caughtUp: Date | null = null;
+  for (const r of rows) {
+    let u = units[units.length - 1];
+    if (!u || u.unit !== r.unit) units.push((u = { unit: r.unit, t: [], v: [] }));
+    u.t.push(Math.round((r.at.getTime() - from.getTime()) / 60_000));
+    u.v.push(r.value === null ? null : Math.round(r.value * 1000) / 1000);
+    if (r.replayed && (!caughtUp || r.at > caughtUp)) caughtUp = r.at;
+  }
+  return { at: now.toISOString(), metric, hours, from: from.toISOString(), units, caughtUpTo: caughtUp ? caughtUp.toISOString() : null };
+}
+
 // ---------------------------------------------------------------------------
 // What moved, and what is usual.
 //

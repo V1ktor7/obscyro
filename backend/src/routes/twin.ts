@@ -9,7 +9,7 @@ import { startSseStream } from "../lib/sse.js";
 import { NO_AHEAD_OUTCOME, aheadOutcomes, dismissAhead, type AheadOutcome } from "../services/alert-ahead.js";
 import { readAlertFeed } from "../services/alert-feed.js";
 import { ruleOutcomes } from "../services/signals.js";
-import { readUnitHistory, readUnitTrends } from "../services/twin-history.js";
+import { EVERY_UNIT_HOURS_MAX, readEveryUnit, readUnitHistory, readUnitTrends } from "../services/twin-history.js";
 import { recordAudit } from "../services/audit.js";
 import { listFunctionTypes } from "../services/function-types.js";
 import { checkFormulaRule, typesFor, watchables } from "../services/formula-rules.js";
@@ -67,6 +67,7 @@ import {
   unitExchanges,
   updateAlertRule,
   type TwinAlertRuleRow,
+  getUnitTree,
 } from "../services/twin.js";
 
 const errorEnvelope = z.object({
@@ -913,6 +914,48 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { ...(await readUnitHistory(req.db, env.id, req.params.id, req.query.metric, req.query.hours)) };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/twin/readings",
+    {
+      schema: {
+        summary: "The readings kept for one measure at every unit",
+        description:
+          "What the twin kept of `metric` at each unit over the last `hours` (72 by default, " +
+          `${EVERY_UNIT_HOURS_MAX} at most): what a map needs to be drawn as it was at any moment of the window. ` +
+          "Each entry of `units` gives, oldest first, `t`, the minutes from `from` to when the value was true (from " +
+          "the time its source published, or when it was written here when the source does not say), and `v`, the " +
+          "value, in lists of the same length. A value holds until the next one; a null says the measure had none from then on, which is " +
+          "not a zero. The reading in force when the window opens comes first, at a negative minute. A unit that " +
+          "is absent was never read. `caughtUpTo` is the time of the last reading of the window that was caught " +
+          "up afterwards from a kept copy of its source: the twin did not show those at the time. Only from " +
+          "reality, never through a scenario. Reads only. Aggregate values about a unit, never about a person.",
+        tags: ["twin"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({
+          metric: z.string().min(1).max(200),
+          hours: z.coerce.number().int().min(1).max(EVERY_UNIT_HOURS_MAX).default(72),
+        }),
+        response: {
+          200: z.object({
+            at: z.string(),
+            metric: z.string(),
+            hours: z.number(),
+            from: z.string(),
+            units: z.array(z.object({ unit: z.string(), t: z.array(z.number()), v: z.array(z.number().nullable()) })),
+            caughtUpTo: z.string().nullable(),
+          }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const { nodes } = await getUnitTree(req.db, env.id);
+      return readEveryUnit(req.db, env.id, nodes.map((n) => n.id), req.query.metric, req.query.hours);
     },
   );
 

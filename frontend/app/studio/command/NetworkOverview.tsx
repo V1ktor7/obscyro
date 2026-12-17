@@ -28,6 +28,7 @@ export function NetworkOverview({
   measure,
   rule,
   now,
+  past,
   children,
 }: {
   sites: readonly TwinNetworkSite[];
@@ -35,6 +36,8 @@ export function NetworkOverview({
   measure: { key: string; label: string; unit: Unit };
   rule: BandRule | null;
   now: number;
+  /** The page is at a moment behind now: which, and how many sites were past the threshold hour by hour. */
+  past?: { at: number; said: string; counts: readonly HourCount[] };
   /** The cards of sites, under the counts. */
   children?: ReactNode;
 }) {
@@ -55,9 +58,11 @@ export function NetworkOverview({
           <h2 className="text-[15px] text-ink">{measure.label}</h2>
           <p className="mt-1 flex items-baseline gap-2">
             <span className="text-[34px] font-light leading-none tabular-nums text-ink">{tally.over}</span>
-            <span className="text-[14px] text-ink-muted">of {tally.over + tally.under} sites past {limit} now</span>
+            <span className="text-[14px] text-ink-muted">of {tally.over + tally.under} sites past {limit} {past ? "then" : "now"}</span>
           </p>
-          {hours.length > 1 && top ? <Ahead hours={hours} top={top} now={now} /> : <p className="mt-2 text-[13px] text-ink-muted">No shown model forecasts this measure.</p>}
+          {past ? (
+            past.counts.length > 1 ? <Hours hours={past.counts} at={nearest(past.counts, past.at)} now={now} measured said={past.said} /> : <p className="mt-2 text-[13px] text-ink-muted">Reading the past…</p>
+          ) : hours.length > 1 && top ? <Hours hours={hours} at={top} now={now} /> : <p className="mt-2 text-[13px] text-ink-muted">No shown model forecasts this measure.</p>}
         </section>
       ) : (
         <p className={cn(CARD, "p-4 text-[13px] text-ink-muted")}>No alert rule watches {measure.label}: nothing says what a shortage is.</p>
@@ -91,8 +96,14 @@ function Tile({ icon, label, value }: { icon: "ok" | "over"; label: string; valu
 const W = 300;
 const H = 78;
 
-/** Sites past the threshold, hour by hour: a count on the forecasts, with the busiest hour marked. */
-function Ahead({ hours, top, now }: { hours: readonly HourCount[]; top: HourCount; now: number }) {
+const nearest = (hours: readonly HourCount[], at: number): HourCount => hours.reduce((m, h) => (Math.abs(h.at - at) < Math.abs(m.at - at) ? h : m));
+
+/**
+ * Sites past the threshold, hour by hour. Ahead, a count on the forecasts with
+ * the busiest hour marked. Behind, a count of readings with the hour on screen
+ * marked, in the ink of what is measured.
+ */
+function Hours({ hours, at: top, now, measured = false, said }: { hours: readonly HourCount[]; at: HourCount; now: number; measured?: boolean; said?: string }) {
   const most = Math.max(...hours.map((h) => h.over), 1);
   const least = Math.min(...hours.map((h) => h.over));
   const x = (i: number) => (W * i) / (hours.length - 1);
@@ -101,22 +112,22 @@ function Ahead({ hours, top, now }: { hours: readonly HourCount[]; top: HourCoun
   const i = hours.indexOf(top);
   const anchor = x(i) < 50 ? "start" : x(i) > W - 50 ? "end" : "middle";
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="mt-1 block" role="img" aria-label={`Sites forecast past the threshold, hour by hour. The most: ${top.over} of ${top.of}, ${clockText(top.at, now)}.`}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="mt-1 block" role="img" aria-label={measured ? `Sites measured past the threshold, hour by hour. ${said}: ${top.over} of ${top.of}.` : `Sites forecast past the threshold, hour by hour. The most: ${top.over} of ${top.of}, ${clockText(top.at, now)}.`}>
       <rect x={Math.max(0, x(i) - 8)} y={4} width={16} height={56} rx="4" className="fill-ink" opacity="0.08" />
-      <polygon points={`0,60 ${line} ${W},60`} className="fill-scenario" opacity="0.14" />
-      <polyline points={line} fill="none" className="stroke-scenario" strokeWidth="1.8" strokeLinejoin="round" />
+      <polygon points={`0,60 ${line} ${W},60`} className={measured ? "fill-ink" : "fill-scenario"} opacity={measured ? 0.1 : 0.14} />
+      <polyline points={line} fill="none" className={measured ? "stroke-ink-body" : "stroke-scenario"} strokeWidth="1.8" strokeLinejoin="round" />
       <circle cx={x(i)} cy={y(top.over)} r="3.6" className="fill-ink" />
       <text x={x(i)} y={Math.max(11, y(top.over) - 8)} textAnchor={anchor} fontSize="12" className="fill-ink">
         {top.over}
       </text>
       <text x={0} y={75} fontSize="12" className="fill-ink-muted">
-        {i > 12 ? "now" : ""}
+        {!measured && i > 12 ? "now" : ""}
       </text>
       <text x={x(i)} y={75} textAnchor={anchor} fontSize="12" className="fill-ink-body">
         {clockText(top.at, now)}
       </text>
-      <text x={W} y={75} textAnchor="end" fontSize="12" className="fill-scenario">
-        {i < hours.length - 22 ? "forecast" : ""}
+      <text x={W} y={75} textAnchor="end" fontSize="12" className={measured ? "fill-ink-muted" : "fill-scenario"}>
+        {i < hours.length * 0.7 ? (measured ? "now" : "forecast") : ""}
       </text>
     </svg>
   );
