@@ -23,7 +23,7 @@ import { PastUsesChip } from "./PastActions";
 import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
 import { dragged } from "./drag";
-import { calmName } from "./network-overview";
+import { calmLead, calmName } from "./network-overview";
 import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
@@ -323,7 +323,7 @@ export default function SiteInspector({
                     )}
                   >
                     <p className={cn("m-0 text-[14px] leading-snug", a.severity === "critical" ? "text-danger-ink" : "text-warn-ink")}>
-                      {a.message}
+                      {calmLead(a.message)}
                     </p>
                   </div>
                 ))}

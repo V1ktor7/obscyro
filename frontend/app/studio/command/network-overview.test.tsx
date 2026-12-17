@@ -9,7 +9,7 @@ import type { TwinNetworkSite } from "@/lib/platform-api";
 import type { UnitForecast } from "../forecast-models-api";
 import { NetworkOverview } from "./NetworkOverview";
 import { SiteCards } from "./SiteCards";
-import { busiest, calmName, cardsOf, heartOf, overAhead, shiftsAhead, tallyNow, type CardOrder } from "./network-overview";
+import { busiest, calmLead, calmName, cardsOf, heartOf, overAhead, shiftsAhead, tallyNow, type CardOrder } from "./network-overview";
 import { addWidget, newWidget, readWidgets, type CardsWidget } from "./site-cards";
 
 /** The network at a glance: sites are counted, and a site with no reading is in no count. */
@@ -62,6 +62,8 @@ describe("what is counted", () => {
     expect(calmName("HÔPITAL DU SACRÉ-COEUR-DE-MONTRÉAL")).toBe("Hôpital du Sacré-Coeur-de-Montréal");
     expect(calmName("CENTRE HOSPITALIER (CHUM)")).toBe("Centre Hospitalier (CHUM)");
     expect(calmName("Site A")).toBe("Site A");
+    expect(calmLead("HÔPITAL DE VERDUN — civières occupées à 130 %")).toBe("Hôpital de Verdun — civières occupées à 130 %");
+    expect(calmLead("No unit named")).toBe("No unit named");
   });
 });
 

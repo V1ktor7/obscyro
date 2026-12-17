@@ -27,6 +27,7 @@ import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import { duration, situationHref } from "../alert-feed-state";
 import { aheadLine } from "./alert-detail";
+import { calmLead } from "./network-overview";
 
 const RANK: Record<string, number> = { critical: 0, warn: 1, info: 2 };
 const DOT: Record<string, string> = { critical: "bg-danger", warn: "bg-warn", info: "bg-brand" };
@@ -94,7 +95,7 @@ export default function AlertsList({
                   >
                     <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full bg-scenario" aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block text-[13px] leading-snug text-ink">{a.message}</span>
+                      <span className="block text-[13px] leading-snug text-ink">{calmLead(a.message)}</span>
                       <span className="block text-[12px] tabular-nums text-scenario">
                         {aheadLine(a, now)}
                         {site ? "" : " · its unit has no site on the map"}
@@ -129,7 +130,7 @@ export default function AlertsList({
               >
                 <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", DOT[a.severity] ?? "bg-ink-ghost")} aria-hidden="true" />
                 <span className="min-w-0">
-                  <span className="block text-[13px] leading-snug text-ink">{a.message}</span>
+                  <span className="block text-[13px] leading-snug text-ink">{calmLead(a.message)}</span>
                   <span className="block text-[12px] text-ink-faint">
                     {a.severity} · {since}
                     {site ? "" : " · its unit has no site on the map"}

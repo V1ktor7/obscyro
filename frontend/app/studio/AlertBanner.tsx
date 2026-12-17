@@ -29,6 +29,7 @@ import type { FeedAhead, FeedAlert, TwinAlertSeverity } from "@/lib/platform-api
 
 import { useAlertFeed } from "./AlertFeed";
 import { aheadHref, aheadSaid, ago, duration, freshAhead, freshAlerts, signalHref, situationHref, unitHref, valueAge, type FirstSight } from "./alert-feed-state";
+import { calmLead } from "./command/network-overview";
 
 const TONE: Record<TwinAlertSeverity, { dot: string; chip: string; label: string }> = {
   critical: { dot: "bg-danger", chip: "bg-danger-soft text-danger-ink", label: "Critical" },
@@ -199,7 +200,7 @@ function AlertRow({ a, env, serverNow, first, onGo }: { a: FeedAlert; env: strin
     <li className="flex flex-col gap-1 border-b border-line-soft px-3 py-2 last:border-b-0">
       <div className="flex items-start gap-2">
         <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", tone.dot)} title={tone.label} />
-        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{a.message}</p>
+        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{calmLead(a.message)}</p>
         {first ? <span className="shrink-0 rounded bg-danger px-1 text-[12px] font-bold text-inverse">new</span> : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pl-4">
@@ -219,7 +220,7 @@ function AheadRow({ a, env, serverNow, first, onGo }: { a: FeedAhead; env: strin
     <li className="flex flex-col gap-1 border-b border-line-soft px-3 py-2 last:border-b-0">
       <div className="flex items-start gap-2">
         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-scenario" title="Raised ahead, on a forecast" />
-        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{a.message}</p>
+        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-ink">{calmLead(a.message)}</p>
         {first ? <span className="shrink-0 rounded bg-scenario px-1 text-[12px] font-bold text-white">new</span> : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pl-4">
@@ -269,7 +270,7 @@ export function AlertStrip({ env }: { env: string | null }) {
       {shown.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
           <span className={cn("rounded px-1 py-px text-[12px] font-bold uppercase tracking-wide", TONE[a.severity].chip)}>New · {TONE[a.severity].label}</span>
-          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{a.message}</span>
+          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{calmLead(a.message)}</span>
           <span className="text-[13px] text-ink-muted" title={ages(a, feed.at).why}>
             {ages(a, feed.at).text}
           </span>
@@ -288,7 +289,7 @@ export function AlertStrip({ env }: { env: string | null }) {
       {aheadShown.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
           <span className="rounded bg-scenario px-1 py-px text-[12px] font-bold uppercase tracking-wide text-white">New · Raised ahead</span>
-          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{a.message}</span>
+          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold text-ink">{calmLead(a.message)}</span>
           <span className="text-[13px] text-scenario">{aheadSaid(a, feed.at)}</span>
           <AheadLinks a={a} env={env} />
           <button

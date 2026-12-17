@@ -176,6 +176,9 @@ export function calmName(name: string): string {
     .replace(/[a-zà-öø-ÿœ0-9]+/g, (w, i: number) => (i > 0 && SMALL.has(w) ? w : /^(chum|cusm|chu|chsld|clsc|chus|ciusss)$/.test(w) ? w.toUpperCase() : w[0]!.toUpperCase() + w.slice(1)));
 }
 
+/** An alert starts with the name of its unit, as its source writes it: "HÔPITAL DE VERDUN — 130 %" is read "Hôpital de Verdun — 130 %". */
+export const calmLead = (message: string): string => message.replace(/^[^—]+(?= — )/, calmName);
+
 /** The point with the most others around it, some twenty kilometres away at most: where a map of the network opens. Null with no point. */
 export function heartOf(points: readonly (readonly [number, number])[]): [number, number] | null {
   let best: { near: (readonly [number, number])[] } | null = null;

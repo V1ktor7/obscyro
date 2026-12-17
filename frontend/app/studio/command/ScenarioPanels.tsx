@@ -49,6 +49,7 @@ import {
 } from "./forecast-scenario";
 import { HowToRead } from "./HowToRead";
 import { dragged, useDrop } from "./drag";
+import { calmName } from "./network-overview";
 
 type Unit = Parameters<typeof formatMetricValue>[1];
 
@@ -205,7 +206,7 @@ export function WhatIfPanel({
                 {candidates.map((c) => (
                   <li key={c.siteId}>
                     <button type="button" onClick={() => onPickSite(c.siteId)} className="flex w-full items-baseline justify-between gap-2 rounded-lg bg-surface-hover px-3 py-2 text-left text-[14px] text-ink hover:bg-line-strong">
-                      <span className="min-w-0 truncate">{c.name}</span>
+                      <span className="min-w-0 truncate">{calmName(c.name)}</span>
                       <span className="shrink-0 tabular-nums text-scenario">{c.says}</span>
                     </button>
                   </li>

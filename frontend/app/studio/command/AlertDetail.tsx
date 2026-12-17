@@ -55,6 +55,7 @@ import { madeText, rangeText } from "./site-forecast";
 import { leverBoard, peakAhead, type SiteLevers } from "./site-levers";
 import type { BandRule } from "./site-metric";
 import { Hint } from "../Hint";
+import { calmLead } from "./network-overview";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
@@ -239,7 +240,7 @@ export default function AlertDetail({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </button>
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="m-0 text-[14px] font-semibold leading-snug text-ink">{alert.message}</h2>
+          <h2 className="m-0 text-[14px] font-semibold leading-snug text-ink">{calmLead(alert.message)}</h2>
           {head ? (
             <>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
