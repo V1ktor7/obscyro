@@ -80,6 +80,53 @@ export function knownAsOf<P extends KeptPoint>(points: readonly P[], asOf: Date 
   return [...byAt.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** A stretch over which nothing at all was read of a series, for any entity. */
+export interface Quiet {
+  from: number;
+  /** When the source spoke again. Null: it had not, by the end of the stretch read. */
+  to: number | null;
+}
+
+/** How many of its own intervals a source may miss before it is said to be quiet, and how many instants say what its interval is. */
+export const QUIET_TIMES = 3;
+const QUIET_HEARD_LEAST = 6;
+
+/**
+ * The stretches over which a source said nothing, from the instants it spoke
+ * at (any entity, oldest first). How often it speaks is read from the source
+ * itself: the interval it keeps most. A stretch three times as long is a
+ * silence, from the moment it should have spoken and until it does.
+ *
+ * One hospital whose value does not change is not a silence: the others move.
+ * A hundred hospitals that all stand still are a file nobody updated.
+ */
+export function quietOf(heard: readonly number[], to: number): Quiet[] {
+  if (heard.length < QUIET_HEARD_LEAST) return [];
+  const gaps = heard.slice(1).map((at, i) => at - heard[i]!);
+  const usual = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!;
+  return heard.flatMap((at, i): Quiet[] => {
+    const next = heard[i + 1] ?? null;
+    return (next ?? to) - at > QUIET_TIMES * usual ? [{ from: at + usual, to: next }] : [];
+  });
+}
+
+/**
+ * The points of an entity, with the silences of its source in them: nothing is
+ * in force from the moment it is quiet. When it speaks again, a value that was
+ * not written anew has not changed, and is in force again.
+ */
+export function withQuiet<P extends KeptPoint>(points: readonly P[], quiet: readonly Quiet[]): KeptPoint[] {
+  if (quiet.length === 0) return [...points];
+  const extra: KeptPoint[] = [];
+  for (const q of quiet) {
+    const last = points.filter((p) => p.at.getTime() <= q.from).at(-1);
+    if (!last || last.value === null) continue;
+    extra.push({ at: new Date(q.from), value: null, seenAt: last.seenAt });
+    if (q.to !== null && !points.some((p) => p.at.getTime() > q.from && p.at.getTime() <= q.to!)) extra.push({ at: new Date(q.to), value: last.value, seenAt: last.seenAt });
+  }
+  return [...points, ...extra].sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
 const round = (v: number): number => Math.round(v * 10_000) / 10_000;
 
 /**
@@ -394,6 +441,11 @@ export const gridRequest = z.object({
     .max(24 * 400)
     .nullable()
     .default(null),
+  /**
+   * Whether values stop holding while the whole series says nothing, for any entity: what tells a hospital that stands
+   * still from a file nobody updated.
+   */
+  quiet: z.boolean().optional(),
 });
 export type GridRequest = z.infer<typeof gridRequest>;
 
@@ -437,6 +489,9 @@ const howToReadHeld = (hours: number): string =>
 export const HOW_TO_READ =
   "Each value holds until the next point. A step with no value is null: a gap, not a zero. Nothing is known before an entity's first point. Read as of an instant, only what had been written down by then is used.";
 
+/** How far before a stretch the instants a source spoke at are read. */
+const QUIET_BACK_MS = 10 * 24 * 3_600_000;
+
 const refused = (message: string) => BadRequest("SERIES_READ_REFUSED", message);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -475,6 +530,7 @@ function linesOf(
   g: ReturnType<typeof gridOf>,
   agg: GridAgg,
   holdMs: number | null = null,
+  quiet: readonly Quiet[] = [],
 ): GridSeries[] {
   const byEntity = new Map<string, (KeptPoint & { replayed: boolean })[]>();
   const add = (r: PointRow) => {
@@ -487,7 +543,7 @@ function linesOf(
   return entities.map((entity) => {
     const known = knownAsOf(byEntity.get(entity) ?? [], g.asOf);
     const inside = known.filter((p) => p.at.getTime() >= g.from.getTime());
-    const values = onGrid(known, g.from, g.buckets, g.stepMs, agg, holdMs);
+    const values = onGrid(withQuiet(known, quiet), g.from, g.buckets, g.stepMs, agg, holdMs);
     return {
       entity,
       label: labelOf(entity),
@@ -526,6 +582,13 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
     howToRead: req.holdHours ? howToReadHeld(req.holdHours) : HOW_TO_READ,
   });
   const holdMs = req.holdHours ? req.holdHours * 3_600_000 : null;
+  // The hours the source spoke in, for any entity, from some days before the stretch: what was in force when it opens may already have gone quiet.
+  const quietIn = async (sql: string, params: unknown[]): Promise<Quiet[]> => {
+    if (!req.quiet) return [];
+    const until = Math.min(g.to.getTime(), (g.asOf ?? new Date()).getTime());
+    const { rows } = await db.query<{ at: Date }>(sql, [...params, known, new Date(g.from.getTime() - QUIET_BACK_MS).toISOString(), g.to.toISOString()]);
+    return quietOf(rows.map((r) => r.at.getTime()), until);
+  };
 
   if (req.key.startsWith(TWIN_PREFIX)) {
     const metric = req.key.slice(TWIN_PREFIX.length);
@@ -556,12 +619,13 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
       ),
       db.query<{ entity: string; first_at: Date }>(`SELECT unit_instance_id AS entity, min(${at}) AS first_at FROM app.twin_reading WHERE ${where} GROUP BY 1`, [project.id, metric, entities, known]),
     ]);
+    const quiet = await quietIn(`SELECT max(${at}) AS at FROM app.twin_reading WHERE project_id = $1 AND metric = $2 AND recorded_at <= $3 AND ${at} >= $4 AND ${at} < $5 GROUP BY date_trunc('hour', ${at}) ORDER BY 1`, [project.id, metric]);
     const def = metrics.find((m) => m.key === metric);
     return answer(
       def?.label ?? metric,
       "twin",
       def?.unit ?? null,
-      linesOf(entities, (e) => nameOf.get(e) ?? "A unit that is no longer in the twin", rows.rows, openings.rows, new Map(firsts.rows.map((r) => [r.entity, r.first_at])), g, req.agg, holdMs),
+      linesOf(entities, (e) => nameOf.get(e) ?? "A unit that is no longer in the twin", rows.rows, openings.rows, new Map(firsts.rows.map((r) => [r.entity, r.first_at])), g, req.agg, holdMs, quiet),
     );
   }
 
@@ -585,10 +649,11 @@ export async function readGrid(db: DbClient, project: Project, req: GridRequest)
     ),
     db.query<{ entity: string; first_at: Date }>(`SELECT entity, min(at) AS first_at FROM app.series_point WHERE ${where} GROUP BY 1`, [def.id, entities, known]),
   ]);
+  const quiet = await quietIn(`SELECT max(at) AS at FROM app.series_point WHERE series_id = $1 AND seen_at <= $2 AND at >= $3 AND at < $4 GROUP BY date_trunc('hour', at) ORDER BY 1`, [def.id]);
   return answer(
     def.label,
     "dataset",
     def.unit,
-    linesOf(entities, (e) => (e === WHOLE ? def.label : e), rows.rows, openings.rows, new Map(firsts.rows.map((r) => [r.entity, r.first_at])), g, req.agg, holdMs),
+    linesOf(entities, (e) => (e === WHOLE ? def.label : e), rows.rows, openings.rows, new Map(firsts.rows.map((r) => [r.entity, r.first_at])), g, req.agg, holdMs, quiet),
   );
 }

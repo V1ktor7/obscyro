@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { extractPoints, noteOf, numberOf, type Extracted } from "./series-capture.js";
 import type { DbClient } from "../lib/db.js";
-import { GRID_MAX, STEP_MS, checkDraft, gridOf, knownAsOf, onGrid, removeSeries, seriesDraft, seriesKeyFrom, type KeptPoint } from "./series.js";
+import { GRID_MAX, STEP_MS, checkDraft, gridOf, knownAsOf, onGrid, quietOf, removeSeries, seriesDraft, seriesKeyFrom, withQuiet, type KeptPoint } from "./series.js";
 
 /**
  * A history a model can read.
@@ -277,4 +277,32 @@ test("removing a series removes where its catch-ups stood, and says when there w
   ]);
   await assert.rejects(removeSeries(db(0), "p1", "twin:occupancy"), (err: unknown) => (err as { code?: string }).code === "SERIES_NOT_FOUND");
   assert.equal(sql.length, 3, "nothing else is removed for a series that is not there");
+});
+
+test("a source that says nothing leaves a gap, and one site that stands still keeps its value", () => {
+  const HOUR = 3_600_000;
+  const t0 = Date.parse("2026-12-11T12:49:00.000Z");
+  const at = (h: number) => t0 + h * HOUR;
+  // It speaks every hour for eleven hours, is silent for eight, and speaks again.
+  const heard = [...Array.from({ length: 12 }, (_, h) => at(h)), at(19), at(20)];
+  const quiet = quietOf(heard, at(21));
+  assert.deepEqual(quiet, [{ from: at(12), to: at(19) }]);
+  // An hour missed is not a silence. A source that stopped is quiet to the end.
+  assert.deepEqual(quietOf(heard.filter((h) => h !== at(5)), at(40)).at(-1), { from: at(21), to: null });
+  assert.deepEqual(quietOf(heard.filter((h) => h !== at(5)), at(21)).length, 1);
+  // One that speaks once a day is not quiet for a night, and too few instants say nothing of how often it speaks.
+  assert.deepEqual(quietOf(Array.from({ length: 9 }, (_, d) => at(24 * d)), at(24 * 9)), []);
+  assert.deepEqual(quietOf([at(0), at(90)], at(400)), []);
+
+  const p = (h: number, value: number | null): KeptPoint => ({ at: new Date(at(h)), value, seenAt: new Date(at(h)) });
+  const from = new Date(at(0));
+  const grid = (points: KeptPoint[]) => onGrid(withQuiet(points, quiet), from, 22, HOUR, "last");
+  // Written once and never again: the value stands while the others are read, is a gap while nobody is, and stands again.
+  const still = grid([p(0, 80)]);
+  assert.deepEqual([still[11], still[12], still[18], still[19]], [80, null, null, 80]);
+  // Written anew when the source speaks: that is the value.
+  const moved = grid([p(0, 80), p(19, 95)]);
+  assert.deepEqual([moved[18], moved[19]], [null, 95]);
+  // With nothing known before, nothing is made up.
+  assert.deepEqual(withQuiet([], quiet), []);
 });

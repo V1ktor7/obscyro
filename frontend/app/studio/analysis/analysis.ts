@@ -63,8 +63,6 @@ export const START: Question = { step: "hour", agg: "mean", period: { days: 7 },
 /** The step a period is first read at: hours while they can be told apart, then days. */
 export const stepFor = (days: number): GridStep => (days > 45 ? "day" : "hour");
 
-/** How long a value holds with nothing newer. Past two days, a source that says nothing did not repeat itself. */
-export const HOLD_HOURS = 48;
 
 const midnight = (t: number): number => new Date(t).setHours(0, 0, 0, 0);
 /** The same clock, some days away: a day is not always 24 hours. */
@@ -210,6 +208,22 @@ export function questionFrom(params: { get(name: string): string | null }): { se
   const site = params.get("site");
   if (site) q = addSite(q, site);
   return { series: params.get("series"), q };
+}
+
+export interface Tick {
+  i: number;
+  label: string;
+}
+
+/** Every so many of them, so that `room` at most are left. */
+const thinned = (ticks: Tick[], room: number): Tick[] => ticks.filter((_, i) => i % Math.max(1, Math.ceil(ticks.length / Math.max(1, room))) === 0);
+
+/** What stands under an axis of time: a day where it starts, or the hours of a short stretch. Never one day twice. */
+export function ticksOf(grid: readonly string[], step: GridStep, room: number): Tick[] {
+  if (step === "day") return thinned(grid.map((g, i) => ({ i, label: whenSaid(g, "day") })), room);
+  const at = grid.map((g, i) => ({ i, d: new Date(g) }));
+  if (grid.length <= 48) return thinned(at.filter(({ d }) => d.getHours() % 3 === 0).map(({ i, d }) => ({ i, label: d.getHours() === 0 ? whenSaid(d.getTime(), "day") : `${two(d.getHours())}:00` })), room);
+  return thinned(at.filter(({ d }) => d.getHours() === 0).map(({ i, d }) => ({ i, label: whenSaid(d.getTime(), "day") })), room);
 }
 
 // --- words ------------------------------------------------------------------

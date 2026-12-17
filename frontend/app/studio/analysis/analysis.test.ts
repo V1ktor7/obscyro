@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SITES_MOST, START, addSite, dropSite, focusOf, hrefOf, profileOf, questionFrom, rankingOf, readQuestion, shiftedOf, statsOf, weekOffered, windowOf } from "./analysis";
+import { SITES_MOST, START, addSite, dropSite, focusOf, hrefOf, profileOf, questionFrom, rankingOf, readQuestion, shiftedOf, statsOf, ticksOf, weekOffered, windowOf } from "./analysis";
 import { endLabels, pathsOf } from "./charts";
 import { changeSaid, hoursSaid, linesOf, titleOf } from "./AnalysisPlot";
 import type { GridAnswer } from "../series-api";
@@ -71,6 +71,14 @@ describe("the sites on screen", () => {
     const a = answer([["a", [1]], ["b", [1]], ["c", [1]]]);
     const q = ["a", "b"].reduce(addSite, START);
     expect([titleOf("time", a, q), titleOf("profile", a, addSite(q, "c")), titleOf("ranking", a, q), titleOf("before", a, q)]).toEqual(["Use · Site a, Site b", "Use by hour of the day · 3 sites", "Use: every site, by average", "Use against before · Site a"]);
+  });
+});
+
+describe("under the axis", () => {
+  it("a day is written where it starts, once, and a short stretch by its hours", () => {
+    expect(ticksOf(grid(96), "hour", 9).map((t) => [t.i, t.label])).toEqual([[0, "Dec 14"], [24, "Dec 15"], [48, "Dec 16"], [72, "Dec 17"]]);
+    expect(ticksOf(grid(96), "hour", 2).map((t) => t.label)).toEqual(["Dec 14", "Dec 16"]);
+    expect(ticksOf(grid(24), "hour", 4).map((t) => t.label)).toEqual(["Dec 14", "06:00", "12:00", "18:00"]);
   });
 });
 

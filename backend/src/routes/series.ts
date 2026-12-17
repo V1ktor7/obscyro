@@ -7,7 +7,7 @@ import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
-import { declareSeries, gridRequest, listSeries, readGrid, removeSeries, seriesDraft, seriesOffer } from "../services/series.js";
+import { QUIET_TIMES, declareSeries, gridRequest, listSeries, readGrid, removeSeries, seriesDraft, seriesOffer } from "../services/series.js";
 import { catchupOffer, catchupRequest, forgetCatchup, listCatchups, runCatchup } from "../services/series-catchup.js";
 
 // ---------------------------------------------------------------------------
@@ -243,7 +243,9 @@ const seriesRoutes: FastifyPluginAsync = async (fastify) => {
           "the stretch cannot end after it: that is how a past forecast is replayed with what was known then. A value " +
           "its source corrected is read as it was known at `asOf`. With `holdHours`, a value stops holding that many " +
           "hours after the instant it is about when no newer point came, and the steps after it are gaps: a source " +
-          "that was not read for a month did not say the same thing for a month. One read returns 3,000 steps and 300 entities at " +
+          "that was not read for a month did not say the same thing for a month. With `quiet`, values stop holding while the " +
+          `source itself says nothing, for any entity, for more than ${QUIET_TIMES} of its usual intervals, and hold again when it ` +
+          "speaks: one site that stands still keeps its value, a file nobody updated leaves a gap. One read returns 3,000 steps and 300 entities at " +
           "most, and a longer one is refused with what to narrow. Reads only.",
         tags: ["series"],
         params: z.object({ env: z.string().min(1) }),

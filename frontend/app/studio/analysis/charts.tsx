@@ -14,8 +14,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { cn } from "@/lib/cn";
 
 import { dragged } from "../command/drag";
-import { niceTicks, scaleFor, thinLabels } from "../dashboards/chart-geometry";
-import { TINTS, type Ranked } from "./analysis";
+import { niceTicks, scaleFor } from "../dashboards/chart-geometry";
+import { TINTS, type Ranked, type Tick } from "./analysis";
 
 export interface Line {
   id: string;
@@ -86,8 +86,8 @@ export function LinesChart({
   lines: readonly Line[];
   /** What each step is, said in the readout. */
   labels: readonly string[];
-  /** The same, as short as it has to be under the axis. */
-  axis: readonly string[];
+  /** What stands under the axis, for as many labels as there is room for. */
+  axis: (room: number) => readonly Tick[];
   fmt: (v: number) => string;
   threshold: number | null;
   /** The whole drawing in one sentence, for a screen reader. */
@@ -181,9 +181,9 @@ export function LinesChart({
             </text>
           </g>
         ))}
-        {thinLabels(n, Math.max(2, Math.floor((right - LEFT) / 92))).map((i) => (
-          <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="12" className="fill-ink-muted">
-            {axis[i]}
+        {axis(Math.max(2, Math.floor((right - LEFT) / 64))).map(({ i, label }) => (
+          <text key={i} x={x(i)} y={height - 6} textAnchor={x(i) < LEFT + 20 ? "start" : x(i) > right - 20 ? "end" : "middle"} fontSize="12" className="fill-ink-muted">
+            {label}
           </text>
         ))}
         {threshold !== null && threshold >= scale.min && threshold <= scale.max ? (

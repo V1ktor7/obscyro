@@ -275,7 +275,7 @@ export default function AnalysisView() {
                   </table>
                 </div>
                 <HowToRead label="What these figures are">
-                  <p>Measured values, read step by step: a value holds until the next one, for two days at most. A step with nothing read is left out of every average, and counted under “Read”.</p>
+                  <p>Measured values, read step by step: a value holds until the next one. Where the source itself said nothing, for any site, the line stops: at night, or on a day nobody updated it. A step with nothing read is left out of every average, and counted under “Read”.</p>
                 </HowToRead>
               </Panel>
             ) : null}

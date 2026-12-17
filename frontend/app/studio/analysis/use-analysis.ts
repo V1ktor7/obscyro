@@ -7,7 +7,7 @@ import { listTwinAlertRules } from "@/lib/platform-api";
 import { calmName } from "../command/network-overview";
 import { ruleForMetric, type BandRule } from "../command/site-metric";
 import { readSeriesGrid, type GridAnswer } from "../series-api";
-import { HOLD_HOURS, shiftedOf, weekOffered, windowOf, type Question } from "./analysis";
+import { shiftedOf, weekOffered, windowOf, type Question } from "./analysis";
 
 const TWIN = "twin:";
 
@@ -65,7 +65,7 @@ export function useAnalysis(env: string | null, series: string | null, q: Pick<Q
   const w = windowOf(q, hour * 3_600_000);
   const b = shiftedOf(w, weekOffered(w) ? q.shift : "before");
   const only = o.sites ? [...o.sites].sort().join("\n") : null;
-  const body = (s: { from: number; to: number }) => JSON.stringify({ key: series, from: new Date(s.from).toISOString(), to: new Date(s.to).toISOString(), step: q.step, agg: q.agg, holdHours: HOLD_HOURS, ...(only === null ? {} : { entities: only.split("\n") }) });
+  const body = (s: { from: number; to: number }) => JSON.stringify({ key: series, from: new Date(s.from).toISOString(), to: new Date(s.to).toISOString(), step: q.step, agg: q.agg, quiet: true, ...(only === null ? {} : { entities: only.split("\n") }) });
   const ready = !!env && !!series && only !== "";
   const [asked, askedBefore] = [ready ? body(w) : null, ready && o.before ? body(b) : null];
   const [read, setRead] = useState<{ of: string; answer: GridAnswer } | null>(null);

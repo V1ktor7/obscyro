@@ -6,7 +6,7 @@ import { formatMetricValue } from "../twin-ui";
 import type { BandRule } from "../command/site-metric";
 import { formatValue } from "../dashboards/chart-geometry";
 import type { GridAnswer } from "../series-api";
-import { RANK_SAID, TINTS, focusOf, profileOf, rankingOf, statsOf, whenSaid, type Question, type View } from "./analysis";
+import { RANK_SAID, TINTS, focusOf, profileOf, rankingOf, statsOf, ticksOf, whenSaid, type Question, type View } from "./analysis";
 import { LinesChart, RankingBars, type Line } from "./charts";
 
 const KNOWN = ["percent", "ratio", "count", "number", "hours"] as const;
@@ -52,7 +52,7 @@ export function AnalysisPlot({ view, answer, before, q, rule, height, rows, onKe
       <LinesChart
         lines={bins.map((x) => ({ ...x.line, values: x.bins.map((b) => b.mean) }))}
         labels={labels}
-        axis={bins[0]!.bins.map((b) => b.label)}
+        axis={() => bins[0]!.bins.flatMap((b, i) => (answer.step === "day" || i % 3 === 0 ? [{ i, label: b.label }] : []))}
         fmt={fmt}
         threshold={threshold}
         height={height}
@@ -71,7 +71,7 @@ export function AnalysisPlot({ view, answer, before, q, rule, height, rows, onKe
       <LinesChart
         lines={[focus, { id: "before", label: "Before", tint: null, values: answer.grid.map((_, i) => then.values[i] ?? null) }]}
         labels={answer.grid.map((g, i) => `${whenSaid(g, answer.step)}, beside ${before.grid[i] ? whenSaid(before.grid[i]!, answer.step) : "nothing"}`)}
-        axis={answer.grid.map((g) => whenSaid(g, answer.step === "hour" && answer.grid.length <= 48 ? "hour" : "day"))}
+        axis={(room) => ticksOf(answer.grid, answer.step, room)}
         fmt={fmt}
         threshold={threshold}
         height={height}
@@ -85,7 +85,7 @@ export function AnalysisPlot({ view, answer, before, q, rule, height, rows, onKe
     <LinesChart
       lines={lines}
       labels={answer.grid.map((g) => whenSaid(g, answer.step))}
-      axis={answer.grid.map((g) => whenSaid(g, answer.step === "hour" && answer.grid.length <= 48 ? "hour" : "day"))}
+      axis={(room) => ticksOf(answer.grid, answer.step, room)}
       fmt={fmt}
       threshold={threshold}
       height={height}

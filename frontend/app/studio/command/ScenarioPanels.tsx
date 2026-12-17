@@ -656,7 +656,8 @@ export function ScenarioResult({
             ))}
           </div>
         ) : null}
-        {!past && counted && recorded === 0 && many === 0 && (counted.placed?.length ?? 0) > 0 ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Nothing of this plan is in place at the peak, so there is no decision to record for it.</p> : null}
+        {hit && !past ? <p className="m-0 text-[13px] text-ink-muted">The event is a supposition: no decision is recorded on it. Take it out to decide on the forecast.</p> : null}
+        {!past && !hit && counted && recorded === 0 && many === 0 && (counted.placed?.length ?? 0) > 0 ? <p className="m-0 text-[13px] leading-snug text-ink-muted">Nothing of this plan is in place at the peak, so there is no decision to record for it.</p> : null}
         {keep?.says ? (
           <p role="alert" className="text-[14px] leading-snug text-danger-ink">
             {keep.says}

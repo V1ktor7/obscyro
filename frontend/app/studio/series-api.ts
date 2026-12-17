@@ -183,7 +183,7 @@ export async function removeSeries(env: string, key: string): Promise<void> {
 }
 export async function readSeriesGrid(
   env: string,
-  body: { key: string; from: string; to: string; step: GridStep; agg?: GridAgg; entities?: string[]; asOf?: string | null; holdHours?: number | null },
+  body: { key: string; from: string; to: string; step: GridStep; agg?: GridAgg; entities?: string[]; asOf?: string | null; holdHours?: number | null; /** No value holds while the source itself says nothing, for any entity. */ quiet?: boolean },
 ): Promise<GridAnswer> {
   return apiFetch(`/v1/ontology/${enc(env)}/series/read`, { method: "POST", body });
 }
