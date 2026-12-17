@@ -137,19 +137,22 @@ export function quietOf(heard: readonly number[], to: number): Quiet[] {
 
 /**
  * The points of an entity, with the silences of its source in them: nothing is
- * in force from the moment it is quiet. When it speaks again, a value that was
- * not written anew has not changed, and is in force again.
+ * in force from the moment it is quiet, and a figure published again in the
+ * meantime is not a new one. When it speaks again, a value that was not
+ * written anew has not changed, and is in force again.
  */
 export function withQuiet<P extends KeptPoint>(points: readonly P[], quiet: readonly Quiet[]): KeptPoint[] {
   if (quiet.length === 0) return [...points];
-  const extra: KeptPoint[] = [];
+  // The hour a source speaks again in: an entity may have been read some minutes before the last of them.
+  const wakes = (q: Quiet): number => (q.to === null ? Infinity : Math.floor(q.to / 3_600_000) * 3_600_000);
+  const kept: KeptPoint[] = points.filter((p) => !quiet.some((q) => p.at.getTime() > q.from && p.at.getTime() < wakes(q)));
   for (const q of quiet) {
-    const last = points.filter((p) => p.at.getTime() <= q.from).at(-1);
+    const last = points.filter((p) => p.at.getTime() < wakes(q)).at(-1);
     if (!last || last.value === null) continue;
-    extra.push({ at: new Date(q.from), value: null, seenAt: last.seenAt });
-    if (q.to !== null && !points.some((p) => p.at.getTime() > q.from && p.at.getTime() <= q.to!)) extra.push({ at: new Date(q.to), value: last.value, seenAt: last.seenAt });
+    kept.push({ at: new Date(q.from), value: null, seenAt: last.seenAt });
+    if (q.to !== null && !points.some((p) => p.at.getTime() >= wakes(q) && p.at.getTime() <= q.to!)) kept.push({ at: new Date(q.to), value: last.value, seenAt: last.seenAt });
   }
-  return [...points, ...extra].sort((a, b) => a.at.getTime() - b.at.getTime());
+  return kept.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 const round = (v: number): number => Math.round(v * 10_000) / 10_000;

@@ -303,6 +303,9 @@ test("a source that says nothing leaves a gap, and one site that stands still ke
   // Written anew when the source speaks: that is the value.
   const moved = grid([p(0, 80), p(19, 95)]);
   assert.deepEqual([moved[18], moved[19]], [null, 95]);
+  // The same figure published again while nothing moves is not a reading: the gap stays.
+  const again = grid([p(0, 80), ...Array.from({ length: 22 }, (_, h) => p(h, 80))]);
+  assert.deepEqual([again[11], again[12], again[18], again[19], again[20]], [80, null, null, 80, 80]);
   // With nothing known before, nothing is made up.
   assert.deepEqual(withQuiet([], quiet), []);
 });
