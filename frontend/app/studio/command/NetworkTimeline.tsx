@@ -545,7 +545,9 @@ export default function NetworkTimeline({
                   const [a, b] = [at(e.from), at(e.until ?? end)];
                   const wide = Math.max(e.tried ? 28 : 6, b - a);
                   const y = HIT_Y + row * OTHER_ROW;
-                  const name = e.change ? `${e.title} · ${e.change}` : e.title;
+                  const fits = (text: string) => text.length * 6.4 + 22 <= wide;
+                  // What it changes is written when its bar holds it: the name alone may run past a short one.
+                  const name = e.change && (e.tried || fits(`${e.title} · ${e.change}`)) ? `${e.title} · ${e.change}` : e.title;
                   const room = Math.floor((Math.max(wide, e.tried ? 0 : Math.min(RIGHT - a, nextOn(real, e, row, at, RIGHT) - a)) - 22) / 6.4);
                   return (
                     <g key={e.id} data-event={e.tried ? "tried" : "written"}>
@@ -685,7 +687,7 @@ export default function NetworkTimeline({
           ) : null}
           {series && plan?.scenario && (onDropAction || onDropEvent) ? (
             <PlanDrop
-              says={onDropAction && onDropEvent ? "Drag an event or an action here from the panel, at the hour it should start" : onDropEvent ? "Drag an event here from the panel, at the hour it should hit" : "Drag an action here from the panel, at the hour it should start"}
+              says={onDropAction && onDropEvent ? "Drag an event or an action here from the panel" : onDropEvent ? "Drag an event here from the panel, at the hour it should hit" : "Drag an action here from the panel, at the hour it should start"}
               onDropEvent={onDropEvent}
               letter={plan.scenario}
               empty={emptyPlan}

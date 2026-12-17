@@ -3565,11 +3565,12 @@ export default function NetworkTwinView() {
             onRecord={recordDecision}
             decisions={unitDecisions}
             onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
-            supplies={env && readUnitId && suppliesStamp ? <Supplies key={readUnitId} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} onDecide={decideFill} decidedAt={fillDecided} /> : null}
+            supplies={env && readUnitId && suppliesStamp ? <Supplies key={`supplies:${readUnitId}`} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} onDecide={decideFill} decidedAt={fillDecided} /> : null}
             pastActions={
               env && readUnitId ? (
                 <PastActions
-                  key={readUnitId}
+                  // Its own key beside the one of what stands next to it: one shared left a copy of both at each change of site.
+                  key={`past:${readUnitId}`}
                   env={env}
                   unit={{ id: readUnitId, name: selected.name }}
                   metric={{ key: badgeMetric, label: badgeLabel }}
