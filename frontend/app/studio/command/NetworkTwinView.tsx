@@ -1301,7 +1301,7 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
     const areas = shapeFeatures(shapes, { axis, hidden: hiddenIds, intensity: fillIntensity ?? undefined });
     (map.getSource(SHAPES_SRC) as GeoSource)?.setData(areas as never);
     const names = labelPoints(areas as never);
-    for (const n of names.features) n.properties = { ...n.properties, label: calmName(String(n.properties?.label ?? "")) };
+    for (const n of names.features) n.properties = { ...n.properties, label: String(n.properties?.label ?? "").replace(/^[^(]+/, calmName) };
     (map.getSource(SHAPES_NAMES) as GeoSource)?.setData(names as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapes, mapReady, styleMode, axis, hiddenIds, fillIntensity]);
@@ -1481,9 +1481,11 @@ export default function NetworkTwinView({ onDrillIn }: { onDrillIn: () => void }
         // The selected site's name is not covered by a neighbour's dot.
         if (site.id === selectedRef.current) el.style.zIndex = "2";
         // Taken by the hand, a site goes to the cards or to a scenario: the map does not move under it.
+        // A marker refuses both events on its own element. These listeners are set before it is made, so they come first.
         el.draggable = true;
-        el.addEventListener("mousedown", (e) => e.stopPropagation());
+        el.addEventListener("mousedown", (e) => e.stopImmediatePropagation());
         el.addEventListener("dragstart", (e) => {
+          e.stopImmediatePropagation();
           over(false);
           startDrag(e, { kind: "site", id: site.id, label: calmName(site.name) });
         });
