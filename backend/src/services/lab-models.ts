@@ -449,7 +449,7 @@ export async function predictWith(
   return out.predictions;
 }
 
-/** Predict over a whole dataset — the path a dashboard card will use. */
+/** Predict over a whole dataset. */
 export async function predictOverDataset(
   db: DbClient,
   id: string,

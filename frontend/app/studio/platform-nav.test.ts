@@ -109,12 +109,11 @@ describe("a page is named for what it shows", () => {
     expect(hrefOf("Network")).toBe("/studio/command");
   });
 
-  it("keeps the six pages of the twin and takes in the boards, in four groups: the map, the library, the dashboards, the setup", () => {
+  it("has five pages in three groups: the map with its events, the past, the setup", () => {
     const section = NAV_SECTIONS.find((s) => s.capability === "twin")!;
     expect(section.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
-      [null, ["Network"]],
-      ["Library", ["Events", "Profiles"]],
-      ["Dashboards", ["Boards", "Analysis"]],
+      [null, ["Network", "Events"]],
+      [null, ["Analysis"]],
       ["Setup", ["Response", "Units"]],
     ]);
     // The section opens on the map, where the work is done.
@@ -128,16 +127,16 @@ describe("a page is named for what it shows", () => {
 });
 
 /**
- * Ten sections became six. Lineage and Health are groups of Data, Dashboard a
- * group of Twin, Admin a group of Govern. No page changed its address, and
- * nobody sees a page they did not see before.
+ * Ten sections became six. Lineage and Health are groups of Data, Admin a group
+ * of Govern. No page changed its address, and nobody sees a page they did not
+ * see before.
  */
 describe("six sections instead of ten", () => {
   it("are the rail, in this order", () => {
     expect(NAV_SECTIONS.map((s) => s.label)).toEqual(["Home", "Data", "Ontology", "Models", "Twin", "Govern"]);
   });
 
-  it("still list every page the ten listed, each one once and at the same address", () => {
+  it("still list every page the ten listed, each one once and at the same address, but the two that were taken out", () => {
     const before = [
       "/studio/home",
       "/studio/data",
@@ -182,8 +181,10 @@ describe("six sections instead of ten", () => {
     ];
     // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
     const added = ["/studio/manager?view=rules", "/studio/analysis"];
+    // What went: the profiles are picked where an event is written, and a view is kept in Analysis.
+    const gone = ["/studio/profiles", "/studio/dashboards"];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
-    expect([...now].sort()).toEqual([...before, ...added].sort());
+    expect([...now].sort()).toEqual([...before.filter((p) => !gone.includes(p)), ...added].sort());
   });
 
   it("file a page under the section that took its own in", () => {
@@ -191,7 +192,7 @@ describe("six sections instead of ten", () => {
     expect(of("/studio/lineage")).toBe("data");
     expect(of("/studio/pipelines")).toBe("data");
     expect(of("/studio/flux")).toBe("data");
-    expect(of("/studio/dashboards")).toBe("twin");
+    expect(of("/studio/analysis")).toBe("twin");
     expect(of("/studio/admin")).toBe("govern");
     // The pages that never had an entry of their own stay where they were.
     expect(of("/studio/situation")).toBe("twin");
@@ -226,11 +227,11 @@ describe("what one person sees of a section", () => {
     expect(sectionsFor(null)).toEqual(NAV_SECTIONS);
   });
 
-  it("is what the three sections Data, Lineage and Health showed a data engineer, and the boards", () => {
+  it("is what the three sections Data, Lineage and Health showed a data engineer, and Analysis", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
       ["Home", ["Overview"]],
       ["Data", ["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health", "Channels"]],
-      ["Twin", ["Boards", "Analysis"]],
+      ["Twin", ["Analysis"]],
     ]);
   });
 
@@ -247,7 +248,7 @@ describe("what one person sees of a section", () => {
           "Proposals", "History", "Health issues", "Cleanup", "Configuration",
         ],
       ],
-      ["Twin", ["Boards", "Analysis"]],
+      ["Twin", ["Analysis"]],
     ]);
     expect(seen(AUDITOR)).toEqual([
       ["Home", ["Overview"]],
@@ -261,7 +262,7 @@ describe("what one person sees of a section", () => {
     expect(href(OWNER, "twin")).toBe("/studio/command");
     // No datasets, no map: the rail must not lead to a page the server refuses.
     expect(href(ANALYST, "data")).toBe("/studio/flux");
-    expect(href(ANALYST, "twin")).toBe("/studio/dashboards");
+    expect(href(ANALYST, "twin")).toBe("/studio/analysis");
   });
 
   it("keeps the titles of the groups it keeps", () => {
@@ -282,7 +283,7 @@ describe("where the command palette can take one person", () => {
     const labelOf = (href: string) => all.find((d) => d.href === href)?.label;
     expect(labelOf("/studio/lineage")).toBe("Data · Lineage · Graph");
     expect(labelOf("/studio/flux")).toBe("Data · Health");
-    expect(labelOf("/studio/dashboards")).toBe("Twin · Dashboards · Boards");
+    expect(labelOf("/studio/analysis")).toBe("Twin · Analysis");
     expect(labelOf("/studio/admin?view=keys")).toBe("Govern · Admin · API keys");
     expect(labelOf("/studio/manager?view=rules")).toBe("Ontology · Actions, functions and rules · Rules");
     // A group with no title adds nothing between the section and the page.
@@ -290,8 +291,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(42);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(42);
+    expect(destinationsFor(OWNER)).toHaveLength(40);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(40);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

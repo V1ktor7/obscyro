@@ -6,7 +6,7 @@
  * The question is one row at the top, and everything under it answers the same
  * question: the sites over time, one of them against its own past, the shape of
  * a day, and every site in order. A site picked in one place is picked in all
- * of them, and keeps its colour. Any of the views can be kept on a board.
+ * of them, and keeps its colour. The question can be saved, and opened again.
  *
  * It took the place of the old data canvas. Data is prepared in Data, Builder;
  * here it is looked at.
@@ -21,10 +21,10 @@ import { cn } from "@/lib/cn";
 import { useDrop } from "../command/drag";
 import { fetchSeries, type SeriesLine } from "../series-api";
 import { useStudio } from "../StudioShell";
-import { AGG_SAID, PERIODS, RANK_SAID, SITES_MOST, START, TINTS, addSite, dropSite, focusOf, hrefOf, periodSaid, questionFrom, rankingOf, shiftedOf, statsOf, stepFor, weekOffered, type Question, type Rank, type View } from "./analysis";
+import { AGG_SAID, PERIODS, RANK_SAID, SITES_MOST, START, TINTS, addSite, dropSite, focusOf, hrefOf, periodSaid, questionFrom, rankingOf, shiftedOf, statsOf, stepFor, weekOffered, type Question, type Rank } from "./analysis";
 import { AnalysisPlot, changeSaid, fmtOf, hoursSaid, linesOf, titleOf } from "./AnalysisPlot";
 import { HowToRead } from "../command/HowToRead";
-import { ToBoard } from "./ToBoard";
+import { SavedViews } from "./SavedViews";
 import { useAnalysis, useRule } from "./use-analysis";
 
 const FIELD = "h-9 rounded-full border border-line bg-surface/85 px-3 text-[14px] text-ink focus:border-brand focus:outline-none";
@@ -78,7 +78,7 @@ export default function AnalysisView() {
     };
   }, [hasKey, env]);
 
-  const { answer, before, busy, failed } = useAnalysis(list ? env : null, series, q, { before: true });
+  const { answer, before, busy, failed } = useAnalysis(list ? env : null, series, q);
   const rule = useRule(env, series);
 
   useEffect(() => {
@@ -100,7 +100,6 @@ export default function AnalysisView() {
   const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const found = answer ? { ...answer, series: find.trim() ? answer.series.filter((s) => plain(s.label).includes(plain(find.trim()))) : answer.series } : null;
   const fixed = "from" in q.period;
-  const toBoard = (view: View) => (env && series && answer && (view === "ranking" || lines.length > 0) ? <ToBoard env={env} series={series} view={view} q={q} title={titleOf(view, answer, q)} /> : null);
   const pick = (id: string) => setQ((x) => (x.sites.some((s) => s.id === id) ? dropSite(x, id) : addSite(x, id)));
   const shift = w && weekOffered(w) ? q.shift : "before";
 
@@ -163,6 +162,20 @@ export default function AnalysisView() {
           ))}
         </select>
         {busy ? <span className="text-[13px] text-ink-muted">Reading…</span> : null}
+        {env ? (
+          <SavedViews
+            env={env}
+            series={series}
+            q={q}
+            title={answer ? titleOf(answer, q) : null}
+            onOpen={(s, next) => {
+              // A view opens on the sites it was saved with, and on none when it had none.
+              filled.current = true;
+              setSeries(s);
+              setQ(next);
+            }}
+          />
+        ) : null}
       </div>
 
       {failed ? (
@@ -176,7 +189,7 @@ export default function AnalysisView() {
         // While another question is read, the one before stays, dimmed: nothing jumps.
         <div className={cn("grid min-h-0 gap-3 transition-opacity xl:grid-cols-[minmax(0,1fr)_340px]", busy && "opacity-50")}>
           <div className="flex min-w-0 flex-col gap-3">
-            <Panel title="Over time" note={w ? periodSaid(w, answer.step) : null} actions={toBoard("time")}>
+            <Panel title="Over time" note={w ? periodSaid(w, answer.step) : null}>
               <div {...onChart.props} className={cn("flex flex-col gap-3 rounded-xl", onChart.over ? "bg-ink/10" : onChart.ready && "bg-ink/5 ring-1 ring-line-strong")}>
                 <div className="flex flex-wrap items-center gap-2">
                   {lines.map((l) => (
@@ -199,18 +212,15 @@ export default function AnalysisView() {
               <Panel
                 title="Against before"
                 actions={
-                  <>
-                    {w && weekOffered(w) ? (
-                      <div role="group" aria-label="Held against" className="flex">
-                        {(["before", "week"] as const).map((s) => (
-                          <button key={s} type="button" aria-pressed={shift === s} onClick={() => setQ((x) => ({ ...x, shift: s }))} className={pill(shift === s)}>
-                            {s === "before" ? "Just before" : "A week before"}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                    {toBoard("before")}
-                  </>
+                  w && weekOffered(w) ? (
+                    <div role="group" aria-label="Held against" className="flex">
+                      {(["before", "week"] as const).map((s) => (
+                        <button key={s} type="button" aria-pressed={shift === s} onClick={() => setQ((x) => ({ ...x, shift: s }))} className={pill(shift === s)}>
+                          {s === "before" ? "Just before" : "A week before"}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null
                 }
               >
                 {lines.length > 0 ? (
@@ -228,7 +238,7 @@ export default function AnalysisView() {
                 <AnalysisPlot view="before" answer={answer} before={before} q={q} rule={rule} height={190} />
                 {w ? <p className="m-0 mt-1 text-[13px] text-ink-muted">Dashed: {periodSaid(shiftedOf(w, shift), answer.step)}</p> : null}
               </Panel>
-              <Panel title={answer.step === "day" ? "By day of the week" : "By hour of the day"} note="on average" actions={toBoard("profile")}>
+              <Panel title={answer.step === "day" ? "By day of the week" : "By hour of the day"} note="on average">
                 <AnalysisPlot view="profile" answer={answer} before={before} q={q} rule={rule} height={answer ? 222 : 190} />
               </Panel>
             </div>
@@ -281,7 +291,7 @@ export default function AnalysisView() {
             ) : null}
           </div>
 
-          <Panel title="Every site" note={`${ranked.length} read`} actions={toBoard("ranking")} className="xl:max-h-[calc(100vh-190px)]">
+          <Panel title="Every site" note={`${ranked.length} read`} className="xl:max-h-[calc(100vh-190px)]">
             <div className="mb-2 flex flex-wrap items-center gap-1">
               {(["mean", "max", ...(rule ? ["over"] : [])] as Rank[]).map((r) => (
                 <button key={r} type="button" aria-pressed={q.rank === r} onClick={() => setQ((x) => ({ ...x, rank: r }))} className={pill(q.rank === r)}>

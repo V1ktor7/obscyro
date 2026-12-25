@@ -4,9 +4,8 @@
  * The profile catalogue: events ready to drop into one, and the ones the
  * organisation made itself.
  *
- * It opens two ways. Inside the builder ("From a profile"), a profile is added
- * to the event being written, which stays as it was underneath. As a page of
- * its own (Twin → Profiles), a profile starts a new event.
+ * It opens inside the builder ("From a profile"): a profile is added to the
+ * event being written, which stays as it was underneath.
  *
  * Every preview is computed on the open twin: the totals, the sentences, the
  * places a preset aims at. A profile made in Montréal reads in Rimouski.
@@ -104,8 +103,8 @@ function ItemsTimeline({ items, tw }: { items: Item[]; tw: BuilderTwin }) {
 
 /* ---------- the detail of one profile ---------- */
 
-function Detail({ p, tw, ctx, mode, onUse, onStartNew, onDelete }: {
-  p: Profile | null; tw: BuilderTwin; ctx: Ctx; mode: "pick" | "page"; onUse?: (p: Profile) => void; onStartNew?: (p: Profile) => void; onDelete?: (p: Profile) => void;
+function Detail({ p, tw, ctx, onUse, onDelete }: {
+  p: Profile | null; tw: BuilderTwin; ctx: Ctx; onUse: (p: Profile) => void; onDelete: (p: Profile) => void;
 }) {
   if (!p) return <p className={HELP}>Pick a profile to see what it adds to an event.</p>;
   const items = p.build(ctx, tw, []);
@@ -161,9 +160,8 @@ function Detail({ p, tw, ctx, mode, onUse, onStartNew, onDelete }: {
         <p className={HELP}>{p.curveKey && c?.src === "inspq" ? SRC.inspq!.cite : p.source}.</p>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {mode === "pick" && onUse ? <button type="button" className={BTN_P} onClick={() => onUse(p)}>Add to the current event</button> : null}
-        {onStartNew ? <button type="button" className={mode === "page" ? BTN_P : BTN} onClick={() => onStartNew(p)}>Start a new event with it</button> : null}
-        {p.type === "mine" && onDelete ? <button type="button" className={cn(BTN, "hover:border-danger hover:text-danger")} onClick={() => onDelete(p)}><Trash2 className="h-3.5 w-3.5" />Delete</button> : null}
+        <button type="button" className={BTN_P} onClick={() => onUse(p)}>Add to the current event</button>
+        {p.type === "mine" ? <button type="button" className={cn(BTN, "hover:border-danger hover:text-danger")} onClick={() => onDelete(p)}><Trash2 className="h-3.5 w-3.5" />Delete</button> : null}
       </div>
     </div>
   );
@@ -379,9 +377,9 @@ function Create({ env, tw, ctx, items, onSaved, onCancel }: { env: string; tw: B
 
 /* ---------- the catalogue ---------- */
 
-export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, items = null, onUse, onStartNew, onClose }: {
-  env: string; tw: BuilderTwin; ctx: Ctx; mode: "pick" | "page"; focus?: string | null; items?: Item[] | null;
-  onUse?: (p: Profile) => void; onStartNew?: (p: Profile) => void; onClose?: () => void;
+export default function ProfileCatalogue({ env, tw, ctx, focus = null, items = null, onUse, onClose }: {
+  env: string; tw: BuilderTwin; ctx: Ctx; focus?: string | null; items?: Item[] | null;
+  onUse: (p: Profile) => void; onClose: () => void;
 }) {
   const [saved, setSaved] = useState<SavedProfile[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -422,14 +420,14 @@ export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, ite
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2">
         <BookOpen className="h-4 w-4 text-ink-faint" />
         <h1 className="text-sm font-semibold text-ink">Profiles</h1>
-        <span className="text-[13px] text-ink-faint">{all.length} profiles{mode === "pick" ? " · pick one to add it to the event you are writing" : ""}</span>
+        <span className="text-[13px] text-ink-faint">{all.length} profiles · pick one to add it to the event you are writing</span>
         <Seg label="Type of profile" value={type} onChange={setType} options={PROFILE_TYPES.map(([v, l]) => ({ v, label: l }))} />
         <span className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2">
           <Search className="h-3.5 w-3.5 text-ink-faint" />
           <input type="search" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Smoke, COVID, flood…" aria-label="Search profiles" className="h-[26px] w-40 bg-transparent text-xs focus:outline-none" />
         </span>
         <button type="button" className={cn(BTN, "ml-auto")} onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />Create a profile</button>
-        {onClose ? <button type="button" className={BTN} onClick={onClose}><X className="h-3.5 w-3.5" />Back to the event</button> : null}
+        <button type="button" className={BTN} onClick={onClose}><X className="h-3.5 w-3.5" />Back to the event</button>
       </header>
       {loadError ? <p className="shrink-0 border-b border-warn-line bg-warn-soft px-4 py-1.5 text-[13px] text-warn-ink">Your saved profiles could not be loaded: {loadError}. The built-in ones are below.</p> : null}
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden">
@@ -459,7 +457,7 @@ export default function ProfileCatalogue({ env, tw, ctx, mode, focus = null, ite
           {!saved.length && !loadError && type === "mine" ? <p className={HELP}>You have not saved a profile yet.</p> : null}
         </div>
         <aside className="min-h-0 border-t border-line bg-surface p-4 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <Detail p={selected} tw={tw} ctx={ctx} mode={mode} onUse={onUse} onStartNew={onStartNew} onDelete={(p) => void remove(p)} />
+          <Detail p={selected} tw={tw} ctx={ctx} onUse={onUse} onDelete={(p) => void remove(p)} />
         </aside>
       </div>
     </div>

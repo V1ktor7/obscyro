@@ -36,7 +36,7 @@ describe("the rail of sections", () => {
     expect(names(rail())).toHaveLength(6);
   });
 
-  it("marks the section that took a page in: lineage is under Data, the boards under Twin, the keys under Govern", () => {
+  it("marks the section that took a page in: lineage is under Data, Analysis under Twin, the keys under Govern", () => {
     const here = () => within(rail()).getByRole("link", { current: "page" }).textContent;
 
     where.path = "/studio/lineage";
@@ -44,7 +44,7 @@ describe("the rail of sections", () => {
     expect(here()).toBe("Data");
     cleanup();
 
-    where.path = "/studio/dashboards";
+    where.path = "/studio/analysis";
     render(<PlatformRail capabilities={OWNER} />);
     expect(here()).toBe("Twin");
     cleanup();
@@ -59,7 +59,7 @@ describe("the rail of sections", () => {
     render(<PlatformRail capabilities={ANALYST} />);
     expect(names(rail())).toEqual(["Home", "Data", "Ontology", "Twin"]);
     expect(within(rail()).getByRole("link", { name: "Data" }).getAttribute("href")).toBe("/studio/flux");
-    expect(within(rail()).getByRole("link", { name: "Twin" }).getAttribute("href")).toBe("/studio/dashboards");
+    expect(within(rail()).getByRole("link", { name: "Twin" }).getAttribute("href")).toBe("/studio/analysis");
   });
 
   it("keeps the ontology's pages in a list down the side, in its three groups", () => {
@@ -120,13 +120,13 @@ describe("the row of tabs of a section", () => {
     expect(within(row).queryByText("Connect")).toBeNull();
   });
 
-  it("puts the boards beside the map, and lights them when one is on them", () => {
-    where.path = "/studio/dashboards";
+  it("puts Analysis beside the map, and lights it when one is on it", () => {
+    where.path = "/studio/analysis";
     render(<SectionTabs capabilities={OWNER} />);
 
     const row = screen.getByRole("navigation", { name: "Twin navigation" });
-    expect(names(row)).toEqual(["Network", "Events", "Profiles", "Boards", "Analysis", "Response", "Units"]);
-    expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("Boards");
+    expect(names(row)).toEqual(["Network", "Events", "Analysis", "Response", "Units"]);
+    expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("Analysis");
   });
 
   it("puts users, environments and keys beside the audit log", () => {

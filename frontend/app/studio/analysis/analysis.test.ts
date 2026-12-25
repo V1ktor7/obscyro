@@ -67,10 +67,10 @@ describe("the sites on screen", () => {
     expect(questionFrom(new URLSearchParams("series=twin:occ&site=u-9")).q.sites).toEqual([{ id: "u-9", slot: 0 }]);
     expect(readQuestion({ period: { days: 9000 }, sites: [{ id: "a", slot: 9 }, { id: "b", slot: 1 }, { id: "c", slot: 1 }], step: "week" })).toEqual({ ...START, sites: [{ id: "b", slot: 1 }] });
   });
-  it("name the card that keeps them", () => {
+  it("name the view that keeps them", () => {
     const a = answer([["a", [1]], ["b", [1]], ["c", [1]]]);
     const q = ["a", "b"].reduce(addSite, START);
-    expect([titleOf("time", a, q), titleOf("profile", a, addSite(q, "c")), titleOf("ranking", a, q), titleOf("before", a, q)]).toEqual(["Use · Site a, Site b", "Use by hour of the day · 3 sites", "Use: every site, by average", "Use against before · Site a"]);
+    expect([titleOf(a, START), titleOf(a, q), titleOf(a, addSite(q, "c"))]).toEqual(["Use", "Use · Site a, Site b", "Use · 3 sites"]);
   });
 });
 

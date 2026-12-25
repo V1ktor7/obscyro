@@ -42,8 +42,6 @@ export interface EventBuilderProps {
   targets: SimTarget[];
   initial: SimEvent | null;
   twinScenarioId: string | null;
-  /** A profile to start a new event from, when arriving from the catalogue. */
-  startWith?: Profile | null;
   onSave: (body: { name: string; description: string; horizon: number; effects: SimEffect[]; twinScenarioId: string | null }) => Promise<void>;
   onDelete: (() => Promise<void>) | null;
   onClose: () => void;
@@ -79,10 +77,10 @@ function clone(it: Item, taken: string[]): Item {
   return { ...copy, key: nextKey() };
 }
 
-export default function EventBuilder({ env, snapshot, targets, initial, twinScenarioId, startWith, onSave, onDelete, onClose }: EventBuilderProps) {
+export default function EventBuilder({ env, snapshot, targets, initial, twinScenarioId, onSave, onDelete, onClose }: EventBuilderProps) {
   const tw = useMemo(() => builderTwin(snapshot), [snapshot]);
-  const [name, setName] = useState(initial?.name ?? startWith?.name ?? "");
-  const [description, setDescription] = useState(initial?.description ?? (startWith ? `From the profile “${startWith.name}”. ${startWith.source}` : ""));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [horizon, setHorizon] = useState(initial?.horizon ?? 60);
   const [hText, setHText] = useState(String(initial?.horizon ?? 60));
   const [unit, setUnit] = useState<StepUnit>("day");
@@ -90,9 +88,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
   const ctx: Ctx = useMemo(() => ({ horizon, unit }), [horizon, unit]);
 
   const [items, setItems] = useState<Item[]>(() => {
-    const c0: Ctx = { horizon: initial?.horizon ?? 60, unit: "day" };
-    if (initial) return toItems(initial.effects, tw, c0);
-    return startWith ? reId(startWith.build(c0, tw, []), []) : [];
+    return initial ? toItems(initial.effects, tw, { horizon: initial.horizon, unit: "day" }) : [];
   });
   const [rev, bump] = useReducer((n: number) => n + 1, 0);
   const change = useCallback((fn: () => void) => { fn(); bump(); }, []);
@@ -330,7 +326,7 @@ export default function EventBuilder({ env, snapshot, targets, initial, twinScen
 
       {catalogue ? (
         <div className="absolute inset-0 z-30 flex flex-col bg-canvas">
-          <ProfileCatalogue env={env} tw={tw} ctx={ctx} mode="pick" focus={catalogue.focus} items={items}
+          <ProfileCatalogue env={env} tw={tw} ctx={ctx} focus={catalogue.focus} items={items}
             onUse={applyProfile} onClose={() => setCatalogue(null)} />
         </div>
       ) : null}

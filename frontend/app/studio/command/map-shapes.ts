@@ -334,8 +334,8 @@ export function shapeFeatures(
 /**
  * The properties that could colour a choropleth, and how many shapes carry each.
  *
- * Offered rather than assumed, for the reason `chartable` exists: a picker that
- * lists every key lets somebody colour a map by a postal code. Only keys whose
+ * Offered rather than assumed: a picker that lists every key lets somebody
+ * colour a map by a postal code. Only keys whose
  * values are numbers on more than one shape are candidates — one shape with a
  * number has no scale to sit on.
  */

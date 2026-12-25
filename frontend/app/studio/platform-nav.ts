@@ -236,34 +236,24 @@ export const NAV_SECTIONS: NavSection[] = [
     // the units, the analyst and the series of a unit are all read from it.
     href: "/studio/command",
     groups: [
-      // Pages in a row said nothing of how they relate. They are four things:
-      // the map one works from, what is built in calm time to be used on it,
-      // the boards one reads the same network on, and the two pages that list
-      // what the map already shows.
+      // The map one works from with what is built in calm time to be used on it,
+      // the page that looks into the past, and the two that list what the map
+      // already shows.
       {
         items: [
           // Named for what each page shows. They were the other way round:
           // "Units" opened the globe of the network's sites, and "Network" the
           // tree of its units.
           { label: "Network", href: "/studio/command" },
-        ],
-      },
-      {
-        title: "Library",
-        items: [
           { label: "Events", href: "/studio/events" },
-          { label: "Profiles", href: "/studio/profiles" },
         ],
       },
       {
-        // It was a section of its own. A board is reachable by whoever can
-        // reach a project's datasets or its ontology, the twin or not.
-        title: "Dashboards",
+        // Whoever can read a project's datasets or its ontology can look into
+        // its series, the twin or not. The right kept the name it had when the
+        // boards were a page.
         capability: "dashboards",
-        items: [
-          { label: "Boards", href: "/studio/dashboards" },
-          { label: "Analysis", href: "/studio/analysis" },
-        ],
+        items: [{ label: "Analysis", href: "/studio/analysis" }],
       },
       {
         title: "Setup",
@@ -312,8 +302,8 @@ function allowed(capability: string, capabilities: string[] | null): boolean {
  * empty.
  *
  * The section opens on its own landing page when the person has it, and on
- * the first page they do have otherwise: somebody with the dashboards and not
- * the twin opens Twin on the boards, not on a map the server would refuse.
+ * the first page they do have otherwise: somebody who reads the series and not
+ * the twin opens Twin on Analysis, not on a map the server would refuse.
  */
 export function sectionFor(section: NavSection, capabilities: string[] | null): NavSection | null {
   const groups = section.groups.filter((g) => allowed(g.capability ?? section.capability, capabilities));
@@ -362,9 +352,7 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/command": "twin",
     "/studio/live": "twin",
     "/studio/events": "twin",
-    "/studio/profiles": "twin",
     "/studio/analysis": "twin",
-    "/studio/dashboards": "twin",
     // Reached from an alert or a signal, never from the rail: it has no entry of its own.
     "/studio/situation": "twin",
     "/studio/govern": "govern",

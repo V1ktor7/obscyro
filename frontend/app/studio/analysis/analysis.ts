@@ -13,8 +13,8 @@ import { wouldFire } from "../command/site-metric";
 // reading is left out of it, and is counted, so that an average says what it
 // was made of.
 //
-// A view kept on a board is this question, never its answer: it is asked again
-// each time the board is opened.
+// A saved view is this question, never its answer: it is asked again each time
+// the view is opened.
 // ---------------------------------------------------------------------------
 
 const HOUR = 3_600_000;
@@ -165,12 +165,11 @@ export function addSite(q: Question, id: string): Question {
 export const dropSite = (q: Question, id: string): Question => ({ ...q, sites: q.sites.filter((s) => s.id !== id), focus: q.focus === id ? null : q.focus });
 export const focusOf = (q: Question): string | null => (q.focus && q.sites.some((s) => s.id === q.focus) ? q.focus : (q.sites[0]?.id ?? null));
 
-// --- a question in an address, and on a board ------------------------------
+// --- a question in an address, and in a saved view --------------------------
 
-const VIEWS: readonly View[] = ["time", "before", "profile", "ranking"];
 const one = <T extends string>(v: unknown, of: readonly T[], or: T): T => (of.includes(v as T) ? (v as T) : or);
 
-/** A question read from an address or from a card: what cannot be read is as a new page has it. */
+/** A question read from an address or from a saved view: what cannot be read is as a new page has it. */
 export function readQuestion(raw: unknown): Question {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const p = (o.period && typeof o.period === "object" ? o.period : {}) as Record<string, unknown>;
@@ -192,7 +191,6 @@ export function readQuestion(raw: unknown): Question {
     rank: one(o.rank, ["mean", "max", "over"] as const, "mean"),
   };
 }
-export const readView = (v: unknown): View => one(v, VIEWS, "time");
 
 /** The address of an analysis: the series, and the question as it stands. */
 export const hrefOf = (series: string, q: Question): string => `/studio/analysis?series=${encodeURIComponent(series)}&q=${encodeURIComponent(JSON.stringify(q))}`;

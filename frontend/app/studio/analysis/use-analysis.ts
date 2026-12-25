@@ -51,11 +51,11 @@ export interface AnalysisRead {
 }
 
 /**
- * The series of a question, on its period and on the one before it. `sites`:
- * the only ones read, for a chart that draws no other. Names are written in
- * lower case: a source that shouts them is read as the rest of the Studio.
+ * The series of a question, on its period and on the one before it, for every
+ * site. Names are written in lower case: a source that shouts them is read as
+ * the rest of the Studio.
  */
-export function useAnalysis(env: string | null, series: string | null, q: Pick<Question, "period" | "step" | "agg" | "shift">, o: { sites?: readonly string[]; before: boolean }): AnalysisRead {
+export function useAnalysis(env: string | null, series: string | null, q: Pick<Question, "period" | "step" | "agg" | "shift">): AnalysisRead {
   // The clock is read by the hour: a page left open moves on, and one being used does not read again for a minute gone by.
   const [hour, setHour] = useState(() => Math.floor(Date.now() / 3_600_000));
   useEffect(() => {
@@ -64,10 +64,9 @@ export function useAnalysis(env: string | null, series: string | null, q: Pick<Q
   }, []);
   const w = windowOf(q, hour * 3_600_000);
   const b = shiftedOf(w, weekOffered(w) ? q.shift : "before");
-  const only = o.sites ? [...o.sites].sort().join("\n") : null;
-  const body = (s: { from: number; to: number }) => JSON.stringify({ key: series, from: new Date(s.from).toISOString(), to: new Date(s.to).toISOString(), step: q.step, agg: q.agg, quiet: true, ...(only === null ? {} : { entities: only.split("\n") }) });
-  const ready = !!env && !!series && only !== "";
-  const [asked, askedBefore] = [ready ? body(w) : null, ready && o.before ? body(b) : null];
+  const body = (s: { from: number; to: number }) => JSON.stringify({ key: series, from: new Date(s.from).toISOString(), to: new Date(s.to).toISOString(), step: q.step, agg: q.agg, quiet: true });
+  const ready = !!env && !!series;
+  const [asked, askedBefore] = [ready ? body(w) : null, ready ? body(b) : null];
   const [read, setRead] = useState<{ of: string; answer: GridAnswer } | null>(null);
   const [readBefore, setReadBefore] = useState<{ of: string; answer: GridAnswer } | null>(null);
   const [failed, setFailed] = useState<{ of: string; says: string } | null>(null);

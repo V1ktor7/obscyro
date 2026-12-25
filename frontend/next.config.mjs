@@ -19,6 +19,9 @@ const nextConfig = {
       { source: "/studio/simulation", destination: "/studio/command", permanent: false },
       // The old flow canvas is gone: data is prepared in Data, Builder.
       { source: "/studio/workspace", destination: "/studio/pipelines", permanent: false },
+      // The profiles are picked where an event is written, and the views are kept in Analysis.
+      { source: "/studio/profiles", destination: "/studio/events", permanent: false },
+      { source: "/studio/dashboards", destination: "/studio/analysis", permanent: false },
     ];
   },
 };

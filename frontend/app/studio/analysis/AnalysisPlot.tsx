@@ -1,12 +1,12 @@
 "use client";
 
-/** One view of a question: the same drawing on the Analysis page and on a board. */
+/** One view of a question. */
 
 import { formatMetricValue } from "../twin-ui";
 import type { BandRule } from "../command/site-metric";
-import { formatValue } from "../dashboards/chart-geometry";
+import { formatValue } from "./chart-geometry";
 import type { GridAnswer } from "../series-api";
-import { RANK_SAID, TINTS, focusOf, profileOf, rankingOf, statsOf, ticksOf, whenSaid, type Question, type View } from "./analysis";
+import { TINTS, focusOf, profileOf, rankingOf, statsOf, ticksOf, whenSaid, type Question, type View } from "./analysis";
 import { LinesChart, RankingBars, type Line } from "./charts";
 
 const KNOWN = ["percent", "ratio", "count", "number", "hours"] as const;
@@ -32,7 +32,7 @@ export function linesOf(answer: GridAnswer, q: Question): Line[] {
 
 const none = (text: string) => <p className="m-0 py-10 text-center text-[14px] text-ink-muted">{text}</p>;
 
-export function AnalysisPlot({ view, answer, before, q, rule, height, rows, onKeep, onPick }: { view: View; answer: GridAnswer; before: GridAnswer | null; q: Question; rule: BandRule | null; height?: number; /** The most sites ranked. Left out: every one. */ rows?: number; onKeep?: (from: number, to: number) => void; onPick?: (id: string) => void }) {
+export function AnalysisPlot({ view, answer, before, q, rule, height, onKeep, onPick }: { view: View; answer: GridAnswer; before: GridAnswer | null; q: Question; rule: BandRule | null; height?: number; onKeep?: (from: number, to: number) => void; onPick?: (id: string) => void }) {
   const fmt = fmtOf(answer.unit);
   const threshold = rule?.threshold ?? null;
   const lines = linesOf(answer, q);
@@ -41,7 +41,7 @@ export function AnalysisPlot({ view, answer, before, q, rule, height, rows, onKe
   if (view === "ranking") {
     const all = rankingOf(answer, q.rank, rule);
     if (all.length === 0) return none("Nothing was read over this period.");
-    return <RankingBars rows={rows ? all.slice(0, rows) : all} fmt={q.rank === "over" ? hoursSaid : fmt} slots={new Map(q.sites.map((s) => [s.id, s.slot]))} onPick={onPick} />;
+    return <RankingBars rows={all} fmt={q.rank === "over" ? hoursSaid : fmt} slots={new Map(q.sites.map((s) => [s.id, s.slot]))} onPick={onPick} />;
   }
   if (lines.length === 0) return none("Pick a site to see it here.");
 
@@ -107,12 +107,9 @@ export function changeSaid(answer: GridAnswer, before: GridAnswer | null, id: st
   return Math.abs(d) < (answer.unit === "percent" ? 0.5 : 0.05) ? "as before" : `${d > 0 ? "+" : "−"}${by}`;
 }
 
-/** What a card is called when nobody names it. */
-export function titleOf(view: View, answer: GridAnswer, q: Question): string {
+/** What a view is called when nobody names it: the measure, and who it is about. */
+export function titleOf(answer: GridAnswer, q: Question): string {
   const names = linesOf(answer, q).map((l) => l.label);
   const who = names.length === 0 ? "" : names.length <= 2 ? ` · ${names.join(", ")}` : ` · ${names.length} sites`;
-  if (view === "ranking") return `${answer.label}: every site, by ${RANK_SAID[q.rank].toLowerCase()}`;
-  if (view === "before") return `${answer.label} against before · ${linesOf(answer, q).find((l) => l.id === focusOf(q))?.label ?? ""}`;
-  if (view === "profile") return `${answer.label} by ${answer.step === "day" ? "day of the week" : "hour of the day"}${who}`;
   return `${answer.label}${who}`;
 }

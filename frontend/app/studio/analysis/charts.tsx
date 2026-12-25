@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { cn } from "@/lib/cn";
 
 import { dragged } from "../command/drag";
-import { niceTicks, scaleFor } from "../dashboards/chart-geometry";
+import { niceTicks, scaleFor } from "./chart-geometry";
 import { TINTS, type Ranked, type Tick } from "./analysis";
 
 export interface Line {
