@@ -64,6 +64,9 @@ test("an alert in the feed carries what a person needs to act: where, how bad, s
         observedBasis: "observed",
         writtenAt: "2026-11-19T15:00:01.000Z",
         signalId: "s1",
+        // Its rule has a fixed number: nothing is said of what is usual.
+        usual: null,
+        calm: false,
       },
     ],
     counts: { critical: 1, warn: 0, info: 0 },
@@ -166,11 +169,17 @@ async function evaluate(m: UnitMetrics, onFile?: Record<string, unknown>) {
   return { ...scripted, out, before, after: Date.now() };
 }
 
+test("an alert on what is unusual carries the usual level of its unit, and says when it is the calm side", () => {
+  const calm = row({ severity: "info", value: "103.2", usual_value: 206.6, usual_z: -3.8, calm: true });
+  const [a] = feedFrom([calm], [{ severity: "info", n: 1 }], { open: 0, changed_at: null }, PULSE, NOW).alerts;
+  assert.deepEqual([a!.usual, a!.calm], [{ value: 206.6, z: -3.8 }, true]);
+});
+
 test("an alert is opened with the time its value was true and the time its data was written here", async () => {
   const { sql, params, out, before, after } = await evaluate(metrics());
   // Nothing held this unit and this rule: the second statement opens the alert.
   assert.equal(sql.length, 2);
-  assert.match(sql[1]!, /observed_at, written_at, observed_basis\)/);
+  assert.match(sql[1]!, /observed_at, written_at, observed_basis, usual_value, usual_z, calm\)/);
   const [observedAt, writtenAt] = [params[1]![8] as Date, params[1]![9] as Date];
   assert.equal(params[1]![10], "observed");
   // The alert carries the age of its own value: the census its measure reads is

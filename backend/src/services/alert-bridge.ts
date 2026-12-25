@@ -47,6 +47,9 @@ export function signalTitle(message: string, unitName: string | null): string {
 /**
  * Open alerts whose metric a signal type claims, and that have not produced a
  * signal yet. The NOT EXISTS is the whole dedupe: one signal per alert, ever.
+ *
+ * A calm alert says a site is quieter than usual: there is nothing to follow
+ * up, and it raises none.
  */
 export async function raiseSignalsForOpenAlerts(
   db: DbClient,
@@ -78,6 +81,7 @@ export async function raiseSignalsForOpenAlerts(
         AND st.active
        LEFT JOIN app.ontology_object_instances oi ON oi.id = a.unit_instance_id
       WHERE a.status = 'open'
+        AND NOT a.calm
         AND NOT EXISTS (
               SELECT 1 FROM app.signal s
                WHERE s.origin_kind = 'twin_alert' AND s.origin_id = a.id)

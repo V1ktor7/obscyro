@@ -323,6 +323,8 @@ export function alertNow(a: FeedAlert, live: Pick<LiveReading, "at" | "measures"
     value: shown(a.value, measure?.unit ?? "number"),
     counted_in: measure?.unit ?? "number",
     says: a.message,
+    // For a rule that compares the unit with its own habit: its usual level at this hour.
+    ...(a.usual ? { usual_here: shown(a.usual.value, measure?.unit ?? "number"), spreads_from_usual: Math.round(a.usual.z * 10) / 10, quieter_than_worrying: a.calm } : {}),
     opened_at: a.openedAt,
     open_for: duration(Date.parse(live.at) - Date.parse(a.openedAt)),
     // The alert's own value: its age is counted on what its measure reads.
@@ -376,6 +378,9 @@ export function alertsNow(live: LiveReading, only: LiveUnit | null = null) {
         : total === 0
           ? "No alert is open. That is what the rules saw when they were last checked (`checked`), not a guarantee."
           : "An alert is a unit and an aggregate value, never a person.",
+      ...(listed.some((a) => a.usual)
+        ? ["An alert with `usual_here` was raised because the value is far from what this unit shows at this hour, not because it passed a number. With `quieter_than_worrying` true, the unit is calmer than usual: it is no emergency, and is counted in `info`."]
+        : []),
       "`open_signals` counts every open signal of the project, including those whose alert has since cleared: it can be far larger than the alerts open now.",
       "This reads what is open now: it cannot say what was open earlier, or what changed since this morning.",
     ],

@@ -408,7 +408,9 @@ export default function NetworkTwinView() {
   // The open alerts the shell reads for every page, in place of a list this
   // globe refreshed on its own every thirty seconds.
   const alertFeed = useAlertFeed();
-  const alerts: TwinAlert[] = useMemo(() => asTwinAlerts(alertFeed.feed), [alertFeed.feed]);
+  const everyAlert: TwinAlert[] = useMemo(() => asTwinAlerts(alertFeed.feed), [alertFeed.feed]);
+  // A site quieter than usual is listed in the Alerts tab and nowhere else: it colours no site and is counted in no total.
+  const alerts = useMemo(() => everyAlert.filter((a) => !a.calm), [everyAlert]);
   // What a shown model forecasts past a rule's threshold: listed beside the open alerts, never among them.
   const aheadAlerts: FeedAhead[] = useMemo(() => alertFeed.feed?.ahead ?? [], [alertFeed.feed]);
   // An alert raised ahead named in the address: the link the alert list of the Studio gives it.
@@ -2472,9 +2474,9 @@ export default function NetworkTwinView() {
   }, [alertOpen, aheadAlerts, siteOfUnit, selectedId]);
   const alertShown = useMemo(() => {
     if (aheadShown) return aheadAsAlert(aheadShown);
-    const a = alertOpen ? (alerts.find((x) => x.id === alertOpen) ?? null) : null;
+    const a = alertOpen ? (everyAlert.find((x) => x.id === alertOpen) ?? null) : null;
     return a && siteOfUnit(a.unitInstanceId)?.id === selectedId ? a : null;
-  }, [alertOpen, alerts, aheadShown, siteOfUnit, selectedId]);
+  }, [alertOpen, everyAlert, aheadShown, siteOfUnit, selectedId]);
   // The action types the rule behind the alert names: its detail lists those, and no other. Null: every type that applies.
   const alertListed = useMemo(() => listedBy(alertRules, aheadShown ? (aheadShown.ruleId ?? null) : (alertShown?.ruleId ?? null)), [alertRules, aheadShown, alertShown]);
 
@@ -3084,7 +3086,10 @@ export default function NetworkTwinView() {
             <>
               {/* Before the alerts open now: how often the same threshold was passed, and how many crossings were seen coming. */}
               <NetworkSeenComing env={env} metric={badgeMetric} rule={badgeRule} limit={badgeRule ? formatMetricValue(badgeRule.threshold, badgeUnit ?? "number") : ""} />
-              <AlertsList alerts={alerts} ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
+              <AlertsList
+                alerts={everyAlert}
+                say={(metric, value) => formatMetricValue(value, twinMetrics.find((m) => m.key === metric)?.unit ?? "number")}
+                ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
             </>
           ) : null}
 

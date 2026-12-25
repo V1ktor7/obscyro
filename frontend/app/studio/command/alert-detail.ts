@@ -129,6 +129,9 @@ export function openedText(alert: Pick<TwinAlert, "createdAt" | "ruleId">, measu
   return alert.ruleId ? `${since} by the rule on “${measureLabel}”` : `${since}, on “${measureLabel}”`;
 }
 
+/** "z −3.8": how many spreads a value is from the usual level of its unit. */
+export const zText = (z: number): string => `z ${z < 0 ? "−" : "+"}${Math.abs(z).toFixed(1)}`;
+
 /** What the page holds of what is around a unit at an instant. */
 export type AroundHeld = { key: string; state: "reading" } | { key: string; state: "failed" } | { key: string; state: "read"; around: ForecastAround };
 

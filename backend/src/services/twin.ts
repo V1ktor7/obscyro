@@ -15,6 +15,7 @@ import {
   type Withheld,
 } from "./twin-metrics.js";
 import type { ValuePeriod } from "./property-schema.js";
+import { calmMessage, checkUsualRule, roughly, type Standings, type UsualRule, type UsualSide } from "./usual.js";
 import {
   getOrCreateLinkType,
   getOrCreateObjectType,
@@ -207,6 +208,13 @@ export interface TwinAlertRuleRow {
    * The rule lists; it applies nothing.
    */
   actionKeys: string[] | null;
+  /**
+   * The rule compares each unit with its own habit, and not with a fixed
+   * number: see `usual.ts`. `op` and `threshold` stay: they colour the map, and
+   * the side the rule worries about counts only past them. Null or absent: the
+   * rule compares with its threshold.
+   */
+  usual?: UsualRule | null;
 }
 
 export interface TwinAlertRow {
@@ -238,6 +246,12 @@ export interface TwinAlertRow {
    * long it took us to notice.
    */
   writtenAt: Date | null;
+  /** For a rule that compares with the habit: the unit's usual level at this hour. */
+  usualValue?: number | null;
+  /** How far from it the value is, in spreads. */
+  usualZ?: number | null;
+  /** Past its limit on the side the rule does not worry about: quieter than usual, and no incident. */
+  calm?: boolean;
   /** True only when this evaluation newly opened the alert (vs. refreshed it). */
   isNew?: boolean;
 }
@@ -1070,6 +1084,8 @@ export interface TemplateContext {
   unit: string;
   value: number;
   threshold: number;
+  /** The unit's usual level at this hour, for a rule that compares with it. */
+  usual?: number;
 }
 
 /**
@@ -1093,6 +1109,7 @@ export function fillTemplate(tpl: string, ctx: TemplateContext): string {
     unit: ctx.unit,
     value: String(Math.round(ctx.value * 100) / 100),
     threshold: String(ctx.threshold),
+    ...(ctx.usual === undefined ? {} : { usual: roughly(ctx.usual) }),
   };
   return tpl.replace(/\{\{?(\w+)\}?\}/g, (whole, key: string) => subs[key] ?? whole);
 }
@@ -1114,9 +1131,13 @@ export async function listAlertRules(
     as_measured: boolean;
     ahead_hours: number | null;
     action_keys: string[] | null;
+    usual_confidence: string | null;
+    usual_side: UsualSide | null;
+    usual_readings: number | null;
   }>(
     `SELECT id, project_id, unit_kind, metric, op, threshold::text,
-            severity, message_template, recommendation_template, as_measured, ahead_hours, action_keys
+            severity, message_template, recommendation_template, as_measured, ahead_hours, action_keys,
+            usual_confidence::text, usual_side, usual_readings
        FROM app.twin_alert_rule
       WHERE project_id = $1
       ORDER BY created_at ASC`,
@@ -1137,6 +1158,7 @@ export async function listAlertRules(
     aheadHours: r.ahead_hours === null || r.ahead_hours === undefined ? null : Number(r.ahead_hours),
     // A row read before the column existed lists every action type, as every rule did.
     actionKeys: Array.isArray(r.action_keys) && r.action_keys.length > 0 ? r.action_keys : null,
+    usual: r.usual_confidence && r.usual_side && r.usual_readings ? { confidence: Number(r.usual_confidence), side: r.usual_side, readings: Number(r.usual_readings) } : null,
   }));
 }
 
@@ -1147,6 +1169,10 @@ const SEVERITY_RANK: Record<TwinAlertSeverity, number> = { info: 0, warn: 1, cri
  *
  * Returns the alerts whose condition fires now: the ones it opened (`isNew`),
  * the open ones it refreshed, and the acknowledged ones that still hold.
+ *
+ * A rule that compares with the habit needs the past of every unit: the
+ * scheduler reads it and says where each one stands (`standings`). Without it,
+ * as on a viewer's read, such a rule opens and refreshes nothing.
  */
 export async function evaluateAlerts(
   db: DbClient,
@@ -1155,6 +1181,9 @@ export async function evaluateAlerts(
   unitKinds: Map<string, string>,
   unitNames: Map<string, string>,
   rules?: TwinAlertRuleRow[],
+  standings?: Standings,
+  /** How each measure is written, for the sentence of a calm alert. */
+  suffixes?: ReadonlyMap<string, string>,
 ): Promise<TwinAlertRow[]> {
   const activeRules = rules ?? (await listAlertRules(db, environmentId));
   const created: TwinAlertRow[] = [];
@@ -1172,7 +1201,12 @@ export async function evaluateAlerts(
       if (rule.unitKind && rule.unitKind !== kind) continue;
       const val = metricValue(metrics, rule.metric);
       if (val == null) continue;
-      if (!compareOp(rule.op, val, rule.threshold)) continue;
+      const unusual = rule.usual ? standings?.get(rule.id)?.get(unitId) : null;
+      if (rule.usual ? unusual?.state !== "out" : !compareOp(rule.op, val, rule.threshold)) continue;
+      const out = unusual?.state === "out" ? unusual : null;
+      const calm = out?.calm ?? false;
+      // A site quieter than usual is worth knowing, and is nobody's emergency.
+      const severity: TwinAlertSeverity = calm ? "info" : rule.severity;
 
       // The age of this value, not of the unit: counted on what the rule's
       // measure reads. An occupancy alert at a unit that also carries an air
@@ -1184,9 +1218,12 @@ export async function evaluateAlerts(
         unit: unitNames.get(unitId) ?? "this unit",
         value: val,
         threshold: rule.threshold,
+        ...(out ? { usual: out.usual } : {}),
       };
-      const message = fillTemplate(rule.messageTemplate, ctx);
-      const recommendation = fillTemplate(rule.recommendationTemplate, ctx);
+      // What the rule says was written for the side it worries about.
+      const message = calm && out ? calmMessage(ctx.unit, val, out.usual, out.side, suffixes?.get(rule.metric) ?? "") : fillTemplate(rule.messageTemplate, ctx);
+      const recommendation = calm ? "" : fillTemplate(rule.recommendationTemplate, ctx);
+      const said = { usualValue: out?.usual ?? null, usualZ: out?.z ?? null, calm };
 
       // The alert that already holds this unit and this rule, if there is one:
       // the open one, or one somebody acknowledged. Either way the condition is
@@ -1221,7 +1258,10 @@ export async function evaluateAlerts(
                 message = $7,
                 recommendation = $8,
                 observed_at = $9,
-                observed_basis = $10
+                observed_basis = $10,
+                usual_value = $12,
+                usual_z = $13,
+                calm = $14
           WHERE project_id = $1 AND unit_instance_id = $2 AND rule_id = $3
             AND (status = 'open'
                  OR (status = 'ack'
@@ -1231,14 +1271,17 @@ export async function evaluateAlerts(
           environmentId,
           unitId,
           rule.id,
-          rule.severity,
+          severity,
           rule.metric,
           val,
           message,
           recommendation,
           observedAt,
           aged.basis,
-          SEVERITY_RANK[rule.severity],
+          SEVERITY_RANK[severity],
+          said.usualValue,
+          said.usualZ,
+          said.calm,
         ],
       );
       // An open alert speaks for the pair when both are on file: alerts
@@ -1250,11 +1293,12 @@ export async function evaluateAlerts(
           environmentId,
           unitInstanceId: unitId,
           ruleId: rule.id,
-          severity: rule.severity,
+          severity,
           metric: rule.metric,
           value: val,
           message,
           recommendation,
+          ...said,
           status: holder.status,
           createdAt: holder.created_at,
           ackedAt: holder.acked_at,
@@ -1278,8 +1322,8 @@ export async function evaluateAlerts(
       }>(
         `INSERT INTO app.twin_alert
            (project_id, unit_instance_id, rule_id, severity, metric, value, message, recommendation, status,
-            observed_at, written_at, observed_basis)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11)
+            observed_at, written_at, observed_basis, usual_value, usual_z, calm)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, $13, $14)
          ON CONFLICT (project_id, unit_instance_id, rule_id) WHERE status = 'open'
          DO UPDATE SET severity = EXCLUDED.severity,
                        metric = EXCLUDED.metric,
@@ -1287,13 +1331,16 @@ export async function evaluateAlerts(
                        message = EXCLUDED.message,
                        recommendation = EXCLUDED.recommendation,
                        observed_at = EXCLUDED.observed_at,
-                       observed_basis = EXCLUDED.observed_basis
+                       observed_basis = EXCLUDED.observed_basis,
+                       usual_value = EXCLUDED.usual_value,
+                       usual_z = EXCLUDED.usual_z,
+                       calm = EXCLUDED.calm
          RETURNING id, created_at, written_at, (xmax = 0) AS inserted`,
         [
           environmentId,
           unitId,
           rule.id,
-          rule.severity,
+          severity,
           rule.metric,
           val,
           message,
@@ -1301,6 +1348,9 @@ export async function evaluateAlerts(
           observedAt,
           writtenAt,
           aged.basis,
+          said.usualValue,
+          said.usualZ,
+          said.calm,
         ],
       );
       created.push({
@@ -1308,11 +1358,12 @@ export async function evaluateAlerts(
         environmentId,
         unitInstanceId: unitId,
         ruleId: rule.id,
-        severity: rule.severity,
+        severity,
         metric: rule.metric,
         value: val,
         message,
         recommendation,
+        ...said,
         status: "open",
         createdAt: rows[0]!.created_at,
         ackedAt: null,
@@ -1335,7 +1386,7 @@ export async function listOpenAlerts(
   const params: unknown[] = [environmentId];
   let sql = `SELECT id, project_id, unit_instance_id, rule_id, severity, metric,
                     value::text, message, recommendation, status, created_at, acked_at,
-                    observed_at, observed_basis, written_at
+                    observed_at, observed_basis, written_at, usual_value, usual_z, calm
                FROM app.twin_alert
               WHERE project_id = $1 AND status = 'open'`;
   if (unitId) {
@@ -1365,6 +1416,9 @@ export async function listOpenAlerts(
     observed_at: Date | null;
     observed_basis: FreshnessBasis | null;
     written_at: Date | null;
+    usual_value: number | null;
+    usual_z: number | null;
+    calm: boolean;
   }>(sql, params);
 
   return rows.map((r) => ({
@@ -1383,6 +1437,9 @@ export async function listOpenAlerts(
     observedAt: r.observed_at,
     observedBasis: r.observed_basis,
     writtenAt: r.written_at,
+    usualValue: r.usual_value,
+    usualZ: r.usual_z,
+    calm: r.calm,
   }));
 }
 
@@ -1513,18 +1570,22 @@ export async function createAlertRule(
     aheadHours?: number | null;
     /** The action types to list; null or left out, every one that applies. */
     actionKeys?: string[] | null;
+    /** Compare each unit with its own habit; null or left out, with the threshold. */
+    usual?: UsualRule | null;
   },
 ): Promise<TwinAlertRuleRow> {
   const asMeasured = body.asMeasured ?? true;
   const aheadHours = body.aheadHours ?? null;
+  const usual = body.usual ?? null;
   checkLooksAt(asMeasured, aheadHours);
+  checkUsualRule({ metric: body.metric, asMeasured, aheadHours, usual });
   const actionKeys = listedActions(body.actionKeys);
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO app.twin_alert_rule
        (project_id, unit_kind, metric, op, threshold, severity,
         message_template, recommendation_template, owner_user_id, organization_id, as_measured, ahead_hours,
-        action_keys)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[])
+        action_keys, usual_confidence, usual_side, usual_readings)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[], $14, $15, $16)
      RETURNING id`,
     [
       environmentId,
@@ -1540,6 +1601,9 @@ export async function createAlertRule(
       asMeasured,
       aheadHours,
       actionKeys,
+      usual?.confidence ?? null,
+      usual?.side ?? null,
+      usual?.readings ?? null,
     ],
   );
   const rules = await listAlertRules(db, environmentId);
@@ -1563,13 +1627,22 @@ export async function updateAlertRule(
     aheadHours: number | null;
     /** Null lists every action type again; left out, the list is kept. */
     actionKeys: string[] | null;
+    /** Null compares with the threshold again; left out, what the rule compares with is kept. */
+    usual: UsualRule | null;
   }>,
 ): Promise<TwinAlertRuleRow> {
   // What the rule looks at is checked on what it will be, not on the part sent.
-  if (patch.asMeasured !== undefined || patch.aheadHours !== undefined) {
+  if (patch.asMeasured !== undefined || patch.aheadHours !== undefined || patch.usual !== undefined || patch.metric !== undefined) {
     const before = (await listAlertRules(db, environmentId)).find((r) => r.id === ruleId);
     if (!before) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");
-    checkLooksAt(patch.asMeasured ?? before.asMeasured, patch.aheadHours === undefined ? before.aheadHours : patch.aheadHours);
+    const next = {
+      metric: patch.metric ?? before.metric,
+      asMeasured: patch.asMeasured ?? before.asMeasured,
+      aheadHours: patch.aheadHours === undefined ? before.aheadHours : patch.aheadHours,
+      usual: patch.usual === undefined ? (before.usual ?? null) : patch.usual,
+    };
+    checkLooksAt(next.asMeasured, next.aheadHours);
+    checkUsualRule(next);
   }
   const actionKeys = patch.actionKeys === undefined ? undefined : listedActions(patch.actionKeys);
   const { rows } = await db.query<{ id: string }>(
@@ -1583,7 +1656,10 @@ export async function updateAlertRule(
             recommendation_template = COALESCE($9, recommendation_template),
             as_measured = COALESCE($10, as_measured),
             ahead_hours = CASE WHEN $11::boolean THEN $12::integer ELSE ahead_hours END,
-            action_keys = CASE WHEN $13::boolean THEN $14::text[] ELSE action_keys END
+            action_keys = CASE WHEN $13::boolean THEN $14::text[] ELSE action_keys END,
+            usual_confidence = CASE WHEN $16::boolean THEN $17::numeric ELSE usual_confidence END,
+            usual_side = CASE WHEN $16::boolean THEN $18::text ELSE usual_side END,
+            usual_readings = CASE WHEN $16::boolean THEN $19::integer ELSE usual_readings END
       WHERE id = $1 AND project_id = $2
       RETURNING id`,
     [
@@ -1603,6 +1679,10 @@ export async function updateAlertRule(
       actionKeys ?? null,
       // A kind sent as null means every unit; left out, the kind is kept.
       patch.unitKind !== undefined,
+      patch.usual !== undefined,
+      patch.usual?.confidence ?? null,
+      patch.usual?.side ?? null,
+      patch.usual?.readings ?? null,
     ],
   );
   if (!rows[0]) throw NotFound("RULE_NOT_FOUND", "Alert rule not found.");
@@ -1648,7 +1728,8 @@ export async function getTwinTreeSnapshot(db: DbClient, environmentId: string, l
 
   const units = tree.nodes.map((node) => {
     const metrics = metricsByUnit.get(node.id);
-    const unitAlerts = openAlerts.filter((a) => a.unitInstanceId === node.id);
+    // A site quieter than usual is in no trouble: it colours nothing and is counted nowhere.
+    const unitAlerts = openAlerts.filter((a) => a.unitInstanceId === node.id && !a.calm);
     return {
       ...node,
       metrics: metrics ?? emptyMetrics(node.id),

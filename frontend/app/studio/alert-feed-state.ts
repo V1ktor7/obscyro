@@ -58,10 +58,13 @@ export const EMPTY_FEED: FeedState = { feed: null, lastOkAtMs: null, fresh: {} }
  * An alert raised ahead is announced by the same rule: hours of notice are
  * worth little to somebody who is not told. It is announced as a forecast
  * (`freshAhead`), never among the measured ones.
+ *
+ * A unit quieter than usual is never announced: it is read in the list, and
+ * interrupts nobody.
  */
 export function absorb(prev: FeedState, feed: AlertFeed, nowMs: number): FeedState {
   const fresh: Record<string, FirstSight> = {};
-  const listed: { id: string; openedAt: string }[] = [...feed.alerts, ...(feed.ahead ?? [])];
+  const listed: { id: string; openedAt: string }[] = [...feed.alerts.filter((a) => !a.calm), ...(feed.ahead ?? [])];
   const open = new Set(listed.map((a) => a.id));
   for (const [id, seen] of Object.entries(prev.fresh)) {
     // Announced until it closes or the announcement has had its time.
@@ -251,6 +254,8 @@ export function asTwinAlerts(feed: AlertFeed | null): TwinAlert[] {
     status: "open",
     observedAt: a.observedAt,
     writtenAt: a.writtenAt,
+    usual: a.usual ?? null,
+    calm: a.calm === true,
     createdAt: a.openedAt,
   }));
 }

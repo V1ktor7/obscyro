@@ -160,3 +160,32 @@ describe("the alerts raised ahead, beside the network map", () => {
     expect(row.textContent).toContain("its unit has no site on the map");
   });
 });
+
+describe("the alerts of a rule on the habit", () => {
+  const say = (_m: string, v: number) => `${Math.round(v)}%`;
+  const HOT = alert("hgj", { value: 225, usual: { value: 75, z: 3.4 } });
+  const QUIET = alert("chum", { value: 103.2, severity: "info", usual: { value: 206.6, z: -3.72 }, calm: true });
+  const QUIETER = alert("verdun", { value: 84, severity: "info", usual: { value: 151, z: -3.8 }, calm: true });
+
+  it("puts the units higher than usual first, then the quieter ones, the furthest from its habit first", () => {
+    list({ alerts: [QUIET, QUIETER, HOT], say });
+    const high = within(screen.getByRole("region", { name: "Higher than usual" }));
+    expect(high.getByText("Higher than usual · 1")).toBeTruthy();
+    expect(high.getByText("HGJ")).toBeTruthy();
+    expect(high.getByText("225%, usually 75% · open for 3 h")).toBeTruthy();
+    expect(high.getByText("z +3.4")).toBeTruthy();
+    const low = within(screen.getByRole("region", { name: "Quieter than usual" }));
+    expect(low.getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringMatching(/^Verdun84%, usually 151%.*z −3\.8$/), expect.stringMatching(/^CHUM103%, usually 207%.*z −3\.7$/)]);
+  });
+
+  it("does not count a quiet unit among the open alerts", () => {
+    list({ alerts: [QUIET, QUIETER, HOT], say });
+    expect(screen.getByText("1 open · 1 critical · 2 quieter than usual. A click selects the site on the map.")).toBeTruthy();
+  });
+
+  it("keeps the alerts of a fixed number apart, under their own heading", () => {
+    list({ alerts: [...ALERTS, QUIET], say });
+    expect(screen.getByText("Past a fixed number")).toBeTruthy();
+    expect(screen.getByText("hgj over capacity")).toBeTruthy();
+  });
+});

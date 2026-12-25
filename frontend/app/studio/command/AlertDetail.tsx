@@ -49,6 +49,7 @@ import {
   togetherSaid,
   type AroundHeld,
   type AroundOnMap,
+  zText,
 } from "./alert-detail";
 import { optionsKey, type OptionsHeld } from "./forecast-options";
 import { madeText, rangeText } from "./site-forecast";
@@ -257,7 +258,7 @@ export default function AlertDetail({
           ) : (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
               <span>{openedText(alert, measure.label, now)}</span>
-              <span className={cn("rounded-sm border px-1.5 py-px text-[12px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.severity}</span>
+              <span className={cn("rounded-sm border px-1.5 py-px text-[12px] font-semibold uppercase", SEVERITY[alert.severity] ?? "border-line text-ink-muted")}>{alert.calm ? "calm" : alert.severity}</span>
             </div>
           )}
         </div>
@@ -266,7 +267,8 @@ export default function AlertDetail({
       <Fold title="Now · measured" open={open.now} onToggle={() => toggle("now")}>
         <p className="m-0 text-[13px] tabular-nums text-ink">
           {said.value ?? "No reading of it at this site"}
-          {said.value && rule ? <span className="text-ink-muted"> · threshold {formatMetricValue(rule.threshold, unit)}</span> : null}
+          {said.value && alert.usual ? <span className="text-ink-muted"> · usually {formatMetricValue(alert.usual.value, unit)}, {zText(alert.usual.z)}</span> : null}
+          {said.value && rule && !alert.usual ? <span className="text-ink-muted"> · threshold {formatMetricValue(rule.threshold, unit)}</span> : null}
         </p>
         {said.read || said.over ? <p className="m-0 text-[12px] leading-snug text-ink-muted">{[said.read, said.over].filter(Boolean).join(" · ")}</p> : null}
         {alert.recommendation ? <p className="m-0 mt-1 text-[12px] leading-snug text-ink-body">{alert.recommendation}</p> : null}

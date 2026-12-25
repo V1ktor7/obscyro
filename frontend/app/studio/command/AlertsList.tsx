@@ -18,6 +18,11 @@
  * model forecasts past a rule's threshold. They are few, and they are the ones
  * there is still time to act on. They are never counted with the open alerts:
  * one is a forecast, the other a measure.
+ *
+ * The alerts of a rule that compares each unit with its own habit have two
+ * groups of their own, the furthest from its habit first: the units higher than
+ * usual, and the quieter ones. A quiet unit is no emergency: it is said in calm
+ * colours and left out of the count.
  */
 
 import Link from "next/link";
@@ -26,8 +31,8 @@ import { cn } from "@/lib/cn";
 import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import { duration, situationHref } from "../alert-feed-state";
-import { aheadLine } from "./alert-detail";
-import { calmLead } from "./network-overview";
+import { aheadLine, zText } from "./alert-detail";
+import { calmLead, calmName } from "./network-overview";
 
 const RANK: Record<string, number> = { critical: 0, warn: 1, info: 2 };
 const DOT: Record<string, string> = { critical: "bg-danger", warn: "bg-warn", info: "bg-brand" };
@@ -39,8 +44,27 @@ export function inOrder(alerts: readonly TwinAlert[]): TwinAlert[] {
   );
 }
 
+/**
+ * The alerts of rules on the habit, by what they say of the unit: what is
+ * worrying first. `rest` are those of rules with a fixed number.
+ */
+export function byHabit(alerts: readonly TwinAlert[]): { groups: { title: string; calm: boolean; alerts: TwinAlert[] }[]; rest: TwinAlert[] } {
+  const pick = (calm: boolean, high: boolean) =>
+    alerts.filter((a) => a.usual && (a.calm === true) === calm && a.usual.z > 0 === high).sort((a, b) => Math.abs(b.usual!.z) - Math.abs(a.usual!.z));
+  return {
+    groups: [
+      { title: "Higher than usual", calm: false, alerts: pick(false, true) },
+      { title: "Lower than usual", calm: false, alerts: pick(false, false) },
+      { title: "Quieter than usual", calm: true, alerts: pick(true, false) },
+      { title: "Above its usual, no concern", calm: true, alerts: pick(true, true) },
+    ].filter((g) => g.alerts.length > 0),
+    rest: alerts.filter((a) => !a.usual),
+  };
+}
+
 export default function AlertsList({
   alerts,
+  say = (_metric, value) => String(Math.round(value)),
   ahead = [],
   siteOf,
   env,
@@ -50,6 +74,8 @@ export default function AlertsList({
   now = Date.now(),
 }: {
   alerts: readonly TwinAlert[];
+  /** A value of a measure, in its unit: "103%". */
+  say?: (metric: string, value: number) => string;
   /** The open alerts raised ahead, the nearest crossing first: a forecast, listed apart. */
   ahead?: readonly FeedAhead[];
   /** The site that counts an alert's unit, when the map has one. */
@@ -65,11 +91,19 @@ export default function AlertsList({
   if (alerts.length === 0 && ahead.length === 0) {
     return <p className="p-3 text-[13px] leading-snug text-ink-muted">No alert is open.</p>;
   }
+  const { groups, rest } = byHabit(alerts);
+  const calm = alerts.filter((a) => a.calm).length;
+  const open = alerts.length - calm;
   const critical = alerts.filter((a) => a.severity === "critical").length;
+  const sinceOf = (a: TwinAlert): string => {
+    const opened = a.createdAt ? Date.parse(a.createdAt) : NaN;
+    return Number.isFinite(opened) ? `open for ${duration(now - opened)}` : "open";
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="px-3 pb-1.5 pt-2 text-[12px] text-ink-faint">
-        {alerts.length === 0 ? "No alert is open on a measure" : `${alerts.length} open${critical ? ` · ${critical} critical` : ""}`}.{" "}
+        {open === 0 ? "No alert is open on a measure" : `${open} open${critical ? ` · ${critical} critical` : ""}`}
+        {calm ? ` · ${calm} quieter than usual` : ""}.{" "}
         {onOpen ? "A click opens the alert and selects its site on the map." : "A click selects the site on the map."}
       </p>
       <div className="flex min-h-0 flex-col overflow-y-auto">
@@ -106,14 +140,58 @@ export default function AlertsList({
               );
             })}
           </ul>
-          {alerts.length > 0 ? <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">Open · measured</p> : null}
         </section>
       ) : null}
+      {groups.map((g) => (
+        <section key={g.title} aria-label={g.title} className="pb-1.5">
+          <p className={cn("px-3 pb-1 pt-1 text-[12px] font-medium uppercase tracking-[0.12em]", g.calm ? "text-brand" : "text-danger-ink")}>
+            {g.title} · {g.alerts.length}
+          </p>
+          <ul className="flex flex-col gap-1 px-2">
+            {g.alerts.map((a) => {
+              const site = siteOf(a.unitInstanceId);
+              const on = site !== null && site.id === selectedSiteId;
+              return (
+                <li key={a.id} className={cn("rounded border", on ? "border-brand bg-surface" : "border-line-soft bg-canvas-raised")}>
+                  <button
+                    type="button"
+                    disabled={!site}
+                    aria-pressed={site ? on : undefined}
+                    onClick={() => {
+                      if (!site) return;
+                      onPick(site.id);
+                      onOpen?.(a.id);
+                    }}
+                    className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 px-2 py-1.5 text-left disabled:cursor-default"
+                  >
+                    <span className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", g.calm ? "border border-brand" : (DOT[a.severity] ?? "bg-ink-ghost"))} aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] leading-snug text-ink">{calmName(site?.name ?? a.message.split(" — ")[0]!)}</span>
+                      <span className="block text-[12px] tabular-nums text-ink-faint">
+                        {say(a.metric, a.value)}, usually {say(a.metric, a.usual!.value)} · {sinceOf(a)}
+                        {site ? "" : " · its unit has no site on the map"}
+                      </span>
+                    </span>
+                    <span
+                      title={`${Math.abs(a.usual!.z).toFixed(1)} spreads ${a.usual!.z < 0 ? "under" : "over"} its mean at this hour`}
+                      className={cn("shrink-0 text-[12px] font-medium tabular-nums", g.calm ? "text-brand" : "text-danger-ink")}
+                    >
+                      {zText(a.usual!.z)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {rest.length > 0 && (ahead.length > 0 || groups.length > 0) ? (
+        <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-[0.12em] text-ink-faint">{groups.length > 0 ? "Past a fixed number" : "Open · measured"}</p>
+      ) : null}
       <ul className="flex flex-col gap-1 px-2 pb-2">
-        {inOrder(alerts).map((a) => {
+        {inOrder(rest).map((a) => {
           const site = siteOf(a.unitInstanceId);
-          const opened = a.createdAt ? Date.parse(a.createdAt) : NaN;
-          const since = Number.isFinite(opened) ? `open for ${duration(now - opened)}` : "open";
+          const since = sinceOf(a);
           const on = site !== null && site.id === selectedSiteId;
           return (
             <li key={a.id} className={cn("rounded border", on ? "border-brand bg-surface" : "border-line-soft bg-canvas-raised")}>

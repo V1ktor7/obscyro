@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   createTwinAlertRule: vi.fn(),
   updateTwinAlertRule: vi.fn(),
   deleteTwinAlertRule: vi.fn(),
+  tryTwinAlertRule: vi.fn(),
 }));
 vi.mock("@/lib/platform-api", async (orig) => ({ ...(await orig<typeof import("@/lib/platform-api")>()), ...api }));
 
@@ -77,6 +78,15 @@ const OPEN = action("open-overflow-stretchers", "Open overflow stretchers");
 const DIVERT = action("divert-ambulances", "Send ambulances elsewhere");
 const ORDER = action("order-supplies", "Order supplies", false);
 
+const FIXED = { enough: true, days: 28, units: 107, readings: 60000, newPerDay: 49.46, openAtOnce: 44.1, openNow: { high: 36, low: 0 }, usual: null };
+const HABIT = {
+  ...FIXED,
+  newPerDay: 2.32,
+  openAtOnce: 2,
+  openNow: { high: 1, low: 9 },
+  usual: { limits: { low: -2.99, high: 3.05 }, most: 99.9, spread: Array.from({ length: 50 }, (_, i) => (i > 5 && i < 45 ? 100 : 1)) },
+};
+
 /** What the page reads on arrival. */
 type Served = { metrics?: TwinMetric[]; signalTypes?: SignalType[]; actionTypes?: ActionType[] | null };
 
@@ -102,6 +112,7 @@ beforeEach(() => {
   api.createTwinAlertRule.mockResolvedValue({});
   api.updateTwinAlertRule.mockResolvedValue({});
   api.deleteTwinAlertRule.mockResolvedValue({});
+  api.tryTwinAlertRule.mockImplementation(async (_env: string, r: { usual?: unknown }) => (r.usual ? HABIT : FIXED));
   signals.setSignalTypeAlertMetric.mockResolvedValue({});
 });
 
@@ -316,6 +327,7 @@ describe("changing a rule", () => {
       asMeasured: true,
       aheadHours: 6,
       actionKeys: null,
+      usual: null,
     });
     await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
     expect(api.listTwinAlertRules).toHaveBeenCalledTimes(2);
@@ -505,5 +517,70 @@ describe("deleting a rule", () => {
     fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Delete" }));
 
     expect(api.deleteTwinAlertRule).not.toHaveBeenCalled();
+  });
+});
+
+describe("a rule that compares each unit with its own habit", () => {
+  const edit = async () => {
+    await page([rule("r1")]);
+    fireEvent.click(card("Occupation des civières over 100").getByRole("button", { name: "Edit" }));
+  };
+  const toUsual = () => fireEvent.change(form().getByLabelText("Compare with"), { target: { value: "usual" } });
+
+  it("shows what it would have raised beside the fixed number, before it is saved", async () => {
+    await edit();
+    toUsual();
+    const box = within(form().getByRole("region", { name: "On the last 28 days" }));
+    await box.findByText("2.3 new a day · 2 open at once · 10 now");
+    expect(box.getByText("49 new a day · 44 open at once · 36 now")).toBeTruthy();
+    expect(box.getByRole("img", { name: "Distances from the habit, in spreads. Too far: under -3.0 or over 3.0." })).toBeTruthy();
+    // Each of the two rules was asked about once.
+    expect(api.tryTwinAlertRule).toHaveBeenCalledTimes(2);
+    expect(api.updateTwinAlertRule).not.toHaveBeenCalled();
+  });
+
+  it("takes a confidence that is written, and one that is clicked", async () => {
+    await edit();
+    toUsual();
+    const field = form().getByLabelText("Confidence, %") as HTMLInputElement;
+    fireEvent.click(form().getByRole("button", { name: "95" }));
+    expect(field.value).toBe("95");
+    fireEvent.change(field, { target: { value: "99,5" } });
+    fireEvent.change(form().getByLabelText("Alert when"), { target: { value: "high" } });
+    fireEvent.change(form().getByLabelText("Readings in a row"), { target: { value: "3" } });
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateTwinAlertRule).toHaveBeenCalledTimes(1));
+    expect(api.updateTwinAlertRule.mock.calls[0]![2]).toMatchObject({ op: ">", threshold: 100, asMeasured: true, aheadHours: null, usual: { confidence: 99.5, side: "high", readings: 3 } });
+  });
+
+  it("refuses 100% as it is typed, and saves nothing", async () => {
+    await edit();
+    toUsual();
+    fireEvent.change(form().getByLabelText("Confidence, %"), { target: { value: "100" } });
+    expect(form().getByRole("alert").textContent).toBe("At 100%, no alert could ever open. Highest here: 99.9%.");
+    // Nothing to try either: the box waits for a confidence that holds.
+    expect(form().queryByRole("region", { name: "On the last 28 days" })).toBeNull();
+    fireEvent.click(form().getByRole("button", { name: "Save" }));
+    expect(api.updateTwinAlertRule).not.toHaveBeenCalled();
+  });
+
+  it("does not offer to look ahead: a habit is kept of readings, not of forecasts", async () => {
+    await edit();
+    expect(form().getByRole("group", { name: "Looked at" })).toBeTruthy();
+    toUsual();
+    expect(form().queryByRole("group", { name: "Looked at" })).toBeNull();
+  });
+
+  it("says so when the past could not be counted, and still lets the rule be saved", async () => {
+    api.tryTwinAlertRule.mockRejectedValue(new Error("down"));
+    await edit();
+    await form().findByText("could not be counted");
+    expect((form().getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("is listed by what it looks for", async () => {
+    await page([rule("r1", { usual: { confidence: 99, side: "both", readings: 2 } })]);
+    const c = card("Occupation des civières unusually high or low here");
+    expect(c.getByText(/against each unit's own habit, 99% sure, 2 readings in a row/)).toBeTruthy();
   });
 });

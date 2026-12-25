@@ -13,6 +13,7 @@ import {
   type TwinAlertRuleRow,
   type UnitMetrics,
 } from "./twin.js";
+import { habitFor, standingsOf, type Standing, type Standings } from "./usual.js";
 
 // ---------------------------------------------------------------------------
 // The twin evaluates its own alerts, with or without an audience.
@@ -158,6 +159,7 @@ export function alertsToResolve(
   rules: TwinAlertRuleRow[],
   metricsByUnit: Map<string, UnitMetrics>,
   unitKinds: Map<string, string>,
+  standings?: Standings,
 ): { resolve: string[]; unreadable: string[] } {
   const ruleById = new Map(rules.map((r) => [r.id, r]));
   const resolve: string[] = [];
@@ -186,11 +188,47 @@ export function alertsToResolve(
       unreadable.push(a.id);
       continue;
     }
+    if (rule.usual) {
+      // Back to its habit closes it. A past that could not be read, or is too short to say, closes nothing.
+      const stands = standings?.get(rule.id)?.get(a.unitInstanceId)?.state ?? "unknown";
+      if (stands === "usual") resolve.push(a.id);
+      else if (stands === "unknown") unreadable.push(a.id);
+      continue;
+    }
     if (!compareOp(rule.op, value, rule.threshold)) resolve.push(a.id);
   }
 
   return { resolve, unreadable };
 }
+
+/**
+ * Where every unit stands for the rules that compare with the habit, and how
+ * each measure is written. A rule whose past cannot be read is left out: it
+ * opens nothing and closes nothing, and the other rules do not wait for it.
+ */
+export async function habitsFor(
+  db: DbClient,
+  projectId: string,
+  rules: readonly TwinAlertRuleRow[],
+  unitKinds: ReadonlyMap<string, string>,
+): Promise<{ standings: Standings; suffixes: Map<string, string> }> {
+  const standings = new Map<string, ReadonlyMap<string, Standing>>();
+  const suffixes = new Map<string, string>();
+  for (const rule of rules) {
+    if (!rule.usual || !rule.asMeasured) continue;
+    try {
+      const habit = await habitFor(db, projectId, rule.metric, rule.unitKind, unitsOfKind(unitKinds, rule.unitKind));
+      standings.set(rule.id, standingsOf(habit, { ...rule.usual, op: rule.op, threshold: rule.threshold }));
+      suffixes.set(rule.metric, habit.suffix);
+    } catch {
+      // Left out: see above.
+    }
+  }
+  return { standings, suffixes };
+}
+
+/** The units a rule covers. */
+export const unitsOfKind = (unitKinds: ReadonlyMap<string, string>, kind: string | null): string[] => [...unitKinds].flatMap(([id, k]) => (kind === null || k === kind ? [id] : []));
 
 /**
  * One project, evaluated whole: open what now holds, close what demonstrably
@@ -227,7 +265,8 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
   const types = await typesFor(db, projectId, rules);
   await addFormulaValues(rules, types, metricsByUnit, unitNames);
 
-  const firing = await evaluateAlerts(db, projectId, metricsByUnit, unitKinds, unitNames, rules);
+  const { standings, suffixes } = await habitsFor(db, projectId, rules, unitKinds);
+  const firing = await evaluateAlerts(db, projectId, metricsByUnit, unitKinds, unitNames, rules, standings, suffixes);
   const opened = firing.filter((a) => a.isNew).length;
 
   const stillFiring = new Set(firing.map((a) => a.id));
@@ -236,6 +275,7 @@ export async function evaluateProject(db: DbClient, projectId: string): Promise<
     rules,
     metricsByUnit,
     unitKinds,
+    standings,
   );
   await resolveAlerts(db, resolve);
 

@@ -65,6 +65,15 @@ describe("what counts as a new alert", () => {
     expect(freshAlerts(second).map((a) => a.id)).toEqual(["a2"]);
   });
 
+  it("never announces a unit quieter than usual", () => {
+    const first = absorb(EMPTY_FEED, feed([alert()]), T0);
+    const quiet = alert({ id: "a2", severity: "info", openedAt: "2026-11-19T15:00:11.000Z", usual: { value: 207, z: -3.8 }, calm: true });
+    const second = absorb(first, feed([quiet, alert()], "2026-11-19T15:00:13.000Z"), T0 + 3000);
+    expect(second.fresh).toEqual({});
+    // It is in the list all the same, with what it is compared with.
+    expect(asTwinAlerts(second.feed)[0]).toMatchObject({ id: "a2", calm: true, usual: { value: 207, z: -3.8 } });
+  });
+
   it("keeps announcing it across readings, until it closes or two minutes have passed", () => {
     const first = absorb(EMPTY_FEED, feed([alert()]), T0);
     const opened = alert({ id: "a2", openedAt: "2026-11-19T15:00:11.000Z" });
@@ -234,6 +243,8 @@ describe("the feed's alerts, as the twin pages draw them", () => {
         status: "open",
         observedAt: "2026-11-19T14:00:00.000Z",
         writtenAt: "2026-11-19T15:00:01.000Z",
+        usual: null,
+        calm: false,
         createdAt: "2026-11-19T15:00:04.000Z",
       },
     ]);

@@ -1,4 +1,4 @@
-import type { RuleAhead, TwinAlertOp, TwinAlertRule, TwinAlertRuleInput, TwinAlertSeverity } from "@/lib/platform-api";
+import type { RuleAhead, TwinAlertOp, TwinAlertRule, TwinAlertRuleInput, TwinAlertSeverity, UsualRule } from "@/lib/platform-api";
 
 // ---------------------------------------------------------------------------
 // What became of the signals an alert rule raised, in words.
@@ -107,7 +107,8 @@ export const AHEAD_HOURS = { min: 1, max: 336 } as const;
  */
 export function onFormula(d: RuleDraft, f: { metric: string; looks: "ahead" | "measured" }): RuleDraft {
   const ahead = f.looks === "ahead";
-  const next = { ...d, metric: f.metric, asMeasured: !ahead, lookAhead: ahead };
+  // No past is kept of a formula, so there is no habit to compare it with.
+  const next: RuleDraft = { ...d, metric: f.metric, asMeasured: !ahead, lookAhead: ahead, compare: "fixed" };
   if (f.metric.startsWith("short:")) return { ...next, op: ">=", threshold: "1", message: "{unit}: {value} short" };
   if (f.metric.startsWith("left:")) return { ...next, op: "<=", threshold: "0", message: "{unit}: {value} left" };
   return next;
@@ -116,7 +117,7 @@ export function onFormula(d: RuleDraft, f: { metric: string; looks: "ahead" | "m
 /** A rule that watches a formula, and not a measure. */
 export const watchesFormula = (metric: string): boolean => /^(fn|short|left):/.test(metric);
 
-type Looks = { asMeasured?: boolean; aheadHours?: number | null };
+type Looks = { asMeasured?: boolean; aheadHours?: number | null; usual?: UsualRule | null };
 
 const hours = (n: number): string => (n === 1 ? "1 hour" : `${n} hours`);
 
@@ -126,6 +127,7 @@ const hours = (n: number): string => (n === 1 ? "1 hour" : `${n} hours`);
  * older server looks at the measure.
  */
 export function lookedAt(rule: Looks): string {
+  if (rule.usual) return `against each unit's own habit, ${rule.usual.confidence}% sure, ${rule.usual.readings === 1 ? "1 reading" : `${rule.usual.readings} readings in a row`}`;
   const measured = rule.asMeasured !== false;
   const ahead = rule.aheadHours ?? null;
   if (ahead === null) return "as measured only";
@@ -146,11 +148,51 @@ const OP_WORDS: Record<string, string> = { ">": "over", ">=": "at or over", "<":
 /** The comparison of a rule as a person says it: "over", "at or under". */
 export const opWords = (op: string): string => OP_WORDS[op] ?? op;
 
+// ---------------------------------------------------------------------------
+// A rule that compares each unit with its own habit.
+//
+// One number for every site says that a site always full is in trouble every
+// hour of its life. Such a rule asks another question: is this reading too far
+// from what this site shows at this hour to be put down to chance?
+// ---------------------------------------------------------------------------
+
+/** The confidence a person may ask for, in percent. */
+export const CONFIDENCE = { min: 90, max: 99.9 } as const;
+/** The ones offered in one click. */
+export const CONFIDENCES = [95, 99, 99.7] as const;
+export const READINGS_MOST = 6;
+
+/** The side a rule worries about, from its comparison: over a number, highs; under it, lows. */
+export const worrySide = (op: string): "high" | "low" | null => (op.startsWith(">") ? "high" : op.startsWith("<") ? "low" : null);
+
+const SIDES: Record<UsualRule["side"], string> = { both: "unusually high or low here", high: "unusually high here", low: "unusually low here" };
+
+/** The confidence as typed, "99", "99,5" or "99.5 %", or what to tell the person. */
+export function confidenceOf(typed: string): { value: number; problem: null } | { value: null; problem: string } {
+  const text = typed.replace("%", "").trim().replace(",", ".");
+  const value = Number(text);
+  if (text === "" || !Number.isFinite(value)) return { value: null, problem: "Write a number, such as 99." };
+  if (value >= 100) return { value: null, problem: `At 100%, no alert could ever open. Highest here: ${CONFIDENCE.max}%.` };
+  if (value > CONFIDENCE.max) return { value: null, problem: `Too few past readings to go that high. Highest here: ${CONFIDENCE.max}%.` };
+  if (value < CONFIDENCE.min) return { value: null, problem: `Too low: over 1 reading in 10 would count as unusual. Lowest: ${CONFIDENCE.min}%.` };
+  return { value: Math.round(value * 100) / 100, problem: null };
+}
+
+/** What the form says of the habit, checked before it is sent. Null when the rule compares with a number. */
+export function usualOf(d: Pick<RuleDraft, "compare" | "confidence" | "side" | "readings">): { usual: UsualRule | null; problem: string | null } {
+  if (d.compare === "fixed") return { usual: null, problem: null };
+  const c = confidenceOf(d.confidence);
+  if (c.problem !== null) return { usual: null, problem: c.problem };
+  return { usual: { confidence: c.value, side: d.side, readings: d.readings }, problem: null };
+}
+
 /**
- * "Occupation des civières over 100": a rule the way a person says it. A rule
- * whose measure the project no longer defines is named by the key it kept.
+ * "Occupation des civières over 100", "Occupation des civières unusually high
+ * here": a rule the way a person says it. A rule whose measure the project no
+ * longer defines is named by the key it kept.
  */
-export function ruleTitle(rule: { metric: string; op: string; threshold: number }, label: string | null): string {
+export function ruleTitle(rule: { metric: string; op: string; threshold: number; usual?: UsualRule | null }, label: string | null): string {
+  if (rule.usual) return `${label ?? rule.metric} ${SIDES[rule.usual.side]}`;
   return `${label ?? rule.metric} ${opWords(rule.op)} ${rule.threshold.toLocaleString("en-CA", { maximumFractionDigits: 2 })}`;
 }
 
@@ -236,11 +278,20 @@ export interface RuleDraft {
   listOnly: boolean;
   /** The action types ticked, by key. Kept while `listOnly` is off, so that turning it on again finds them. */
   actionKeys: string[];
+  /** One number for every unit, or each unit's own habit. */
+  compare: "fixed" | "usual";
+  /** As typed. */
+  confidence: string;
+  side: UsualRule["side"];
+  readings: number;
 }
+
+/** What the form proposes when a rule turns to the habit. */
+const USUAL_FIRST = { confidence: "99", side: "both", readings: 2 } as const;
 
 /** A new rule, on the first measure the project defines: critical, as measured, at or over 90. */
 export function blankRule(firstMetric: string): RuleDraft {
-  return { metric: firstMetric, op: ">=", threshold: "90", severity: "critical", unitKind: "", message: "{unit} — {value}", recommendation: "", asMeasured: true, lookAhead: false, aheadHours: "6", listOnly: false, actionKeys: [] };
+  return { metric: firstMetric, op: ">=", threshold: "90", severity: "critical", unitKind: "", message: "{unit} — {value}", recommendation: "", asMeasured: true, lookAhead: false, aheadHours: "6", listOnly: false, actionKeys: [], ...USUAL_FIRST, compare: "fixed" };
 }
 
 /** A rule as the server holds it, in the form. */
@@ -258,6 +309,7 @@ export function draftOfRule(r: TwinAlertRule): RuleDraft {
     aheadHours: String(r.aheadHours ?? 6),
     listOnly: (r.actionKeys ?? null) !== null,
     actionKeys: [...(r.actionKeys ?? [])],
+    ...(r.usual ? { compare: "usual" as const, confidence: String(r.usual.confidence), side: r.usual.side, readings: r.usual.readings } : { compare: "fixed" as const, ...USUAL_FIRST }),
   };
 }
 
@@ -267,7 +319,10 @@ export function ruleBody(d: RuleDraft): { body: TwinAlertRuleInput; problem: nul
   if (!d.metric || d.threshold.trim() === "" || !Number.isFinite(value) || !d.message.trim()) {
     return { body: null, problem: "A measure, a numeric threshold and a message are required." };
   }
-  const looks = lookedAtDraft(d.asMeasured, d.lookAhead, d.aheadHours);
+  const habit = usualOf(d);
+  if (habit.problem) return { body: null, problem: habit.problem };
+  // Compared with its habit, a unit is read as measured: the habit of a forecast is not kept.
+  const looks = habit.usual ? { aheadHours: null, problem: null } : lookedAtDraft(d.asMeasured, d.lookAhead, d.aheadHours);
   if (looks.problem) return { body: null, problem: looks.problem };
   if (d.listOnly && d.actionKeys.length === 0) return { body: null, problem: "Tick one action at least, or list every action that applies." };
   if (d.listOnly && d.actionKeys.length > RULE_ACTIONS_MOST) return { body: null, problem: `A rule names at most ${RULE_ACTIONS_MOST} actions.` };
@@ -280,9 +335,10 @@ export function ruleBody(d: RuleDraft): { body: TwinAlertRuleInput; problem: nul
       unitKind: d.unitKind || null,
       messageTemplate: d.message.trim(),
       recommendationTemplate: d.recommendation.trim() || undefined,
-      asMeasured: d.asMeasured,
+      asMeasured: habit.usual ? true : d.asMeasured,
       aheadHours: looks.aheadHours,
       actionKeys: d.listOnly ? [...d.actionKeys] : null,
+      usual: habit.usual,
     },
     problem: null,
   };

@@ -69,6 +69,8 @@ import {
   type TwinAlertRuleRow,
   getUnitTree,
 } from "../services/twin.js";
+import { unitsOfKind } from "../services/twin-alert-scheduler.js";
+import { CONFIDENCE, READINGS, USUAL_DAYS, USUAL_SIDES, habitFor, trialOf } from "../services/usual.js";
 
 const errorEnvelope = z.object({
   error: z.object({
@@ -76,6 +78,12 @@ const errorEnvelope = z.object({
     message: z.string(),
     details: z.unknown().optional(),
   }),
+});
+
+const usualBody = z.object({
+  confidence: z.number().min(CONFIDENCE.min).max(CONFIDENCE.max),
+  side: z.enum(USUAL_SIDES),
+  readings: z.number().int().min(READINGS.min).max(READINGS.max),
 });
 
 const alertRuleBody = z.object({
@@ -96,6 +104,8 @@ const alertRuleBody = z.object({
     .max(RULE_ACTIONS_MOST)
     .nullable()
     .optional(),
+  // Compare each unit with its own habit; null, with the threshold.
+  usual: usualBody.nullable().optional(),
 });
 
 const LOOKS_AT =
@@ -108,7 +118,14 @@ const LOOKS_AT =
   RULE_ACTIONS_MOST +
   "). Null, or left out when the rule is created: every action type that applies at the site is listed. A list " +
   "naming none is refused (400). The rule lists and applies nothing: `GET /forecasts/options` counts only the " +
-  "types named when it is asked for them (`only`), and a person decides.";
+  "types named when it is asked for them (`only`), and a person decides. " +
+  "`usual` (null unless said otherwise) makes the rule compare each unit with its own habit in place of the threshold: " +
+  "the mean and the spread of the same unit at the same hour over the 28 days before. `confidence` (90 to 99.9, never " +
+  "100: no alert could then open) sets the two limits, read from the distances really observed and not from a normal " +
+  "table; `side` says which one opens an alert (`high`, `low`, `both`); `readings` how many readings in a row past it " +
+  "open the alert, and how many back near the mean close it. `op` and `threshold` stay: they colour the map, and the " +
+  "side they point at counts only past them. An alert on the other side is `calm`: severity `info`, no signal. Such a " +
+  "rule names a measure, and does not look ahead (400).";
 
 const twinRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -1016,7 +1033,9 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
           "`issuedAt`), the rule's threshold and operator, a message that starts with \"Forecast:\", when the alert " +
           "opened and how many hours of notice it gave then (`noticeHours`). They are a forecast, not a measure: " +
           "they are never in `alerts` nor in `counts`, raise no signal, and end when the measure itself passes the " +
-          "threshold, when the forecast no longer does, or when the model stops being shown.",
+          "threshold, when the forecast no longer does, or when the model stops being shown. For a rule that compares " +
+          "each unit with its own habit, `usual` gives the unit's usual level at this hour and how far the value is from " +
+          "it, in spreads (`z`); `calm` is true when the value is unusual on the side the rule does not worry about.",
         tags: ["twin"],
         params: z.object({ env: z.string().min(1) }),
         response: {
@@ -1038,6 +1057,8 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
                   .nullable(),
                 writtenAt: z.string().nullable(),
                 signalId: z.string().nullable(),
+                usual: z.object({ value: z.number(), z: z.number() }).nullable(),
+                calm: z.boolean(),
               }),
             ),
             counts: z.object({ critical: z.number(), warn: z.number(), info: z.number() }),
@@ -1557,6 +1578,55 @@ const twinRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  app.post(
+    "/ontology/:env/twin/alert-rules/trial",
+    {
+      schema: {
+        summary: "Try an alert rule on the days that were",
+        description:
+          `What a rule would have raised over the last ${USUAL_DAYS} days, without saving it: the new alerts a day, how ` +
+          "many were open at once on average, and what would be open now, by side. It is the same walk as the one that " +
+          "raises alerts. For a rule that compares with the habit, `usual` also gives the two limits, the highest " +
+          "confidence the readings allow (`most`) and how the readings were spread: their number in each fifth of a " +
+          "spread, from -5 to 5. `enough` is false when too little of the past was kept to say. It writes nothing.",
+        tags: ["twin"],
+        params: z.object({ env: z.string().min(1) }),
+        body: z.object({
+          metric: z.string().min(1).max(200),
+          unitKind: z.string().nullable().optional(),
+          op: z.enum(["<", ">", ">=", "<=", "=="]),
+          threshold: z.number(),
+          usual: usualBody.nullable().optional(),
+        }),
+        response: {
+          200: z.object({
+            enough: z.boolean(),
+            days: z.number(),
+            units: z.number(),
+            readings: z.number(),
+            newPerDay: z.number(),
+            openAtOnce: z.number(),
+            openNow: z.object({ high: z.number(), low: z.number() }),
+            usual: z
+              .object({ limits: z.object({ low: z.number(), high: z.number() }), most: z.number(), spread: z.array(z.number()) })
+              .nullable(),
+          }),
+          400: errorEnvelope,
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const { metric, op, threshold } = req.body;
+      const kind = req.body.unitKind || null;
+      const { nodes } = await getUnitTree(req.db, env.id);
+      const units = unitsOfKind(new Map(nodes.map((n) => [n.id, n.kind])), kind);
+      return trialOf(await habitFor(req.db, env.id, metric, kind, units), { op, threshold, usual: req.body.usual ?? null });
+    },
+  );
+
   app.patch(
     "/ontology/:env/twin/alert-rules/:id",
     {
@@ -1719,6 +1789,7 @@ function serializeAlertRule(rule: TwinAlertRuleRow): Record<string, unknown> {
     asMeasured: rule.asMeasured,
     aheadHours: rule.aheadHours,
     actionKeys: rule.actionKeys,
+    usual: rule.usual ?? null,
   };
 }
 

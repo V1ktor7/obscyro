@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TwinAlertRule } from "@/lib/platform-api";
 
-import { RULE_ACTIONS_MOST, aheadTag, blankRule, draftOfRule, listedNames, listsSaid, lookedAt, lookedAtDraft, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
+import { RULE_ACTIONS_MOST, aheadTag, blankRule, confidenceOf, draftOfRule, listedNames, listsSaid, lookedAt, lookedAtDraft, onFormula, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, sharePct } from "./alert-rules";
 
 describe("what became of the signals a rule raised", () => {
   it("gives the share of false positives among the signals that were closed", () => {
@@ -193,6 +193,11 @@ describe("the form of a rule", () => {
       aheadHours: "6",
       listOnly: false,
       actionKeys: [],
+      // One number, unless a person turns it to the habit: these are then what is proposed.
+      compare: "fixed",
+      confidence: "99",
+      side: "both",
+      readings: 2,
     });
   });
 
@@ -211,6 +216,10 @@ describe("the form of a rule", () => {
       aheadHours: "6",
       listOnly: false,
       actionKeys: [],
+      compare: "fixed",
+      confidence: "99",
+      side: "both",
+      readings: 2,
     });
     expect(ruleBody(draft)).toEqual({
       body: {
@@ -224,6 +233,7 @@ describe("the form of a rule", () => {
         asMeasured: true,
         aheadHours: 6,
         actionKeys: null,
+        usual: null,
       },
       problem: null,
     });
@@ -259,6 +269,48 @@ describe("the form of a rule", () => {
   it("limits a rule to a kind of unit when one is chosen, and trims what was typed", () => {
     const sent = ruleBody({ ...draftOfRule(RULE), unitKind: "hospital", message: "  {unit} full  ", recommendation: "  Divert  " });
     expect(sent.body).toMatchObject({ unitKind: "hospital", messageTemplate: "{unit} full", recommendationTemplate: "Divert" });
+  });
+});
+
+describe("a rule that compares each unit with its own habit", () => {
+  const usual = { confidence: 99.5, side: "both", readings: 2 } as const;
+
+  it("reads a confidence the way a person writes it", () => {
+    for (const [typed, value] of [["99", 99], ["99,5", 99.5], [" 99.7 % ", 99.7], ["90", 90], ["99.9", 99.9]] as const) expect(confidenceOf(typed)).toEqual({ value, problem: null });
+  });
+
+  it("refuses 100, and says why", () => {
+    expect(confidenceOf("100").problem).toBe("At 100%, no alert could ever open. Highest here: 99.9%.");
+    expect(confidenceOf("99.95").problem).toMatch(/^Too few past readings to go that high/);
+    expect(confidenceOf("80").problem).toMatch(/^Too low: over 1 reading in 10/);
+    for (const nothing of ["", "  ", "abc", "%"]) expect(confidenceOf(nothing).problem).toBe("Write a number, such as 99.");
+  });
+
+  it("goes to the form and back as it was", () => {
+    const draft = draftOfRule({ ...RULE, aheadHours: null, usual });
+    expect(draft).toMatchObject({ compare: "usual", confidence: "99.5", side: "both", readings: 2 });
+    expect(ruleBody(draft).body?.usual).toEqual(usual);
+  });
+
+  it("looks at the measure, never ahead, whatever was ticked before", () => {
+    const sent = ruleBody({ ...draftOfRule(RULE), compare: "usual", asMeasured: false, lookAhead: true });
+    expect(sent.body).toMatchObject({ asMeasured: true, aheadHours: null, usual: { confidence: 99, side: "both", readings: 2 } });
+  });
+
+  it("does not send a confidence that cannot hold, and forgets it once the rule is back to a number", () => {
+    const bad = { ...draftOfRule(RULE), compare: "usual" as const, confidence: "100" };
+    expect(ruleBody(bad)).toEqual({ body: null, problem: "At 100%, no alert could ever open. Highest here: 99.9%." });
+    expect(ruleBody({ ...bad, compare: "fixed" }).body?.usual).toBeNull();
+  });
+
+  it("is named by what it looks for, and says how sure it is", () => {
+    expect(ruleTitle({ ...RULE, usual }, "Occupancy")).toBe("Occupancy unusually high or low here");
+    expect(ruleTitle({ ...RULE, usual: { ...usual, side: "high" } }, "Occupancy")).toBe("Occupancy unusually high here");
+    expect(lookedAt({ usual })).toBe("against each unit's own habit, 99.5% sure, 2 readings in a row");
+  });
+
+  it("goes back to a number on a formula: no past is kept of one", () => {
+    expect(onFormula({ ...draftOfRule(RULE), compare: "usual" }, { metric: "fn:score", looks: "measured" }).compare).toBe("fixed");
   });
 });
 

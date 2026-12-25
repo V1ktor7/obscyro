@@ -16,12 +16,32 @@ import {
   type TwinAlertRuleInput,
   type TwinAlertSeverity,
   type TwinMetric,
+  type UsualRule,
   type WatchedFormula,
 } from "@/lib/platform-api";
 
 import { fetchDeclaredActionTypes, type ActionType } from "../analyst-api";
 import { getCommandBoard, setSignalTypeAlertMetric, signalTypeForMetric, type SignalType } from "../signals-api";
-import { aheadTag, blankRule, draftOfRule, listedNames, onFormula, opWords, ruleAheadLines, ruleBody, ruleOutcomeLines, ruleScope, ruleTitle, type RuleDraft } from "./alert-rules";
+import {
+  CONFIDENCES,
+  READINGS_MOST,
+  aheadTag,
+  blankRule,
+  confidenceOf,
+  draftOfRule,
+  listedNames,
+  onFormula,
+  opWords,
+  ruleAheadLines,
+  ruleBody,
+  ruleOutcomeLines,
+  ruleScope,
+  ruleTitle,
+  usualOf,
+  worrySide,
+  type RuleDraft,
+} from "./alert-rules";
+import { RuleTrialBox } from "./RuleTrial";
 import { Hint } from "../Hint";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +53,7 @@ import { Hint } from "../Hint";
 // types and the functions, where the rest of what the establishment declares
 // is read.
 //
-// Three things a rule says here that a threshold alone does not:
+// Four things a rule says here that a threshold alone does not:
 //
 //   what it looks at   the measure as read, a shown model's forecast with hours
 //                      of notice, or both. A rule that looks ahead carries a
@@ -41,6 +61,9 @@ import { Hint } from "../Hint";
 //   what it lists      the action types to read when it raises an alert: every
 //                      one that applies at the site, or only those it names.
 //                      The rule lists; a person decides, on the Network page;
+//   what is unusual    a rule may compare each unit with its own habit instead
+//                      of one number for all, and is tried on the days that
+//                      were before it is saved;
 //   where it leads     the bridge that turns a measured alert into a signal is
 //                      an inner join on the signal type that claims its
 //                      measure. A rule nobody claims fires an alert that
@@ -346,6 +369,16 @@ function RuleForm({
   const measure = metrics.find((m) => m.key === d.metric) ?? null;
   const formula = formulas.find((f) => f.metric === d.metric) ?? null;
   const claimedBy = signalTypeForMetric(signalTypes, d.metric);
+  const usual = d.compare === "usual";
+  const worry = worrySide(d.op);
+  const confidence = confidenceOf(d.confidence);
+  // What can be tried on the past: a measure looked at as measured, with a number and a confidence that hold.
+  const number = Number(d.threshold);
+  const habit = usualOf(d);
+  const tried =
+    measure && (usual || d.asMeasured) && d.threshold.trim() !== "" && Number.isFinite(number) && !habit.problem
+      ? { metric: d.metric, unitKind: d.unitKind || null, op: d.op, threshold: number, usual: habit.usual }
+      : null;
 
   async function save() {
     const sent = ruleBody(d);
@@ -431,6 +464,15 @@ function RuleForm({
             ) : null}
           </select>
         </label>
+        <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
+          <span className={LABEL}>Compare with</span>
+          <select value={d.compare} disabled={formula !== null} onChange={(e) => set("compare", e.target.value as RuleDraft["compare"])} className={FIELD}>
+            <option value="fixed">A fixed number</option>
+            <option value="usual">What is usual here</option>
+          </select>
+        </label>
+        {usual ? null : (
+        <>
         <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-1">
           <span className={LABEL}>is</span>
           <select value={d.op} onChange={(e) => set("op", e.target.value as TwinAlertOp)} className={FIELD}>
@@ -445,6 +487,8 @@ function RuleForm({
           <span className={LABEL}>Threshold</span>
           <input value={d.threshold} onChange={(e) => set("threshold", e.target.value)} inputMode="decimal" className={cn(FIELD, "tabular-nums")} />
         </label>
+        </>
+        )}
         <label className="flex min-w-0 flex-[1_1_130px] flex-col gap-1">
           <span className={LABEL}>Only on units of kind</span>
           <select value={d.unitKind} onChange={(e) => set("unitKind", e.target.value)} className={FIELD}>
@@ -461,6 +505,83 @@ function RuleForm({
         its label.
       </p>
 
+      {usual ? (
+        <div role="group" aria-label="What counts as unusual" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
+              <span className={LABEL}>Alert when</span>
+              <select value={d.side} onChange={(e) => set("side", e.target.value as UsualRule["side"])} className={FIELD}>
+                <option value="both">Too high or too low</option>
+                <option value="high">Too high</option>
+                <option value="low">Too low</option>
+              </select>
+            </label>
+            <div className="flex min-w-0 flex-[1_1_210px] flex-col gap-1">
+              <label htmlFor="rule-confidence" className={LABEL}>
+                Confidence, %
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="rule-confidence"
+                  value={d.confidence}
+                  onChange={(e) => set("confidence", e.target.value)}
+                  inputMode="decimal"
+                  aria-invalid={confidence.problem !== null}
+                  className={cn(FIELD, "w-[68px] shrink-0 tabular-nums", confidence.problem && "border-danger")}
+                />
+                {CONFIDENCES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={confidence.value === c}
+                    onClick={() => set("confidence", String(c))}
+                    className={cn("rounded border px-2 py-1 text-[13px] tabular-nums", confidence.value === c ? "border-brand bg-brand-soft text-brand-deep" : "border-line text-ink-body hover:border-brand")}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-1">
+              <span className={LABEL}>Readings in a row</span>
+              <select value={d.readings} onChange={(e) => set("readings", Number(e.target.value))} className={FIELD}>
+                {Array.from({ length: READINGS_MOST }, (_, i) => i + 1).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {confidence.problem ? (
+            <p role="alert" className="text-[13px] text-danger-ink">
+              {confidence.problem}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink-body">
+            <span>{worry === "low" ? "Too low counts only" : worry === "high" ? "Too high counts only" : "The map is coloured when it is"}</span>
+            <select value={d.op} onChange={(e) => set("op", e.target.value as TwinAlertOp)} aria-label="is" className={cn(FIELD, "w-auto")}>
+              {OPS.map((o) => (
+                <option key={o} value={o}>
+                  {opWords(o)}
+                </option>
+              ))}
+            </select>
+            <input value={d.threshold} onChange={(e) => set("threshold", e.target.value)} inputMode="decimal" aria-label="Threshold" className={cn(FIELD, "w-[68px] tabular-nums")} />
+          </div>
+          <Hint label="How it is counted">
+            Each unit is compared with itself: its mean and its spread at the same hour, one hour either way, over the 28 days before. The last 12
+            hours are left out, so that a crisis does not become the habit while it lasts. The distance is said in spreads (z). The confidence sets how
+            far is too far, read from the distances the units really showed. At 99%, 1 reading in 100 falls outside by chance alone, half on each side.
+            It is never 100%: no alert could then open. An alert closes once the unit is back near its mean. A level that climbs slowly over weeks
+            becomes the habit: keep a rule with a fixed number for that. The number beside “counts only” also colours the map.
+          </Hint>
+        </div>
+      ) : null}
+
+      <RuleTrialBox env={env} rule={tried} />
+
+      {usual ? null : (
       <div role="group" aria-label="Looked at" className="flex flex-col gap-1.5">
         <p className={PART}>Looked at</p>
         <label className="flex items-start gap-2 leading-snug text-ink">
@@ -487,6 +608,7 @@ function RuleForm({
           shown. It is read on the Network page, where a person decides.
         </Hint>
       </div>
+      )}
 
       <p className={PART}>Then</p>
       <div className="flex flex-wrap items-end gap-2">
@@ -506,7 +628,7 @@ function RuleForm({
         </label>
       </div>
       <Hint label="How to write it">
-        {["{unit}", "{value}", "{threshold}"].map((p, i) => (
+        {["{unit}", "{value}", "{threshold}", ...(usual ? ["{usual}"] : [])].map((p, i) => (
           <span key={p}>
             {i > 0 ? " · " : ""}
             <span className="rounded bg-canvas-raised px-1 ring-1 ring-line-soft">{p}</span>
@@ -520,6 +642,7 @@ function RuleForm({
               {d.message
                 .replace(/\{\{?unit\}?\}/g, "HND Emergency")
                 .replace(/\{\{?value\}?\}/g, "96.67")
+                .replace(/\{\{?usual\}?\}/g, usual ? "71" : "{usual}")
                 .replace(/\{\{?threshold\}?\}/g, d.threshold || "90")}
             </span>
           </span>

@@ -987,6 +987,19 @@ export interface TwinMetric {
 export type TwinAlertOp = "<" | ">" | ">=" | "<=" | "==";
 
 /**
+ * A rule that compares each unit with its own habit, in place of one number
+ * for all: the mean and the spread of the unit at the same hour, over the 28
+ * days before.
+ */
+export interface UsualRule {
+  /** In percent, 90 to 99.9: how sure to be that a reading is not chance. Never 100, at which nothing could open. */
+  confidence: number;
+  side: "high" | "low" | "both";
+  /** How many readings in a row past the limit open an alert. */
+  readings: number;
+}
+
+/**
  * A threshold on a metric.
  *
  * `metric` is a metric definition's **key**, not its label — an alert rule and
@@ -1016,6 +1029,12 @@ export interface TwinAlertRule {
    * applies nothing.
    */
   actionKeys?: string[] | null;
+  /**
+   * Compare each unit with its own habit. Null or absent: with the threshold.
+   * `op` and `threshold` stay either way: they colour the map, and the side
+   * they point at counts only past them.
+   */
+  usual?: UsualRule | null;
   /** What became of the signals this rule raised. Absent from an answer that does not count them. */
   signals?: { raised: number; open: number; closed: number; falsePositives: number; clearedOnOwn: number };
   /**
@@ -1054,6 +1073,23 @@ export interface TwinAlertRuleInput {
   aheadHours?: number | null;
   /** Null lists every action type that applies. */
   actionKeys?: string[] | null;
+  /** Null compares with the threshold. */
+  usual?: UsualRule | null;
+}
+
+/** What a rule would have raised over the last days, had it been there. */
+export interface RuleTrial {
+  /** False when too little of the past was kept to say. */
+  enough: boolean;
+  days: number;
+  units: number;
+  readings: number;
+  newPerDay: number;
+  /** How many were open at once, on average. */
+  openAtOnce: number;
+  openNow: { high: number; low: number };
+  /** For a rule that compares with the habit: its two limits in spreads, the highest confidence the readings allow, and how the readings were spread. */
+  usual: { limits: { low: number; high: number }; most: number; spread: number[] } | null;
 }
 
 /** A formula of the project a rule may watch in place of a measure: by `metric`, ahead when it rests on a forecast, as measured when it reads measures alone. */
@@ -1083,6 +1119,14 @@ export async function updateTwinAlertRule(
     method: "PATCH",
     body,
   });
+}
+
+/** Try a rule on the days that were. It writes nothing. */
+export async function tryTwinAlertRule(
+  env: string,
+  body: Pick<TwinAlertRuleInput, "metric" | "unitKind" | "op" | "threshold" | "usual">,
+): Promise<RuleTrial> {
+  return apiFetch(`/v1/ontology/${encEnv(env)}/twin/alert-rules/trial`, { method: "POST", body });
 }
 
 export async function deleteTwinAlertRule(env: string, id: string): Promise<{ ok: true }> {
@@ -1162,6 +1206,10 @@ export interface TwinAlert {
   observedBasis?: FreshnessBasis | null;
   /** When the data that opened the alert was written here. */
   writtenAt?: string | null;
+  /** The unit's usual level at this hour, and how many spreads the value is from it. Null for a rule with a fixed number. */
+  usual?: { value: number; z: number } | null;
+  /** Unusual on the side the rule does not worry about: a site quieter than usual. It is no emergency. */
+  calm?: boolean;
   createdAt?: string;
   ackedAt?: string | null;
 }
@@ -1521,6 +1569,10 @@ export interface FeedAlert {
   writtenAt: string | null;
   /** The signal this alert raised, when a signal type claims its metric. */
   signalId: string | null;
+  /** The unit's usual level at this hour, and how many spreads the value is from it. Null for a rule with a fixed number. */
+  usual?: { value: number; z: number } | null;
+  /** Unusual on the side the rule does not worry about: it raises no signal, and is never announced. */
+  calm?: boolean;
 }
 
 /**

@@ -56,6 +56,10 @@ export interface FeedAlert {
   writtenAt: string | null;
   /** The signal this alert raised, when a signal type claims its metric. */
   signalId: string | null;
+  /** For a rule that compares with the habit: the unit's usual level at this hour, and how far the value is from it, in spreads. Null for a fixed number. */
+  usual: { value: number; z: number } | null;
+  /** The value is unusual on the side its rule does not worry about: a site quieter than usual, and no incident. */
+  calm: boolean;
 }
 
 export interface AlertFeed {
@@ -90,6 +94,9 @@ export interface FeedAlertRow {
   observed_basis: FreshnessBasis | null;
   written_at: Date | null;
   signal_id: string | null;
+  usual_value?: number | null;
+  usual_z?: number | null;
+  calm?: boolean;
 }
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -121,6 +128,8 @@ export function feedFrom(
       observedBasis: r.observed_basis,
       writtenAt: iso(r.written_at),
       signalId: r.signal_id,
+      usual: typeof r.usual_value === "number" && typeof r.usual_z === "number" ? { value: r.usual_value, z: r.usual_z } : null,
+      calm: r.calm === true,
     })),
     counts,
     omitted: Math.max(0, total - rows.length),
@@ -136,7 +145,7 @@ export async function readAlertFeed(db: DbClient, projectId: string, limit = FEE
       // The unit is named the way the twin's tree names it (`getUnitTree`), so
       // the banner and the map cannot call one ward two things.
       `SELECT a.id, a.unit_instance_id, a.severity, a.metric, a.value::text AS value, a.message,
-              a.created_at, a.observed_at, a.observed_basis, a.written_at,
+              a.created_at, a.observed_at, a.observed_basis, a.written_at, a.usual_value, a.usual_z, a.calm,
               COALESCE(NULLIF(oi.properties ->> 'name', ''), NULLIF(oi.properties ->> 'code', ''),
                        left(a.unit_instance_id::text, 8)) AS unit_name,
               (SELECT s.id FROM app.signal s
