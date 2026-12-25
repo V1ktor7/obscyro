@@ -39,7 +39,7 @@ export const dict = {
     "tour.2": "Pipelines",
     "tour.3": "Ontology",
     "tour.4": "Twin",
-    "tour.5": "Dashboards",
+    "tour.5": "Analysis",
     "tour.6": "Responses",
     "cycle.1": "Import",
     "cycle.2": "Transform",
@@ -405,18 +405,18 @@ export const dict = {
     "feat.twin.p3.title": "Absent is not calm",
     "feat.twin.p3.body":
       "A site with no reading is drawn as having none, not as fine. A boundary that is approximate says so, on the map.",
-    "feat.dashboards.title": "Charts offered from what the columns hold.",
-    "feat.dashboards.lead":
-      "Dashboards on your datasets, the live twin and simulation runs. The platform reads each column and offers only the charts its values can support.",
-    "feat.dashboards.p1.title": "The right chart, or a reason",
-    "feat.dashboards.p1.body":
-      "A date stored as text is drawn as time, and a permit number is never summed. A column that cannot be charted says why instead of producing nonsense.",
-    "feat.dashboards.p2.title": "Always current",
-    "feat.dashboards.p2.body":
-      "A card stores no values. Its numbers are read when the page opens, so an hourly sync reaches the dashboard without anyone touching it.",
-    "feat.dashboards.p3.title": "The twin and its runs",
-    "feat.dashboards.p3.body":
-      "Map cards show the network live, in a scenario or frozen at a step of a run. Series cards put a simulated trajectory beside the observed one.",
+    "feat.analysis.title": "A site against its own past.",
+    "feat.analysis.lead":
+      "Pick a measure, a few sites and a period. See them over time, by hour of the day, and ranked with every other site.",
+    "feat.analysis.p1.title": "Against the period before",
+    "feat.analysis.p1.body":
+      "The same site is drawn over the period just before, with how much it moved on average.",
+    "feat.analysis.p2.title": "A gap stays a gap",
+    "feat.analysis.p2.body":
+      "When the source says nothing, the line stops. Each average says how many hours it was read from.",
+    "feat.analysis.p3.title": "Views you keep",
+    "feat.analysis.p3.body":
+      "A saved view keeps the question, not the numbers. “The last 7 days” are counted from the day you open it.",
     "feat.responses.title": "Compare a response before choosing it.",
     "feat.responses.lead":
       "Run an event — an epidemic wave, a surge, a closure — against the modelled network, try responses, and see what each one costs.",
@@ -467,7 +467,7 @@ export const dict = {
     "tour.2": "Pipelines",
     "tour.3": "Ontologie",
     "tour.4": "Jumeau",
-    "tour.5": "Tableaux de bord",
+    "tour.5": "Analyse",
     "tour.6": "Réponses",
     "cycle.1": "Importer",
     "cycle.2": "Transformer",
@@ -834,18 +834,18 @@ export const dict = {
     "feat.twin.p3.title": "Absent n’est pas calme",
     "feat.twin.p3.body":
       "Un site sans lecture est dessiné comme n’en ayant pas, pas comme allant bien. Une limite approximative le dit, sur la carte.",
-    "feat.dashboards.title": "Des graphiques proposés d’après le contenu des colonnes.",
-    "feat.dashboards.lead":
-      "Des tableaux de bord sur vos jeux de données, le jumeau en direct et les simulations. La plateforme lit chaque colonne et ne propose que les graphiques que ses valeurs permettent.",
-    "feat.dashboards.p1.title": "Le bon graphique, ou une raison",
-    "feat.dashboards.p1.body":
-      "Une date stockée en texte est tracée comme du temps, et un numéro de permis n’est jamais additionné. Une colonne qui ne se trace pas dit pourquoi au lieu de produire n’importe quoi.",
-    "feat.dashboards.p2.title": "Toujours à jour",
-    "feat.dashboards.p2.body":
-      "Une carte ne stocke aucune valeur. Ses chiffres sont lus à l’ouverture de la page : une synchronisation horaire atteint le tableau de bord sans que personne n’y touche.",
-    "feat.dashboards.p3.title": "Le jumeau et ses simulations",
-    "feat.dashboards.p3.body":
-      "Les cartes géographiques montrent le réseau en direct, dans un scénario ou figé à une étape d’une simulation. Les séries posent une trajectoire simulée à côté de celle observée.",
+    "feat.analysis.title": "Un site face à son propre passé.",
+    "feat.analysis.lead":
+      "Choisissez une mesure, quelques sites et une période. Voyez-les dans le temps, par heure de la journée, et classés parmi tous les autres.",
+    "feat.analysis.p1.title": "Contre la période d’avant",
+    "feat.analysis.p1.body":
+      "Le même site est tracé sur la période juste avant, avec l’écart moyen entre les deux.",
+    "feat.analysis.p2.title": "Un trou reste un trou",
+    "feat.analysis.p2.body":
+      "Quand la source ne dit rien, la ligne s’arrête. Chaque moyenne dit sur combien d’heures elle est calculée.",
+    "feat.analysis.p3.title": "Des vues à garder",
+    "feat.analysis.p3.body":
+      "Une vue gardée retient la question, pas les chiffres. « Les 7 derniers jours » se comptent à partir du jour où vous la rouvrez.",
     "feat.responses.title": "Comparer une réponse avant de la choisir.",
     "feat.responses.lead":
       "Lancez un évènement — une vague épidémique, une poussée, une fermeture — sur le réseau modélisé, essayez des réponses, et voyez ce que chacune coûte.",

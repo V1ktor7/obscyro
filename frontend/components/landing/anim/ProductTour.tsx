@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
-  BarChart3,
   Box,
+  ChartSpline,
   Database,
   Map as MapIcon,
   Workflow,
@@ -35,7 +35,7 @@ import {
 const SCREENS = 6;
 const DWELL = 5200;
 
-const RAIL = [Database, Workflow, Box, MapIcon, BarChart3, Activity];
+const RAIL = [Database, Workflow, Box, MapIcon, ChartSpline, Activity];
 
 export default function ProductTour({
   labels,
@@ -165,7 +165,7 @@ export default function ProductTour({
               {step === 1 ? <PipelineScreen t={t} /> : null}
               {step === 2 ? <OntologyScreen t={t} /> : null}
               {step === 3 ? <TwinScreen t={t} /> : null}
-              {step === 4 ? <DashboardScreen t={t} /> : null}
+              {step === 4 ? <AnalysisScreen t={t} /> : null}
               {step === 5 ? <ResponseScreen t={t} /> : null}
             </div>
           </div>
@@ -518,50 +518,81 @@ function TwinScreen({ t }: { t: number }) {
   );
 }
 
-/** Cards drawn from what the columns actually hold. */
-function DashboardScreen({ t }: { t: number }) {
-  const bars = [0.82, 0.61, 0.94, 0.47, 0.7, 0.55, 0.88];
+/** Two sites over a week, one of them against the week before, and every site in order. */
+function AnalysisScreen({ t }: { t: number }) {
+  const N = 120;
+  /** A daily rise and fall, on a level that drifts: a shape, not a reading. */
+  const wave = (u: number, level: number, drift: number, at: number) =>
+    level - drift * u - 7 * Math.sin((u * 7 + at) * 2 * Math.PI) - 2 * Math.sin((u * 19 + at) * 2 * Math.PI);
+  const path = (level: number, drift: number, at: number) =>
+    Array.from({ length: N }, (_, i) => i / (N - 1))
+      .filter((u) => u <= t)
+      .map((u) => `${u * 100},${wave(u, level, drift, at).toFixed(1)}`)
+      .join(" ");
+  const lines = [
+    { name: "Site A", points: path(26, 8, 0), color: "#338ced", dash: undefined },
+    { name: "Site B", points: path(44, -2, 0.1), color: "#e76624", dash: undefined },
+    { name: "Site A, the week before", points: path(31, 0, 0), color: "#8d958f", dash: "4 3" },
+  ];
+  const ranked = [
+    { name: "Site A", share: 0.96, color: "#338ced" },
+    { name: "Site C", share: 0.84, color: null },
+    { name: "Site B", share: 0.71, color: "#e76624" },
+    { name: "Site D", share: 0.6, color: null },
+    { name: "Site E", share: 0.44, color: null },
+  ];
   return (
-    <div className="grid h-full grid-cols-2 gap-3">
-      <div className="flex flex-col border border-line bg-surface">
+    <div className="grid h-full grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] gap-3">
+      <div className="flex min-w-0 flex-col border border-line bg-surface">
         <div className="border-b border-line px-3 py-1.5 text-[0.6875rem] text-ink">
-          Civières par établissement
+          Occupancy, 7 days
         </div>
-        <div className="flex flex-1 items-end gap-1.5 p-3">
-          {bars.map((b, i) => (
-            <span
-              key={i}
-              className="flex-1 bg-brand"
-              style={{ height: `${b * 100 * Math.min(1, Math.max(0, t * bars.length - i))}%` }}
-            />
+        <div className="relative min-h-0 flex-1">
+          <svg viewBox="0 0 100 60" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
+            {[15, 30, 45].map((y) => (
+              <line key={y} x1={0} y1={y} x2={100} y2={y} stroke="#1e2421" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            {[...lines].reverse().map((l) => (
+              <polyline
+                key={l.name}
+                points={l.points}
+                fill="none"
+                stroke={l.color}
+                strokeWidth={1.6}
+                strokeDasharray={l.dash}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 border-t border-line-faint px-3 py-1.5 text-[0.625rem] text-ink-faint">
+          {lines.map((l) => (
+            <span key={l.name} className="flex items-center gap-1.5">
+              <span className="w-3 border-t-2" style={{ borderColor: l.color, borderTopStyle: l.dash ? "dashed" : "solid" }} />
+              {l.name}
+            </span>
           ))}
         </div>
-        <div className="border-t border-line-faint px-3 py-1.5 text-[0.5625rem] text-ink-faint">
-          120 rows read · 12 with no measure
-        </div>
       </div>
-      <div className="flex flex-col border border-line bg-surface">
+      <div className="flex min-w-0 flex-col border border-line bg-surface">
         <div className="border-b border-line px-3 py-1.5 text-[0.6875rem] text-ink">
-          Admissions, 2020–2023
+          Every site
         </div>
-        <svg viewBox="0 0 100 60" className="flex-1" preserveAspectRatio="none">
-          <polyline
-            points={Array.from({ length: 60 }, (_, i) => {
-              const u = i / 59;
-              if (u > t) return null;
-              const h = Math.exp(-Math.pow((u - 0.55) / 0.18, 2));
-              return `${u * 100},${55 - h * 44}`;
-            })
-              .filter(Boolean)
-              .join(" ")}
-            fill="none"
-            stroke="#8caac8"
-            strokeWidth={1.6}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-        <div className="border-t border-line-faint px-3 py-1.5 text-[0.5625rem] text-ink-faint">
-          1 point in 3 · whole window
+        <div className="flex flex-1 flex-col justify-around px-3 py-2">
+          {ranked.map((r, i) => (
+            <div key={r.name}>
+              <div className="flex items-center gap-1.5 text-[0.625rem] text-ink">
+                {r.color ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: r.color }} /> : null}
+                {r.name}
+              </div>
+              <div className="mt-1 h-1 bg-canvas-raised">
+                <div
+                  className="h-full bg-ink-muted"
+                  style={{ width: `${r.share * 100 * Math.min(1, Math.max(0, t * ranked.length - i))}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

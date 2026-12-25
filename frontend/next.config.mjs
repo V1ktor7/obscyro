@@ -22,6 +22,8 @@ const nextConfig = {
       // The profiles are picked where an event is written, and the views are kept in Analysis.
       { source: "/studio/profiles", destination: "/studio/events", permanent: false },
       { source: "/studio/dashboards", destination: "/studio/analysis", permanent: false },
+      // Its page on the site was renamed with it, and search engines hold the old address.
+      { source: "/features/dashboards", destination: "/features/analysis", permanent: true },
     ];
   },
 };

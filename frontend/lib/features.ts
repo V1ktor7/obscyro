@@ -14,7 +14,7 @@ export const FEATURES = [
   { slug: "pipelines", screen: 1, name: "tour.2" },
   { slug: "ontology", screen: 2, name: "tour.3" },
   { slug: "twin", screen: 3, name: "tour.4" },
-  { slug: "dashboards", screen: 4, name: "tour.5" },
+  { slug: "analysis", screen: 4, name: "tour.5" },
   { slug: "responses", screen: 5, name: "tour.6" },
 ] as const satisfies readonly { slug: string; screen: number; name: DictKey }[];
 
