@@ -164,11 +164,7 @@ describe("the Object types page", () => {
         summary={summary as never}
         types={[type]}
         linkTypes={[]}
-        typeGroups={[]}
-        healthFlags={[]}
-        recentObjects={[]}
         onOpenType={onOpenType as never}
-        onOpenInstance={noop}
         onNewLinkType={noop}
         onDeleteLinkType={async () => {}}
         onLinkTypeChanged={noop}

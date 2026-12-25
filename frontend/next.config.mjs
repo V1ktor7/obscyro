@@ -23,6 +23,9 @@ const nextConfig = {
       { source: "/studio/events", destination: "/studio/command", permanent: false },
       { source: "/studio/profiles", destination: "/studio/command", permanent: false },
       { source: "/studio/dashboards", destination: "/studio/analysis", permanent: false },
+      // Data comes in through Sources and Syncs, and its health is one page.
+      { source: "/studio/parser", destination: "/studio/sources", permanent: false },
+      { source: "/studio/quality", destination: "/studio/flux", permanent: false },
       // Its page on the site was renamed with it, and search engines hold the old address.
       { source: "/features/dashboards", destination: "/features/analysis", permanent: true },
     ];

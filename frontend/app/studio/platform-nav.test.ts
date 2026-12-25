@@ -136,7 +136,7 @@ describe("six sections instead of ten", () => {
     expect(NAV_SECTIONS.map((s) => s.label)).toEqual(["Home", "Data", "Ontology", "Models", "Twin", "Govern"]);
   });
 
-  it("still list every page the ten listed, each one once and at the same address, but the two that were taken out", () => {
+  it("still list every page the ten listed, each one once and at the same address, but those that were taken out", () => {
     const before = [
       "/studio/home",
       "/studio/data",
@@ -182,7 +182,14 @@ describe("six sections instead of ten", () => {
     // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
     const added = ["/studio/manager?view=rules", "/studio/analysis"];
     // What went: an event is set on the timeline of the network map, and a view is kept in Analysis.
-    const gone = ["/studio/events", "/studio/profiles", "/studio/dashboards"];
+    // Then the pages that held nothing, or what another page already says.
+    const gone = [
+      "/studio/events",
+      "/studio/profiles",
+      "/studio/dashboards",
+      "/studio/parser",
+      ...["proposals", "history", "typeGroups", "valueSets", "health", "cleanup"].map((v) => `/studio/manager?view=${v}`),
+    ];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
     expect([...now].sort()).toEqual([...before.filter((p) => !gone.includes(p)), ...added].sort());
   });
@@ -202,9 +209,9 @@ describe("six sections instead of ten", () => {
   it("range the ontology by what a page is about: the objects, what may be done, the upkeep", () => {
     const ontology = NAV_SECTIONS.find((s) => s.id === "ontology")!;
     expect(ontology.groups.map((g) => [g.title, g.items.map((i) => i.label)])).toEqual([
-      ["Objects", ["Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets"]],
+      ["Objects", ["Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances"]],
       ["Actions, functions and rules", ["Action types", "Functions", "Rules"]],
-      ["More", ["Proposals", "History", "Health issues", "Cleanup", "Configuration"]],
+      ["More", ["Configuration"]],
     ]);
   });
 });
@@ -230,7 +237,7 @@ describe("what one person sees of a section", () => {
   it("is what the three sections Data, Lineage and Health showed a data engineer, and Analysis", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
       ["Home", ["Overview"]],
-      ["Data", ["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health", "Channels"]],
+      ["Data", ["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]],
       ["Twin", ["Analysis"]],
     ]);
   });
@@ -243,9 +250,9 @@ describe("what one person sees of a section", () => {
       [
         "Ontology",
         [
-          "Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances", "Type groups", "Value sets",
+          "Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances",
           "Action types", "Functions", "Rules",
-          "Proposals", "History", "Health issues", "Cleanup", "Configuration",
+          "Configuration",
         ],
       ],
       ["Twin", ["Analysis"]],
@@ -269,7 +276,7 @@ describe("what one person sees of a section", () => {
     const titles = (capabilities: string[]) =>
       sectionFor(NAV_SECTIONS.find((s) => s.id === "data")!, capabilities)!.groups.map((g) => g.title ?? null);
     // The first group and the group of one page, Health, have no title.
-    expect(titles(["data"])).toEqual([null, "Connect", "Legacy"]);
+    expect(titles(["data"])).toEqual([null, "Connect"]);
     expect(titles(["health", "pipelines"])).toEqual(["Lineage", null]);
     expect(sectionFor(NAV_SECTIONS.find((s) => s.id === "models")!, AUDITOR)).toBeNull();
   });
@@ -291,8 +298,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(39);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(39);
+    expect(destinationsFor(OWNER)).toHaveLength(32);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(32);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

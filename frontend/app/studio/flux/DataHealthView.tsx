@@ -2,7 +2,7 @@
 
 /**
  * Data health — the merged Data Flux + Data Quality surface (the tab keeps
- * the name "Data Flux"). One screen: feed rail (channels + ingest sources),
+ * the name "Data Flux"). One screen: feed rail (the ingest sources),
  * stat cards, the selected feed's flow through the quality gate into the
  * ontology, the L1–L6 layer summary, and a unified findings inbox combining
  * flux detections (client heuristics) with quality flags (review/dismiss).
@@ -31,7 +31,6 @@ import {
   type IngestSource,
 } from "@/lib/platform-api";
 
-import { listChannels, type DataChannel } from "../channels-api";
 import {
   detectGaps,
   detectRateAnomalies,
@@ -52,11 +51,9 @@ type FindingFilter = "all" | "quality" | "flux" | "errors";
 
 interface Feed {
   id: string;
-  kind: "channel" | "source";
   name: string;
   status: "flowing" | "warn" | "stalled" | "idle";
   detail: string;
-  savedToday: number;
 }
 
 const STATUS_DOT: Record<Feed["status"], string> = {
@@ -71,7 +68,6 @@ export default function DataHealthView() {
   const env = selectedEnv;
 
   const [sources, setSources] = useState<IngestSource[]>([]);
-  const [channels, setChannels] = useState<DataChannel[]>([]);
   const [events, setEvents] = useState<IngestEventRow[]>([]);
   const [flags, setFlags] = useState<QualityFlag[]>([]);
   const [selectedFeed, setSelectedFeed] = useState<string | null>(null);
@@ -84,20 +80,17 @@ export default function DataHealthView() {
   const load = useCallback(async () => {
     if (!env) {
       setSources([]);
-      setChannels([]);
       setEvents([]);
       setFlags([]);
       return;
     }
     try {
-      const [src, ch, ev, fl] = await Promise.all([
+      const [src, ev, fl] = await Promise.all([
         listIngestSources().catch(() => ({ sources: [] as IngestSource[] })),
-        listChannels(env).catch(() => ({ channels: [] as DataChannel[] })),
         listIngestEvents().catch(() => ({ events: [] })),
         listQualityFlags(env, { status: "open" }).catch(() => ({ flags: [] as QualityFlag[] })),
       ]);
       setSources(src.sources);
-      setChannels(ch.channels);
       setEvents(
         ev.events.map((e) => ({
           id: e.id,
@@ -121,30 +114,6 @@ export default function DataHealthView() {
 
   const feeds = useMemo<Feed[]>(() => {
     const out: Feed[] = [];
-    for (const c of channels) {
-      const lastRunAge = c.lastRunAt
-        ? (Date.now() - new Date(c.lastRunAt).getTime()) / 60_000
-        : null;
-      let status: Feed["status"] = "idle";
-      if (c.status === "live") {
-        status = lastRunAge !== null && lastRunAge < 60 ? "flowing" : "stalled";
-      } else if (c.status === "paused") {
-        status = "warn";
-      }
-      out.push({
-        id: `channel:${c.slug}`,
-        kind: "channel",
-        name: c.name,
-        status,
-        detail:
-          c.status === "draft"
-            ? "draft"
-            : `${c.stats.runsToday} run${c.stats.runsToday === 1 ? "" : "s"} today · ${
-                c.stats.flaggedToday > 0 ? `${c.stats.flaggedToday} flagged` : "clean"
-              }`,
-        savedToday: c.stats.savedToday,
-      });
-    }
     for (const s of sources) {
       const stats = deriveSourceStats(events, s.id);
       const status: Feed["status"] =
@@ -157,18 +126,16 @@ export default function DataHealthView() {
               : "idle";
       out.push({
         id: `source:${s.id}`,
-        kind: "source",
         name: s.name,
         status,
         detail:
           stats.eventsPerMin !== null
             ? `${Math.round(stats.eventsPerMin * 60)}/h`
             : "no recent events",
-        savedToday: 0,
       });
     }
     return out;
-  }, [channels, sources, events]);
+  }, [sources, events]);
 
   useEffect(() => {
     setSelectedFeed((cur) => (cur && feeds.some((f) => f.id === cur) ? cur : feeds[0]?.id ?? null));
@@ -185,7 +152,7 @@ export default function DataHealthView() {
           tier: "heuristic",
           severity: "critical",
           title: `${f.name} feed stalled`,
-          detail: f.kind === "channel" ? "live channel with no run in 60 min" : "no recent events",
+          detail: "no recent events",
           at: new Date().toISOString(),
         });
       }
@@ -209,10 +176,9 @@ export default function DataHealthView() {
       flowing,
       feedCount: feeds.length,
       intakePerHour: Math.round(intakePerHour),
-      savedToday: channels.reduce((sum, c) => sum + c.stats.savedToday, 0),
       openFindings: flags.length + detections.length,
     };
-  }, [feeds, sources, events, channels, flags, detections]);
+  }, [feeds, sources, events, flags, detections]);
 
   async function handleScan() {
     if (!env || scanning) return;
@@ -310,7 +276,7 @@ export default function DataHealthView() {
             {feeds.length === 0 ? (
               <p className="px-2 py-1 text-[13px] text-ink-faint">
                 {env
-                  ? "No feeds yet — create channels in Ontology Parser."
+                  ? "No feeds yet. Connect one in Data, Sources."
                   : "Select an environment."}
               </p>
             ) : (
@@ -359,10 +325,9 @@ export default function DataHealthView() {
         {/* Main column */}
         <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {/* Stat cards */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <StatCard label="Feeds flowing" value={`${totals.flowing} / ${totals.feedCount}`} />
             <StatCard label="Intake" value={`${totals.intakePerHour}/h`} />
-            <StatCard label="Saved today" value={totals.savedToday.toLocaleString()} />
             <StatCard
               label="Open findings"
               value={totals.openFindings.toLocaleString()}
@@ -380,7 +345,7 @@ export default function DataHealthView() {
               ) : null}
             </SectionHead>
             <div className="rounded-md border border-line bg-surface p-3">
-              <FlowDiagram feed={feed} openFlags={flags.length} savedToday={totals.savedToday} />
+              <FlowDiagram feed={feed} openFlags={flags.length} />
               <p className="mt-1 text-[12px] text-ink-faint">Select a feed in the rail to trace its flow.</p>
             </div>
           </section>
@@ -527,11 +492,9 @@ function SectionHead({
 function FlowDiagram({
   feed,
   openFlags,
-  savedToday,
 }: {
   feed: Feed | null;
   openFlags: number;
-  savedToday: number;
 }) {
   const stalled = feed?.status === "stalled";
   return (
@@ -565,11 +528,8 @@ function FlowDiagram({
         {openFlags} held back
       </text>
       <rect x="448" y="28" width="130" height="40" rx="7" fill="#232232" />
-      <text x="513" y="45" textAnchor="middle" fontSize="10" fill="#b8b0e0">
+      <text x="513" y="52" textAnchor="middle" fontSize="10" fill="#b8b0e0">
         ontology
-      </text>
-      <text x="513" y="58" textAnchor="middle" fontSize="10" fill="#b8b0e0">
-        {savedToday.toLocaleString()} saved today
       </text>
       <rect x="388" y="2" width="118" height="17" rx="5" fill="#30200e" />
       <text x="447" y="14" textAnchor="middle" fontSize="10" fill="#f9c98f">

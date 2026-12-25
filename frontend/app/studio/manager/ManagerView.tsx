@@ -21,11 +21,9 @@ import {
   ArrowRight,
   BedDouble,
   Box,
-  Braces,
   ChevronDown,
   FlaskConical,
   GitFork,
-  GitPullRequest,
   Pill,
   Plus,
   Search,
@@ -99,7 +97,7 @@ import {
   schemaProblems,
   type PropertyBehaviour,
 } from "@/lib/property-schema";
-import { listQualityFlags, type QualityFlag } from "../quality-api";
+import { listQualityFlags } from "../quality-api";
 import LinkBehaviourDialog from "./LinkBehaviourDialog";
 import ToolsTab from "../analyst/ToolsTab";
 import { ActionTypesPage } from "./ActionTypes";
@@ -114,7 +112,7 @@ import { TypeCarries } from "./TypeCarries";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
 
-const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","typeGroups","valueSets","functions","rules","proposals","history","health","cleanup","config"] as const;
+const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","functions","rules","config"] as const;
 
 type View =
   | "discover"
@@ -124,14 +122,8 @@ type View =
   | "properties"
   | "linkTypes"
   | "actionTypes"
-  | "typeGroups"
-  | "valueSets"
   | "functions"
   | "rules"
-  | "proposals"
-  | "history"
-  | "health"
-  | "cleanup"
   | "config";
 
 // Foundry-style visual identity per object type: icon by clinical keyword,
@@ -170,15 +162,6 @@ function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)
   return { Icon, tint: TYPE_TINTS[Math.abs(hash) % TYPE_TINTS.length] };
 }
 
-// A "type group" is a connected component of the schema graph (object types
-// joined by link types), named after its highest-traffic member — the closest
-// real analogue to Foundry's curated type groups without new schema.
-interface TypeGroup {
-  name: string;
-  members: string[];
-  links: EnvLinkType[];
-}
-
 /**
  * A relationship's behaviour, in four words for a table cell.
  *
@@ -189,53 +172,6 @@ function describeBehaviour(lt: EnvLinkType): string {
   if (!lt.aggregates) return "nothing";
   const receiver = lt.aggregateToward === "source" ? lt.fromType : lt.toType;
   return `metrics → ${receiver}${lt.transitive ? " (chains)" : ""}`;
-}
-
-function computeTypeGroups(
-  types: EnvObjectType[],
-  linkTypes: EnvLinkType[],
-  summary: OntologySummary | null,
-): TypeGroup[] {
-  const parent = new Map<string, string>();
-  for (const t of types) parent.set(t.name, t.name);
-  function find(x: string): string {
-    let root = x;
-    while (parent.get(root) !== root) root = parent.get(root)!;
-    parent.set(x, root);
-    return root;
-  }
-  for (const lt of linkTypes) {
-    if (!parent.has(lt.fromType) || !parent.has(lt.toType)) continue;
-    const a = find(lt.fromType);
-    const b = find(lt.toType);
-    if (a !== b) parent.set(a, b);
-  }
-  const components = new Map<string, string[]>();
-  for (const t of types) {
-    const root = find(t.name);
-    const list = components.get(root);
-    if (list) list.push(t.name);
-    else components.set(root, [t.name]);
-  }
-  const instanceCount = new Map(
-    summary?.types.map((s) => [s.name, s.instanceCount] as const) ?? [],
-  );
-  return Array.from(components.values())
-    .filter((members) => members.length >= 2)
-    .map((members) => {
-      const anchor = [...members].sort(
-        (a, b) => (instanceCount.get(b) ?? 0) - (instanceCount.get(a) ?? 0),
-      )[0];
-      const memberSet = new Set(members);
-      return {
-        name: anchor,
-        members,
-        links: linkTypes.filter(
-          (lt) => memberSet.has(lt.fromType) && memberSet.has(lt.toType),
-        ),
-      };
-    })
-    .sort((a, b) => b.members.length - a.members.length);
 }
 
 const CARDINALITIES: LinkCardinality[] = [
@@ -291,8 +227,6 @@ export default function ManagerView() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recents, setRecents] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [healthFlags, setHealthFlags] = useState<QualityFlag[]>([]);
-  const [recentObjects, setRecentObjects] = useState<EnvInstance[]>([]);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
@@ -437,36 +371,10 @@ export default function ManagerView() {
     [env],
   );
 
-  const typeGroups = useMemo(
-    () => computeTypeGroups(types, linkTypes, summary),
-    [types, linkTypes, summary],
-  );
-
-  const groupByType = useMemo(() => {
-    const m = new Map<string, TypeGroup>();
-    for (const g of typeGroups) for (const member of g.members) m.set(member, g);
-    return m;
-  }, [typeGroups]);
-
   const envInfo = useMemo(
     () => environments.find((e) => e.slug === env) ?? null,
     [environments, env],
   );
-
-  // Lazy-load data for the health and history pages when they open.
-  useEffect(() => {
-    if (view !== "health" || !env) return;
-    listQualityFlags(env, { status: "open" })
-      .then(({ flags }) => setHealthFlags(flags))
-      .catch((err) => setError((err as Error).message));
-  }, [view, env, ontologyVersion]);
-
-  useEffect(() => {
-    if (view !== "history" || !env) return;
-    listEnvObjects(env, { limit: 50 })
-      .then(({ objects }) => setRecentObjects(objects))
-      .catch((err) => setError((err as Error).message));
-  }, [view, env, ontologyVersion]);
 
   const loadObjects = useCallback(async (opts?: { silent?: boolean }) => {
     if (!env || !selectedType) {
@@ -722,8 +630,6 @@ export default function ManagerView() {
             recents={recents}
             search={search}
             hasEnv={Boolean(env)}
-            typeGroups={typeGroups}
-            groupByType={groupByType}
             onOpenType={openType}
             onToggleFavorite={handleToggleFavorite}
             onNewType={() => setPanel("newType")}
@@ -806,11 +712,7 @@ export default function ManagerView() {
             summary={summary}
             types={types}
             linkTypes={linkTypes}
-            typeGroups={typeGroups}
-            healthFlags={healthFlags}
-            recentObjects={recentObjects}
             onOpenType={openType}
-            onOpenInstance={(id) => void openInstance(id)}
             onNewLinkType={() => setPanel("newLinkType")}
             onDeleteLinkType={async (name) => {
               if (!env) return;
@@ -975,24 +877,20 @@ const TOTALS = [
   { key: "instances", label: "Objects", view: "instances" },
   { key: "properties", label: "Properties", view: "properties" },
   { key: "linkTypes", label: "Link types", view: "linkTypes" },
-  { key: "openFlags", label: "Health issues", view: "health" },
 ] as const;
 
 function TypeCard({
   stat,
   favorite,
-  group,
   onOpen,
   onToggleFavorite,
 }: {
   stat: EnvTypeSummary;
   favorite: boolean;
-  group?: TypeGroup;
   onOpen: () => void;
   onToggleFavorite: () => void;
 }) {
   const { Icon, tint } = typeVisual(stat.name);
-  const groupTint = group ? typeVisual(group.name).tint : null;
   return (
     <button
       type="button"
@@ -1042,75 +940,12 @@ function TypeCard({
         {stat.dependents} dependent{stat.dependents === 1 ? "" : "s"} · {stat.propertyCount}{" "}
         propert{stat.propertyCount === 1 ? "y" : "ies"}
       </div>
-      {group && groupTint ? (
-        <span
-          className={cn(
-            "inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[12px] font-medium",
-            groupTint.bg,
-            groupTint.text,
-          )}
-        >
-          {group.name} · {group.members.length}
-        </span>
-      ) : null}
       {stat.description ? (
         <p className="line-clamp-2 text-[13px] leading-relaxed text-ink-body">
           {stat.description}
         </p>
       ) : null}
     </button>
-  );
-}
-
-// Mini schema-graph thumbnail for a type group (up to 5 members).
-function GroupThumb({ group }: { group: TypeGroup }) {
-  const slots: [number, number][] = [
-    [22, 10],
-    [82, 10],
-    [10, 38],
-    [55, 38],
-    [100, 38],
-  ];
-  const shown = group.members.slice(0, slots.length);
-  const pos = new Map(shown.map((name, i) => [name, slots[i]] as const));
-  const boxW = 26;
-  const boxH = 13;
-  return (
-    <svg viewBox="0 0 136 60" className="w-full" role="img" aria-label={`${group.name} group schema preview`}>
-      {group.links.map((lt, i) => {
-        const a = pos.get(lt.fromType);
-        const b = pos.get(lt.toType);
-        if (!a || !b) return null;
-        return (
-          <line
-            key={i}
-            x1={a[0] + boxW / 2}
-            y1={a[1] + boxH / 2}
-            x2={b[0] + boxW / 2}
-            y2={b[1] + boxH / 2}
-            stroke="#78807b"
-            strokeWidth="1"
-          />
-        );
-      })}
-      {shown.map((name) => {
-        const p = pos.get(name)!;
-        const { tint } = typeVisual(name);
-        return (
-          <rect
-            key={name}
-            x={p[0]}
-            y={p[1]}
-            width={boxW}
-            height={boxH}
-            rx="3"
-            fill={tint.bgHex}
-            stroke={tint.fgHex}
-            strokeWidth="0.75"
-          />
-        );
-      })}
-    </svg>
   );
 }
 
@@ -1152,8 +987,6 @@ function DiscoverView({
   recents,
   search,
   hasEnv,
-  typeGroups,
-  groupByType,
   onOpenType,
   onToggleFavorite,
   onNewType,
@@ -1164,8 +997,6 @@ function DiscoverView({
   recents: string[];
   search: string;
   hasEnv: boolean;
-  typeGroups: TypeGroup[];
-  groupByType: Map<string, TypeGroup>;
   onOpenType: (name: string, target?: View) => void;
   onToggleFavorite: (name: string) => void;
   onNewType: () => void;
@@ -1204,7 +1035,6 @@ function DiscoverView({
       key={stat.id}
       stat={stat}
       favorite={favorites.includes(stat.name)}
-      group={groupByType.get(stat.name)}
       onOpen={() => onOpenType(stat.name)}
       onToggleFavorite={() => onToggleFavorite(stat.name)}
     />
@@ -1216,11 +1046,11 @@ function DiscoverView({
         <div className="flex flex-col gap-4">
           <h2 className={TITLE}>Discover</h2>
           {summary && !q ? (
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {TOTALS.map((t) => (
                 <button key={t.key} type="button" onClick={() => onNavigate(t.view)} className="flex flex-col gap-2 rounded-xl bg-surface/85 px-5 py-3.5 text-left transition-colors hover:bg-surface-hover">
                   <span className="text-[14px] text-ink-muted">{t.label}</span>
-                  <span className={cn("text-[34px] font-light leading-none tabular-nums", t.key === "openFlags" && summary.totals.openFlags > 0 ? "text-warn-ink" : "text-ink")}>{summary.totals[t.key].toLocaleString()}</span>
+                  <span className="text-[34px] font-light leading-none tabular-nums text-ink">{summary.totals[t.key].toLocaleString()}</span>
                 </button>
               ))}
             </div>
@@ -1248,28 +1078,6 @@ function DiscoverView({
                 onSeeAll={() => onNavigate("objectTypes")}
               >
                 {favoriteStats.slice(0, 3).map(card)}
-              </DiscoverSection>
-            ) : null}
-            {typeGroups.length > 0 ? (
-              <DiscoverSection
-                title="Type groups"
-                count={typeGroups.length}
-                onSeeAll={() => onNavigate("typeGroups")}
-              >
-                {typeGroups.slice(0, 3).map((g) => (
-                  <button
-                    key={g.name}
-                    type="button"
-                    onClick={() => onNavigate("typeGroups")}
-                    className="flex flex-col items-center gap-1.5 rounded-xl bg-surface/85 p-4 transition-colors hover:bg-surface-hover"
-                  >
-                    <GroupThumb group={g} />
-                    <span className="text-xs font-medium text-ink">{g.name}</span>
-                    <span className="text-[12px] text-ink-faint">
-                      {g.members.length} types · {g.links.length} links
-                    </span>
-                  </button>
-                ))}
               </DiscoverSection>
             ) : null}
             <DiscoverSection
@@ -1330,25 +1138,6 @@ function PageShell({
   );
 }
 
-function PlaceholderPage({
-  title,
-  icon: Icon,
-  body,
-}: {
-  title: string;
-  icon: LucideIcon;
-  body: string;
-}) {
-  return (
-    <PageShell title={title}>
-      <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-ghost bg-surface p-6">
-        <Icon className="h-5 w-5 text-ink-faint" />
-        <p className="text-xs leading-relaxed text-ink-muted">{body}</p>
-      </div>
-    </PageShell>
-  );
-}
-
 const RESOURCE_TABLE = "w-full border-collapse rounded-md text-left text-[14px]";
 const RESOURCE_TH =
   "border-b border-line px-5 py-3 text-[13px] font-normal text-ink-faint";
@@ -1363,11 +1152,7 @@ export function ResourcePages({
   summary,
   types,
   linkTypes,
-  typeGroups,
-  healthFlags,
-  recentObjects,
   onOpenType,
-  onOpenInstance,
   onNewLinkType,
   onDeleteLinkType,
   onLinkTypeChanged,
@@ -1384,11 +1169,7 @@ export function ResourcePages({
   summary: OntologySummary | null;
   types: EnvObjectType[];
   linkTypes: EnvLinkType[];
-  typeGroups: TypeGroup[];
-  healthFlags: QualityFlag[];
-  recentObjects: EnvInstance[];
   onOpenType: (name: string, target?: View) => void;
-  onOpenInstance: (id: string) => void;
   onNewLinkType: () => void;
   onDeleteLinkType: (name: string) => Promise<void>;
   onLinkTypeChanged: (updated: EnvLinkType) => void;
@@ -1643,209 +1424,6 @@ export function ResourcePages({
     );
   }
 
-  if (view === "typeGroups") {
-    return (
-      <PageShell title="Type groups" count={typeGroups.length}>
-        {typeGroups.length === 0 ? (
-          <p className="text-xs text-ink-faint">
-            Groups appear once object types are connected by link types.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {typeGroups.map((g) => (
-              <div
-                key={g.name}
-                className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3"
-              >
-                <GroupThumb group={g} />
-                <p className="text-xs font-semibold text-ink">{g.name}</p>
-                <div className="flex flex-wrap gap-1">
-                  {g.members.map((m) => {
-                    const { tint } = typeVisual(m);
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => onOpenType(m)}
-                        className={cn(
-                          "rounded px-1.5 py-0.5 text-[12px] font-medium",
-                          tint.bg,
-                          tint.text,
-                        )}
-                      >
-                        {m}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </PageShell>
-    );
-  }
-
-  if (view === "health") {
-    return (
-      <PageShell title="Health issues" count={healthFlags.length}>
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <table className={RESOURCE_TABLE}>
-            <thead>
-              <tr>
-                <th className={RESOURCE_TH}>Severity</th>
-                <th className={RESOURCE_TH}>Code</th>
-                <th className={RESOURCE_TH}>Message</th>
-                <th className={RESOURCE_TH}>Layer</th>
-                <th className={RESOURCE_TH}>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {healthFlags.map((f) => (
-                <tr
-                  key={f.id}
-                  onClick={() => onOpenInstance(f.instanceId)}
-                  className="cursor-pointer text-ink-body hover:bg-surface-hover"
-                >
-                  <td className={RESOURCE_TD}>
-                    <span
-                      className={cn(
-                        "rounded px-1.5 py-0.5 text-[12px] font-medium",
-                        f.severity === "error"
-                          ? "bg-danger-soft text-danger-ink"
-                          : f.severity === "warn"
-                            ? "bg-warn-soft text-warn-ink"
-                            : "bg-line-faint text-ink-muted",
-                      )}
-                    >
-                      {f.severity}
-                    </span>
-                  </td>
-                  <td className={cn(RESOURCE_TD, "text-[13px]")}>{f.code}</td>
-                  <td className={cn(RESOURCE_TD, "max-w-sm truncate")}>{f.message}</td>
-                  <td className={RESOURCE_TD}>{f.layer}</td>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")}>
-                    {new Date(f.createdAt).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-              {healthFlags.length === 0 ? (
-                <tr>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")} colSpan={5}>
-                    No open health issues. Run a quality scan from Data Quality to check.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </PageShell>
-    );
-  }
-
-  if (view === "history") {
-    return (
-      <PageShell title="History" count={recentObjects.length}>
-        <p className="mb-2 text-[13px] text-ink-faint">
-          Most recently created instances in this environment.
-        </p>
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <table className={RESOURCE_TABLE}>
-            <thead>
-              <tr>
-                <th className={RESOURCE_TH}>Label</th>
-                <th className={RESOURCE_TH}>Type</th>
-                <th className={RESOURCE_TH}>Created</th>
-                <th className={RESOURCE_TH}>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentObjects.map((o) => (
-                <tr
-                  key={o.id}
-                  onClick={() => onOpenInstance(o.id)}
-                  className="cursor-pointer text-ink-body hover:bg-surface-hover"
-                >
-                  <td className={cn(RESOURCE_TD, "font-medium text-ink")}>
-                    {instanceLabel(o)}
-                  </td>
-                  <td className={RESOURCE_TD}>{o.typeName}</td>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")}>
-                    {new Date(o.createdAt).toLocaleString()}
-                  </td>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")}>
-                    {new Date(o.updatedAt).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-              {recentObjects.length === 0 ? (
-                <tr>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")} colSpan={4}>
-                    No activity yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </PageShell>
-    );
-  }
-
-  if (view === "cleanup") {
-    const stats = summary?.types ?? [];
-    const empty = stats.filter((s) => s.instanceCount === 0);
-    const undocumented = stats.filter((s) => !s.description);
-    return (
-      <PageShell title="Cleanup">
-        <div className="flex flex-col gap-4">
-          <div className="rounded-md border border-line bg-surface p-3">
-            <p className="mb-1 text-xs font-semibold text-ink">
-              Object types without instances ({empty.length})
-            </p>
-            {empty.length === 0 ? (
-              <p className="text-[13px] text-ink-faint">None — every type has data.</p>
-            ) : (
-              <div className="flex flex-wrap gap-1">
-                {empty.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onOpenType(s.name)}
-                    className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-body hover:border-brand"
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="rounded-md border border-line bg-surface p-3">
-            <p className="mb-1 text-xs font-semibold text-ink">
-              Object types missing a description ({undocumented.length})
-            </p>
-            {undocumented.length === 0 ? (
-              <p className="text-[13px] text-ink-faint">None — everything is documented.</p>
-            ) : (
-              <div className="flex flex-wrap gap-1">
-                {undocumented.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onOpenType(s.name)}
-                    className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink-body hover:border-brand"
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </PageShell>
-    );
-  }
-
   if (view === "config") {
     return (
       <PageShell title="Ontology configuration">
@@ -1920,15 +1498,6 @@ export function ResourcePages({
     );
   }
 
-  if (view === "proposals") {
-    return (
-      <PlaceholderPage
-        title="Proposals"
-        icon={GitPullRequest}
-        body={`Schema change proposals will be reviewable here before they apply to ${env ?? "the environment"} — propose, discuss, and merge object type and link type changes with an approval trail.`}
-      />
-    );
-  }
   // What the analyst may propose in this project, and the tools it may use.
   if (view === "actionTypes") {
     return (
@@ -1943,15 +1512,6 @@ export function ResourcePages({
       <PageShell title="Rules">
         <AlertRulesPage env={env} />
       </PageShell>
-    );
-  }
-  if (view === "valueSets") {
-    return (
-      <PlaceholderPage
-        title="Value sets"
-        icon={Braces}
-        body="SNOMED-bound value sets — e.g. restrict a property to descendants of a clinical finding — will be managed here, enforced by the transitive-closure hierarchy."
-      />
     );
   }
   return <FunctionsView env={env} />;

@@ -114,7 +114,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: "Database",
     capability: "data",
     href: "/studio/data",
-    // Five groups in one row: a title is spent only where it says something
+    // Four groups in one row: a title is spent only where it says something
     // the page names do not. The row has to fit beside the rail on a laptop.
     groups: [
       {
@@ -146,12 +146,6 @@ export const NAV_SECTIONS: NavSection[] = [
         capability: "health",
         items: [{ label: "Health", href: "/studio/flux" }],
       },
-      {
-        title: "Legacy",
-        items: [
-          { label: "Channels", href: "/studio/parser" },
-        ],
-      },
     ],
   },
   {
@@ -171,8 +165,6 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "Properties", href: "/studio/manager?view=properties", view: "properties" },
           { label: "Schema graph", href: "/studio/manager?view=schema", view: "schema" },
           { label: "Instances", href: "/studio/manager?view=instances", view: "instances" },
-          { label: "Type groups", href: "/studio/manager?view=typeGroups", view: "typeGroups" },
-          { label: "Value sets", href: "/studio/manager?view=valueSets", view: "valueSets" },
         ],
       },
       {
@@ -188,13 +180,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         // What one opens to look after the ontology, not to describe the network.
         title: "More",
-        items: [
-          { label: "Proposals", href: "/studio/manager?view=proposals", view: "proposals" },
-          { label: "History", href: "/studio/manager?view=history", view: "history" },
-          { label: "Health issues", href: "/studio/manager?view=health", view: "health" },
-          { label: "Cleanup", href: "/studio/manager?view=cleanup", view: "cleanup" },
-          { label: "Configuration", href: "/studio/manager?view=config", view: "config" },
-        ],
+        items: [{ label: "Configuration", href: "/studio/manager?view=config", view: "config" }],
       },
     ],
   },
@@ -339,7 +325,6 @@ export function destinationsFor(capabilities: string[] | null): { href: string; 
 export function sectionForPath(pathname: string): NavSection | null {
   const byPrefix: Record<string, string> = {
     "/studio/home": "home",
-    "/studio/parser": "data",
     "/studio/data": "data",
     "/studio/sources": "data",
     "/studio/lineage": "data",
