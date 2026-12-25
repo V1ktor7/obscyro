@@ -1,17 +1,10 @@
-import type { Comparison, SeriesEpisode } from "../analyst-api";
-import { pairingOf, type Pairing } from "./investigation";
-
 // ---------------------------------------------------------------------------
 // The series of one measure on the timeline, as geometry. No screen here.
 //
 // The timeline of the network page runs from a start to now. On it, the
 // selected unit's series is a staircase: each value holds until the next
-// reading, and a reading with no value breaks the line. When an investigation
-// is on screen, its episodes are bands under the staircase and its events are
-// marks on a line below, each at the day a source dates it.
-//
-// Nothing is drawn that was not read: an episode is one the investigation
-// counted, never one guessed here from the staircase.
+// reading, and a reading with no value breaks the line. Nothing is drawn that
+// was not read.
 //
 // When a model's forecast is shown, the lane runs past now. The measure stops
 // at now: the last value is not carried into the hours ahead. After it comes
@@ -33,15 +26,6 @@ export interface LaneBox {
   y1: number;
 }
 
-export interface LaneMark {
-  ref: string;
-  title: string;
-  day: string;
-  x: number;
-  from: "candidate" | "calendar";
-  pairing: Pairing;
-}
-
 export interface SeriesLane {
   /** One polyline per stretch where the measure had a value. */
   segments: string[];
@@ -49,10 +33,6 @@ export interface SeriesLane {
   high: number | null;
   /** Where the alert threshold crosses the box; null when there is none, or when it is far outside what was read. */
   thresholdY: number | null;
-  bands: { id: string; x: number; width: number }[];
-  marks: LaneMark[];
-  /** Events of the investigation that fall outside the window drawn. */
-  marksOutside: number;
   /** Where now stands on the lane: its right edge, unless a forecast is drawn past it. */
   nowX: number;
   /** The forecast ahead of now: its range as a closed shape, its likely value as a line. Null when there is none. */
@@ -81,9 +61,6 @@ export interface LanePastSteps {
 
 const finite = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Midnight of a day on the clock of the person looking, in milliseconds. */
-const dayStart = (day: string): number => new Date(`${day}T00:00:00`).getTime();
-
 export function seriesLane(input: {
   /** Oldest first; a reading stands where its source dates it, or where it was written down. */
   readings: readonly { observedAt: string | null; recordedAt: string; value: number | null }[];
@@ -91,8 +68,6 @@ export function seriesLane(input: {
   end: number;
   box: LaneBox;
   threshold: number | null;
-  episodes: readonly Pick<SeriesEpisode, "id" | "startsAt" | "endsAt">[];
-  events: readonly Comparison[];
   /** Where the measure stops. Left out, it is `end`: a lane with nothing ahead ends at now. */
   now?: number;
   /** A forecast to draw after now: one point per step, each standing for `stepMs`. */
@@ -220,25 +195,5 @@ export function seriesLane(input: {
     past = { ranges, likely };
   }
 
-  const bands = input.episodes.flatMap((e) => {
-    const from = Date.parse(e.startsAt);
-    // An episode still open runs to now: it has not been measured past it.
-    const to = e.endsAt ? Date.parse(e.endsAt) : now;
-    if (to < start || from > end) return [];
-    const bx = x(from);
-    return [{ id: e.id, x: bx, width: Math.max(2, x(to) - bx) }];
-  });
-
-  let marksOutside = 0;
-  const marks = input.events.flatMap((e): LaneMark[] => {
-    if (!e.startsOn) return [];
-    const at = dayStart(e.startsOn);
-    if (Number.isNaN(at) || at < start || at > end) {
-      marksOutside += 1;
-      return [];
-    }
-    return [{ ref: e.ref, title: e.title, day: e.startsOn, x: x(at), from: e.from, pairing: pairingOf(e) }];
-  });
-
-  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, bands, marks, marksOutside, nowX: x(now), forecast, scenario, hit, past };
+  return { segments, low, high, thresholdY: near ? y(input.threshold!) : null, nowX: x(now), forecast, scenario, hit, past };
 }

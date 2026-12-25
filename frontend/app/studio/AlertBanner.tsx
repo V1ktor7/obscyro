@@ -57,7 +57,7 @@ function AlertLinks({ a, env, onGo }: { a: FeedAlert; env: string | null; onGo?:
   const cls = "rounded border border-line bg-surface px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-brand hover:bg-brand-soft";
   return (
     <span className="flex shrink-0 flex-wrap gap-1.5">
-      {/* First, because it is the one that answers "what is going on there": figures, age, signal, analyst. */}
+      {/* First, because it is the one that answers "what is going on there": figures, age, signal. */}
       <Link href={situationHref({ alert: a.id, unit: a.unitId, signal: a.signalId }, env)} onClick={onGo} className={cls}>
         Situation
       </Link>

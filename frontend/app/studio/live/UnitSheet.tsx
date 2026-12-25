@@ -94,7 +94,6 @@ export default function UnitSheet({
   notes,
   situationHref,
   onAck,
-  onAsk,
 }: {
   /** The selected unit, as the list reads it. Null when nothing is selected. */
   unit: UnitRow | null;
@@ -112,8 +111,6 @@ export default function UnitSheet({
   /** Where the situation card of this unit opens, for one of its alerts or for the unit alone. */
   situationHref: (alertId?: string) => string;
   onAck: (alertId: string) => void;
-  /** Opens the analyst with this unit in focus. Absent where there is no analyst to open. */
-  onAsk?: (() => void) | null;
 }) {
   if (!unit) {
     return (
@@ -136,8 +133,7 @@ export default function UnitSheet({
   const withheld = unit.value === null ? (detail?.metrics.withheld?.[measure.key] ?? null) : null;
 
   return (
-    // The room at the bottom keeps the last lines clear of the analyst's button, which floats over this corner.
-    <div className="flex flex-col gap-[18px] px-5 pb-16 pt-[18px] text-[14px] text-ink-muted">
+    <div className="flex flex-col gap-[18px] px-5 pb-6 pt-[18px] text-[14px] text-ink-muted">
       <Block>
         <h2 className="m-0 text-[20px] font-normal leading-snug text-ink [text-wrap:balance]">{calmName(unit.name)}</h2>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-faint">
@@ -294,11 +290,6 @@ export default function UnitSheet({
           <Link href={situationHref()} className={ACTION}>
             Open the situation
           </Link>
-        ) : null}
-        {onAsk ? (
-          <button type="button" className={ACTION} onClick={onAsk}>
-            Ask the analyst
-          </button>
         ) : null}
       </div>
     </div>

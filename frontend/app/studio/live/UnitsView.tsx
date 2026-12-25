@@ -21,7 +21,6 @@ import {
 } from "@/lib/platform-api";
 
 import { useAlertFeed } from "../AlertFeed";
-import { useAnalystFocus, useOpenAnalyst } from "../AnalystDock";
 import { UNIT_PARAM, situationHref } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import { loadTwinPreferences, saveTwinPreferences } from "../twin-preferences";
@@ -85,9 +84,6 @@ export default function UnitsView() {
 
   // An alert, or a signal, links here with its unit in the address: that unit is selected on arrival.
   const linkedUnit = useSearchParams().get(UNIT_PARAM);
-  // The analyst is told which unit is selected: a question asked from here is about it.
-  useAnalystFocus({ unitId: selectedUnitId ?? undefined });
-  const openAnalyst = useOpenAnalyst();
   useEffect(() => {
     if (linkedUnit) setSelectedUnitId(linkedUnit);
   }, [linkedUnit]);
@@ -388,7 +384,6 @@ export default function UnitsView() {
             notes={notes}
             situationHref={(alertId) => situationHref({ unit: selectedUnitId, alert: alertId }, env)}
             onAck={(id) => void handleAck(id)}
-            onAsk={openAnalyst}
           />
         )}
       />

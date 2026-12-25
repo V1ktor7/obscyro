@@ -7,12 +7,7 @@
  * It opens in one click from an alert, a signal or a unit, and it is whole
  * without the language model: the unit's live figures with their age, the
  * alert, where the signal stands in its workflow, and what the card cannot
- * say. The analyst comes after, on the person's own click, with a question
- * already written; if it is slow or switched off, nothing above it is missing.
- *
- * Every figure here is one the analyst would be handed for the same unit: the
- * server builds both from one reading. Nothing on this page decides anything or
- * writes anything.
+ * say. Nothing on this page decides anything or writes anything.
  */
 
 import { AlertTriangle, RefreshCw } from "lucide-react";
@@ -26,7 +21,6 @@ import type { TwinAlertSeverity } from "@/lib/platform-api";
 
 import { useStudio } from "../StudioShell";
 import { ALERT_PARAM, SIGNAL_PARAM, UNIT_PARAM, signalHref, unitHref } from "../alert-feed-state";
-import { AskTab } from "../analyst/AskTab";
 import { getSituation, printed, type AlertReading, type SignalFollowUp, type SituationCard, type ValueAge } from "../situation-api";
 import PreparedResponses from "./PreparedResponses";
 
@@ -158,7 +152,6 @@ export default function SituationView() {
   const [card, setCard] = useState<SituationCard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
-  const [analystOff, setAnalystOff] = useState(false);
   // Only the newest reading may land: a slow one must not overwrite a later one.
   const turn = useRef(0);
 
@@ -411,21 +404,6 @@ export default function SituationView() {
                 </ul>
               ) : null}
               <p className="text-[13px] text-ink-muted">{card.decisions.note}</p>
-            </section>
-
-            <section aria-label="Ask the analyst" className={cn(CARD, "flex flex-col")}>
-              <p className={cn(LABEL, "px-3 pt-3")}>Ask the analyst</p>
-              {analystOff || !card.analyst.configured ? (
-                <p className="p-3 text-[13px] text-ink-body">The analyst is off on this server: an administrator has to set its key.</p>
-              ) : (
-                <AskTab
-                  env={selectedEnv}
-                  onOff={() => setAnalystOff(true)}
-                  prepared={card.question}
-                  focus={{ page: "situation", ...(u ? { unitId: u.unit.id } : {}), ...(sig ? { signalId: sig.id } : {}) }}
-                  hints={["What is open right now, and where?"]}
-                />
-              )}
             </section>
 
             <section aria-label="What this card cannot say" className="flex flex-col gap-1 px-1">

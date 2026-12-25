@@ -92,7 +92,6 @@ function sheet(props: Partial<Parameters<typeof UnitSheet>[0]> = {}) {
     others: [],
     situationHref: (alertId?: string) => `/studio/situation?unit=suroit${alertId ? `&alert=${alertId}` : ""}`,
     onAck: vi.fn(),
-    onAsk: vi.fn(),
     ...props,
   };
   return { props: all, ...render(<UnitSheet {...all} />) };
@@ -223,16 +222,6 @@ describe("the sheet of a unit", () => {
     expect(screen.getByText("None.")).toBeTruthy();
     expect(screen.getByText("Under the threshold")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open the situation" }).getAttribute("href")).toBe("/studio/situation?unit=suroit");
-  });
-
-  it("asks the analyst about this unit, where there is an analyst to ask", () => {
-    const { props, unmount } = sheet();
-    fireEvent.click(screen.getByRole("button", { name: "Ask the analyst" }));
-    expect(props.onAsk).toHaveBeenCalledTimes(1);
-    unmount();
-
-    sheet({ onAsk: null });
-    expect(screen.queryByRole("button", { name: "Ask the analyst" })).toBeNull();
   });
 
   it("does not invent a value for a unit that reports none, and shows what else it reports", () => {

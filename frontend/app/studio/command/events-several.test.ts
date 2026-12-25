@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StruckUnitRead } from "../events-api";
-import { addEvent, amountAt, eventsAt, sizeAt, sizeEvent, spare, spreadTo, toggleAt, type Hits } from "./events-ahead";
+import { addEvent, amountAt, eventsAt, sizeAt, sizeEvent, spreadTo, toggleAt, type Hits } from "./events-ahead";
 import { groupsWithin, hitTags, midnights, pressed, reaches, several, struckRows, struckSaid, unitsAsked, unitsHit, type Reachable } from "./events-several";
 
 /** One event at several sites: who it hits and how hard, and the order its sites are read in. */
@@ -36,10 +36,6 @@ describe("where an event hits", () => {
     expect(sizeAt(w, "e1", "b", 15).events![0]!.at).toEqual({ a: null, b: null });
     expect(sizeEvent(w, "e1", 40).events![0]!.at).toEqual({ a: null, b: null });
     expect(unitsAsked(sizeEvent(w, "e1", null))).toEqual([]);
-  });
-  it("leaves the unit a counted plan is opened at, and is gone when it hit nothing else", () => {
-    expect(unitsHit(spare(storm(), "a"))).toEqual(["b", "c"]);
-    expect(spare(storm(["a"]), "a").events).toEqual([]);
   });
   it("is spread to the groups of sites it can be counted at", () => {
     const groups = [{ by: "region", groups: [{ name: "North", units: ["a", "x"] }, { name: "South", units: ["b", "c"] }, { name: "Far", units: ["y"] }] }, { by: "floor", groups: [{ name: "1", units: ["x"] }, { name: "2", units: ["a"] }] }];

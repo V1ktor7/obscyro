@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { Investigated } from "../analyst-api";
 import type { ForecastDecision, ForecastPast, PastSummary } from "../forecast-models-api";
 import type { TimelinePlan } from "./forecast-decisions";
 import type { LanePast } from "./forecast-past";
@@ -19,10 +18,6 @@ afterEach(() => {
 
 const NOW = new Date("2026-11-24T18:00:00.000Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
-const day = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 const history = (values: [number, number | null][]): TwinUnitHistory => ({
   at: NOW.toISOString(),
@@ -45,29 +40,10 @@ const series = (over: Partial<TimelineSeries> = {}): TimelineSeries => ({
 });
 const ALERT = { id: "a1", unitInstanceId: "u1", ruleId: "r1", severity: "critical", metric: "occupancy", value: 124, message: "CHUM over capacity", recommendation: "", status: "open", createdAt: hoursAgo(30) } as TwinAlert;
 
-const investigation = (): Investigated => ({
-  unit: { id: "u1", name: "CHUM" },
-  metric: "occupancy",
-  from: hoursAgo(72),
-  to: NOW.toISOString(),
-  zone: "UTC",
-  series: { readings: 4, valued: 4, low: 94, high: 141, firstDay: day(hoursAgo(40)), since: hoursAgo(44), cut: false },
-  line: { ruleId: "r1", op: ">", threshold: 100, severity: "critical" },
-  episodes: [{ id: "e1", startsAt: hoursAgo(30), endsAt: null, startDay: day(hoursAgo(30)), endDay: day(NOW.toISOString()), peak: 141, peakAt: hoursAgo(20), readings: 3, sharedWith: [] }],
-  neighbours: [],
-  calendar: [],
-  compared: [
-    { ref: "c1", from: "candidate", title: "Ice storm warning", startsOn: day(hoursAgo(40)), endsOn: null, episode: "e1", leadDays: 1, before: null, after: null, delta: null, doubts: [] },
-    { ref: "h:ev1", from: "calendar", title: "Clinic closed", startsOn: day(hoursAgo(10)), endsOn: null, episode: "e1", leadDays: -1, before: null, after: null, delta: null, doubts: [{ kind: "starts_after", days: 1 }] },
-    { ref: "c2", from: "candidate", title: "Undated notice", startsOn: null, endsOn: null, episode: null, leadDays: null, before: null, after: null, delta: null, doubts: [{ kind: "no_date" }] },
-  ],
-  limits: [],
-});
-
 function timeline(props: Partial<Parameters<typeof NetworkTimeline>[0]> = {}) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  const all = { alerts: [ALERT], feedEvents: [], windowHours: 72, onWindow: vi.fn(), open: true, onOpen: vi.fn(), series: null, investigation: null, ...props };
+  const all = { alerts: [ALERT], feedEvents: [], windowHours: 72, onWindow: vi.fn(), open: true, onOpen: vi.fn(), series: null, ...props };
   return { ...render(<NetworkTimeline {...all} />), props: all };
 }
 
@@ -84,7 +60,6 @@ describe("the timeline under the network map", () => {
     expect(screen.queryByRole("img")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Event timeline/ }));
     expect(props.onOpen).toHaveBeenCalledWith(true);
-    // The same spans as the investigation: one window for both.
     fireEvent.click(screen.getByRole("button", { name: "30 d" }));
     expect(props.onWindow).toHaveBeenCalledWith(720);
     expect(screen.getByRole("button", { name: "72 h" }).getAttribute("aria-pressed")).toBe("true");
@@ -110,9 +85,6 @@ describe("the timeline under the network map", () => {
     fireEvent.click(howToRead());
     expect(howToRead().getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("Each value holds until the next reading.")).toBeTruthy();
-    // No investigation on screen: no band, no mark, and nothing said about them, fold open or not.
-    expect(screen.queryByText(/Bands are the episodes/)).toBeNull();
-    expect(screen.queryByText(/Episode 1/)).toBeNull();
     // What was said under the drawing has not moved.
     expect(caption(container)).toBe("Lowest 94%, highest 141% over the last 72 h.");
   });
@@ -140,35 +112,6 @@ describe("the timeline under the network map", () => {
     expect(screen.getByText(/The alert threshold \(100%\) is far from what was read, and is not drawn\./)).toBeTruthy();
     expect(howToRead().getAttribute("aria-expanded")).toBe("false");
   });
-
-  it("draws what an investigation found: its episodes as bands, its events as marks, and says they are only close in time", () => {
-    timeline({ series: series(), investigation: investigation() });
-    expect(screen.getByText("Episode 1: the measure beyond its alert threshold")).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Ice storm warning · ${day(hoursAgo(40))} · candidate`))).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Clinic closed · ${day(hoursAgo(10))} · in the calendar`))).toBeTruthy();
-    // An event without a date is not placed.
-    expect(screen.queryByText(/Undated notice/)).toBeNull();
-    expect(screen.getByText(/3 events of the investigation/)).toBeTruthy();
-    // The label of the drawing says what the bands and the marks are, fold open or not.
-    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
-      "Timeline: alerts, feed events, and Stretcher occupancy at CHUM over the last 72 h. Bands are the episodes the investigation counted, and marks its dated events: close in time, and nothing more",
-    );
-    // On screen, what the bands and the marks are is behind the fold.
-    expect(screen.queryByText(/A dashed mark is a candidate/)).toBeNull();
-    fireEvent.click(howToRead());
-    expect(
-      screen.getByText(/Bands are the episodes the investigation counted\. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more\./),
-    ).toBeTruthy();
-  });
-
-  it("says under the drawing how many dated events fall outside the window, without a click", () => {
-    const found = investigation();
-    // Ten days ago: outside a window of 72 hours.
-    found.compared = [...found.compared, { ...found.compared[0]!, ref: "c9", title: "Old notice", startsOn: day(hoursAgo(240)) }];
-    const { container } = timeline({ series: series(), investigation: found });
-    expect(caption(container)).toBe("Lowest 94%, highest 141% over the last 72 h. 1 dated event falls outside this window.");
-    expect(screen.queryByText(/Old notice/)).toBeNull();
-  });
 });
 
 describe("a forecast on the timeline of the network page", () => {
@@ -182,7 +125,7 @@ describe("a forecast on the timeline of the network page", () => {
     ...over,
   });
   const timeline = (s: TimelineSeries | null) =>
-    render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+    render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} />);
 
   it("draws the measure, then the forecast after the mark of now, and says it is not a measurement", () => {
     vi.useFakeTimers();
@@ -233,7 +176,7 @@ describe("a forecast on the timeline of the network page", () => {
     vi.setSystemTime(NOW);
     const recent = { ...ALERT, createdAt: hoursAgo(12) } as TwinAlert;
     const cx = (s: TimelineSeries) => {
-      const { container } = render(<NetworkTimeline alerts={[recent]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+      const { container } = render(<NetworkTimeline alerts={[recent]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} />);
       const x = Number(container.querySelector("circle")!.getAttribute("cx"));
       cleanup();
       return x;
@@ -292,7 +235,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
   const drawn = (p: TimelinePlan | null, s: TimelineSeries | null = series({ forecast })) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} plan={p} />);
+    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={s} plan={p} />);
     return container.querySelector('svg[role="img"]')!;
   };
   const bars = (svg: Element, kind: string) => Array.from(svg.querySelectorAll(`[data-lane="${kind}"]`));
@@ -360,7 +303,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     const onPick = vi.fn();
-    const timeline = (p: TimelinePlan, pick?: typeof onPick) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={p} onPick={pick} />;
+    const timeline = (p: TimelinePlan, pick?: typeof onPick) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} plan={p} onPick={pick} />;
     const others = [{ key: "divert", name: "Divert ambulances", readyAt: at(1) }];
     const { container, rerender } = render(timeline(plan({ others }), onPick));
     const carry = { dataTransfer: { setData: vi.fn(), effectAllowed: "" } };
@@ -432,7 +375,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
       { id: "e1", title: "Wave", change: "20% more “Patients”", tried: true, from: now + 5 * HOUR, until: now + 9 * HOUR },
     ];
     const hit = { stepMs: HOUR, points: [{ at: now + 5 * HOUR, value: 150 }, { at: now + 6 * HOUR, value: 160 }] };
-    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={plan({ scenario: "A", others: [], hit })} events={events} onPlaceEvent={onPlaceEvent} onDropEvent={() => {}} />);
+    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} plan={plan({ scenario: "A", others: [], hit })} events={events} onPlaceEvent={onPlaceEvent} onDropEvent={() => {}} />);
     expect(Array.from(container.querySelectorAll("[data-event]")).map((g) => g.getAttribute("data-event"))).toEqual(["written", "tried"]);
     expect(container.querySelector('[data-hit-curve="true"] title')!.textContent).toContain("A supposition, not a measurement.");
     // What is tried covers its hours at once; what was written down does when it is pointed at.
@@ -452,7 +395,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     const [start, then, end] = [40, 20, 2].map((h) => new Date(NOW).getTime() - h * HOUR) as [number, number, number];
     const curve = { stepMs: HOUR, points: [{ at: then + HOUR, value: 90 }, { at: then + 2 * HOUR, value: 80 }] };
     const p = plan({ peak: { at: then + 5 * HOUR, stepMs: HOUR }, scenario: "A", curve, others: [{ key: "divert", name: "Divert ambulances", readyAt: then + HOUR, until: then + 6 * HOUR, leadMs: HOUR, decideBy: then }] });
-    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} investigation={null} plan={p} frame={{ start, at: then, end }} />);
+    const { container } = render(<NetworkTimeline alerts={[]} feedEvents={[]} windowHours={72} onWindow={() => {}} open onOpen={() => {}} series={series({ forecast })} plan={p} frame={{ start, at: then, end }} />);
     const svg = container.querySelector('svg[role="img"]')!;
     // Nothing of what is forecast today stands on those hours.
     expect(svg.querySelector('[data-forecast="true"]')).toBeNull();
@@ -471,7 +414,7 @@ describe("what was picked and decided, under the forecast on the timeline", () =
     vi.setSystemTime(NOW);
     const held = series({ forecast });
     const at2 = (value: number): TimelinePlan => plan({ scenario: "A", curve: { stepMs: HOUR, points: [{ at: at(1), value }, { at: at(2), value }] } });
-    const timeline = (p: TimelinePlan | null) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={held} investigation={null} plan={p} />;
+    const timeline = (p: TimelinePlan | null) => <NetworkTimeline alerts={[]} feedEvents={[]} windowHours={24} onWindow={() => {}} open onOpen={() => {}} series={held} plan={p} />;
     const { container, rerender } = render(timeline(plan()));
     const line = () => container.querySelector('[data-scenario-curve="true"]')?.getAttribute("points") ?? null;
     expect(line()).toBeNull();
@@ -545,7 +488,7 @@ describe("what a model had forecast, behind the series on the timeline", () => {
   const drawn = (s: TimelineSeries, windowHours = 24) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={windowHours} onWindow={() => {}} open onOpen={() => {}} series={s} investigation={null} />);
+    const { container } = render(<NetworkTimeline alerts={[ALERT]} feedEvents={[]} windowHours={windowHours} onWindow={() => {}} open onOpen={() => {}} series={s} />);
     return { container, svg: container.querySelector('svg[role="img"]')! };
   };
   const coords = (el: Element) => el.getAttribute("points")!.split(" ").map((pt) => pt.split(",").map(Number) as [number, number]);

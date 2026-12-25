@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/auth";
@@ -10,9 +10,6 @@ import type { AlertReading, SituationCard, UnitReading } from "../situation-api"
 
 const api = vi.hoisted(() => ({ getSituation: vi.fn() }));
 vi.mock("../situation-api", async (orig) => ({ ...(await orig<typeof import("../situation-api")>()), ...api }));
-
-const analyst = vi.hoisted(() => ({ askAnalyst: vi.fn() }));
-vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...analyst }));
 
 const where = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(where.search) }));
@@ -178,42 +175,6 @@ describe("the situation card", () => {
     expect(within(screen.getByRole("region", { name: "What this card cannot say" })).getByText(/this card does not/)).toBeTruthy();
   });
 
-  it("has the question already written, and asks it with what the card is about", async () => {
-    api.getSituation.mockResolvedValue(card());
-    analyst.askAnalyst.mockResolvedValue(undefined);
-    render(<SituationView />);
-
-    const ask = await screen.findByRole("region", { name: "Ask the analyst" });
-    const box = within(ask).getByLabelText("Question for the analyst") as HTMLTextAreaElement;
-    // Written by the program, and not sent: asking is the person's move.
-    expect(box.value).toBe("What is open at Urgence — Hôpital A right now, how old are its figures, and what else is open around it?");
-    expect(analyst.askAnalyst).not.toHaveBeenCalled();
-
-    fireEvent.click(within(ask).getByRole("button", { name: "Ask" }));
-    await waitFor(() => expect(analyst.askAnalyst).toHaveBeenCalledTimes(1));
-    expect(analyst.askAnalyst.mock.calls[0]![0]).toBe("mtl");
-    expect(analyst.askAnalyst.mock.calls[0]![1]).toEqual({
-      question: "What is open at Urgence — Hôpital A right now, how old are its figures, and what else is open around it?",
-      scenarioId: null,
-      looking: "reality",
-      run: null,
-      focus: { page: "situation", unitId: "u1", signalId: "s1" },
-    });
-  });
-
-  it("reads in full when the analyst is switched off", async () => {
-    api.getSituation.mockResolvedValue(card({ analyst: { configured: false } }));
-    render(<SituationView />);
-
-    const ask = await screen.findByRole("region", { name: "Ask the analyst" });
-    expect(within(ask).getByText(/The analyst is off on this server/)).toBeTruthy();
-    expect(within(ask).queryByLabelText("Question for the analyst")).toBeNull();
-    // Nothing else is missing.
-    expect(within(screen.getByRole("region", { name: "Live figures" })).getByText("132%")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "The alert" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "The signal" })).toBeTruthy();
-  });
-
   it("says when the alert has cleared, and still reads the unit", async () => {
     api.getSituation.mockResolvedValue(card({ alert: { state: "not_open" }, unit: unit({ open_alerts: [] }), signal: null }));
     render(<SituationView />);
@@ -279,6 +240,9 @@ describe("a card whose prepared response is being tested on the current state", 
   });
   const none = { figures: null, testedAt: null, current: false, seconds: null, problem: null };
 
+  /** Lets time go by, and waits for the screen to be drawn again: read before that, it still shows what was there. */
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
   it("is read again sooner until the result is there, which then shows without a click", async () => {
     vi.useFakeTimers();
     try {
@@ -292,21 +256,21 @@ describe("a card whose prepared response is being tested on the current state", 
           }),
         );
       render(<SituationView />);
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
       expect(api.getSituation).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/Being tested on the current state, started 2 s ago/)).toBeTruthy();
       expect(screen.getByText(new RegExp(`again every\\s+${REREAD_TESTING_MS / 1000} s`))).toBeTruthy();
 
-      await vi.advanceTimersByTimeAsync(REREAD_TESTING_MS);
+      await pass(REREAD_TESTING_MS);
       expect(api.getSituation).toHaveBeenCalledTimes(2);
       expect(screen.getByText(/Tested on the current state 3 s ago\. The engine took 61 s\./)).toBeTruthy();
       expect(screen.getByText(/^1,840 patient-days waiting/)).toBeTruthy();
 
       // Nothing is being tested any more: the card is back to its usual pace.
       expect(screen.getByText(new RegExp(`again every\\s+${REREAD_MS / 1000} s`))).toBeTruthy();
-      await vi.advanceTimersByTimeAsync(REREAD_TESTING_MS * 2);
+      await pass(REREAD_TESTING_MS * 2);
       expect(api.getSituation).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(REREAD_MS);
+      await pass(REREAD_MS);
       expect(api.getSituation).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();

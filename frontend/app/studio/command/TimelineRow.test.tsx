@@ -15,7 +15,7 @@ const ALERT = { id: "a1", unitInstanceId: "u1", ruleId: "r1", severity: "critica
 
 /** The row as the page lays it at the bottom of the map. */
 function row(open = false) {
-  const { container } = render(<TimelineRow alerts={[ALERT]} feedEvents={[]} windowHours={72} onWindow={() => {}} open={open} onOpen={() => {}} series={null} investigation={null} />);
+  const { container } = render(<TimelineRow alerts={[ALERT]} feedEvents={[]} windowHours={72} onWindow={() => {}} open={open} onOpen={() => {}} series={null} />);
   return container.querySelector('[data-timeline-row="true"]')!;
 }
 

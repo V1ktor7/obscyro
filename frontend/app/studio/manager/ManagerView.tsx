@@ -99,7 +99,6 @@ import {
 } from "@/lib/property-schema";
 import { listQualityFlags } from "../quality-api";
 import LinkBehaviourDialog from "./LinkBehaviourDialog";
-import ToolsTab from "../analyst/ToolsTab";
 import { ActionTypesPage } from "./ActionTypes";
 import { AlertRulesPage } from "./AlertRules";
 import { FunctionTypesPage } from "./FunctionTypes";
@@ -1498,7 +1497,7 @@ export function ResourcePages({
     );
   }
 
-  // What the analyst may propose in this project, and the tools it may use.
+  // What may be done in this project.
   if (view === "actionTypes") {
     return (
       <PageShell title="Action types">
@@ -1517,22 +1516,18 @@ export function ResourcePages({
   return <FunctionsView env={env} />;
 }
 
-/** How this project computes a figure, grouped by what uses it; then what the analyst can read with, and the cost formulas of the ontology. */
+/** How this project computes a figure, grouped by what uses it, and the cost formulas of the ontology. */
 function FunctionsView({ env }: { env: string | null }) {
-  // A function declared, changed or removed above is read again by the list below.
-  const [declaredVersion, setDeclaredVersion] = useState(0);
-  const [part, setPart] = useState<"declared" | "analyst" | "costs">("declared");
-  // The function to open in its form: named by the address, or picked in the list of the analyst's tools.
+  const [part, setPart] = useState<"declared" | "costs">("declared");
+  // The function to open in its form, when the address names one.
   const asked = useSearchParams().get("edit");
-  const [edit, setEdit] = useState<{ key: string } | null>(asked ? { key: asked } : null);
+  const [edit] = useState<{ key: string } | null>(asked ? { key: asked } : null);
   const PARTS = [
     { key: "declared", label: "Declared in this project" },
-    { key: "analyst", label: "The analyst's tools" },
     { key: "costs", label: "Cost formulas" },
   ] as const;
   return (
     <PageShell title="Functions">
-      {/* One below the other, the tools written in the code stood under every declared card, where nobody scrolled. */}
       <div role="tablist" aria-label="Functions" className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-surface/85 p-1">
         {PARTS.map((p) => (
           <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setPart(p.key)} className={cn("rounded-full px-4 py-1 text-[14px]", part === p.key ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink")}>
@@ -1541,21 +1536,8 @@ function FunctionsView({ env }: { env: string | null }) {
         ))}
       </div>
       <section aria-label="Functions this project declares" hidden={part !== "declared"}>
-        <FunctionTypesPage env={env} edit={edit} onChanged={() => setDeclaredVersion((v) => v + 1)} />
+        <FunctionTypesPage env={env} edit={edit} />
       </section>
-      {env && part === "analyst" ? (
-        <section aria-label="What the analyst can use">
-          <ToolsTab
-            env={env}
-            wide
-            refresh={declaredVersion}
-            onEdit={(key) => {
-              setEdit({ key });
-              setPart("declared");
-            }}
-          />
-        </section>
-      ) : null}
       {part === "costs" ? <PriceListPage env={env} /> : null}
     </PageShell>
   );

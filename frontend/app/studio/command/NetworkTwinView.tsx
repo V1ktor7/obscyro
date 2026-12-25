@@ -105,7 +105,6 @@ import {
   ruleForMetric,
   siteValue,
 } from "./site-metric";
-import type { InvestigationOnPage } from "./InvestigateTab";
 import WorldSwitch, { type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
 import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
@@ -122,7 +121,6 @@ import { LEAD_IN_HOURS, followedAt, followedBy, followedTo, overBehind, momentOf
 import { usePast } from "./use-past";
 import { calmName, heartOf } from "./network-overview";
 import NetworkSeenComing from "./NetworkSeenComing";
-import NetworkAnalyst from "./NetworkAnalyst";
 import { MapKey } from "./MapKey";
 import { PaintKey } from "./PaintKey";
 import type { TimelineEvent, TimelineSeries } from "./NetworkTimeline";
@@ -136,7 +134,7 @@ import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
 import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, dropIn, offered, toggleIn, whatIfOf, type Applied, type Place, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, dropIn, offered, toggleIn, type Applied, type Place, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
@@ -161,7 +159,7 @@ import {
   type KeptScenario,
 } from "../forecast-models-api";
 import { EventsSection } from "./EventsSection";
-import { addEvent, changeSaid, dropEvent, eventsAt, eventsText, moveEvent, sizeAt, sizeEvent, spanOf, spare, spreadTo, toggleAt, type Hits, type TriedEvent } from "./events-ahead";
+import { addEvent, changeSaid, dropEvent, eventsAt, eventsText, moveEvent, sizeAt, sizeEvent, spanOf, spreadTo, toggleAt, type Hits, type TriedEvent } from "./events-ahead";
 import { groupsWithin, hitTags, several, struckRows, struckSaid, unitsAsked, type Reachable } from "./events-several";
 import { SitesStruck } from "./SitesStruck";
 import { fetchEvents, fetchStruckUnits, fetchUnitGroups, fetchWithEvents, type EventsRead, type StruckUnits, type UnitGroups, type WithEvents } from "../events-api";
@@ -480,12 +478,9 @@ export default function NetworkTwinView() {
   const [styleMode, setStyleMode] = useState<"standard" | "satellite">("satellite");
   const [savedViews, setSavedViews] = useState<SavedView[]>([]);
   const [windowHours, setWindowHours] = useState(72);
-  // The analyst's panel, under the inspector. Opening it folds the inspector.
-  const [analystOpen, setAnalystOpen] = useState(false);
   const [inspectorFolded, setInspectorFolded] = useState(false);
-  // The timeline under the map, and the investigation whose findings it draws.
+  // The timeline under the map.
   const [timelineOpen, setTimelineOpen] = useState(() => typeof window !== "undefined" && window.innerHeight >= 700);
-  const [investigation, setInvestigation] = useState<InvestigationOnPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -1608,7 +1603,7 @@ export default function NetworkTwinView() {
     else map.easeTo({ padding, duration: 300 });
     // `leftOpen` and `rightOpen` are worked out further down, at each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, railOpen, selectedId, inspectorFolded, analystOpen, timelineOpen]);
+  }, [mapReady, railOpen, selectedId, inspectorFolded, timelineOpen]);
 
   function toggleProjection() {
     const next = projection === "globe" ? "mercator" : "globe";
@@ -2397,7 +2392,7 @@ export default function NetworkTwinView() {
       : undefined;
   // Which side of the map holds an open panel: the timeline runs between them.
   const leftOpen = inScenario ? whatIfOpen : railOpen;
-  const rightOpen = analystOpen || (inScenario ? !scenarioBlocked && resultOpen : !!selected && !inspectorFolded);
+  const rightOpen = inScenario ? !scenarioBlocked && resultOpen : !!selected && !inspectorFolded;
   const pickWorld = (next: World) => {
     setWorld(next);
     if (next !== "scenario") return;
@@ -2442,10 +2437,6 @@ export default function NetworkTwinView() {
       past: lanePastShown,
     };
   }, [selected, laneKey, laneHeld, badgeLabel, badgeUnit, badgeRule, laneShown, lanePastShown, windowHours]);
-  // An investigation is drawn only on the series it was made of.
-  const investigationHere =
-    investigation && investigation.unitId === readUnitId && investigation.metric === badgeMetric ? (investigation.result.answer?.investigation ?? null) : null;
-
   const unitReading: UnitReading = useMemo(() => {
     if (!selected || selected.contributingUnits.length === 0) return { state: "none", detail: null, history: null };
     if (selected.contributingUnits.length > 1) return { state: "several", detail: null, history: null };
@@ -3512,10 +3503,7 @@ export default function NetworkTwinView() {
               content, a long inspector ran past the bottom of the map with its
               buttons out of reach, and nothing scrolled. */}
           <div className={cn("col-start-3 row-start-2 flex min-h-0 items-start gap-2 xl:row-start-1", rightOpen ? cn("xl:row-span-3", MARKS_ROOM_WIDE) : "xl:row-span-2")}>
-          {/* The right column: the inspector of what is selected, and the analyst under it.
-              Both are overlays that fold; each scrolls inside itself when the map is short.
-              A folded panel is its title bar and never shrinks: with a height cap of its own,
-              the open one kept the whole column and the other's title was squeezed out of sight. */}
+          {/* The right column: the inspector of what is selected. It folds, and scrolls inside itself when the map is short. */}
           <div className="flex max-h-full min-h-0 w-[344px] shrink-0 flex-col gap-3">
         {inScenario && !scenarioBlocked && selected && scenarioPeak ? (
           <ScenarioResult
@@ -3618,42 +3606,6 @@ export default function NetworkTwinView() {
             }}
             onEditLocation={() => setPlacing({ mode: "move", siteId: selected.id })}
             unitHref={readUnitId ? `/studio/live?unit=${encodeURIComponent(readUnitId)}` : "/studio/live"}
-          />
-        ) : null}
-        {env ? (
-          <NetworkAnalyst
-            env={env}
-            open={analystOpen}
-            onToggle={() => {
-              // Opening the analyst folds the inspector: the investigation needs the height, and the site's name stays in view.
-              if (!analystOpen) setInspectorFolded(true);
-              setAnalystOpen((o) => !o);
-            }}
-            unit={readUnitId && selected ? { id: readUnitId, name: selected.contributingUnits[0]!.name || selected.name } : null}
-            several={!!selected && selected.contributingUnits.length > 1}
-            metric={{ key: badgeMetric, label: badgeLabel, unit: badgeUnit ?? "number" }}
-            kept={keptOverTime}
-            hours={windowHours}
-            onHours={setWindowHours}
-            onOpenPlan={(counted, index) => {
-              const site = network?.sites.find((s) => s.contributingUnits.length === 1 && s.contributingUnits[0]!.id === counted.unit.id);
-              if (!site) return;
-              // The plans become scenarios A, B, C of that unit: changed, compared and decided there, and counted again.
-              setWhatIfs((all) => ({ ...all, [`${counted.unit.id}|${counted.metric.key}`]: whatIfOf(counted.plans.map((p) => p.actions.map((a) => a.key)), index) }));
-              // They were counted with nothing hitting that unit: the events set here leave it.
-              setHitsHeld((all) => ({ ...all, [`${env}|${counted.metric.key}`]: spare(all[`${env}|${counted.metric.key}`] ?? NO_HITS, counted.unit.id) }));
-              setBadgeMetric(counted.metric.key);
-              pickSite(site.id);
-              setAnalystOpen(false);
-              setResultOpen(true);
-              setWhatIfOpen(true);
-              pickWorld("scenario");
-            }}
-            onInvestigation={(shown) => {
-              setInvestigation(shown);
-              // What was found is drawn on the series: the timeline opens to show it.
-              if (shown) setTimelineOpen(true);
-            }}
           />
         ) : null}
           </div>
@@ -3781,7 +3733,6 @@ export default function NetworkTwinView() {
           onHold={setScrubbing}
           onReach={reach}
           series={timelineSeries}
-          investigation={investigationHere}
           plan={scenarioPast && scrubbing ? null : planHere}
           done={doneMarks}
         />

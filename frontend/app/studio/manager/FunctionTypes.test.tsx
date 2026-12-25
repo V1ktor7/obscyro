@@ -100,9 +100,9 @@ beforeEach(() => {
 });
 
 describe("the function types of a project", () => {
-  it("says a project declared none, and that the analyst keeps the tools of the code", async () => {
+  it("says a project declared none, and nothing more", async () => {
     await page();
-    expect(screen.getByText(/This project declared none: the analyst has the tools of the code, listed below\./)).toBeTruthy();
+    expect(screen.getByText(/This project declared none\./)).toBeTruthy();
     expect(screen.getByText(/It only\s+reads, and nothing written here is run as code\./)).toBeTruthy();
     expect(screen.queryAllByRole("listitem").length).toBe(0);
   });
@@ -118,7 +118,7 @@ describe("the function types of a project", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("The function types could not be read: The database did not answer.");
   });
 
-  it("shows a declared tool: its name for the analyst, its block, what it reads and what it is given", async () => {
+  it("shows a declared tool: its name, its block, what it reads and what it is given", async () => {
     await page(list([BY_SITE, KEPT], { unreadable: ["Old shape"] }));
     const own = card("Ventilators available by site");
     expect(within(own).getByText("Count or total")).toBeTruthy();
@@ -131,12 +131,12 @@ describe("the function types of a project", () => {
     // One that is off and cannot run says both, with what is missing.
     const kept = card("Occupancy kept at a unit");
     expect(within(kept).getByRole("switch").getAttribute("aria-checked")).toBe("false");
-    expect(within(kept).getByText("Switched off: the analyst is not offered it. It can still be tried.")).toBeTruthy();
+    expect(within(kept).getByText("Switched off. It can still be tried.")).toBeTruthy();
     expect(within(kept).getByRole("alert").textContent).toBe("Cannot run on this project. The twin keeps no measure named “occupancy” over time.");
     expect(within(kept).getByText("Given: unit (text) · hours (number from 1 to 72)")).toBeTruthy();
 
     // A stored row that can no longer be read is named, not hidden.
-    expect(screen.getByText(/One stored tool can no longer be read and is not offered to the analyst:\s+Old shape\./)).toBeTruthy();
+    expect(screen.getByText(/One stored tool can no longer be read:\s+Old shape\./)).toBeTruthy();
   });
 
   it("switches a tool off by writing it again as it was declared, then reads the list again", async () => {
@@ -160,7 +160,7 @@ describe("the function types of a project", () => {
     await page(list([BY_SITE]));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(within(card("Ventilators available by site")).getByRole("button", { name: "Remove" }));
-    expect(confirm.mock.calls[0]![0]).toMatch(/Remove the tool “Ventilators available by site”\? The analyst will no longer be offered it\./);
+    expect(confirm.mock.calls[0]![0]).toMatch(/Remove the tool “Ventilators available by site”\?/);
     expect(api.removeFunctionType).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
@@ -385,7 +385,7 @@ describe("declaring a tool", () => {
 });
 
 describe("trying a declared tool", () => {
-  it("runs it once with what a person gives, and shows what the analyst would read", async () => {
+  it("runs it once with what a person gives, and shows what it returns", async () => {
     await page(list([KEPT]));
     api.tryFunctionType.mockResolvedValue({ ok: true, result: { unit: "CHUM", readings: 3, last: 137 }, ms: 42 });
     fireEvent.click(within(card("Occupancy kept at a unit")).getByRole("button", { name: "Try" }));
@@ -395,19 +395,19 @@ describe("trying a declared tool", () => {
     type(within(trial).getByLabelText("hours"), "48");
     fireEvent.click(within(trial).getByRole("button", { name: "Run it once" }));
 
-    await within(trial).findByText("What the analyst would read · 42 ms");
+    await within(trial).findByText("What it returns · 42 ms");
     // A number goes as a number: the tool's own bounds are the server's to hold.
     expect(api.tryFunctionType).toHaveBeenCalledWith("mtl", "occupancy_kept", { unit: "CHUM", hours: 48 });
     expect(trial.querySelector("pre")!.textContent).toBe(JSON.stringify({ unit: "CHUM", readings: 3, last: 137 }, null, 2));
   });
 
-  it("shows a refusal in the words the analyst would be told", async () => {
+  it("shows a refusal in the server's words", async () => {
     await page(list([KEPT]));
     api.tryFunctionType.mockResolvedValue({ ok: false, refused: "hours has to be at most 72.", ms: 1 });
     fireEvent.click(within(card("Occupancy kept at a unit")).getByRole("button", { name: "Try" }));
     const trial = screen.getByRole("form", { name: "Try Occupancy kept at a unit" });
     fireEvent.click(within(trial).getByRole("button", { name: "Run it once" }));
-    expect((await within(trial).findByRole("status")).textContent).toBe("Refused, as the analyst would be told: hours has to be at most 72.");
+    expect((await within(trial).findByRole("status")).textContent).toBe("Refused: hours has to be at most 72.");
     expect(api.tryFunctionType).toHaveBeenCalledWith("mtl", "occupancy_kept", {});
   });
 
@@ -447,17 +447,17 @@ describe("trying a declared tool", () => {
     ]);
     expect(result.getByText("A result that rests on a forecast is a forecast. It is never shown as measured.")).toBeTruthy();
     expect(result.getByText("A number nobody measured is part of it: the result holds as far as that assumption does.")).toBeTruthy();
-    // What the analyst would read is still there, whole.
-    expect(trial.getByText("What the analyst would read · 12 ms")).toBeTruthy();
+    // What it returns is still there, whole.
+    expect(trial.getByText("What it returns · 12 ms")).toBeTruthy();
   });
 
-  it("shows only what the analyst would read when the result does not say what it rests on", async () => {
+  it("shows only what it returns when the result does not say what it rests on", async () => {
     await page(list([KEPT]));
     api.tryFunctionType.mockResolvedValue({ ok: true, result: { unit: "CHUM", readings: 3 }, ms: 4 });
     fireEvent.click(within(card("Occupancy kept at a unit")).getByRole("button", { name: "Try" }));
     const trial = within(screen.getByRole("form", { name: "Try Occupancy kept at a unit" }));
     fireEvent.click(trial.getByRole("button", { name: "Run it once" }));
-    await trial.findByText("What the analyst would read · 4 ms");
+    await trial.findByText("What it returns · 4 ms");
     expect(trial.queryByRole("group", { name: "The result" })).toBeNull();
   });
 
@@ -493,17 +493,17 @@ describe("the functions of a project, by what uses them", () => {
   };
   const sizedBy = (name: string, key: string | null) => ({ name, sizedBy: key });
 
-  it("lists each function once, under what it is used by, in the order: an action, a forecast, the analyst", async () => {
+  it("lists each function once, under what it is used by, in the order: an action, a forecast, nothing yet", async () => {
     api.fetchDeclaredActionTypes.mockResolvedValue([sizedBy("Divert ambulances to a site with room", "room_at_the_receiving_site"), sizedBy("Open overflow stretchers", null)]);
     await page(list([BY_SITE, NURSES, ROOM]));
 
     const groups = within(screen.getByRole("region", { name: "Functions" })).getAllByRole("group");
-    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Size an action", "Follow a forecast", "Read by the analyst"]);
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Size an action", "Follow a forecast", "Not used yet"]);
     const inGroup = (name: string) => within(screen.getByRole("group", { name })).getAllByRole("listitem").filter((li) => li.getAttribute("aria-label")).map((li) => li.getAttribute("aria-label"));
     // A function an action names is listed there, even though it also reads a forecast.
     expect(inGroup("Size an action")).toEqual(["Room at the receiving site"]);
     expect(inGroup("Follow a forecast")).toEqual(["Nurses needed, evening shift"]);
-    expect(inGroup("Read by the analyst")).toEqual(["Ventilators available by site"]);
+    expect(inGroup("Not used yet")).toEqual(["Ventilators available by site"]);
     expect(screen.getByText("3")).toBeTruthy();
   });
 
@@ -515,10 +515,9 @@ describe("the functions of a project, by what uses them", () => {
     expect(usedBy("Room at the receiving site")).toEqual([
       "Used by the action « Divert ambulances to a site with room ».",
       "Follows the forecast of Occupancy: read on the Network page, under “What follows”.",
-      "Also a reading tool of the analyst.",
     ]);
-    expect(usedBy("Nurses needed, evening shift")).toEqual(["Follows the forecast of Occupancy: read on the Network page, under “What follows”.", "Also a reading tool of the analyst."]);
-    expect(usedBy("Ventilators available by site")).toEqual(["A reading tool of the analyst."]);
+    expect(usedBy("Nurses needed, evening shift")).toEqual(["Follows the forecast of Occupancy: read on the Network page, under “What follows”."]);
+    expect(usedBy("Ventilators available by site")).toEqual(["Used by nothing yet."]);
 
     // The formula is written as it is, and an assumed number is a tag on the card.
     expect(within(card("Room at the receiving site")).getByText("functional * (100 - occupancy_ahead) / 100")).toBeTruthy();
@@ -531,7 +530,6 @@ describe("the functions of a project, by what uses them", () => {
     await page(list([BY_SITE]));
 
     expect(within(card("Ventilators available by site")).getByText("The action types could not be read, so it is not said here whether an action is sized by it.")).toBeTruthy();
-    expect(within(card("Ventilators available by site")).getByText("A reading tool of the analyst.")).toBeTruthy();
   });
 
   it("says, before removing a function, which action is left without a figure", async () => {

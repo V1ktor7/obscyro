@@ -5,15 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/auth";
 
-import type { ActionType, ActionTypeList, AnalystToolLine, TwinOffer } from "../analyst-api";
+import type { ActionType, ActionTypeList, TwinOffer } from "../analyst-api";
 
 const api = vi.hoisted(() => ({
   fetchActionTypes: vi.fn(),
-  fetchAnalystTools: vi.fn(),
   createActionType: vi.fn(),
   saveActionType: vi.fn(),
   removeActionType: vi.fn(),
-  switchAnalystTool: vi.fn(),
 }));
 vi.mock("../analyst-api", async (orig) => ({ ...(await orig<typeof import("../analyst-api")>()), ...api }));
 
@@ -82,17 +80,9 @@ const MOVE_UP: ActionType = {
   approver: "Bed manager",
 };
 const CALL_IN: ActionType = { ...own, key: "call-in-staff", name: "Call in staff for the next shift", effect: "unmodelled", bounds: { lacks: "It holds no roster by shift." }, leadHours: 12, firstRunDay: 1 };
-const line = { told: "What the model is told.", group: "The twin", does: "reads" as const, origin: "code" as const, inputs: [] };
-const TOOLS: AnalystToolLine[] = [
-  { ...line, name: "describe_twin", reads: "An overview of the twin.", where: ["ask", "options"], switchable: true, why: null, on: true },
-  { ...line, name: "calculate", reads: "A calculation.", where: ["ask", "options"], switchable: false, why: "A figure the analyst derives has to be computed by a tool.", on: true },
-  { ...line, name: "web_search", reads: "A search of the web.", where: ["events", "investigate"], switchable: true, why: null, on: true },
-];
-
 const list = (types: ActionType[] = BUILT_IN, over: Partial<ActionTypeList> = {}): ActionTypeList => ({ types, offer: OFFER, offerProblem: null, ...over });
-async function page(l: ActionTypeList = list(), tools: AnalystToolLine[] = TOOLS) {
+async function page(l: ActionTypeList = list()) {
   api.fetchActionTypes.mockResolvedValue(l);
-  api.fetchAnalystTools.mockResolvedValue({ tools });
   render(<ActionTypesPage env="mtl" />);
   await screen.findByText("What may be done");
 }
@@ -102,7 +92,6 @@ beforeEach(() => {
   api.saveActionType.mockResolvedValue({});
   api.createActionType.mockResolvedValue({});
   api.removeActionType.mockResolvedValue(undefined);
-  api.switchAnalystTool.mockResolvedValue({});
 });
 
 describe("the action types of a project", () => {
@@ -514,53 +503,12 @@ describe("declaring an action type", () => {
   });
 });
 
-describe("the analyst's tools", () => {
-  it("lists each tool with what it reads and where it is offered", async () => {
-    await page();
-    expect(screen.getByText("3 of 3 on")).toBeTruthy();
-    const search = screen.getByRole("listitem", { name: "web_search" });
-    expect(within(search).getByText("A search of the web.")).toBeTruthy();
-    expect(within(search).getByText("Investigate")).toBeTruthy();
-    expect(within(search).getByText("Investigate")).toBeTruthy();
-    expect(screen.getByText(/A project can switch one off, and the\s+analyst is then not offered it\. A reading tool of the project.s own is declared under Functions, and switched there\./)).toBeTruthy();
-  });
-
-  it("switches a tool off for the project, and reads again", async () => {
-    await page();
-    fireEvent.click(screen.getByRole("switch", { name: "web_search: on" }));
-    await waitFor(() => expect(api.switchAnalystTool).toHaveBeenCalledWith("mtl", "web_search", false));
-    await waitFor(() => expect(api.fetchAnalystTools).toHaveBeenCalledTimes(2));
-  });
-
-  it("keeps on the tools an exchange cannot do without, and says why", async () => {
-    await page();
-    const calc = screen.getByRole("listitem", { name: "calculate" });
-    expect((within(calc).getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
-    expect(within(calc).getByText(/Always on\. A figure the analyst derives has to be computed by a tool\./)).toBeTruthy();
-  });
-
-  it("shows a tool the project declared with where its switch is, not as always on", async () => {
-    const own: AnalystToolLine = { ...line, origin: "project", group: "Declared in this project", name: "ventilators_by_site", reads: "Ventilators by site.", where: ["ask", "options"], switchable: false, why: "It is switched on or off where it is declared, under Ontology, Functions.", on: true };
-    await page(list(), [TOOLS[0]!, own]);
-    const item = screen.getByRole("listitem", { name: "ventilators_by_site" });
-    expect(within(item).getByText("It is switched on or off where it is declared, under Ontology, Functions.")).toBeTruthy();
-    expect((within(item).getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("shows a tool that is off as off", async () => {
-    await page(list(), [{ ...TOOLS[2]!, on: false }, TOOLS[0]!]);
-    expect(screen.getByRole("switch", { name: "web_search: off" }).getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("1 of 2 on")).toBeTruthy();
-  });
-});
-
 describe("reading the page", () => {
   it("asks for an environment, and says when the list cannot be read", async () => {
     render(<ActionTypesPage env={null} />);
     expect(screen.getByText("Open an environment to read its action types.")).toBeTruthy();
     cleanup();
     api.fetchActionTypes.mockRejectedValue(new ApiError(404, "ENV_NOT_FOUND", "That environment was not found."));
-    api.fetchAnalystTools.mockResolvedValue({ tools: [] });
     render(<ActionTypesPage env="mtl" />);
     expect((await screen.findByRole("alert")).textContent).toBe("The action types could not be read: That environment was not found.");
   });

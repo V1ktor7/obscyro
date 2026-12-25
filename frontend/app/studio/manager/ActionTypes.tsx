@@ -20,9 +20,6 @@
  * Nothing is typed by name: an activity, a contact layer, a site, a recorded
  * response, the function that gives a size or the measure it is counted in is
  * picked from what the project declares. A type that points at something that is not there says so.
- *
- * Under the list, the analyst's tools. They are code and cannot be written
- * here; a project can switch one off.
  */
 
 import { Loader2, Pencil, Plus, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
@@ -39,14 +36,10 @@ import { fetchPastUses, type PastUses } from "../past-actions-api";
 import {
   createActionType,
   fetchActionTypes,
-  fetchAnalystTools,
-  tabsOf,
   removeActionType,
   saveActionType,
-  switchAnalystTool,
   type ActionType,
   type ActionTypeList,
-  type AnalystToolLine,
   type TwinOffer,
 } from "../analyst-api";
 import {
@@ -84,7 +77,7 @@ const BUTTON = "flex items-center gap-1 rounded-md border border-line bg-surface
 const SECTION = "text-[13px] font-semibold text-ink";
 const why = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
-type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: ActionTypeList; tools: AnalystToolLine[] };
+type Read = { state: "loading" } | { state: "failed"; why: string } | { state: "read"; list: ActionTypeList };
 
 export function ActionTypesPage({ env }: { env: string | null }) {
   const [read, setRead] = useState<Read>({ state: "loading" });
@@ -96,9 +89,9 @@ export function ActionTypesPage({ env }: { env: string | null }) {
   const load = useCallback(() => {
     if (!env) return;
     let stale = false;
-    Promise.all([fetchActionTypes(env), fetchAnalystTools(env)]).then(
-      ([list, t]) => {
-        if (!stale) setRead({ state: "read", list, tools: t.tools });
+    fetchActionTypes(env).then(
+      (list) => {
+        if (!stale) setRead({ state: "read", list });
       },
       (e: unknown) => {
         if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
@@ -132,7 +125,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
       </p>
     );
   }
-  const { list, tools } = read;
+  const { list } = read;
   const declared = list.types.some((t) => t.declared);
 
   /** One write, then the list read again: what is on screen is what the server holds. */
@@ -227,7 +220,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
                   <span className="text-[16px] font-medium text-ink">{t.name}</span>
                   <span className="rounded bg-brand-soft px-1.5 py-px text-[12px] font-medium text-brand-deep">{effectLabel(t.effect)}</span>
                   <span className="text-[12px] text-ink-faint">{standingOf(t)}</span>
-                  <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The name the analyst gives it in a test">{t.key}</code>
+                  <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="Its name in the project">{t.key}</code>
                   <span className="ml-auto flex items-center gap-1.5">
                     <button
                       type="button"
@@ -280,8 +273,6 @@ export function ActionTypesPage({ env }: { env: string | null }) {
       </section>
 
       <NoticeSection types={list.types} />
-
-      <ToolsSection env={env} tools={tools} onChanged={load} />
     </div>
   );
 }
@@ -537,7 +528,7 @@ function TypeForm({
           <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Open overflow beds" className={FIELD} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className={LABEL}>What it is, for a person and for the analyst</span>
+          <span className={LABEL}>What it is</span>
           <input value={f.description} onChange={(e) => set("description", e.target.value)} className={FIELD} />
         </label>
       </div>
@@ -876,70 +867,5 @@ function TypeForm({
         </button>
       </div>
     </form>
-  );
-}
-
-/** The analyst's tools, and the switch a project has on each. */
-function ToolsSection({ env, tools, onChanged }: { env: string; tools: AnalystToolLine[]; onChanged: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function flip(t: AnalystToolLine) {
-    setBusy(t.name);
-    setProblem(null);
-    try {
-      await switchAnalystTool(env, t.name, !t.on);
-      onChanged();
-    } catch (e) {
-      setProblem(why(e, "The tool could not be switched. Check the connection and try again."));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <section aria-label="The analyst's tools" className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <h3 className="text-[18px] font-normal text-ink">What the analyst can use</h3>
-        <span className="text-[14px] text-ink-muted">{tools.filter((t) => t.on).length} of {tools.length} on</span>
-      </div>
-      <Hint label="What can be switched off">
-        The analyst&apos;s own tools are code: each is tested, and every figure it returns is checked. A project can switch one off, and the
-        analyst is then not offered it. A reading tool of the project&apos;s own is declared under Functions, and switched there.
-      </Hint>
-      {problem ? (
-        <p role="alert" className="rounded bg-danger-soft px-2 py-1.5 text-danger-ink">{problem}</p>
-      ) : null}
-      <ul className="flex flex-col rounded-md border border-line bg-surface">
-        {tools.map((t) => (
-          <li key={t.name} aria-label={t.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-line-soft px-3 py-2 last:border-0">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-1.5">
-                <code className="text-[13px] font-semibold text-ink">{t.name}</code>
-                {tabsOf(t).map((w) => (
-                  <span key={w} className="rounded bg-canvas px-1 text-[12px] text-ink-muted">{w}</span>
-                ))}
-              </p>
-              <p className="leading-relaxed text-ink-muted">{t.reads}</p>
-              {t.why ? <p className="text-[12px] leading-snug text-ink-faint">{t.origin === "project" ? t.why : `Always on. ${t.why}`}</p> : null}
-            </div>
-            <div className="flex items-center gap-1.5 pt-0.5">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={t.on}
-                aria-label={`${t.name}: ${t.on ? "on" : "off"}`}
-                disabled={!t.switchable || busy !== null}
-                onClick={() => void flip(t)}
-                className={cn("flex h-5 w-9 items-center rounded-full border px-0.5 disabled:opacity-50", t.on ? "justify-end border-brand bg-brand-soft" : "justify-start border-line bg-canvas")}
-              >
-                <span className={cn("h-3.5 w-3.5 rounded-full", t.on ? "bg-brand" : "bg-ink-ghost")} />
-              </button>
-              <span className="w-6 text-[12px] text-ink-muted">{busy === t.name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : t.on ? "On" : "Off"}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

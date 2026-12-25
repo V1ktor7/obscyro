@@ -226,7 +226,7 @@ export default function SiteInspector({
   onEditLocation: () => void;
   /** Where the units of the site are read one by one: the Units page, on the unit the figures come from. */
   unitHref: string;
-  /** Folded or not, when the page decides: it folds the inspector to make room for the analyst. */
+  /** Folded or not, when the page decides. */
   folded?: boolean;
   onFolded?: (folded: boolean) => void;
   /** How it sits in its column. Alone, it keeps its width and does not shrink. */

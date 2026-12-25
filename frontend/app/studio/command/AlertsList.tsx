@@ -8,7 +8,7 @@
  * to be found again by hand. This list puts the open alerts beside the map. A
  * click on one selects the site that counts its unit, moves the map there,
  * opens its inspector and opens the alert itself in the explorer
- * (AlertDetail); from there the analyst is one fold away.
+ * (AlertDetail).
  *
  * It lists and points, nothing else: acknowledging, moving a signal through
  * its workflow and the thresholds themselves stay on the Response page. The

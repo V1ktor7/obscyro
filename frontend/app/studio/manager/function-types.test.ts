@@ -162,16 +162,16 @@ describe("the form of a function type", () => {
     const blank = draftOfFunction(blankFunctionForm());
     expect(blank.problems).toEqual([
       "Give the tool a name, in your own words.",
-      "Say what it reads and when to use it: the analyst decides to call it from that sentence.",
+      "Say what it reads and when to use it.",
       "Pick the object type it counts.",
-      "The value “” has to be in lower-case letters, digits and underscores, starting with a letter: it is what the analyst reads.",
+      "The value “” has to be in lower-case letters, digits and underscores, starting with a letter.",
     ]);
 
     const of = (over: Partial<FunctionForm>) => draftOfFunction({ ...formOfFunction(BY_SITE), ...over }).problems;
     expect(of({ agg: "sum", property: "" })).toEqual(["A sum, a mean, a minimum or a maximum needs the property it is taken over."]);
     expect(of({ where: [{ on: "", from: "", value: "" }] })).toEqual(["A filter needs the property it is on.", "The filter on a property needs a value, or an input to take it from."]);
     expect(of({ inputs: [{ name: "Site Name", kind: "text", required: true, says: "", min: "", max: "", choices: "" }] })).toEqual([
-      "The input “Site Name” has to be in lower-case letters, digits and underscores, starting with a letter: it is what the analyst reads.",
+      "The input “Site Name” has to be in lower-case letters, digits and underscores, starting with a letter.",
       "Say what the input “Site Name” is for.",
     ]);
     expect(of({ inputs: [{ name: "hours", kind: "number", required: true, says: "The window.", min: "72", max: "1", choices: "" }] })).toEqual(["On the input “hours”, the least (72) is above the most (1)."]);
@@ -183,7 +183,7 @@ describe("the form of a function type", () => {
     const from = (t: FunctionType, over: Partial<FunctionForm>) => draftOfFunction({ ...formOfFunction(t), ...over }).problems;
     expect(from(LISTED, { fields: [], limit: "200" })).toEqual(["Pick at least one property to return.", "The number of objects listed is a whole number from 1 to 50."]);
     expect(from(LISTED, { fields: [{ property: "Flow", as: "Flow L/min" }] })).toEqual([
-      "The field “Flow L/min” has to be in lower-case letters, digits and underscores, starting with a letter: it is what the analyst reads.",
+      "The field “Flow L/min” has to be in lower-case letters, digits and underscores, starting with a letter.",
     ]);
     expect(from(CLOSED, { values: [], expression: " " })).toEqual(["A formula needs at least one named value to compute from.", "Write the formula, with the names of its values."]);
     expect(from(CLOSED, { values: [{ ...blankValue(), name: "staffed" }] })).toEqual([
@@ -358,10 +358,10 @@ describe("what a function is used by", () => {
     expect(usesOf(ROOM_FREE, null)).toEqual({ sizes: null, follows: ["occupancy"] });
   });
 
-  it("lists a function under the first of its uses: an action, then a forecast, then the analyst", () => {
+  it("lists a function under the first of its uses: an action, then a forecast, then none", () => {
     expect(useOf(usesOf(ROOM_FREE, SIZERS))).toBe("size");
     expect(useOf(usesOf(STAFF, SIZERS))).toBe("follow");
-    expect(useOf(usesOf(BY_SITE, SIZERS))).toBe("analyst");
+    expect(useOf(usesOf(BY_SITE, SIZERS))).toBe("none");
     // The actions unread: what the formula reads still places it.
     expect(useOf(usesOf(ROOM_FREE, null))).toBe("follow");
   });
@@ -371,9 +371,9 @@ describe("what a function is used by", () => {
     expect(groups.map((g) => [g.title, g.types.map((t) => t.key)])).toEqual([
       ["Size an action", ["room"]],
       ["Follow a forecast", ["nurses"]],
-      ["Read by the analyst", ["ventilators_available_by_site", "k"]],
+      ["Not used yet", ["ventilators_available_by_site", "k"]],
     ]);
-    expect(groupedByUse([BY_SITE], SIZERS).map((g) => g.use)).toEqual(["analyst"]);
+    expect(groupedByUse([BY_SITE], SIZERS).map((g) => g.use)).toEqual(["none"]);
     expect(groupedByUse([], SIZERS)).toEqual([]);
   });
 
@@ -381,14 +381,12 @@ describe("what a function is used by", () => {
     expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, SIZERS), label)).toEqual([
       "Used by the actions « Divert ambulances », « Transfer waiting patients ».",
       "Follows the forecast of Occupation des civières: read on the Network page, under “What follows”.",
-      "Also a reading tool of the analyst.",
     ]);
     expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, [SIZERS[0]!]), label)[0]).toBe("Used by the action « Divert ambulances ».");
     expect(usedByLines(STAFF, usesOf(STAFF, SIZERS), label)).toEqual([
       "Follows the forecast of Occupation des civières, Séjour moyen: read on the Network page, under “What follows”.",
-      "Also a reading tool of the analyst.",
     ]);
-    expect(usedByLines(BY_SITE, usesOf(BY_SITE, SIZERS), label)).toEqual(["A reading tool of the analyst."]);
+    expect(usedByLines(BY_SITE, usesOf(BY_SITE, SIZERS), label)).toEqual(["Used by nothing yet."]);
   });
 
   it("says what is left without a function that is switched off", () => {
@@ -405,12 +403,10 @@ describe("what a function is used by", () => {
   it("says what it cannot say when the action types were not read", () => {
     expect(usedByLines(BY_SITE, usesOf(BY_SITE, null), label)).toEqual([
       "The action types could not be read, so it is not said here whether an action is sized by it.",
-      "A reading tool of the analyst.",
     ]);
     expect(usedByLines(ROOM_FREE, usesOf(ROOM_FREE, null), label)).toEqual([
       "The action types could not be read, so it is not said here whether an action is sized by it.",
       "Follows the forecast of Occupation des civières: read on the Network page, under “What follows”.",
-      "Also a reading tool of the analyst.",
     ]);
   });
 

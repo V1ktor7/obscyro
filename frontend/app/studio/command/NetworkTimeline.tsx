@@ -7,12 +7,6 @@
  * third appears when a site that counts one unit is selected: the series of
  * the measure the map paints, over the same window, as the twin kept it.
  *
- * When an investigation of that unit is on screen, the lane also carries what
- * it found: the episodes it counted, as bands under the series, and the events,
- * as marks at the day a source dates them. A dashed mark is a candidate, a
- * solid one is already in the calendar. That an event stands before an episode
- * is all the drawing says: the two are close in time.
- *
  * When a model's forecast is shown for that unit and that measure, the whole
  * timeline runs past now: the measure stops at a mark, and the forecast comes
  * after it, in the colour of what a model says. It is drawn as far ahead as
@@ -34,8 +28,8 @@
  * stands, its lowest and highest reading, that what stands after now is a
  * forecast and not a measurement, the figures of the comparison, and each
  * limit of what is drawn (a threshold too far to draw, a forecast that goes
- * further than the window, events outside it, actions not drawn). The
- * sentences that explain the lines, the bands and the marks are behind one
+ * further than the window, actions not drawn). The sentences that explain
+ * the lines are behind one
  * fold, "How to read", closed on arrival. The drawing keeps its label for a
  * screen reader either way.
  *
@@ -52,7 +46,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
 
-import type { Investigated } from "../analyst-api";
 import { OVERLAY_BAR } from "../map-overlay";
 import { PlanBlocks } from "./PlanBlocks";
 import { TimeCursor } from "./TimeCursor";
@@ -65,9 +58,9 @@ import { formatMetricValue } from "../twin-ui";
 import { decisionLanes, lanesText, moreText, type DecisionLanes, type LaneBar, type TimelinePlan } from "./forecast-decisions";
 import { laneAria, laneFigures, laneHow, laneSteps, laneTitle, type LanePast } from "./forecast-past";
 import { HowToRead } from "./HowToRead";
-import { SPANS, spanLabel, type Pairing } from "./investigation";
 import { seriesLane } from "./series-lane";
 import { whenText, type LaneForecast } from "./site-forecast";
+import { SPANS, spanLabel } from "./spans";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 
@@ -140,7 +133,6 @@ const BAR: Record<LaneBar["kind"], { rect: string; text: string; opacity: number
   scenario: { rect: "fill-teal", text: "fill-ink", opacity: 0.28 },
   event: { rect: "fill-warn", text: "fill-ink", opacity: 0.32 },
 };
-const MARK: Record<Pairing, string> = { before: "stroke-brand fill-brand", inside: "stroke-warn fill-warn", none: "stroke-ink-ghost fill-ink-ghost", unplaced: "stroke-ink-ghost fill-ink-ghost" };
 
 /** An action noted as done: its name, when it started, and when it ended if that is known. */
 export interface DoneMark {
@@ -187,7 +179,6 @@ export default function NetworkTimeline({
   open,
   onOpen,
   series,
-  investigation,
   plan,
   done = NONE_DONE,
   onPick,
@@ -215,8 +206,6 @@ export default function NetworkTimeline({
   onOpen: (open: boolean) => void;
   /** Null when no site is selected, the site counts several units, or the measure is not kept over time. */
   series: TimelineSeries | null;
-  /** The investigation on screen, when it is of the unit and the measure drawn. */
-  investigation: Investigated | null;
   /** What was picked and decided on the forecast of the measure drawn, and what else can be ready. Null when there is nothing. */
   plan?: TimelinePlan | null;
   /** The actions noted as done at the unit drawn: each is marked on its series at the hour it started. */
@@ -275,10 +264,8 @@ export default function NetworkTimeline({
 
   // A lane with nothing to hold is not drawn under a series: the height goes to what there is to read.
   const feedsLane = !series || feeds.length > 0;
-  const eventsLane = investigation !== null;
   const y0 = feedsLane ? FEEDS_Y + 22 : ALERTS_Y + 24;
   const BOX = { x0: LEFT, x1: RIGHT, y0, y1: y0 + SERIES_H };
-  const EVENTS_Y = BOX.y1 + 16;
   // The events of the window, each on a row that is free: what was written down, then what is tried, which never shares a row.
   const here = series ? events.filter((e) => e.from < end && (e.until === null || e.until > start)) : [];
   const real = rowsOf(here.filter((e) => !e.tried), end);
@@ -287,7 +274,7 @@ export default function NetworkTimeline({
   const placedEvents = [...real, ...tried.map((event, i) => ({ event, row: realRows + i }))].filter((r) => r.row < EVENT_ROWS);
   const eventRows = placedEvents.reduce((n, r) => Math.max(n, r.row + 1), 0);
   const eventsCut = here.length - placedEvents.length;
-  const HIT_Y = (eventsLane ? EVENTS_Y : BOX.y1) + 14;
+  const HIT_Y = BOX.y1 + 14;
   const PICK_Y = HIT_Y + eventRows * OTHER_ROW;
 
   const readings = series?.history?.readings;
@@ -306,8 +293,6 @@ export default function NetworkTimeline({
             onMeasured: frame !== null,
             box: BOX,
             threshold: series?.threshold ?? null,
-            episodes: investigation?.episodes ?? [],
-            events: investigation?.compared ?? [],
             forecast,
             past: behind ? laneSteps(behind) : null,
             scenario: plan?.curve ?? null,
@@ -316,7 +301,7 @@ export default function NetworkTimeline({
         : null,
     // The window moves with the clock; redrawn when what is drawn changes, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readings, windowHours, series?.threshold, investigation, forecast, behind, curve, width, y0, frame?.start, frame?.at, frame?.end],
+    [readings, windowHours, series?.threshold, forecast, behind, curve, width, y0, frame?.start, frame?.at, frame?.end],
   );
   const doneHere = series ? done.filter((d) => Date.parse(d.startedAt) >= start && Date.parse(d.startedAt) <= (frame ? end : now)) : [];
   // Drawn only where a step of the window has a forecast kept: the label and the titles speak of what is on screen.
@@ -332,7 +317,7 @@ export default function NetworkTimeline({
   const OTHER_Y = PICK_Y + (pickLane ? OTHER_ROW : 0);
   // A plan with nothing in it yet keeps its lane: it is where the first action is dropped.
   const emptyPlan = !!series && !!(onDropAction || onDropEvent) && !!plan?.scenario && !lanes && !(tried.length > 0 && !onDropAction);
-  const height = axisH + (!series ? FEEDS_Y + 8 : emptyPlan ? PICK_Y + BAR_H + 4 : !lanes ? (eventRows > 0 ? PICK_Y - (OTHER_ROW - BAR_H) + 4 : (eventsLane ? EVENTS_Y : BOX.y1) + 10) : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
+  const height = axisH + (!series ? FEEDS_Y + 8 : emptyPlan ? PICK_Y + BAR_H + 4 : !lanes ? (eventRows > 0 ? PICK_Y - (OTHER_ROW - BAR_H) + 4 : BOX.y1 + 10) : lanes.others.length > 0 ? OTHER_Y + lanes.others.length * OTHER_ROW : PICK_Y + BAR_H + 4);
   // An event is read by pointing at it, and kept on screen by a click.
   const [pointed, setPointed] = useState<string | null>(null);
   const [kept, setKept] = useState<string | null>(null);
@@ -360,10 +345,6 @@ export default function NetworkTimeline({
       said.push(`After now: the forecast of ${forecast.modelLabel}, not a measurement.`);
       how.push(`After the mark of now: the forecast of ${forecast.modelLabel}, made ${whenText(forecast.issuedAt)}, its likely value inside its range. A forecast, not a measurement.`);
       if (forecast.beyond > 0) said.push(`The forecast goes ${forecast.beyond} step${forecast.beyond === 1 ? "" : "s"} further than this window shows: widen the window to see them.`);
-    }
-    if (investigation) {
-      how.push("Bands are the episodes the investigation counted. A dashed mark is a candidate, a solid one is in the calendar, each at the day its source dates it: close in time, and nothing more.");
-      if (lane && lane.marksOutside > 0) said.push(`${lane.marksOutside} dated event${lane.marksOutside === 1 ? " falls" : "s fall"} outside this window.`);
     }
     if (eventsCut > 0) said.push(`${eventsCut} more event${eventsCut === 1 ? "" : "s"} in this window ${eventsCut === 1 ? "is" : "are"} not drawn.`);
     if (real.length > 0) how.push("Grey bars are events written down in the Ontology, from their start to their end.");
@@ -440,7 +421,6 @@ export default function NetworkTimeline({
             <>
           {series ? `${series.unitName} · ${series.label} · ` : ""}
           {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} feed event{feeds.length === 1 ? "" : "s"}
-          {investigation ? ` · ${investigation.compared.length} event${investigation.compared.length === 1 ? "" : "s"} of the investigation` : ""}
             </>
           )}
         </span>
@@ -459,7 +439,7 @@ export default function NetworkTimeline({
               series
                 ? `Timeline: alerts, feed events, and ${series.label} at ${series.unitName} over the last ${spanLabel(windowHours)}${
                     behindDrawn ? `, ${laneAria(behindDrawn)}` : ""
-                  }${forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""}${investigation ? ". Bands are the episodes the investigation counted, and marks its dated events: close in time, and nothing more" : ""}${lanes ? ". Below, what was picked or decided on that forecast, and the other actions that can be ready" : ""}`
+                  }${forecast ? `, then the forecast of ${forecast.modelLabel} over the next ${aheadLabel(end - now)}` : ""}${lanes ? ". Below, what was picked or decided on that forecast, and the other actions that can be ready" : ""}`
                 : "Timeline lanes for alerts and feed events"
             }
           >
@@ -496,18 +476,7 @@ export default function NetworkTimeline({
                 <text x={0} y={(BOX.y0 + BOX.y1) / 2 + 4} fontSize="12" className="fill-ink-muted">
                   Series
                 </text>
-                {eventsLane ? (
-                  <text x={0} y={EVENTS_Y + 4} fontSize="12" className="fill-ink-muted">
-                    Events
-                  </text>
-                ) : null}
                 <rect x={BOX.x0} y={BOX.y0 - 4} width={BOX.x1 - BOX.x0} height={BOX.y1 - BOX.y0 + 8} rx="10" className="fill-canvas" opacity="0.45" />
-                {eventsLane ? <line x1={LEFT} y1={EVENTS_Y} x2={RIGHT} y2={EVENTS_Y} className="stroke-line-soft" strokeWidth="1" /> : null}
-                {lane?.bands.map((b) => (
-                  <rect key={b.id} x={b.x} y={BOX.y0 - 4} width={b.width} height={BOX.y1 - BOX.y0 + 8} className="fill-danger" opacity="0.14">
-                    <title>Episode {b.id.replace(/^e/, "")}: the measure beyond its alert threshold</title>
-                  </rect>
-                ))}
                 {/* What the model had forecast for the hours behind now: under the staircase, and lighter than what it says ahead. */}
                 {behindDrawn && lane?.past ? (
                   <g data-past="true">
@@ -605,19 +574,6 @@ export default function NetworkTimeline({
                     <title>
                       {d.name}, started {whenText(d.startedAt)}
                       {d.endedAt ? `, ended ${whenText(d.endedAt)}` : ""}. Noted as done.
-                    </title>
-                  </g>
-                ))}
-                {lane?.marks.map((m) => (
-                  <g key={m.ref} className={MARK[m.pairing]}>
-                    <line x1={m.x} y1={BOX.y0 - 4} x2={m.x} y2={EVENTS_Y} strokeWidth="1" strokeDasharray={m.from === "candidate" ? "2 3" : undefined} fill="none" />
-                    {m.from === "candidate" ? (
-                      <rect x={m.x - 3.5} y={EVENTS_Y - 3.5} width={7} height={7} transform={`rotate(45 ${m.x} ${EVENTS_Y})`} strokeWidth="0" />
-                    ) : (
-                      <circle cx={m.x} cy={EVENTS_Y} r={4} strokeWidth="0" />
-                    )}
-                    <title>
-                      {m.title} · {m.day} · {m.from === "candidate" ? "candidate" : "in the calendar"}
                     </title>
                   </g>
                 ))}
@@ -766,7 +722,7 @@ export default function NetworkTimeline({
               <p data-caption="true" className="m-0 text-ink-muted">
                 {said.join(" ")}
               </p>
-              {/* What the lines, the bands and the marks are: one click away, so that the figures are read first. */}
+              {/* What the lines are: one click away, so that the figures are read first. */}
               {how.length > 0 ? (
                 <HowToRead about="the timeline">
                   <p>{how.join(" ")}</p>

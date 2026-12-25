@@ -3,8 +3,8 @@ import type { FormulaValue, FunctionAgg, FunctionBlock, FunctionFilter, Function
 // ---------------------------------------------------------------------------
 // Function types, as the ontology manager words and edits them. No screen here.
 //
-// A function type is a reading tool of the analyst that the project declares:
-// one of five blocks, set by a person. This file says a type in a sentence a
+// A function type says how a figure of the project is computed: one of five
+// blocks, set by a person. This file says a type in a sentence a
 // person can check against what they meant, and turns what they fill in into
 // what the server reads. The server holds the rules and checks everything
 // again.
@@ -173,7 +173,7 @@ export interface ValueForm {
 }
 export const blankValue = (kind: ValueForm["kind"] = "objects"): ValueForm => ({ name: "", kind, type: "", agg: "sum", property: "", where: [], measure: "", at: "latest", assumed: "", says: "" });
 
-/** The two inputs a formula over measures usually takes, so that a screen or the analyst can say where and when. */
+/** The two inputs a formula over measures usually takes, so that a screen can say where and when. */
 const SITE_INPUT: InputForm = { name: "site", kind: "text", required: true, says: "The site, by its name.", min: "", max: "", choices: "" };
 const AHEAD_INPUT: InputForm = { name: "hours_ahead", kind: "number", required: true, says: "How many hours ahead of now.", min: "0", max: String(AHEAD_MAX), choices: "" };
 
@@ -286,7 +286,7 @@ export function formOfFunction(t: FunctionType): FunctionForm {
 
 const NAME = /^[a-z][a-z0-9_]{0,47}$/;
 const named = (what: string, value: string, problems: string[]) => {
-  if (!NAME.test(value)) problems.push(`${what} “${value}” has to be in lower-case letters, digits and underscores, starting with a letter: it is what the analyst reads.`);
+  if (!NAME.test(value)) problems.push(`${what} “${value}” has to be in lower-case letters, digits and underscores, starting with a letter.`);
 };
 
 function whole(box: string, what: string, problems: string[], min: number, max: number): number {
@@ -308,7 +308,7 @@ function whole(box: string, what: string, problems: string[], min: number, max: 
 export function draftOfFunction(f: FunctionForm): { draft: FunctionTypeDraft; problems: string[] } {
   const problems: string[] = [];
   if (!f.label.trim()) problems.push("Give the tool a name, in your own words.");
-  if (f.description.trim().length < 10) problems.push("Say what it reads and when to use it: the analyst decides to call it from that sentence.");
+  if (f.description.trim().length < 10) problems.push("Say what it reads and when to use it.");
 
   const inputs: FunctionInput[] = f.inputs.map((i) => {
     named("The input", i.name, problems);
@@ -419,20 +419,20 @@ export function trialInput(inputs: readonly FunctionInput[], filled: Readonly<Re
 // What a function is used by.
 //
 // A function is declared once and read in more than one place: an action type
-// names it for its size, the Network page runs a formula again when the
-// forecast it reads moves, and the analyst is offered every one that is on.
+// names it for its size, and the Network page runs a formula again when the
+// forecast it reads moves.
 // The list says which, so that a person who changes a formula knows what
 // changes with it. Nothing here is guessed from a name: a use is a reference
 // another declaration holds, or a value the formula itself reads.
 // ---------------------------------------------------------------------------
 
-export type FunctionUse = "size" | "follow" | "analyst";
+export type FunctionUse = "size" | "follow" | "none";
 
 /** The groups of the list, in the order they are shown. */
 export const USES: { use: FunctionUse; title: string; says: string }[] = [
   { use: "size", title: "Size an action", says: "An action type names it: what it returns is how many units or patients the action is counted for." },
   { use: "follow", title: "Follow a forecast", says: "A formula that reads what a shown model forecasts: the Network page runs it again at the hour aimed at." },
-  { use: "analyst", title: "Read by the analyst", says: "A reading tool the analyst is offered. Nothing else of the project names it." },
+  { use: "none", title: "Not used yet", says: "No action type names it, and it reads no forecast. It can be tried." },
 ];
 
 export interface FunctionUses {
@@ -453,7 +453,7 @@ export function usesOf(t: FunctionType, actions: readonly Sizer[] | null): Funct
 /** The group a function is listed under: the first of its uses, in the order of the groups. */
 export function useOf(u: FunctionUses): FunctionUse {
   if (u.sizes && u.sizes.length > 0) return "size";
-  return u.follows.length > 0 ? "follow" : "analyst";
+  return u.follows.length > 0 ? "follow" : "none";
 }
 
 export interface UseGroup {
@@ -495,7 +495,7 @@ export function usedByLines(t: Pick<FunctionType, "active"> & Partial<Pick<Funct
   }
   const held = heldSaid(t);
   if (held && t.active) lines.push(held);
-  if (t.active) lines.push(lines.length === 0 || (u.sizes === null && u.follows.length === 0) ? "A reading tool of the analyst." : "Also a reading tool of the analyst.");
+  if (t.active && lines.length === 0) lines.push("Used by nothing yet.");
   return lines;
 }
 

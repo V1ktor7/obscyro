@@ -46,7 +46,6 @@ import {
 
 import { AlertPill, AlertStrip } from "./AlertBanner";
 import { AlertFeedProvider } from "./AlertFeed";
-import { AnalystDock, AnalystFocusProvider } from "./AnalystDock";
 import CommandPalette from "./CommandPalette";
 import PlatformRail, { SectionList, SectionTabs } from "./PlatformRail";
 
@@ -389,15 +388,11 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             <Suspense fallback={<div className="h-11 shrink-0" />}>
               <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
             </Suspense>
-            {/* A page says what is selected on it; the analyst below hears it. */}
-            <AnalystFocusProvider>
-              {children}
-              <AnalystDock env={selectedEnv} />
-            </AnalystFocusProvider>
+            {children}
           </div>
         </div>
 
-        <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 pl-5 pr-[120px] text-[12px] text-ink-faint">
+        <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 px-5 text-[12px] text-ink-faint">
           {identity?.organizationName ? <span>{identity.organizationName} ·</span> : null}
           <span>{identity?.email ?? "—"}</span>
           {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}

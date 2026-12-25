@@ -5,16 +5,15 @@
  *
  * A function is one of five blocks the program already knows how to run, set
  * by a person. It is declared once and read in more than one place: an action
- * type names it for its size, the Network page runs a formula again when the
- * forecast it reads moves, and the analyst is offered every one that is on.
+ * type names it for its size, and the Network page runs a formula again when
+ * the forecast it reads moves.
  * The list is grouped by that use, so that a person who changes a formula
  * knows what changes with it. Nothing typed here is run as code: a
  * formula is evaluated by the calculator, which knows arithmetic and nothing
  * else.
  *
  * A declared tool is tried before it is trusted: "Try" runs it once with the
- * inputs a person gives and shows what the analyst would read, without calling
- * any model.
+ * inputs a person gives and shows what it returns, without calling any model.
  *
  * What a tool points at is picked from what the project holds: its object
  * types and their properties, the measures the twin keeps, its datasets. A
@@ -147,7 +146,7 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
     // What is sized by it is said before it goes: those actions are left without a figure.
     const sized = usesOf(t, actions).sizes ?? [];
     const left = sized.length === 0 ? "" : ` ${sized.length === 1 ? "The action" : "The actions"} ${sized.map((n) => `« ${n} »`).join(", ")} ${sized.length === 1 ? "is" : "are"} sized by it and will have no figure.`;
-    if (!window.confirm(`Remove the tool “${t.label}”? The analyst will no longer be offered it. Answers already given keep the steps where it was used.${left}`)) return;
+    if (!window.confirm(`Remove the tool “${t.label}”?${left}`)) return;
     void act(`remove:${t.key}`, () => removeFunctionType(env, t.key), "The tool could not be removed. Check the connection and try again.");
   };
 
@@ -161,9 +160,8 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
       <div className="flex items-start gap-3">
         <Hint label="What a function is" className="min-w-0 flex-1">
           A function says how a figure is computed: one of five blocks the program already knows how to run, set by a person. It only
-          reads, and nothing written here is run as code. An action type can name one for its size, the Network page runs a formula again when the
-          forecast it reads moves, and the analyst is offered every one that is on, from its next exchange, with every figure it returns checked like any
-          other. {list.types.length === 0 ? "This project declared none: the analyst has the tools of the code, listed below." : ""}
+          reads, and nothing written here is run as code. An action type can name one for its size, and the Network page runs a formula again when
+          the forecast it reads moves. {list.types.length === 0 ? "This project declared none." : ""}
         </Hint>
         <button type="button" onClick={() => load()} className={cn(BUTTON, "shrink-0")}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -176,7 +174,7 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
       ) : null}
       {list.unreadable.length ? (
         <p role="alert" className="rounded bg-warn-soft px-2 py-1.5 text-warn-ink">
-          {list.unreadable.length === 1 ? "One stored tool can" : `${list.unreadable.length} stored tools can`} no longer be read and {list.unreadable.length === 1 ? "is" : "are"} not offered to the analyst:{" "}
+          {list.unreadable.length === 1 ? "One stored tool can" : `${list.unreadable.length} stored tools can`} no longer be read:{" "}
           {list.unreadable.join(", ")}.
         </p>
       ) : null}
@@ -211,7 +209,7 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[16px] font-medium text-ink">{t.label}</span>
                         <span className="rounded bg-brand-soft px-1.5 py-px text-[12px] font-medium text-brand-deep">{blockLabel(t.block)}</span>
-                        <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The function's name, as the analyst calls it">{t.key}</code>
+                        <code className="rounded bg-canvas px-1 text-[12px] text-ink-muted" title="The function's name in the project">{t.key}</code>
                         {assumedOf(t).map((a) => (
                           <span key={a} className={cn(TAG, REST_TAG.assumed.tone)}>
                             Assumed · {a}
@@ -258,7 +256,7 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
                           ))}
                         </ul>
                       ) : null}
-                      {!t.active ? <p className="text-[13px] text-ink-muted">Switched off: the analyst is not offered it. It can still be tried.</p> : null}
+                      {!t.active ? <p className="text-[13px] text-ink-muted">Switched off. It can still be tried.</p> : null}
                       {t.missing ? (
                         <p role="alert" className="mt-0.5 rounded bg-warn-soft px-2 py-1 text-[13px] text-warn-ink">
                           Cannot run on this project. {t.missing}
@@ -391,12 +389,12 @@ function TryPanel({ env, type, onClose }: { env: string; type: FunctionType; onC
         trial.ok ? (
           <>
             {said && type.block === "formula" ? <TrialRead said={said} as={type.config.as} /> : null}
-            <span className={LABEL}>What the analyst would read · {trial.ms} ms</span>
+            <span className={LABEL}>What it returns · {trial.ms} ms</span>
             <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-2 font-mono text-[12px] text-ink">{JSON.stringify(trial.result, null, 2)}</pre>
           </>
         ) : (
           <p role="status" className="rounded bg-warn-soft px-2 py-1 text-warn-ink">
-            Refused, as the analyst would be told: {trial.refused}
+            Refused: {trial.refused}
           </p>
         )
       ) : null}
@@ -580,7 +578,7 @@ function FunctionTypeForm({
           <textarea value={f.description} onChange={(e) => set("description", e.target.value)} rows={2} placeholder="The ventilators that are free, at each site. Use it before proposing a transfer of ventilated patients." className={cn(FIELD, "resize-none")} />
         </label>
         <p className="text-[12px] leading-snug text-ink-faint sm:col-span-2">
-          The analyst decides to call the tool from that sentence. {BLOCKS.find((b) => b.key === f.block)!.says}
+          {BLOCKS.find((b) => b.key === f.block)!.says}
         </p>
       </div>
 
@@ -877,7 +875,7 @@ function FunctionTypeForm({
                 A number that is a hypothesis is declared as an assumed value, so that every screen can say it beside the figure: a formula that reads a
                 measure may only write {PLAIN_NUMBERS.join(", ")}.{" "}
                 {f.values.some((v) => v.kind === "measure" && v.at === "ahead")
-                  ? "A formula that reads a forecast gives a forecast, with a range: the formula at both ends of the range the model gave. It is listed under that forecast on the Network page, run at the site and the hour on screen; the analyst gives it the site and the hours."
+                  ? "A formula that reads a forecast gives a forecast, with a range: the formula at both ends of the range the model gave. It is listed under that forecast on the Network page, run at the site and the hour on screen."
                   : ""}
               </Hint>
             ) : null}
@@ -943,7 +941,7 @@ function FunctionTypeForm({
 
       <label className="flex items-center gap-1.5">
         <input type="checkbox" className="accent-brand" checked={f.active} onChange={(e) => set("active", e.target.checked)} />
-        On: the analyst is offered it
+        On
       </label>
 
       {problems.length ? (

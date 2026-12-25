@@ -89,8 +89,6 @@ export const sizeAt = <T extends Hits>(w: T, id: string, unit: string, amount: n
 export const amountAt = (e: Pick<TriedEvent, "at" | "amount">, unit: string): number | null => e.at?.[unit] ?? e.amount;
 /** The events that hit a unit, each with its amount there. */
 export const eventsAt = (w: Hits, unit: string): TriedEvent[] => eventsOf(w).filter((e) => touches(e, unit)).map((e) => ({ ...e, amount: e.amount === null ? null : amountAt(e, unit) }));
-/** No event hits this unit any more. One that hit nothing else is gone. */
-export const spare = (w: Hits, unit: string): Hits => ({ ...w, events: eventsOf(w).flatMap((e) => (!touches(e, unit) ? [e] : Object.keys(e.at!).length === 1 ? [] : [{ ...e, at: Object.fromEntries(Object.entries(e.at!).filter(([u]) => u !== unit)) }])) });
 
 /** The events that can be counted: those whose amount was said. */
 export const counted = (w: Hits): TriedEvent[] => eventsOf(w).filter((e) => e.amount !== null);

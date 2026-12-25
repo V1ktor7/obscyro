@@ -221,7 +221,7 @@ export const ALERT_PARAM = "alert";
 
 /**
  * Where an alert, a unit or a signal opens as a situation card: the unit's live
- * figures with their age, the alert, the signal's stage, and the analyst.
+ * figures with their age, the alert, and the signal's stage.
  *
  * An alert's link carries its unit too, so the card still knows which unit to
  * read once the alert has cleared.

@@ -29,7 +29,6 @@ vi.mock("../StudioShell", () => ({
   }),
 }));
 vi.mock("../AlertFeed", () => ({ useAlertFeed: () => ({ refresh: shell.refreshAlerts }) }));
-vi.mock("../AnalystDock", () => ({ useAnalystFocus: () => {}, useOpenAnalyst: () => null }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(shell.search) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (

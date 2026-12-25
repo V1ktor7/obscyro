@@ -26,7 +26,6 @@ import {
   type WorkflowStage,
 } from "../signals-api";
 import { useAlertFeed } from "../AlertFeed";
-import { useAnalystFocus } from "../AnalystDock";
 import { SIGNAL_PARAM, situationHref, unitHref } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
@@ -130,8 +129,6 @@ export default function ResponseView() {
   // for that signal by name: the list stops at the most recent ones, and an
   // alert open for weeks links to a signal far older than that.
   const linkedSignal = useSearchParams().get(SIGNAL_PARAM);
-  // The analyst is told which signal is open: a question asked from here is about it.
-  useAnalystFocus({ signalId: sel ?? undefined });
   const linkedId = linkedSignal && UUID.test(linkedSignal) ? linkedSignal : null;
 
   // Two readings can be in flight (a view just changed, the feed just moved):
