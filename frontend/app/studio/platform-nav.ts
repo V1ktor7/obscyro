@@ -245,7 +245,6 @@ export const NAV_SECTIONS: NavSection[] = [
           // "Units" opened the globe of the network's sites, and "Network" the
           // tree of its units.
           { label: "Network", href: "/studio/command" },
-          { label: "Events", href: "/studio/events" },
         ],
       },
       {
@@ -351,7 +350,6 @@ export function sectionForPath(pathname: string): NavSection | null {
     "/studio/response": "twin",
     "/studio/command": "twin",
     "/studio/live": "twin",
-    "/studio/events": "twin",
     "/studio/analysis": "twin",
     // Reached from an alert or a signal, never from the rail: it has no entry of its own.
     "/studio/situation": "twin",

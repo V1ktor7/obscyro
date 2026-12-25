@@ -109,10 +109,10 @@ describe("a page is named for what it shows", () => {
     expect(hrefOf("Network")).toBe("/studio/command");
   });
 
-  it("has five pages in three groups: the map with its events, the past, the setup", () => {
+  it("has four pages in three groups: the map, the past, the setup", () => {
     const section = NAV_SECTIONS.find((s) => s.capability === "twin")!;
     expect(section.groups.map((g) => [g.title ?? null, g.items.map((i) => i.label)])).toEqual([
-      [null, ["Network", "Events"]],
+      [null, ["Network"]],
       [null, ["Analysis"]],
       ["Setup", ["Response", "Units"]],
     ]);
@@ -181,8 +181,8 @@ describe("six sections instead of ten", () => {
     ];
     // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
     const added = ["/studio/manager?view=rules", "/studio/analysis"];
-    // What went: the profiles are picked where an event is written, and a view is kept in Analysis.
-    const gone = ["/studio/profiles", "/studio/dashboards"];
+    // What went: an event is set on the timeline of the network map, and a view is kept in Analysis.
+    const gone = ["/studio/events", "/studio/profiles", "/studio/dashboards"];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
     expect([...now].sort()).toEqual([...before.filter((p) => !gone.includes(p)), ...added].sort());
   });
@@ -291,8 +291,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(40);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(40);
+    expect(destinationsFor(OWNER)).toHaveLength(39);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(39);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });

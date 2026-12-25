@@ -11,7 +11,6 @@
  * can be hidden, because nobody knew it that morning.
  */
 
-import Link from "next/link";
 import { Loader2, Pause, Play, Plus, Trash2, TriangleAlert, CircleCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -349,7 +348,6 @@ export default function LiveForecastTab({ env, onError }: { env: string | null; 
       </button>
       <button type="button" className={BTN} onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />New loop</button>
       <button type="button" className={BTN} aria-label="Delete this loop" title="Delete this loop" onClick={() => void remove()}><Trash2 className="h-3.5 w-3.5" /></button>
-      <Link href="/studio/events" className={BTN_P} title="The forecast is the expected future: an event is tested on top of it">Test an event on top of it</Link>
     </div>
   );
 

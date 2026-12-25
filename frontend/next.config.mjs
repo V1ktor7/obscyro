@@ -19,8 +19,9 @@ const nextConfig = {
       { source: "/studio/simulation", destination: "/studio/command", permanent: false },
       // The old flow canvas is gone: data is prepared in Data, Builder.
       { source: "/studio/workspace", destination: "/studio/pipelines", permanent: false },
-      // The profiles are picked where an event is written, and the views are kept in Analysis.
-      { source: "/studio/profiles", destination: "/studio/events", permanent: false },
+      // An event is set on the timeline of the network map, in its Scenario mode; the views are kept in Analysis.
+      { source: "/studio/events", destination: "/studio/command", permanent: false },
+      { source: "/studio/profiles", destination: "/studio/command", permanent: false },
       { source: "/studio/dashboards", destination: "/studio/analysis", permanent: false },
       // Its page on the site was renamed with it, and search engines hold the old address.
       { source: "/features/dashboards", destination: "/features/analysis", permanent: true },

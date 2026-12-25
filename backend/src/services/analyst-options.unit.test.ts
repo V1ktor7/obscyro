@@ -749,7 +749,7 @@ function kept(o: ScenarioOverride) {
 }
 
 const STORED = (fixture.withResponse.added[0]!.payload as { value: { name: string; ref: string; rules: Record<string, unknown>[] } }).value;
-/** The organisation's library, as the Events page wrote it. */
+/** The organisation's library, as it was written. */
 const LIBRARY: StoredResponse[] = [{ id: STORED.ref, name: STORED.name, description: "Send the patients waiting at Lakeshore to Nord when Nord has a bed.", rules: STORED.rules }];
 
 function withLibrary(overrides = fixture.asItIs.overrides, engine: ScenarioEngine = everything()): AnalystContext {

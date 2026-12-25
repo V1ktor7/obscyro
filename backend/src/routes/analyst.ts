@@ -112,7 +112,7 @@ function contextFor(
       return live;
     },
     responses() {
-      // The library of the Events page, as much of each response as a run needs.
+      // The organisation's library, as much of each response as a run needs.
       responses ??= listSimPolicies(db, env.id).then((rows) => rows.map((r) => ({ id: r.id, name: r.name, description: r.description, rules: r.rules })));
       return responses;
     },

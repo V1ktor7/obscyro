@@ -133,7 +133,7 @@ export interface AnalystContext {
    */
   live(): Promise<LiveReading>;
   /**
-   * The responses recorded in the organisation's library (Events page). Absent
+   * The responses recorded in the organisation's library. Absent
    * where nothing tests an option: only a test reads them.
    */
   responses?(): Promise<import("./analyst-responses.js").StoredResponse[]>;

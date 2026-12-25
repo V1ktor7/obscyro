@@ -77,7 +77,6 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
   const [measure, setMeasure] = useState<Measure>({ kind: "incidence" });
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [saveAs, setSaveAs] = useState("");
 
   // What the twin declared, read before anything can be filled in. A state
   // misspelled by one letter seeds nothing and the run comes back empty, so the
@@ -190,7 +189,6 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
             fromStep: Number(c.fromStep) || 0,
             toStep: c.toStep.trim() === "" ? null : Number(c.toStep),
           })),
-        saveAs: saveAs.trim() || undefined,
         twinScenarioId: twinScenarioId ?? undefined,
       });
       setRun(out);
@@ -201,7 +199,7 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
     } finally {
       setBusy(null);
     }
-  }, [env, busy, resolved, seedTotal, horizon, changes, saveAs, twinScenarioId]);
+  }, [env, busy, resolved, seedTotal, horizon, changes, twinScenarioId]);
 
   if (probeError) {
     return (
@@ -425,13 +423,6 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
             inputMode="numeric"
             className="w-14 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] tabular-nums text-ink"
           />
-          <input
-            value={saveAs}
-            onChange={(e) => setSaveAs(e.target.value)}
-            placeholder="keep as an event…"
-            title="Saved, the run becomes an event the replay and the ranking can use."
-            className="min-w-0 flex-1 rounded border border-line bg-canvas px-1.5 py-1 text-[13px] text-ink"
-          />
         </div>
         <button
           type="button"
@@ -508,10 +499,6 @@ export default function SpreadPanel({ env, twinScenarioId, onWave, shapeIds }: P
             </span>
           </div>
 
-          {run.saved ? (
-            <p className="text-[12px] leading-snug text-ok">
-              Kept as “{run.saved.name}”.</p>
-          ) : null}
 
           {painted && painted.unmatched.length > 0 ? (
             <p className="text-[12px] leading-snug text-warn">

@@ -85,8 +85,6 @@ import { useAlertFeed } from "../AlertFeed";
 import { AHEAD_PARAM, asTwinAlerts } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import TreeExplorer, { type TreeItem } from "../TreeExplorer";
-import { BAND_COLOUR, bandOf, type Frame } from "../events/replay-frames";
-import ReplayPanel from "./ReplayPanel";
 import SpreadPanel from "./SpreadPanel";
 
 import CoverageDialog from "./CoverageDialog";
@@ -296,9 +294,6 @@ const SHAPES_FILL = "twin-shapes-fill";
 const SHAPES_LINE = "twin-shapes-line";
 const SHAPES_LABEL = "twin-shapes-label";
 const SHAPES_NAMES = "twin-shapes-names";
-const REPLAY_SRC = "twin-replay";
-const REPLAY_DOT = "twin-replay-dot";
-const REPLAY_RING = "twin-replay-ring";
 const AROUND_SRC = "twin-around";
 const AROUND_LINE = "twin-around-line";
 const AROUND_TAG = "twin-around-tag";
@@ -452,7 +447,7 @@ export default function NetworkTwinView() {
   }, [selectedId]);
   // On the overview: where the network stands, and what to look at first. The alerts are the next tab.
   const [panelTab, setPanelTab] = useState<
-    "overview" | "explorer" | "alerts" | "layers" | "views" | "replay" | "spread"
+    "overview" | "explorer" | "alerts" | "layers" | "views" | "spread"
   >("overview");
   // The alert opened in the explorer (D10): its detail takes the place of the list.
   const [alertOpen, setAlertOpen] = useState<string | null>(null);
@@ -468,10 +463,6 @@ export default function NetworkTwinView() {
   const [waveIntensity, setWaveIntensity] = useState<Map<string, number> | null>(null);
   /** A property every boundary carries, painted as a ramp across them. */
   const [choropleth, setChoropleth] = useState("");
-  // The frame the replay is showing, or null when it is not running. While it
-  // holds a frame the DOM markers step aside: two things drawing the same site
-  // with two different colours is worse than either.
-  const [replayFrame, setReplayFrame] = useState<Frame | null>(null);
   const [axis, setAxis] = useState<GroupingAxis>("etablissement");
   // unit id -> territory name, resolved from the polygons rather than from a
   // field on the unit: an installation belongs to the territory it stands in.
@@ -955,7 +946,7 @@ export default function NetworkTwinView() {
   /**
    * What tints the boundaries.
    *
-   * A replayed run and a choropleth both want the same channel, and they must
+   * A wave and a choropleth both want the same channel, and they must
    * not blend: while a run is playing it is the subject of the map, and a
    * background layer underneath it would be read as part of the run. The run
    * wins, and the picker below says so rather than appearing to do nothing.
@@ -1116,41 +1107,6 @@ export default function NetworkTwinView() {
       });
     }
 
-    // Replay sits above the shapes and below the hand-drawn ring. Circles on a
-    // GeoJSON source rather than DOM markers: ninety-one frames of two hundred
-    // markers is a scrubber, and moving two hundred DOM nodes cannot answer a
-    // slider inside a frame. `setData` on a source can.
-    if (!map.getSource(REPLAY_SRC)) map.addSource(REPLAY_SRC, { type: "geojson", data: empty });
-    if (!map.getLayer(REPLAY_RING)) {
-      map.addLayer({
-        id: REPLAY_RING,
-        type: "circle",
-        source: REPLAY_SRC,
-        filter: [">", ["get", "waiting"], 0],
-        paint: {
-          "circle-radius": ["+", ["get", "r"], ["get", "queue"]],
-          "circle-color": "rgba(0,0,0,0)",
-          "circle-stroke-color": "#ff4a3d",
-          "circle-stroke-width": 1.2,
-          "circle-stroke-opacity": 0.45,
-        },
-      });
-    }
-    if (!map.getLayer(REPLAY_DOT)) {
-      map.addLayer({
-        id: REPLAY_DOT,
-        type: "circle",
-        source: REPLAY_SRC,
-        paint: {
-          "circle-radius": ["get", "r"],
-          "circle-color": ["get", "colour"],
-          "circle-opacity": 0.9,
-          "circle-stroke-color": "#080a09",
-          "circle-stroke-width": 0.8,
-        },
-      });
-    }
-
     // The transfer picked in an opened alert (D10): one dashed line to the unit
     // it is counted to, in the colour of what is counted on a forecast, and what
     // it carries. The tags of the units around are written in their markers.
@@ -1284,11 +1240,11 @@ export default function NetworkTwinView() {
     () => forecastBySite(network?.sites ?? [], mapForecastsHeld && mapForecastsHeld.key === mapForecastsKey ? mapForecastsHeld.forecasts : []),
     [network, mapForecastsHeld, mapForecastsKey],
   );
-  // A measure no shown model forecasts has no moment ahead, and a replay owns the fill while it plays.
-  const pastOn = pastAt !== null && !replayFrame;
+  // A measure no shown model forecasts has no moment ahead.
+  const pastOn = pastAt !== null;
   // What a model says now is not of a moment behind now.
   const forecastOfSite = pastOn ? NO_FORECASTS_AT_ALL : liveForecasts;
-  const momentShown: Moment = forecastOfSite.size > 0 && !replayFrame ? moment : 0;
+  const momentShown: Moment = forecastOfSite.size > 0 ? moment : 0;
   const paintedSites = useMemo(() => paintedAhead(forecastOfSite, momentShown, mapClock), [forecastOfSite, momentShown, mapClock]);
   // The site a scenario is counted for, repainted from it (D10). Held here because
   // the markers are built above the code that counts a scenario; set further down.
@@ -1376,53 +1332,6 @@ export default function NetworkTwinView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapes, mapReady, styleMode, axis, hiddenIds, fillIntensity]);
 
-  // The replay frame onto the map.
-  //
-  // Keyed by the unit ids the engine reports, which are the `contributingUnits`
-  // of a site rather than the site itself — the map draws places and the engine
-  // runs units, and joining them anywhere else would put a second definition of
-  // "where is this hospital" in the product.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-    ensureShapeLayers(map);
-    const src = map.getSource(REPLAY_SRC) as GeoSource | undefined;
-    if (!src) return;
-    if (!replayFrame || !network) {
-      src.setData({ type: "FeatureCollection", features: [] });
-      return;
-    }
-    const byUnit = new Map(replayFrame.facilities.map((f) => [f.id, f]));
-    const features = [];
-    for (const site of network.sites) {
-      const pos = positions.get(site.id);
-      if (!pos) continue;
-      // A site may host several units; the worst of them is what colours it,
-      // for the same reason the worst activity colours a unit.
-      let worst: (typeof replayFrame.facilities)[number] | null = null;
-      let waiting = 0;
-      for (const u of site.contributingUnits ?? []) {
-        const f = byUnit.get(u.id);
-        if (!f) continue;
-        waiting += f.waiting;
-        if (!worst || f.worst > worst.worst) worst = f;
-      }
-      if (!worst) continue;
-      features.push({
-        type: "Feature" as const,
-        properties: {
-          colour: BAND_COLOUR[bandOf(worst.worst)],
-          r: Math.max(4, Math.sqrt(capacityOf(site)) * 0.7),
-          waiting,
-          queue: Math.min(14, Math.sqrt(waiting) * 1.6),
-        },
-        geometry: { type: "Point" as const, coordinates: pos },
-      });
-    }
-    src.setData({ type: "FeatureCollection", features } as never);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replayFrame, network, positions, mapReady, styleMode]);
-
   // The ring being drawn: the closed polygon once it is one, the open line
   // before that, plus a dot on every corner so a misplaced click is visible.
   useEffect(() => {
@@ -1477,9 +1386,6 @@ export default function NetworkTwinView() {
         if (isSiteHidden(site, hiddenIds)) continue;
         // Nothing to read on it: off the map until the Layers tab asks.
         if (quietIds.has(site.id)) continue;
-        // The replay draws these sites itself. Two things painting one hospital
-        // in two different colours is worse than either of them alone.
-        if (replayFrame) continue;
         const pos = positions.get(site.id)!;
         const el = document.createElement("div");
         const sev = site.worstAlertSeverity;
@@ -1589,7 +1495,7 @@ export default function NetworkTwinView() {
     return () => {
       mounted = false;
     };
-  }, [network, mapReady, positions, hiddenIds, quietIds, replayFrame, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock, scenarioDot, pastOn]);
+  }, [network, mapReady, positions, hiddenIds, quietIds, badgeMetric, badgeRule, badgeUnit, forecastOfSite, paintedSites, momentShown, mapClock, scenarioDot, pastOn]);
 
   // The dots as they were. A cursor being dragged asks for this many times a second: the colour and the name change, and nothing else.
   const paintPastRef = useRef<(() => void) | null>(null);
@@ -2739,55 +2645,52 @@ export default function NetworkTwinView() {
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <WorldSwitch world={world} onPick={pickWorld} />
         {/* The moment the map is painted at: the last reading, or so many hours ahead
-            from the forecast of a shown model. Offered only for a measure a shown model
-            forecasts, and not while a replay owns the fill. */}
-        {!replayFrame ? (
-          <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
-            {/* Behind now, what was measured. A scenario can start there too. */}
-            {(
-              PAST_JUMPS.map((h) => {
-                  const on = pastShown !== null && Math.abs(Date.now() - h * 3_600_000 - pastShown) < 10 * 60_000;
-                  return (
-                    <button
-                      key={h}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        goPast(momentOf(Date.now() - h * 3_600_000, 0, Date.now()));
-                        setTimelineOpen(true);
-                      }}
-                      title={`The network as it was ${h} h ago, from the readings kept`}
-                      className={cn("rounded-full px-3 text-[14px]", on ? "bg-line-strong text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
-                    >
-                      −{h} h
-                    </button>
-                  );
-                })
-            )}
-            {(liveForecasts.size > 0 ? MOMENTS : NOW_ONLY).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={pastShown === null && momentShown === m}
-                onClick={() => {
-                  goPast(null);
-                  setMoment(m);
-                }}
-                title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
-                className={cn(
-                  "rounded-full px-3 text-[14px]",
-                  pastShown !== null || momentShown !== m
-                    ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                    : m === 0
-                      ? "bg-line-strong text-ink"
-                      : "bg-scenario-soft text-scenario",
-                )}
-              >
-                {momentLabel(m)}
-              </button>
-            ))}
-          </span>
-        ) : null}
+            from the forecast of a shown model. */}
+        <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
+          {/* Behind now, what was measured. A scenario can start there too. */}
+          {(
+            PAST_JUMPS.map((h) => {
+                const on = pastShown !== null && Math.abs(Date.now() - h * 3_600_000 - pastShown) < 10 * 60_000;
+                return (
+                  <button
+                    key={h}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      goPast(momentOf(Date.now() - h * 3_600_000, 0, Date.now()));
+                      setTimelineOpen(true);
+                    }}
+                    title={`The network as it was ${h} h ago, from the readings kept`}
+                    className={cn("rounded-full px-3 text-[14px]", on ? "bg-line-strong text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink")}
+                  >
+                    −{h} h
+                  </button>
+                );
+              })
+          )}
+          {(liveForecasts.size > 0 ? MOMENTS : NOW_ONLY).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={pastShown === null && momentShown === m}
+              onClick={() => {
+                goPast(null);
+                setMoment(m);
+              }}
+              title={m === 0 ? "Each site painted from its last reading" : `Each site painted from its forecast ${m} h from now. A forecast, not a measurement.`}
+              className={cn(
+                "rounded-full px-3 text-[14px]",
+                pastShown !== null || momentShown !== m
+                  ? "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                  : m === 0
+                    ? "bg-line-strong text-ink"
+                    : "bg-scenario-soft text-scenario",
+              )}
+            >
+              {momentLabel(m)}
+            </button>
+          ))}
+        </span>
         {pastShown !== null ? (
           <span role="status" className={cn("flex h-9 items-center gap-2 rounded-full bg-surface/85 pr-4 text-[14px] text-ink-body backdrop-blur-xl", inScenario ? "pl-4" : "pl-1")}>
             <button
@@ -3120,8 +3023,6 @@ export default function NetworkTwinView() {
                 ["explorer", "Explorer"],
                 ["layers", "Layers"],
                 ["views", "Views"],
-                // It plays a simulated event. What really happened is on the cursor of the timeline.
-                ["replay", "Simulate"],
                 ["spread", "Spread"],
               ] as const
             ).map(([id, label]) => (
@@ -3226,8 +3127,8 @@ export default function NetworkTwinView() {
           {/* Named for the two tabs it holds rather than hidden from the one it
               does not. Excluding only the explorer left this box rendering
               empty on every tab added since, and an empty `flex-1` is not
-              nothing on screen — it took half the rail and pushed the replay
-              and the spread down into the bottom of it. */}
+              nothing on screen — it took half the rail and pushed the spread
+              down into the bottom of it. */}
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto p-2",
@@ -3325,8 +3226,8 @@ export default function NetworkTwinView() {
                   ) : null}
                   {waveIntensity ? (
                     <p className="pt-1 text-[12px] leading-snug text-warn-ink">
-                      A run is playing, and it owns the fill. The choropleth returns when the
-                      replay is cleared.
+                      A run is playing, and it owns the fill. The choropleth returns when it
+                      is cleared.
                     </p>
                   ) : null}
                 </div>
@@ -3415,12 +3316,6 @@ export default function NetworkTwinView() {
               and hides every other — which is the gesture you actually want
               when you say "show me Centre-Sud": its 59 installations stay, the
               other 131 go. */}
-          {panelTab === "replay" ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <ReplayPanel env={env} twinScenarioId={null} onFrame={setReplayFrame} />
-            </div>
-          ) : null}
-
           {panelTab === "spread" ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <SpreadPanel
@@ -3882,7 +3777,7 @@ export default function NetworkTwinView() {
           }
           frame={pastFrame}
           cursor={pastShown}
-          onCursor={replayFrame ? undefined : goPast}
+          onCursor={goPast}
           onHold={setScrubbing}
           onReach={reach}
           series={timelineSeries}
