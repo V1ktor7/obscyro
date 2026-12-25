@@ -7,7 +7,7 @@ import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fas
 import errorHandler from "../plugins/error-handler.js";
 import eventTypeRoutes from "../routes/event-types.js";
 import { ToolError } from "./analyst-tools.js";
-import { groupsOf, strikeUnits, type Known } from "./events-several.js";
+import { groupsOf, strikeUnits, writtenOn, type Known } from "./events-several.js";
 import { readStruck, type EventCapability } from "./event-types.js";
 import type { Def } from "./forecast-options.js";
 import type { FunctionReads } from "./function-types.js";
@@ -93,6 +93,16 @@ test("the units make their own groups, from what several of them share", () => {
   // Not the names, all different; not the date, the same for all; and one group for a code and its name.
   assert.deepEqual(out, [{ by: "region", groups: [{ name: "East", units: ["e", "f"] }, { name: "North", units: ["a", "b"] }, { name: "South", units: ["c", "d"] }] }]);
   assert.deepEqual(groupsOf([unit("a", "North", "01"), unit("b", "South", "02")]), []);
+  // Written on four of nine, it does not cut the network.
+  const few = ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((id, i) => ({ id, properties: i < 4 ? { status: i < 2 ? "one" : "two" } : {} }));
+  assert.deepEqual(groupsOf(few), []);
+});
+
+test("a unit is grouped by what is written on the place it is at, under the names of the ontology", () => {
+  const ward = { properties: { name: "Emergency", floor: "1", region: "old" }, property_schema: [{ key: "floor", label: "Floor" }] };
+  const building = { properties: { name: "General", region: "North" }, property_schema: [{ key: "region", label: " " }, { key: "name" }] };
+  assert.deepEqual(writtenOn([ward, building]), { name: "General", Floor: "1", region: "North" });
+  assert.deepEqual(writtenOn([{ properties: null, property_schema: null }]), {});
 });
 
 test("the route takes units with their events, and refuses what it cannot read", async () => {

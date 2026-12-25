@@ -177,9 +177,9 @@ const eventTypeRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "The groups that the units a measure is forecast at make",
         description:
-          "An event hits a region, an establishment, a floor. Each text property whose values several of these units " +
-          "share makes a set of groups, `by` the name the ontology gives it; a property that says the same of all of " +
-          "them, or something else of nearly each, makes none. Of two properties that cut the units the same way, a " +
+          "An event hits a region, an establishment, a floor. Each text property of these units, or of the place they " +
+          "are at, whose values several of them share makes a set of groups, `by` the name the ontology gives it; one " +
+          "that says the same of all of them, something else of nearly each, or is written on a few only, makes none. Of two properties that cut the units the same way, a " +
           "code and its name, only the one written in words is given. Nothing is recognised by its name. Reads only.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),

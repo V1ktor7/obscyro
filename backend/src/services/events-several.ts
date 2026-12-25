@@ -128,7 +128,8 @@ export interface UnitGroups {
 /**
  * The groups the units make by themselves, from what is written on them. A
  * property groups when its values are shared: one that says the same of every
- * unit, or something else of nearly each, does not. No name is recognised.
+ * unit, or something else of nearly each, does not, and neither does one that
+ * is written on a few of them only. No name is recognised.
  * Two properties that cut the units the same way, a code and its name, are one
  * group, under the one that is written in words.
  */
@@ -145,7 +146,8 @@ export function groupsOf(units: readonly { id: string; properties: Record<string
   }
   const cuts = new Map<string, { letters: number; of: UnitGroups }>();
   for (const [by, values] of held) {
-    if (values.size < 2 || values.size > units.length / 2) continue;
+    const written = [...values.values()].reduce((n, of) => n + of.length, 0);
+    if (values.size < 2 || values.size > written / 2 || written < units.length / 2) continue;
     const groups = [...values].map(([name, of]) => ({ name, units: of.sort() })).sort((a, b) => a.name.localeCompare(b.name));
     const cut = groups.map((g) => g.units.join(",")).sort().join(";");
     const letters = groups.reduce((n, g) => n + g.name.replace(/[^\p{L}]/gu, "").length, 0);
@@ -155,12 +157,54 @@ export function groupsOf(units: readonly { id: string; properties: Record<string
   return [...cuts.values()].map((c) => c.of).sort((a, b) => a.groups.length - b.groups.length);
 }
 
+/** An object as the groups read it: what is written on it, and how its type names each property. */
+export interface Written {
+  properties: Record<string, unknown> | null;
+  property_schema: unknown;
+}
+
+/** What is written on a unit, then on the place it is at: a region is said of a building, seldom of the ward in it. The place is what the map shows, and wins. */
+export function writtenOn(objects: readonly Written[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { properties, property_schema } of objects) {
+    const labels = new Map((Array.isArray(property_schema) ? (property_schema as { key?: unknown; label?: unknown }[]) : []).map((p) => [p.key, p.label]));
+    for (const [key, value] of Object.entries(properties ?? {})) {
+      const label = labels.get(key);
+      out[typeof label === "string" && label.trim() ? label.trim() : key] = value;
+    }
+  }
+  return out;
+}
+
 /** The groups of the units something is forecast at, for a measure. */
 export async function listUnitGroups(db: DbClient, env: EnvironmentRow, metric: string, clock = new Date()): Promise<UnitGroups[]> {
   const ids = (await shownForecastsOfMetric(db, env, metric, clock)).map((f) => f.unit);
   if (ids.length === 0) return [];
-  const { rows } = await db.query<{ id: string; properties: Record<string, unknown> | null }>(`SELECT id, properties FROM app.ontology_object_instances WHERE id = ANY($1::uuid[])`, [ids]);
-  return groupsOf(rows.map((r) => ({ id: r.id, properties: r.properties ?? {} })));
+  // The place of a unit is the one `rollupPlaces` puts it at on the map: a physical object its figures flow to.
+  const { rows } = await db.query<Written & { unit: string; place: boolean }>(
+    `SELECT u.id AS unit, false AS place, u.properties, t.property_schema
+       FROM app.ontology_object_instances u
+       JOIN app.ontology_object_types t ON t.id = u.object_type_id
+      WHERE u.id = ANY($1::uuid[])
+      UNION ALL
+     SELECT * FROM (
+       SELECT DISTINCT ON (g.unit) g.unit, true, p.properties, t.property_schema
+         FROM (SELECT li.id,
+                      CASE WHEN lt.aggregate_toward = 'source' THEN li.to_instance_id ELSE li.from_instance_id END AS unit,
+                      CASE WHEN lt.aggregate_toward = 'source' THEN li.from_instance_id ELSE li.to_instance_id END AS place
+                 FROM app.ontology_link_instances li
+                 JOIN app.ontology_link_types lt ON lt.id = li.link_type_id
+                WHERE li.valid_to IS NULL AND lt.aggregates = 'metrics' AND NOT lt.transitive
+                  AND (li.from_instance_id = ANY($1::uuid[]) OR li.to_instance_id = ANY($1::uuid[]))) g
+         JOIN app.ontology_object_instances p ON p.id = g.place
+         JOIN app.ontology_object_types t ON t.id = p.object_type_id AND t.nature = 'physical'
+        WHERE g.unit = ANY($1::uuid[])
+        ORDER BY g.unit, g.id) at_place`,
+    [ids],
+  );
+  const byUnit = new Map(ids.map((id) => [id, [] as (Written & { place: boolean })[]]));
+  for (const r of rows) byUnit.get(r.unit)?.push(r);
+  return groupsOf([...byUnit].map(([id, on]) => ({ id, properties: writtenOn(on.sort((a, b) => Number(a.place) - Number(b.place))) })));
 }
 
 /** What the units were held against, said with them. */
