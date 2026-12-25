@@ -163,8 +163,10 @@ import {
   type KeptScenario,
 } from "../forecast-models-api";
 import { EventsSection } from "./EventsSection";
-import { addEvent, changeSaid, dropEvent, eventsText, moveEvent, sizeEvent, spanOf, type TriedEvent } from "./events-ahead";
-import { fetchEvents, fetchWithEvents, type EventsRead, type WithEvents } from "../events-api";
+import { addEvent, changeSaid, dropEvent, eventsAt, eventsText, moveEvent, sizeAt, sizeEvent, spanOf, spare, spreadTo, toggleAt, type Hits, type TriedEvent } from "./events-ahead";
+import { groupsWithin, hitTags, several, struckRows, struckSaid, unitsAsked, type Reachable } from "./events-several";
+import { SitesStruck } from "./SitesStruck";
+import { fetchEvents, fetchStruckUnits, fetchUnitGroups, fetchWithEvents, type EventsRead, type StruckUnits, type UnitGroups, type WithEvents } from "../events-api";
 import { decisionSteps, decisionsOf, partDecided, refusalOf, timelinePlan, type Expected } from "./forecast-decisions";
 import { laneAsk, laneReader } from "./forecast-past";
 import { useLanePast } from "./use-lane-past";
@@ -396,6 +398,8 @@ const OPTIONS_SHARED_MS = 30_000;
 const NO_KEPT_SCENARIOS: KeptScenario[] = [];
 const NO_WHAT_IF = startWhatIf();
 const NO_TRIED: readonly TriedEvent[] = [];
+const NO_HITS: Hits = {};
+const NO_TAGS: ReadonlyMap<string, SiteTag> = new Map();
 
 /** A round control laid on the map. */
 const ROUND = "flex h-10 w-10 items-center justify-center rounded-full bg-surface-hover/85 text-ink-body backdrop-blur hover:text-ink disabled:text-ink-ghost";
@@ -437,6 +441,8 @@ export default function NetworkTwinView() {
   // What the units around an opened alert say under their dots, by site: read
   // where the markers are built, which happens after the alert was opened too.
   const aroundTagsRef = useRef<ReadonlyMap<string, SiteTag>>(new Map());
+  /** Those of the sites an event hits, in Scenario mode: they come first. */
+  const hitTagsRef = useRef<ReadonlyMap<string, SiteTag>>(new Map());
   useEffect(() => {
     selectedRef.current = selectedId;
     // The markers outlive a change of selection: the name of the site picked
@@ -527,7 +533,8 @@ export default function NetworkTwinView() {
   const [savingFlow, setSavingFlow] = useState(false);
   // Marker handlers are built once per snapshot, so they read current state
   // through a ref rather than a stale closure.
-  const siteClickRef = useRef<((siteId: string) => void) | null>(null);
+  /** True when the click was taken by something else than picking the site: the map then stays where it is. */
+  const siteClickRef = useRef<((siteId: string) => boolean | void) | null>(null);
 
   // Shapes — the areas a site covers, and the PostGIS questions they answer.
   // The capability check comes first: this deployment does not have the
@@ -591,6 +598,12 @@ export default function NetworkTwinView() {
       const pos = positions.get(siteId);
       if (pos) addVertex(pos[0], pos[1]);
       return;
+    }
+    if (pickingHere) {
+      const site = reachable.find((r) => r.siteId === siteId);
+      if (site) changeHits((w) => toggleAt(w, pickingHere.id, site.unitId));
+      setPickSaid(site ? null : `${calmName(nameOfSite(siteId))}: nothing is ${scenarioPast ? "kept" : "forecast"} there, so it cannot be counted.`);
+      return true;
     }
     if (!drawing) {
       // A site chosen on the map ends whatever the explorer had picked: its
@@ -1552,7 +1565,7 @@ export default function NetworkTwinView() {
         el.addEventListener("click", (e) => {
           e.stopPropagation();
           over(false);
-          siteClickRef.current?.(site.id);
+          if (siteClickRef.current?.(site.id) === true) return;
           mapRef.current?.flyTo({ center: pos, zoom: Math.max(mapRef.current.getZoom(), 11) });
         });
         const marker = new mapboxgl.Marker({ element: el, anchor: "bottom" })
@@ -1562,8 +1575,8 @@ export default function NetworkTwinView() {
       }
       // Built again by a read of now while the page is behind it: painted as of then at once.
       paintPastRef.current?.();
-      // Markers built while an alert is open carry its tags at once.
-      tagAround(markersRef.current.map((m) => m.getElement()), aroundTagsRef.current);
+      // Markers built while an alert is open, or an event set, carry its tags at once.
+      tagAround(markersRef.current.map((m) => m.getElement()), hitTagsRef.current.size > 0 ? hitTagsRef.current : aroundTagsRef.current);
       if (!fittedRef.current && network.sites.length > 0) {
         fittedRef.current = true;
         if (map.getZoom() <= 3) {
@@ -2142,11 +2155,18 @@ export default function NetworkTwinView() {
   const calmForecast: Pick<ShownForecast, "metric" | "origin" | "issuedAt" | "step" | "low" | "likely" | "high"> | null = !inScenario ? null : scenarioPast ? followed : (unitForecasts.find((f) => f.metric === badgeMetric) ?? null);
   // A plan made on the past is not the one made on now: each keeps its own.
   const whatIfKey = readUnitId ? `${readUnitId}|${badgeMetric}${scenarioPast ? "|past" : ""}` : null;
-  const whatIf = (whatIfKey && whatIfs[whatIfKey]) || NO_WHAT_IF;
+  const plansHere = (whatIfKey && whatIfs[whatIfKey]) || NO_WHAT_IF;
   const changeWhatIf = (change: (w: WhatIf) => WhatIf) => {
     if (!whatIfKey) return;
     setWhatIfs((all) => ({ ...all, [whatIfKey]: change(all[whatIfKey] ?? NO_WHAT_IF) }));
   };
+  // An event is not of a site: a storm hits several. The events are held by measure, each with the units it hits and how
+  // hard, and the scenarios of a unit are counted on those that hit it.
+  const hitsKey = `${env}|${badgeMetric}${scenarioPast ? "|past" : ""}`;
+  const [hitsHeld, setHitsHeld] = useState<Record<string, Hits>>({});
+  const hits = hitsHeld[hitsKey] ?? NO_HITS;
+  const changeHits = (change: (w: Hits) => Hits) => setHitsHeld((all) => ({ ...all, [hitsKey]: change(all[hitsKey] ?? NO_HITS) }));
+  const whatIf = useMemo((): WhatIf => ({ ...plansHere, events: readUnitId ? eventsAt(hits, readUnitId) : [] }), [plansHere, hits, readUnitId]);
   const setsKey = JSON.stringify(setsOf(whatIf));
   // Counted on one forecast: made again, its figures are other figures, and nothing is decided on those that were shown before.
   const scenarioIssued = calmForecast?.issuedAt ?? null;
@@ -2193,6 +2213,80 @@ export default function NetworkTwinView() {
   useEffect(() => {
     if (!scrubbing) setAnchor(scenarioPast ? pastShown : null);
   }, [scrubbing, scenarioPast, pastShown]);
+  // What is ahead of each site: its forecast, or what was measured after the moment the page is shown at.
+  const aheadOfSites = useMemo(
+    () => (!inScenario || !network ? NO_FORECASTS_AT_ALL : pastShown === null ? forecastOfSite : followedAt(network.sites, pastRead, badgeMetric, pastShown, hourNow)),
+    [inScenario, network, forecastOfSite, pastRead, badgeMetric, pastShown, hourNow],
+  );
+  // An event can be counted at a site that counts one unit, with something ahead of it.
+  const reachable = useMemo(
+    (): Reachable[] => (network?.sites ?? []).flatMap((s) => (aheadOfSites.has(s.id) && s.contributingUnits.length === 1 ? [{ siteId: s.id, unitId: s.contributingUnits[0]!.id, name: calmName(s.name) }] : [])),
+    [network, aheadOfSites],
+  );
+  const [groupsHeld, setGroupsHeld] = useState<{ key: string; groups: UnitGroups[] } | null>(null);
+  const groupsKey = inScenario && env ? `${env}|${badgeMetric}` : null;
+  useEffect(() => {
+    if (!groupsKey || !env) return;
+    let cancelled = false;
+    fetchUnitGroups(env, badgeMetric)
+      .then((groups) => !cancelled && setGroupsHeld({ key: groupsKey, groups }))
+      // Without them the sites are still picked on the map, or all at once.
+      .catch(() => !cancelled && setGroupsHeld({ key: groupsKey, groups: [] }));
+    return () => {
+      cancelled = true;
+    };
+  }, [groupsKey, env, badgeMetric]);
+  const hitGroups = useMemo(() => groupsWithin(groupsHeld && groupsHeld.key === groupsKey ? groupsHeld.groups : [], reachable), [groupsHeld, groupsKey, reachable]);
+  const unitsHere = useMemo(() => (inScenario ? unitsAsked(hits) : []), [inScenario, hits]);
+  // One event at several sites: the server counts each of them, and says what is usual there.
+  const severalHere = several(unitsHere, readUnitId);
+  const severalAsOf = scenarioPast ? new Date(pastShown).toISOString() : null;
+  const severalText = env && severalHere && !scrubbing ? JSON.stringify(unitsHere) : null;
+  const severalOf = `${hitsKey}|${severalAsOf ?? ""}`;
+  const [severalHeld, setSeveralHeld] = useState<{ of: string; text: string; read: StruckUnits | null } | null>(null);
+  useEffect(() => {
+    if (!severalText || !env) return;
+    let cancelled = false;
+    const read = () =>
+      fetchStruckUnits(env, badgeMetric, JSON.parse(severalText) as ReturnType<typeof unitsAsked>, severalAsOf)
+        .then((r) => !cancelled && setSeveralHeld({ of: severalOf, text: severalText, read: r }))
+        // A count that fails keeps the figures of these same events, and shows none for others.
+        .catch(() => !cancelled && setSeveralHeld((held) => (held && held.of === severalOf && held.text === severalText && held.read ? held : { of: severalOf, text: severalText, read: null })));
+    // Several presses in a row are one question.
+    const first = setTimeout(() => void read(), 350);
+    const again = severalAsOf ? null : setInterval(() => void read(), FORECASTS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(first);
+      if (again) clearInterval(again);
+    };
+  }, [severalText, env, badgeMetric, severalAsOf, severalOf]);
+  const severalRead = severalHere && severalHeld?.of === severalOf ? severalHeld : null;
+  const hitRows = useMemo(() => (severalRead?.read ? struckRows(severalRead.read.units, hits, reachable, badgeRule) : null), [severalRead, hits, reachable, badgeRule]);
+  // The list takes the timeline once an event hits a second site. A site opened from it is drawn alone, until the list is asked for again.
+  const [oneSite, setOneSite] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [pickSaid, setPickSaid] = useState<string | null>(null);
+  const pickingHere = (inScenario && hits.events?.find((e) => e.id === picking)) || null;
+  const stopPicking = useCallback(() => {
+    setPicking(null);
+    setPickSaid(null);
+    setTimelineOpen(true);
+  }, []);
+  useEffect(() => {
+    if (!pickingHere) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") stopPicking();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickingHere, stopPicking]);
+  // Every site an event hits is ringed on the map, and says what it comes to.
+  useEffect(() => {
+    const tags = !inScenario ? NO_TAGS : hitTags(hits, hitRows ?? [], reachable, (v) => formatMetricValue(v, badgeUnit ?? "number"));
+    hitTagsRef.current = tags;
+    tagAround(markersRef.current.map((m) => m.getElement()), tags.size > 0 ? tags : aroundTagsRef.current);
+  }, [inScenario, hits, hitRows, reachable, badgeUnit, selectedId]);
   // The scenarios kept on the server for this unit and measure: read on entering the mode, and again after one is kept or removed.
   useEffect(() => {
     if (!inScenario || !env || !readUnitId || !whatIfKey) return;
@@ -2269,6 +2363,7 @@ export default function NetworkTwinView() {
   const scenarioCalm = inScenario && !!selected && !!readUnitId && !!scenarioForecast && !!badgeRule && !scenarioPeak;
   const scenarioOpen = inScenario && (!scenarioBlocked || scenarioCalm);
   const triedEvents = whatIf.events ?? NO_TRIED;
+  const allEvents = hits.events ?? NO_TRIED;
   const addFrom = (ref: string, at: number | null) => {
     const [kind, id] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
     const written = kind === "event" ? eventsHeld?.read?.events.find((e) => e.id === id) : undefined;
@@ -2277,9 +2372,11 @@ export default function NetworkTwinView() {
     const place = written ? spanOf(written) : null;
     // Clicked, one that is still to come is set at its own hour. Anything else starts now, and is dragged from there.
     const when = at ?? (place && place.from > scenarioNow ? place.from : scenarioNow);
-    changeWhatIf((w) => addEvent(w, { type: type.id, name: type.name, amount: written?.amount ?? null, lasts: place && place.until !== null ? place.until - place.from : null, ...(written ? { like: written.title } : {}) }, when, scenarioNow));
+    if (!readUnitId) return;
+    changeHits((w) => addEvent(w, { type: type.id, name: type.name, amount: written?.amount ?? null, lasts: place && place.until !== null ? place.until - place.from : null, unit: readUnitId, ...(written ? { like: written.title } : {}) }, when, scenarioNow));
     setTimelineOpen(true);
   };
+  const placeEvent = (id: string, place: Place | null) => changeHits((w) => (place ? moveEvent(w, id, place) : dropEvent(w, id)));
   const timelineEvents: TimelineEvent[] = [
     ...(eventsHeld?.read?.events ?? []).flatMap((e) => {
       const place = spanOf(e);
@@ -2303,17 +2400,16 @@ export default function NetworkTwinView() {
     if (!inScenario || !badgeRule || !network) return [];
     const lowIsBad = badgeRule.op === "<" || badgeRule.op === "<=";
     const from = pastShown ?? mapClock;
-    const ahead = pastShown === null ? forecastOfSite : followedAt(network.sites, pastRead, badgeMetric, pastShown, hourNow);
     return network.sites
       .flatMap((s) => {
-        const f = ahead.get(s.id);
+        const f = aheadOfSites.get(s.id);
         const peak = f ? peakAhead(f, badgeRule, from) : null;
         return peak ? [{ siteId: s.id, name: s.name, likely: peak.point.likely, says: `${formatMetricValue(peak.point.likely, badgeUnit ?? "number")} ${clockText(peak.point.at, from)}` }] : [];
       })
       .sort((a, b) => (lowIsBad ? a.likely - b.likely : b.likely - a.likely))
       .slice(0, 8)
       .map(({ siteId, name, says }) => ({ siteId, name, says }));
-  }, [inScenario, badgeRule, network, forecastOfSite, mapClock, badgeUnit, badgeMetric, pastShown, pastRead, hourNow]);
+  }, [inScenario, badgeRule, network, aheadOfSites, mapClock, badgeUnit, pastShown]);
   const peakSaid = scenarioPeak ? clockText(scenarioPeak.point.at, scenarioNow) : "";
   const scenarioHead =
     scenarioPast
@@ -2508,7 +2604,7 @@ export default function NetworkTwinView() {
   useEffect(() => {
     const tags = tagsBySite(aroundMap, (unitId) => siteOfUnit(unitId)?.id ?? null);
     aroundTagsRef.current = tags;
-    tagAround(markersRef.current.map((m) => m.getElement()), tags);
+    tagAround(markersRef.current.map((m) => m.getElement()), hitTagsRef.current.size > 0 ? hitTagsRef.current : tags);
   }, [aroundMap, siteOfUnit, selectedId]);
 
   // The transfer picked in it: a line between the two sites.
@@ -2770,6 +2866,15 @@ export default function NetworkTwinView() {
             </button>
           </span>
         ) : null}
+        {pickingHere ? (
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 pl-4 pr-1.5 text-[14px] text-ink backdrop-blur-xl">
+            <MapPin className="h-3.5 w-3.5 text-warn-ink" aria-hidden="true" />
+            {pickSaid ?? `Click the sites “${pickingHere.name}” hits · ${Object.keys(pickingHere.at ?? {}).length}`}
+            <button type="button" onClick={stopPicking} className="h-6 rounded-full bg-line-strong px-3 text-[13px] text-ink">
+              Done
+            </button>
+          </span>
+        ) : null}
         {drawing ? (
           <span className="flex items-center gap-1.5 rounded bg-brand-soft px-2 py-0.5 text-[13px] font-medium text-brand-deep">
             <Spline className="h-3 w-3" />
@@ -2920,19 +3025,44 @@ export default function NetworkTwinView() {
               past={scenarioPast}
               calm={scenarioCalm}
               calmValue={calmValue}
-              eventsMeta={triedEvents.length > 0 ? String(triedEvents.length) : undefined}
+              eventsMeta={allEvents.length > 0 ? String(allEvents.length) : undefined}
               events={
                 scenarioOpen ? (
                   <EventsSection
                     read={eventsHeld?.read ?? null}
                     failed={!!eventsHeld && eventsHeld.read === null}
-                    events={triedEvents}
+                    events={allEvents}
+                    where={
+                      readUnitId
+                        ? {
+                            unit: readUnitId,
+                            all: reachable.map((r) => r.unitId),
+                            groups: hitGroups,
+                            picking: pickingHere?.id ?? null,
+                            onSpread: (id, units) => {
+                              changeHits((w) => spreadTo(w, id, units));
+                              setOneSite(false);
+                              stopPicking();
+                              // The map shows where it hits.
+                              if (units.length > 1) fitSites(reachable.filter((r) => units.includes(r.unitId)).map((r) => r.siteId));
+                            },
+                            onPick: (id) => {
+                              if (!id) return stopPicking();
+                              setPicking(id);
+                              setPickSaid(null);
+                              setOneSite(false);
+                              // The hand needs the map: the timeline comes back once the sites are picked.
+                              setTimelineOpen(false);
+                            },
+                          }
+                        : undefined
+                    }
                     said={struckExact ? (struck?.read?.events ?? null) : null}
                     notCounted={struckExact && !!struck && struck.read === null}
                     now={scenarioNow}
                     onAdd={(ref) => addFrom(ref, null)}
-                    onAmount={(id, amount) => changeWhatIf((w) => sizeEvent(w, id, amount))}
-                    onRemove={(id) => changeWhatIf((w) => dropEvent(w, id))}
+                    onAmount={(id, amount) => changeHits((w) => sizeEvent(w, id, amount))}
+                    onRemove={(id) => changeHits((w) => dropEvent(w, id))}
                   />
                 ) : null
               }
@@ -3615,6 +3745,8 @@ export default function NetworkTwinView() {
               if (!site) return;
               // The plans become scenarios A, B, C of that unit: changed, compared and decided there, and counted again.
               setWhatIfs((all) => ({ ...all, [`${counted.unit.id}|${counted.metric.key}`]: whatIfOf(counted.plans.map((p) => p.actions.map((a) => a.key)), index) }));
+              // They were counted with nothing hitting that unit: the events set here leave it.
+              setHitsHeld((all) => ({ ...all, [`${env}|${counted.metric.key}`]: spare(all[`${env}|${counted.metric.key}`] ?? NO_HITS, counted.unit.id) }));
               setBadgeMetric(counted.metric.key);
               pickSite(site.id);
               setAnalystOpen(false);
@@ -3702,7 +3834,41 @@ export default function NetworkTwinView() {
           onDropAction={inScenario && !scenarioBlocked && !scrubbing ? (key, at) => changeWhatIf((w) => dropIn(w, key, at, scenarioCounted?.options ?? [], scenarioNow)) : undefined}
           takesAction={(key) => planKeys.has(key)}
           events={timelineEvents}
-          onPlaceEvent={scenarioOpen && !scrubbing ? (id, place) => changeWhatIf((w) => (place ? moveEvent(w, id, place) : dropEvent(w, id))) : undefined}
+          onPlaceEvent={scenarioOpen && !scrubbing ? placeEvent : undefined}
+          several={
+            severalHere
+              ? {
+                  count: unitsHere.length,
+                  on: !oneSite && !scrubbing,
+                  onShow: (on) => setOneSite(!on),
+                  said: hitRows ? struckSaid(hitRows).head : "",
+                  body: (
+                    <SitesStruck
+                      rows={hitRows}
+                      counting={severalRead?.text !== severalText}
+                      failed={!!severalRead && severalRead.text === severalText && severalRead.read === null}
+                      events={allEvents.map((e) => {
+                        const type = eventsHeld?.read?.types.find((t) => t.id === e.type);
+                        return { ...e, in: type?.changes?.in ?? "units", change: e.amount === null ? null : changeSaid(type, e.amount) };
+                      })}
+                      now={scenarioNow}
+                      past={scenarioPast}
+                      hours={windowHours}
+                      held={severalRead?.read?.usual ?? null}
+                      format={(v) => formatMetricValue(v, badgeUnit ?? "number")}
+                      selected={readUnitId}
+                      onSite={(id) => {
+                        pickSite(id);
+                        setOneSite(true);
+                      }}
+                      onForce={(id, unit, amount) => changeHits((w) => (amount === null ? toggleAt(w, id, unit) : sizeAt(w, id, unit, amount)))}
+                      onPlaceEvent={placeEvent}
+                      onDropEvent={scenarioOpen && (eventsHeld?.read?.types.some((t) => t.problem === null) ?? false) ? addFrom : undefined}
+                    />
+                  ),
+                }
+              : null
+          }
           onDropEvent={scenarioOpen && !scrubbing && (eventsHeld?.read?.types.some((t) => t.problem === null) ?? false) ? addFrom : undefined}
           rule={badgeRule}
           onPick={

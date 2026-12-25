@@ -11,14 +11,15 @@
  */
 
 import Link from "next/link";
-import { GripVertical, Plus, X } from "lucide-react";
+import { GripVertical, MapPin, Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 
-import type { EventsRead, WithEvents } from "../events-api";
+import type { EventsRead, UnitGroups, WithEvents } from "../events-api";
 import { dragged, useDrop } from "./drag";
-import { EVENTS_MOST, changeSaid, counted, lastsSaid, spanOf, spanSaid, type TriedEvent } from "./events-ahead";
+import { EVENTS_MOST, changeSaid, counted, lastsSaid, spanOf, spanSaid, touches, type TriedEvent } from "./events-ahead";
+import { reaches } from "./events-several";
 import { HowToRead } from "./HowToRead";
 
 /** The events written down that are listed to be copied, at most. */
@@ -27,6 +28,71 @@ const LISTED = 6;
 /** How a type or an event is named while it is dragged: the timeline gives the same name back. */
 export const typeRef = (id: string) => `type:${id}`;
 export const objectRef = (id: string) => `event:${id}`;
+
+/** Where the events can hit: the site on screen, a group of sites, all of them, or those clicked on the map. */
+export interface Where {
+  /** The unit of the site on screen. */
+  unit: string;
+  /** Every unit an event can be counted at. */
+  all: readonly string[];
+  groups: readonly UnitGroups[];
+  /** The event whose sites are being clicked on the map. */
+  picking: string | null;
+  onSpread: (id: string, units: readonly string[]) => void;
+  onPick: (id: string | null) => void;
+}
+
+const PILL = "h-7 shrink-0 rounded-full px-3 text-[13px]";
+const pill = (on: boolean) => cn(PILL, on ? "bg-line-strong text-ink" : "bg-canvas/40 text-ink-muted hover:text-ink");
+
+function WhereItHits({ e, where }: { e: TriedEvent; where: Where }) {
+  const n = Object.keys(e.at ?? {}).length;
+  const picking = where.picking === e.id;
+  const options = where.groups.flatMap((g, i) => g.groups.map((v, j) => ({ key: `${i}:${j}`, units: v.units })));
+  const [one, all] = [reaches(e, [where.unit]), reaches(e, where.all)];
+  const group = one || all ? "" : (options.find((o) => reaches(e, o.units))?.key ?? "");
+  return (
+    <div role="group" aria-label={`Where ${e.name} hits`} className="flex flex-col gap-1.5">
+      <span className="flex items-center justify-between gap-2 text-[13px] text-ink-body">
+        {n === 0 ? "Hits no site yet" : `Hits ${n} site${n === 1 ? "" : "s"}`}
+        <button type="button" aria-pressed={picking} onClick={() => where.onPick(picking ? null : e.id)} className={cn("flex items-center gap-1 text-[13px]", picking ? "text-warn-ink" : "text-ink-muted hover:text-ink")}>
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+          {picking ? "Done" : "Pick on the map"}
+        </button>
+      </span>
+      <span className="flex min-w-0 items-center gap-1">
+        <button type="button" aria-pressed={one} onClick={() => where.onSpread(e.id, [where.unit])} className={pill(one)}>
+          This site
+        </button>
+        <button type="button" aria-pressed={all} onClick={() => where.onSpread(e.id, where.all)} className={pill(all)}>
+          All {where.all.length}
+        </button>
+        {options.length > 0 ? (
+          <select
+            aria-label={`A group of sites ${e.name} hits`}
+            value={group}
+            onChange={(x) => {
+              const to = options.find((o) => o.key === x.target.value);
+              if (to) where.onSpread(e.id, to.units);
+            }}
+            className={cn(pill(group !== ""), "min-w-0 flex-1 cursor-pointer truncate border-0 pr-1 focus:outline-none focus:ring-1 focus:ring-brand")}
+          >
+            <option value="">A group…</option>
+            {where.groups.map((g, i) => (
+              <optgroup key={g.by} label={g.by.replace(/_/g, " ")}>
+                {g.groups.map((v, j) => (
+                  <option key={v.name} value={`${i}:${j}`}>
+                    {v.name} ({v.units.length})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        ) : null}
+      </span>
+    </div>
+  );
+}
 
 export function EventsSection({
   read,
@@ -38,6 +104,7 @@ export function EventsSection({
   onAdd,
   onAmount,
   onRemove,
+  where,
 }: {
   /** The types and the events of the project. Null while they are read. */
   read: EventsRead | null;
@@ -52,6 +119,8 @@ export function EventsSection({
   onAdd: (ref: string) => void;
   onAmount: (id: string, amount: number | null) => void;
   onRemove: (id: string) => void;
+  /** Left out, an event hits the site on screen and no other. */
+  where?: Where;
 }) {
   const [adding, setAdding] = useState<boolean | null>(null);
   const types = read?.types ?? [];
@@ -68,7 +137,8 @@ export function EventsSection({
   const listing = adding ?? events.length === 0;
   const full = events.length >= EVENTS_MOST;
   const drop = useDrop((d) => d.kind === "event" && !full, (d) => onAdd(d.id));
-  const asked = counted({ drafts: [], shown: "", events: [...events] });
+  // The answer is about the site on screen: an event that hits elsewhere is not in it.
+  const asked = counted({ events: events.filter((e) => !where || touches(e, where.unit)) });
 
   const item = (ref: string, name: string, right: string | null, under: string | null) => (
     <li key={ref} {...dragged({ kind: "event", id: ref, label: name })} className="cursor-grab">
@@ -115,6 +185,7 @@ export function EventsSection({
               {unit}
               <span>{changeSaid(type, null) ?? "its type no longer says what it changes"}</span>
             </label>
+            {where && where.all.length > 1 ? <WhereItHits e={e} where={where} /> : null}
             <span className="text-[13px] text-ink-muted">{spanSaid(e, now)}</span>
             {e.amount === null ? (
               <span className="text-[13px] text-warn-ink">Say how much it changes: until then it is not counted.</span>
@@ -160,6 +231,7 @@ export function EventsSection({
       )}
       <HowToRead label="How an event is counted">
         <p>While it lasts its change is there whole, and after it, it is gone: no wave spreads and no patient is routed. It hits every scenario alike. Nothing is written in the Ontology.</p>
+        {where && where.all.length > 1 ? <p>The number is for every site it hits. One site can be given its own on the timeline.</p> : null}
         {cannot.map((t) => (
           <p key={t.id}>
             <span className="text-ink-body">{t.name}, not offered.</span> {t.problem}

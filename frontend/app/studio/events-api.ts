@@ -54,6 +54,42 @@ export interface WithEvents {
   events: { type: string; name: string | null; problem: string | null }[];
 }
 
+/** Units that share a value of one of their properties: `by` a region, an establishment. */
+export interface UnitGroups {
+  by: string;
+  groups: { name: string; units: string[] }[];
+}
+
+/** The groups made by the units a measure is forecast at, from what is written on them. */
+export async function fetchUnitGroups(env: string, metric: string): Promise<UnitGroups[]> {
+  return (await apiFetch<{ groups: UnitGroups[] }>(`/v1/ontology/${enc(env)}/forecasts/groups?${new URLSearchParams({ metric })}`)).groups;
+}
+
+/** A unit and what hits it: `events` as the server reads them. */
+export interface UnitsAsked {
+  unit: string;
+  events: string;
+}
+
+export interface StruckUnitRead {
+  unit: string;
+  name: string;
+  origin: string | null;
+  step: "hour" | "day" | null;
+  /** The likely values, step by step: as forecast, then with the events. */
+  before: (number | null)[];
+  after: (number | null)[];
+  /** What is usual there at each step, from its own past. Null when too little of it was kept. */
+  usual: { low: (number | null)[]; high: (number | null)[] } | null;
+  problem: string | null;
+}
+
+export interface StruckUnits {
+  units: StruckUnitRead[];
+  /** How sure "unusual" is, in percent, and over how many days. Null when it could not be said. */
+  usual: { confidence: number; days: number } | null;
+}
+
 export async function setTypeEvent(env: string, type: string, event: EventCapability | null): Promise<{ name: string; event: EventCapability | null }> {
   return apiFetch(`/v1/ontology/${enc(env)}/types/${enc(type)}/event`, { method: "PUT", body: { event } });
 }
@@ -65,4 +101,9 @@ export async function fetchEvents(env: string, unitId: string, metric: string, s
 /** The forecast with events set on it: `events` as the server reads them (`type:amount@from~until`, in minutes). */
 export async function fetchWithEvents(env: string, unitId: string, metric: string, events: string, asOf?: string | null): Promise<WithEvents> {
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/with-events?unit=${enc(unitId)}&metric=${enc(metric)}&events=${enc(events)}${asOf ? `&asOf=${enc(asOf)}` : ""}`);
+}
+
+/** The same at every unit events hit, each held against its own past. */
+export async function fetchStruckUnits(env: string, metric: string, units: readonly UnitsAsked[], asOf?: string | null): Promise<StruckUnits> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/with-events/units`, { method: "POST", body: { metric, units, ...(asOf ? { asOf } : {}) } });
 }

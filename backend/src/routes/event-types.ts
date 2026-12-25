@@ -6,6 +6,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { EVENTS_LISTED, EVENTS_MOST, checkCapability, eventCapability, listEventTypes, objectName, readEvents, readStruck, struckOf, struckReadable, struckReads, type EventObject, type EventType } from "../services/event-types.js";
+import { UNITS_MOST, listUnitGroups, strikeSeveral } from "../services/events-several.js";
 import { unitsAround } from "../services/forecast-options.js";
 import { functionReads } from "../services/function-reads.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
@@ -167,6 +168,96 @@ const eventTypeRoutes: FastifyPluginAsync = async (fastify) => {
       const { said, placed } = struckOf(readStruck(req.query.events), types, defs, req.query.metric);
       const f = await struckReads({ reads, defs, unit: { id: node.id, name: node.name }, placed, now })(now.getTime()).forecast(node.id, req.query.metric);
       return { forecast: f ? { model: f.model, step: f.step, origin: f.origin, issuedAt: f.issuedAt, low: f.low, likely: f.likely, high: f.high } : null, events: said };
+    },
+  );
+
+  app.get(
+    "/ontology/:env/forecasts/groups",
+    {
+      schema: {
+        summary: "The groups that the units a measure is forecast at make",
+        description:
+          "An event hits a region, an establishment, a floor. Each text property whose values several of these units " +
+          "share makes a set of groups, `by` the name the ontology gives it; a property that says the same of all of " +
+          "them, or something else of nearly each, makes none. Of two properties that cut the units the same way, a " +
+          "code and its name, only the one written in words is given. Nothing is recognised by its name. Reads only.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        querystring: z.object({ metric: z.string().trim().min(1).max(200) }),
+        response: {
+          200: z.object({ groups: z.array(z.object({ by: z.string(), groups: z.array(z.object({ name: z.string(), units: z.array(z.string()) })) })) }),
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      return { groups: await listUnitGroups(req.db, env, req.query.metric) };
+    },
+  );
+
+  const cells = z.array(z.number().nullable());
+  app.post(
+    "/ontology/:env/forecasts/with-events/units",
+    {
+      schema: {
+        summary: "The forecasts of a measure at several units, with events set on them",
+        description:
+          "One event may hit several sites, harder at some. `units` names each with its own `events`, written as " +
+          "`GET /forecasts/with-events` reads them, so that the figure of a unit is the same here and there. " +
+          `At most ${UNITS_MOST} units. Each comes back in the same order with its likely values step by step, as forecast ` +
+          "(`before`) and with the events (`after`), or with a `problem` that says why it is not counted. `usual` is what " +
+          "is usual at that unit at each hour, from its own last days: the two values past which a reading would be " +
+          "unusual there; null when too little of its past was kept. The other `usual` says how sure that is " +
+          "(`confidence`, that of the project's own rule on the measure when it has one) and over how many days. No " +
+          "patient moves from one unit to another. `asOf`, optional, is a moment behind now: what was measured after it " +
+          "takes the place of the forecast. Reads only: nothing is written.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1) }),
+        body: z
+          .object({
+            metric: z.string().trim().min(1).max(200),
+            units: z
+              .array(z.object({ unit: z.string().uuid(), events: z.string().min(1).max(800).refine(struckReadable, "An event is its type, how much, and when: type:amount@from or type:amount@from~until, in minutes.") }).strict())
+              .min(1)
+              .max(UNITS_MOST),
+            asOf: z.string().datetime().optional(),
+          })
+          .strict(),
+        response: {
+          200: z.object({
+            units: z.array(
+              z.object({
+                unit: z.string(),
+                name: z.string(),
+                origin: z.string().nullable(),
+                step: z.enum(["hour", "day"]).nullable(),
+                before: cells,
+                after: cells,
+                usual: z.object({ low: cells, high: cells }).nullable(),
+                problem: z.string().nullable(),
+              }),
+            ),
+            usual: z.object({ confidence: z.number(), days: z.number() }).nullable(),
+          }),
+          400: errorEnvelope,
+          404: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const clock = new Date();
+      return strikeSeveral({
+        db: req.db,
+        env,
+        metric: req.body.metric,
+        asked: req.body.units.map((u) => ({ unit: u.unit, events: readStruck(u.events) })),
+        asOf: momentBehind(req.body.asOf, clock.getTime()),
+        clock,
+      });
     },
   );
 };

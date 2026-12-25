@@ -1,6 +1,6 @@
 import type { EventObject, EventType } from "../events-api";
 import { formatMetricValue } from "../twin-ui";
-import type { Place, WhatIf } from "./forecast-scenario";
+import type { Place } from "./forecast-scenario";
 import { clockText } from "./site-levers";
 import { wouldFire, type BandRule } from "./site-metric";
 
@@ -34,6 +34,13 @@ export interface TriedEvent extends Place {
   amount: number | null;
   /** The event written down it was copied from, when it was. */
   like?: string;
+  /** The units it hits, each with an amount of its own, or null for that of the event. */
+  at?: Readonly<Record<string, number | null>>;
+}
+
+/** What holds events set on a forecast. */
+export interface Hits {
+  events?: TriedEvent[];
 }
 
 /** A moment as it was written, on the clock of whoever looks. A day with no clock starts at midnight, and ends at the next. */
@@ -54,26 +61,42 @@ export function spanOf(e: Pick<EventObject, "start" | "end">): Place | null {
 }
 
 const snap = (t: number): number => Math.round(t / QUARTER) * QUARTER;
-const eventsOf = (w: WhatIf): readonly TriedEvent[] => w.events ?? [];
+const eventsOf = (w: Hits): readonly TriedEvent[] => w.events ?? [];
 
-/** Sets an event on the forecast at an hour, never before now. `lasts`: as long as the one it is copied from. */
-export function addEvent(w: WhatIf, e: { type: string; name: string; amount: number | null; lasts: number | null; like?: string }, at: number, now: number): WhatIf {
+/** Sets an event on the forecast at an hour, never before now. `lasts`: as long as the one it is copied from. `unit`: where it hits first. */
+export function addEvent<T extends Hits>(w: T, e: { type: string; name: string; amount: number | null; lasts: number | null; like?: string; unit?: string }, at: number, now: number): T {
   const events = eventsOf(w);
   if (events.length >= EVENTS_MOST) return w;
   const id = `e${Math.max(0, ...events.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
   const from = Math.max(now, snap(at));
-  return { ...w, events: [...events, { id, type: e.type, name: e.name, amount: e.amount, from, until: e.lasts === null ? null : from + Math.max(HOUR, e.lasts), ...(e.like ? { like: e.like } : {}) }] };
+  return { ...w, events: [...events, { id, type: e.type, name: e.name, amount: e.amount, from, until: e.lasts === null ? null : from + Math.max(HOUR, e.lasts), ...(e.like ? { like: e.like } : {}), ...(e.unit ? { at: { [e.unit]: null } } : {}) }] };
 }
 
-export const moveEvent = (w: WhatIf, id: string, place: Place): WhatIf => ({ ...w, events: eventsOf(w).map((e) => (e.id === id ? { ...e, ...place } : e)) });
-export const sizeEvent = (w: WhatIf, id: string, amount: number | null): WhatIf => ({ ...w, events: eventsOf(w).map((e) => (e.id === id ? { ...e, amount: amount !== null && amount > 0 ? amount : null } : e)) });
-export const dropEvent = (w: WhatIf, id: string): WhatIf => ({ ...w, events: eventsOf(w).filter((e) => e.id !== id) });
+const changed = <T extends Hits>(w: T, id: string, to: (e: TriedEvent) => TriedEvent): T => ({ ...w, events: eventsOf(w).map((e) => (e.id === id ? to(e) : e)) });
+export const moveEvent = <T extends Hits>(w: T, id: string, place: Place): T => changed(w, id, (e) => ({ ...e, ...place }));
+/** How much it changes, everywhere it hits: a site that had an amount of its own takes this one. */
+export const sizeEvent = <T extends Hits>(w: T, id: string, amount: number | null): T => changed(w, id, (e) => ({ ...e, amount: amount !== null && amount > 0 ? amount : null, ...(e.at ? { at: Object.fromEntries(Object.keys(e.at).map((u) => [u, null])) } : {}) }));
+export const dropEvent = <T extends Hits>(w: T, id: string): T => ({ ...w, events: eventsOf(w).filter((e) => e.id !== id) });
+
+/** Does an event hit a unit? */
+export const touches = (e: Pick<TriedEvent, "at">, unit: string): boolean => !!e.at && unit in e.at;
+/** Where it hits, and nowhere else. A unit that was there keeps an amount of its own. */
+export const spreadTo = <T extends Hits>(w: T, id: string, units: readonly string[]): T => changed(w, id, (e) => ({ ...e, at: Object.fromEntries(units.map((u) => [u, e.at?.[u] ?? null])) }));
+/** Adds a unit to those it hits, or takes it out. */
+export const toggleAt = <T extends Hits>(w: T, id: string, unit: string): T => changed(w, id, (e) => ({ ...e, at: touches(e, unit) ? Object.fromEntries(Object.entries(e.at!).filter(([u]) => u !== unit)) : { ...e.at, [unit]: null } }));
+/** How much it changes at one unit. The amount of the event itself is not one of its own. */
+export const sizeAt = <T extends Hits>(w: T, id: string, unit: string, amount: number): T => changed(w, id, (e) => (touches(e, unit) ? { ...e, at: { ...e.at, [unit]: amount === e.amount ? null : amount } } : e));
+export const amountAt = (e: Pick<TriedEvent, "at" | "amount">, unit: string): number | null => e.at?.[unit] ?? e.amount;
+/** The events that hit a unit, each with its amount there. */
+export const eventsAt = (w: Hits, unit: string): TriedEvent[] => eventsOf(w).filter((e) => touches(e, unit)).map((e) => ({ ...e, amount: e.amount === null ? null : amountAt(e, unit) }));
+/** No event hits this unit any more. One that hit nothing else is gone. */
+export const spare = (w: Hits, unit: string): Hits => ({ ...w, events: eventsOf(w).flatMap((e) => (!touches(e, unit) ? [e] : Object.keys(e.at!).length === 1 ? [] : [{ ...e, at: Object.fromEntries(Object.entries(e.at!).filter(([u]) => u !== unit)) }])) });
 
 /** The events that can be counted: those whose amount was said. */
-export const counted = (w: WhatIf): TriedEvent[] => eventsOf(w).filter((e) => e.amount !== null);
+export const counted = (w: Hits): TriedEvent[] => eventsOf(w).filter((e) => e.amount !== null);
 
 /** What the server is asked to count: `type:amount@from~until`, in whole minutes. */
-export const eventsText = (w: WhatIf): string =>
+export const eventsText = (w: Hits): string =>
   counted(w)
     .map((e) => `${e.type}:${Math.round(e.amount! * 100) / 100}@${Math.floor(e.from / MINUTE)}${e.until === null ? "" : `~${Math.round(e.until / MINUTE)}`}`)
     .join(",");

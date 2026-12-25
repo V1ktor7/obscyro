@@ -19,6 +19,8 @@ type Place = [number, number];
 export interface SiteTag {
   text: string;
   room: boolean;
+  /** An event hits it: ringed, and in red once it leaves what is usual there. */
+  ring?: "hit" | "out";
 }
 
 /**

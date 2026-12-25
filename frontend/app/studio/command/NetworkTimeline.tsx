@@ -47,7 +47,7 @@
  */
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinUnitHistory } from "@/lib/platform-api";
@@ -114,7 +114,7 @@ const BAR_H = 21;
 const AXIS_H = 16;
 
 /** The width the drawing is given, in pixels: read once it is on screen, and again when the panels beside it fold. */
-function useWidth(on: boolean) {
+export function useWidth(on: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(WIDTH);
   useEffect(() => {
@@ -158,6 +158,15 @@ export interface TimelineEvent extends Place {
   about?: string | null;
   tried: boolean;
 }
+/** The sites the events hit, drawn in the place of the one selected: same bar, same height. */
+export interface SeveralSites {
+  count: number;
+  on: boolean;
+  onShow: (on: boolean) => void;
+  /** What came of it, at the end of the header. */
+  said: string;
+  body: ReactNode;
+}
 const NO_EVENTS: readonly TimelineEvent[] = [];
 /** The rows given to events. What does not fit is counted under the drawing. */
 const EVENT_ROWS = 4;
@@ -195,6 +204,7 @@ export default function NetworkTimeline({
   onHold,
   onAround,
   onReach,
+  several = null,
   className,
 }: {
   alerts: TwinAlert[];
@@ -240,9 +250,12 @@ export default function NetworkTimeline({
   onAround?: () => void;
   /** The pointer is on the cursor: the past may be read before it is asked for. */
   onReach?: () => void;
+  /** Events hit other sites than the one selected. Null: there is one site to draw. */
+  several?: SeveralSites | null;
   className?: string;
 }) {
-  const { ref, width } = useWidth(open);
+  const listed = several?.on ? several : null;
+  const { ref, width } = useWidth(open && !listed);
   const RIGHT = width - 10;
   const now = frame ? frame.at : Date.now();
   const start = frame ? frame.start : now - windowHours * 3_600_000;
@@ -382,7 +395,7 @@ export default function NetworkTimeline({
 
   return (
     <div className={cn(OVERLAY_BAR, "px-5 py-4", className)}>
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", several && open && "flex-wrap")}>
         <button
           type="button"
           aria-expanded={open}
@@ -392,12 +405,24 @@ export default function NetworkTimeline({
           Event timeline
           <ChevronDown className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open && "rotate-180")} aria-hidden="true" />
         </button>
-        {frame && onAround ? (
+        {several && open ? (
+          <span role="group" aria-label="What the timeline shows" className="mr-1 flex shrink-0 rounded-full bg-canvas/50 p-0.5">
+            {[
+              { label: "This site", on: false },
+              { label: `${several.count} sites`, on: true },
+            ].map((v) => (
+              <button key={v.label} type="button" aria-pressed={several.on === v.on} onClick={() => several.onShow(v.on)} className={cn("h-6 shrink-0 rounded-full px-3 text-[13px]", several.on === v.on ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}>
+                {v.label}
+              </button>
+            ))}
+          </span>
+        ) : null}
+        {frame && listed ? null : frame && onAround ? (
           <button type="button" aria-pressed={!frame.wide} onClick={onAround} title="A day before the moment, and up to three after" className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", !frame.wide ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}>
             Around it
           </button>
         ) : null}
-        {(frame && !onAround ? [] : SPANS).map(({ hours: h, label }) => (
+        {(frame && (!onAround || listed) ? [] : SPANS).map(({ hours: h, label }) => (
           <button
             key={h}
             type="button"
@@ -408,13 +433,20 @@ export default function NetworkTimeline({
             {label}
           </button>
         ))}
-        <span className="ml-auto truncate text-[13px] text-ink-muted">
+        <span className="ml-auto min-w-0 truncate text-[13px] text-ink-muted">
+          {listed ? (
+            <span className="text-ink">{listed.said}</span>
+          ) : (
+            <>
           {series ? `${series.unitName} · ${series.label} · ` : ""}
           {alertEvents.length} alert{alertEvents.length === 1 ? "" : "s"} · {feeds.length} feed event{feeds.length === 1 ? "" : "s"}
           {investigation ? ` · ${investigation.compared.length} event${investigation.compared.length === 1 ? "" : "s"} of the investigation` : ""}
+            </>
+          )}
         </span>
       </div>
-      {open ? (
+      {open && listed ? listed.body : null}
+      {open && !listed ? (
         <div ref={ref}>
           <div className="relative mt-3">
           <svg
@@ -790,7 +822,7 @@ function PickByHand({ lanes, from, to, pickY, otherY, onPick }: { lanes: Decisio
  * The hours of a plan as a place to drop an action: dragged from the panel, it
  * starts at the hour it is let go over. The hour is said while it is in the air.
  */
-function PlanDrop({ says, letter, empty, x0, x1, from, to, top, laneY, bottom, takes, onDrop, onDropEvent }: { says: string; letter: string; empty: boolean; x0: number; x1: number; from: number; to: number; top: number; laneY: number; bottom: number; takes?: (key: string) => boolean; onDrop: (key: string, at: number) => void; onDropEvent?: (ref: string, at: number) => void }) {
+export function PlanDrop({ says, letter, empty, x0, x1, from, to, top, laneY, bottom, takes, onDrop, onDropEvent }: { says: string; letter: string; empty: boolean; x0: number; x1: number; from: number; to: number; top: number; laneY: number; bottom: number; takes?: (key: string) => boolean; onDrop: (key: string, at: number) => void; onDropEvent?: (ref: string, at: number) => void }) {
   const [x, setX] = useState<number | null>(null);
   const width = Math.max(0, x1 - x0);
   const hour = (px: number) => from + (Math.max(0, Math.min(width, px)) / Math.max(1, width)) * (to - from);

@@ -694,3 +694,28 @@ describe("what a model had forecast, behind the series on the timeline", () => {
   });
 });
 
+describe("NetworkTimeline when events hit several sites", () => {
+  const several = (over = {}) => ({ count: 9, on: true, onShow: vi.fn(), said: "5 of 9 sites become unusual", body: <p>the nine sites</p>, ...over });
+
+  it("draws the sites hit in the place of the one selected, and goes back to it", () => {
+    const it = several();
+    const { container } = timeline({ series: series(), several: it });
+    expect(screen.getByText("the nine sites")).toBeTruthy();
+    expect(screen.getByText("5 of 9 sites become unusual")).toBeTruthy();
+    expect(container.querySelector('svg[aria-label^="CHUM"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "9 sites" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "This site" }));
+    expect(it.onShow).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the site selected drawn while the others are only counted", () => {
+    timeline({ series: series(), several: several({ on: false }) });
+    expect(screen.queryByText("the nine sites")).toBeNull();
+    expect(screen.getByRole("button", { name: "This site" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("offers no choice when one site is hit", () => {
+    timeline({ series: series() });
+    expect(screen.queryByRole("button", { name: "This site" })).toBeNull();
+  });
+});

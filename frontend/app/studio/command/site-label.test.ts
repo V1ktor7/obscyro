@@ -53,6 +53,19 @@ describe("what the units around an opened alert say under their dots", () => {
   });
 });
 
+describe("the sites an event hits", () => {
+  it("are ringed whether or not there is room for a figure, and are no longer once it is gone", () => {
+    const markers = [marker("a"), marker("b"), marker("c")];
+    const dot = (el: HTMLElement) => el.querySelector<HTMLElement>(".site-dot")!.style.outline;
+    tagAround(markers, new Map([["a", { text: "136%", room: false, ring: "out" as const }], ["b", { text: "", room: false, ring: "hit" as const }]]));
+    expect(markers.map(tagOf)).toEqual(["136%", null, null]);
+    expect([dot(markers[0]!) !== "", dot(markers[1]!) !== "", dot(markers[2]!)]).toEqual([true, true, ""]);
+    expect(dot(markers[0]!)).not.toBe(dot(markers[1]!));
+    tagAround(markers, new Map());
+    expect(markers.map(dot)).toEqual(["", "", ""]);
+  });
+});
+
 describe("the name of a site on the map", () => {
   it("stays on the selected site, and on no other", () => {
     // The site picked before still shows its name; the one picked from a list never had the pointer over it.

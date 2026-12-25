@@ -42,6 +42,32 @@ describe("what hits", () => {
     expect(screen.getByText("A supposition: the number is yours")).toBeTruthy();
     expect(screen.getByText("It would end before it starts.")).toBeTruthy();
   });
+  it("is spread from the site on screen to all of them, to a group, or by hand on the map", () => {
+    const [onSpread, onPick] = [vi.fn(), vi.fn()];
+    const event = { id: "e1", type: "t1", name: "Closure", from: NOW, until: null, amount: 12, at: { a: null } };
+    const where = { unit: "a", all: ["a", "b", "c"], groups: [{ by: "health_region", groups: [{ name: "North", units: ["a", "b"] }, { name: "South", units: ["c"] }] }], picking: null, onSpread, onPick };
+    const { rerender } = render(<EventsSection {...props} events={[event]} where={where} />);
+    expect(screen.getByText("Hits 1 site")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "This site" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "All 3" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "A group of sites Closure hits" }), { target: { value: "0:0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pick on the map" }));
+    expect(onSpread.mock.calls).toEqual([["e1", ["a", "b", "c"]], ["e1", ["a", "b"]]]);
+    expect(onPick).toHaveBeenCalledWith("e1");
+    // Where it stands is read back from the sites it hits, whichever way they were picked.
+    rerender(<EventsSection {...props} events={[{ ...event, at: { b: 3, a: null } }]} where={{ ...where, picking: "e1" }} />);
+    expect(screen.getByText("Hits 2 sites")).toBeTruthy();
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("0:0");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onPick).toHaveBeenLastCalledWith(null);
+  });
+  it("puts what the server said of the site on screen beside the events that hit it", () => {
+    const base = { type: "t1", name: "Closure", from: NOW, until: null, amount: 12 };
+    const where = { unit: "a", all: ["a", "b"], groups: [], picking: null, onSpread: vi.fn(), onPick: vi.fn() };
+    render(<EventsSection {...props} events={[{ ...base, id: "e1", at: { b: null } }, { ...base, id: "e2", at: { a: null } }]} said={[{ type: "t1", name: "Closure", problem: "It would end before it starts." }]} where={where} />);
+    const cards = screen.getAllByRole("group", { name: "Event: Closure" });
+    expect(cards.map((c) => /would end before/.test(c.textContent ?? ""))).toEqual([false, true]);
+  });
   it("with no type, leads to where one is declared, and shows no example", () => {
     render(<EventsSection {...props} read={{ types: [], events: [], capped: false }} />);
     expect(screen.getByRole("link", { name: "Declare one in Ontology" }).getAttribute("href")).toBe("/studio/manager?view=objectTypes");

@@ -96,13 +96,19 @@ export function stepOf(values: readonly (number | null)[]): number | null {
  */
 export function judge(values: readonly (number | null)[], i: number, step: number | null): Judged | null {
   const value = values[i] ?? null;
-  if (value === null || step === null) return null;
+  const own = value === null ? null : habitAt(values, i, step);
+  return value === null || !own ? null : { value, ...own, z: (value - own.mean) / own.spread };
+}
+
+/** The mean and the spread a site has at an hour, from the days before it. The hour may still be ahead. `upto`: the last hour that is known. */
+export function habitAt(values: readonly (number | null)[], i: number, step: number | null, upto = Infinity): { mean: number; spread: number } | null {
+  if (step === null) return null;
   let n = 0;
   let sum = 0;
   let squares = 0;
   for (let back = DAY_HOURS; back <= SPAN_HOURS; back += DAY_HOURS) {
     for (let j = i - back - 1; j <= i - back + 1; j++) {
-      const v = j < 0 || i - j > SPAN_HOURS ? null : (values[j] ?? null);
+      const v = j < 0 || j > upto || i - j > SPAN_HOURS ? null : (values[j] ?? null);
       if (v === null) continue;
       n += 1;
       sum += v;
@@ -111,8 +117,7 @@ export function judge(values: readonly (number | null)[], i: number, step: numbe
   }
   if (n < USUAL_LEAST) return null;
   const mean = sum / n;
-  const spread = Math.max(Math.sqrt(Math.max(0, squares - n * mean * mean) / (n - 1)), step);
-  return { value, mean, spread, z: (value - mean) / spread };
+  return { mean, spread: Math.max(Math.sqrt(Math.max(0, squares - n * mean * mean) / (n - 1)), step) };
 }
 
 /** The highest confidence that still leaves `TAIL_LEAST` readings past each limit; null when not even the lowest does. */
@@ -364,6 +369,22 @@ export function habitFor(db: DbClient, projectId: string, metric: string, unitKi
   });
   while (kept.size > KEPT_MOST) kept.delete(kept.keys().next().value!);
   return next;
+}
+
+/**
+ * What is usual at a unit over hours to come: the two values past which a
+ * reading would be unusual there, hour by hour from `from`. An hour too little
+ * is known of has none; null when no hour has any.
+ *
+ * What an event can reach is a count, or a ratio of two: nothing usual is under zero.
+ */
+export function usualAhead(habit: Habit, limits: Limits, unit: string, from: number, hours: number, upto: number): { low: (number | null)[]; high: (number | null)[] } | null {
+  const values = habit.values.get(unit);
+  if (!values) return null;
+  const hourOf = (t: number) => Math.floor((t - habit.from) / HOUR_MS);
+  const own = Array.from({ length: hours }, (_, h) => habitAt(values, hourOf(from) + h, habit.steps.get(unit) ?? null, hourOf(upto)));
+  if (own.every((o) => o === null)) return null;
+  return { low: own.map((o) => (o ? Math.max(0, o.mean + limits.low * o.spread) : null)), high: own.map((o) => (o ? Math.max(0, o.mean + limits.high * o.spread) : null)) };
 }
 
 // --- what it makes of a rule --------------------------------------------------------
