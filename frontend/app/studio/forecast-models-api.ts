@@ -474,6 +474,8 @@ export interface ForecastDecision {
   endsAt?: string | null;
   /** The reading in force when the instant came. Null until it has come, and when nothing was kept. */
   measured: { value: number | null; recordedAt: string } | null;
+  /** When a person closed it: it stays listed and is no longer followed. */
+  closedAt?: string | null;
 }
 
 /** The decisions taken on the forecasts of a unit, most recent first. */
@@ -495,6 +497,11 @@ export async function recordForecastDecision(
   // The route takes an identifier of the twin and refuses anything else: a site named otherwise is left out.
   const site = body.site && body.site !== body.unit && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.site) ? body.site : undefined;
   return apiFetch(`/v1/ontology/${enc(env)}/forecasts/decisions`, { method: "POST", body: { ...body, site } });
+}
+
+/** Closes a decision: what was measured was read, and it is no longer followed. Nothing it recorded changes. */
+export async function closeForecastDecision(env: string, id: string): Promise<ForecastDecision> {
+  return apiFetch(`/v1/ontology/${enc(env)}/forecasts/decisions/${enc(id)}/close`, { method: "POST", body: {} });
 }
 
 /** What a screen may show for a unit. An empty list means no model has earned its place. */

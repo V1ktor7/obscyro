@@ -348,6 +348,7 @@ export default function NetworkTimeline({
     }
     if (eventsCut > 0) said.push(`${eventsCut} more event${eventsCut === 1 ? "" : "s"} in this window ${eventsCut === 1 ? "is" : "are"} not drawn.`);
     if (real.length > 0) how.push("Grey bars are events written down in the Ontology, from their start to their end.");
+    if (lane?.scenario && plan?.picked) how.push(`The green line is the forecast with “${plan.picked.name}” in place, if decided now. Expected, not a measurement.`);
     if (lane?.hit) how.push("The orange line is the forecast once the events you set on it have hit, with nothing done.");
     if (doneHere.length > 0) how.push("A solid line with a name marks when a past action started, as a person noted it.");
     if (lanes) {
@@ -519,7 +520,9 @@ export default function NetworkTimeline({
                 {(forecast || frame) && lane?.scenario ? (
                   <polyline data-scenario-curve="true" points={lane.scenario} fill="none" className="stroke-teal" strokeWidth="1.6" strokeLinejoin="round">
                     <title>
-                      {forecast
+                      {plan?.picked && forecast
+                        ? `“${plan.picked.name}”, if decided now: the forecast of ${forecast.modelLabel} with it counted while it is in place. Expected, not a measurement.`
+                        : forecast
                         ? `Scenario ${plan?.scenario}: the forecast of ${forecast.modelLabel} with the actions of the scenario counted while each is in place. Expected, not a measurement.`
                         : `Scenario ${plan?.scenario}: what was measured, with the actions of the scenario counted while each is in place. An estimate: it did not happen.`}
                     </title>

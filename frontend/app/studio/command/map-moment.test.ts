@@ -111,6 +111,12 @@ describe("how a scenario repaints the site it is counted for", () => {
   it("names the scenario, its value and the instant it is counted at", () => {
     expect(scenarioLabel(inA, "hour", NOW_, "percent", "America/Toronto")).toBe("in A 69% Tue 12:00");
   });
+
+  it("on the live map, outlines the site of an option picked and leaves its reading as it is", () => {
+    const picked = { ...inA, letter: null };
+    expect(scenarioPaint({ value: 107, from: "reading", dimmed: false }, picked)).toEqual({ value: 107, from: "scenario", dimmed: false });
+    expect(scenarioLabel(picked, "hour", NOW_, "percent", "America/Toronto")).toBe("with it 69% Tue 12:00");
+  });
 });
 
 describe("what a site's label says of its forecast", () => {

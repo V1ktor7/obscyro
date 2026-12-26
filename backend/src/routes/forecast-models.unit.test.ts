@@ -41,6 +41,7 @@ test("the forecast model routes register and compile", async () => {
     ["GET", "/v1/ontology/:env/forecasts/around"],
     ["POST", "/v1/ontology/:env/forecasts/decisions"],
     ["GET", "/v1/ontology/:env/forecasts/decisions"],
+    ["POST", "/v1/ontology/:env/forecasts/decisions/:id/close"],
   ] as const) {
     assert.ok(app.hasRoute({ method, url }), `${method} ${url}`);
   }

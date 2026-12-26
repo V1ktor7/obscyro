@@ -9,7 +9,7 @@ import { readStruck, struckReadable } from "../services/event-types.js";
 import { clockNamed } from "../lib/zone.js";
 import { recordAudit } from "../services/audit.js";
 import { listActionTypes } from "../services/action-types.js";
-import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
+import { FORECAST_DECISIONS_LISTED, draftForecastDecision, insertForecastDecision, closeForecastDecision, listForecastDecisions, type ForecastDecision } from "../services/forecast-decisions.js";
 import { countOnForecast, placedOn, receiversOf } from "../services/forecast-count.js";
 import { followsOf } from "../services/forecast-follows.js";
 import { formulaByUnit, watchedOf } from "../services/formula-rules.js";
@@ -729,7 +729,7 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
           "than its delay allows, it is recorded from when it can be ready (`startsAt`); not in place at the instant, it " +
           "is refused. `site`, optional, is the site a map shows for the unit, as in " +
           "`/forecasts/options`. Nothing was run: this is not a decision on a tested option (`/decisions`). A " +
-          "decision is never edited, and nothing is triggered in the establishment's systems.",
+          "decision is never edited, only closed, and nothing is triggered in the establishment's systems.",
         tags: ["forecast-models"],
         params: z.object({ env: z.string().min(1) }),
         body: z.object({
@@ -815,6 +815,38 @@ const forecastModelRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
       return { decisions: await listForecastDecisions(req.db, env.id, req.query.unit) };
+    },
+  );
+
+  app.post(
+    "/ontology/:env/forecasts/decisions/:id/close",
+    {
+      schema: {
+        summary: "Close a decision taken on a forecast: it is no longer followed",
+        description:
+          "Says that the person asking has read what was measured and that the decision is over. It stays in " +
+          "`GET /forecasts/decisions` with `closedAt`, and a page no longer puts it in front. What it recorded " +
+          "(the forecast, the action, the figures, who decided) is not changed, and closing one already closed " +
+          "changes nothing. Nothing is triggered in the establishment's systems.",
+        tags: ["forecast-models"],
+        params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
+        body: z.object({}).nullish(),
+        response: { 200: z.custom<ForecastDecision>((v) => typeof v === "object" && v !== null), 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const closed = await closeForecastDecision(req.db, env.id, req.params.id, userId);
+      await recordAudit(req.db, {
+        actorUserId: userId,
+        projectId: env.id,
+        action: "forecast_decision.close",
+        resourceType: "forecast_decision",
+        resourceId: closed.id,
+        metadata: { unit: closed.unit.id, metric: closed.metric.key, action: closed.action.key },
+      });
+      return closed;
     },
   );
 

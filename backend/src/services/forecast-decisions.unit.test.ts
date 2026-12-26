@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { DbClient } from "../lib/db.js";
 import { AppError } from "../lib/errors.js";
-import { draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecisionDraft } from "./forecast-decisions.js";
+import { closeForecastDecision, draftForecastDecision, insertForecastDecision, listForecastDecisions, type ForecastDecisionDraft } from "./forecast-decisions.js";
 import type { ForecastOption, ForecastOptions } from "./forecast-options.js";
 import type { ForecastRead } from "./function-types.js";
 
@@ -205,4 +205,18 @@ test("a decision keeps the hours the action was placed at, and refuses a place w
   assert.deepEqual([sooner.startsAt, sooner.endsAt], ["2026-12-03T17:10:00.000Z", "2026-12-03T22:00:00.000Z"]);
   assert.equal(draft({ from: PEAK }).startsAt, PEAK.toISOString());
   for (const over of [{ from: new Date("2026-12-03T19:00:00.000Z") }, { until: PEAK }]) assert.throws(() => draft(over), (e: unknown) => e instanceof AppError && e.code === "ACTION_NOT_IN_PLACE");
+});
+
+test("closing a decision adds a date and changes nothing it recorded; the first one to close it is kept", async () => {
+  const { db, calls } = fakeDb([{ ...ROW, closed_at: new Date("2026-12-03T19:20:00.000Z") }]);
+  const d = await closeForecastDecision(db, "p-1", "d-1", "user-2");
+  assert.match(calls[0]!.sql, /UPDATE app\.forecast_decision SET closed_at = NOW\(\), closed_by = \$3 WHERE project_id = \$1 AND id = \$2 AND closed_at IS NULL/);
+  assert.deepEqual(calls[0]!.params, ["p-1", "d-1", "user-2"]);
+  assert.equal(d.closedAt, "2026-12-03T19:20:00.000Z");
+  assert.equal(d.counted.option.after!.value, 218.7);
+  assert.equal(d.decidedBy, "A person");
+  // One that is still followed says so.
+  assert.equal((await listForecastDecisions(fakeDb([ROW]).db, "p-1", "u-1"))[0]!.closedAt, null);
+  // Another project's decision is not found, whatever its identifier.
+  await assert.rejects(closeForecastDecision(fakeDb([]).db, "p-2", "d-1", "user-2"), refused("DECISION_NOT_FOUND", 404));
 });

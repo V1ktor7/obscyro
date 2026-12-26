@@ -90,8 +90,8 @@ export function dotPaint(shown: number | null, ahead: ForecastPoint | null, mome
 /** What a scenario says of the one site it is counted for: the measure at its peak, with the scenario's actions on it. */
 export interface ScenarioOnMap {
   siteId: string;
-  /** The scenario's letter, as its tab names it. */
-  letter: string;
+  /** The scenario's letter, as its tab names it. Null on the live map, for an option picked and not decided. */
+  letter: string | null;
   /** The measure with the actions counted: a count on a forecast, not a reading. */
   value: number;
   /** The instant it is counted at: the peak the scenario answers. */
@@ -105,14 +105,18 @@ export interface ScenarioOnMap {
  * a reading, and the paint says "scenario": the outline is then the colour of
  * the copy, not of a forecast nor of an alert. Every other site, and this one
  * while its scenario holds no counted action, keeps the paint it had.
+ *
+ * On the live map, an option picked outlines its site the same way and leaves
+ * its fill alone: the fill there is what was read, and nothing was done yet.
  */
 export function scenarioPaint(base: DotPaint, on: ScenarioOnMap | null): DotPaint {
-  return on ? { value: on.value, from: "scenario", dimmed: false } : base;
+  if (!on) return base;
+  return on.letter === null ? { ...base, from: "scenario", dimmed: false } : { value: on.value, from: "scenario", dimmed: false };
 }
 
-/** What that site's label adds, after its reading and its forecast: "in A 69% Tue 12:00". */
+/** What that site's label adds, after its reading and its forecast: "in A 69% Tue 12:00", or "with it 69% Tue 12:00" for an option picked. */
 export function scenarioLabel(on: ScenarioOnMap, step: UnitForecast["step"], now: number, unit: Unit, timeZone?: string): string {
-  return `in ${on.letter} ${formatMetricValue(on.value, unit)} ${atText(on.at, step, now, timeZone)}`;
+  return `${on.letter === null ? "with it" : `in ${on.letter}`} ${formatMetricValue(on.value, unit)} ${atText(on.at, step, now, timeZone)}`;
 }
 
 /** An instant ahead, as a label says it: "at 15:00", "Fri 16:00", or a date for a daily step. */

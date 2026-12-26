@@ -14,19 +14,21 @@ import { agePhrase, commonAge, commonSince, reportLines, sourceNotes, type Repor
 import { OVERLAY_BAR } from "../map-overlay";
 import { explainFreshness, formatFreshness, formatMetricValue, formatReadingAge } from "../twin-ui";
 import { CHART, chartScale, chartText, forecastChart } from "./forecast-chart";
-import { BESIDE_NOT_SUBTRACTED, DECISIONS_SHOWN, NOT_ITS_EFFECT, decidedFor, decisionSteps, decisionsOf, refusalOf, type Recording } from "./forecast-decisions";
+import { DecideNow, type DecideNowProps } from "./DecideNow";
+import { aheadSaid, inPlaceSince } from "./decide-now";
+import { BESIDE_NOT_SUBTRACTED, DECISIONS_SHOWN, NOT_ITS_EFFECT, decidedFor, decisionSteps, decisionsOf } from "./forecast-decisions";
 import { assumedText, followFigure, followsKey, restsText, type FollowsHeld } from "./forecast-follows";
-import { changeText, countedLines, namesText, optionTag, optionsKey, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
+import { changeText, countedLines, namesText, optionTag, togetherTitle, type CountedLine, type OptionsHeld } from "./forecast-options";
 import { NOTHING_YET, PAST, PAST_KEY, gapLimits, gapScale, gapsHow, gapsText, leadPicked, leadsOf, pastChart, pastHow, pastKey, pastLines, pastMissed, pastOver, pastText, replayLines, type PastHeld } from "./forecast-past";
 import { DecisionSteps } from "./DecisionSteps";
 import { PastUsesChip } from "./PastActions";
 import { HowToRead } from "./HowToRead";
 import { atText, type Moment } from "./map-moment";
-import { dragged } from "./drag";
 import { calmLead, calmName } from "./network-overview";
 import { STEP_MS, againstRule, aimsOf, blindLines, blindText, defaultAim, madeBy, madeText, overText, rangeText, recordOf, saidText, whenText } from "./site-forecast";
 import { clockText, countText, leverBoard, peakAhead, peakText, type Peak, type SiteLevers } from "./site-levers";
 import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
+import { useCounted } from "./use-counted";
 
 // ---------------------------------------------------------------------------
 // One site of the network, read in full on the map.
@@ -37,10 +39,16 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // come from. Nothing here knows what a stretcher is: the rows are the measures
 // the organisation defined, and the source is the text it wrote on the type.
 //
-// Four choices, each for a reason:
+// It opens on what there is to do, and nothing else: the figure now, when the
+// threshold is passed, and one step at a time with one button (DecideNow):
+// decide before the peak, follow what was decided, close it once measured.
+// Everything below is behind "Details", closed on arrival: a person who has to
+// act reads five lines, and a person who has to understand opens the rest.
+//
+// In the details, four choices, each for a reason:
 //
 //   alerts first   the panel grew, and an open alert must not end up under the
-//                  fold;
+//                  other blocks;
 //   no colour on   a change: twelve more people waiting is worse, twelve more
 //                  stretchers is better, and the sign means "more";
 //   yesterday      a figure of the day before has its own block, and is never
@@ -67,12 +75,13 @@ import { bandFor, ruleForMetric, type BandRule } from "./site-metric";
 // same figures as the model gave them. A count at one instant, not a run, and
 // no option is ranked.
 //
-// A person can pick one of the actions counted, which draws it on the timeline,
-// and record the decision (A17). The page names the action and the forecast on
-// screen; the server counts again and keeps its own figures. What was recorded
-// is listed under the forecast with what was expected of it, and, once its
-// instant has come, with what the twin held then: side by side, never
-// subtracted. Nothing is triggered in the establishment's systems.
+// A person picks one of the actions counted at the top of the panel, which
+// draws it on the timeline and the map, and records the decision there (A17).
+// The page names the action and the forecast on screen; the server counts again
+// and keeps its own figures. What was recorded is listed under the forecast
+// with what was expected of it, and, once its instant has come, with what the
+// twin held then: side by side, never subtracted. Nothing is triggered in the
+// establishment's systems.
 //
 // Between the two, the block says what follows from the value aimed at: the
 // formulas the project declared that read this forecast (A15), run at this site
@@ -137,8 +146,13 @@ export default function SiteInspector({
   picked = null,
   onPick,
   onRecord,
+  pickedSupplies,
+  supplyName,
   decisions = null,
+  done,
+  onInPlace,
   onDone,
+  onCloseDecision,
   supplies = null,
   pastActions = null,
   moment = 0,
@@ -209,8 +223,18 @@ export default function SiteInspector({
    * can be picked and nothing recorded.
    */
   onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** What will be missing with the action picked in place, once the page has it counted. */
+  pickedSupplies?: DecideNowProps["pickedSupplies"];
+  /** The name of what an action keeps busy, by its key. */
+  supplyName?: (key: string) => string;
   /** The decisions recorded on the forecasts of the unit this site counts, most recent first. Null while they are not read. */
   decisions?: ForecastDecision[] | null;
+  /** The actions noted as done at that unit: what says that a decided one is in place. */
+  done?: DecideNowProps["done"];
+  /** Notes that a decided action is in place, now. Left out, nothing offers it. */
+  onInPlace?: (decision: ForecastDecision) => Promise<unknown>;
+  /** Closes a decision whose peak was measured. Left out, nothing offers it. */
+  onCloseDecision?: (decision: ForecastDecision) => Promise<unknown>;
   /** A recorded decision was carried out: the page opens the note of a past action with it. Left out, nothing offers it. */
   onDone?: (decision: ForecastDecision) => void;
   /** What the forecast will ask for, held against what the site has: staff and supplies, drawn by the page under the forecast. */
@@ -239,6 +263,8 @@ export default function SiteInspector({
     setFoldedHere(value);
     onFolded?.(value);
   };
+  // Everything that explains, closed on arrival. It stays as a person left it while they go from site to site.
+  const [details, setDetails] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({ reports: true, daily: true, day: true, other: false, from: false });
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
   // The lead picked for looking back at a model, by the model's key. Held here and not in the forecast's block:
@@ -272,6 +298,40 @@ export default function SiteInspector({
   // The forecast of the measure the map paints comes first: it is the one being asked about.
   const forecastsShown = [...forecasts.filter((f) => f.metric === badgeMetric), ...forecasts.filter((f) => f.metric !== badgeMetric)];
   // A decision outlives the forecast it was taken on: one whose measure has no forecast on screen is still listed.
+  const mainForecast = forecasts.find((f) => f.metric === badgeMetric) ?? null;
+  const at = Date.parse(nowIso);
+  const mainPeak = mainForecast ? peakAhead(mainForecast, rule, at) : null;
+  // Counted once: the options at the top and the figures in the details are the same answer.
+  const mainCounted = useCounted(mainForecast, mainPeak, levers, readOptions);
+  const badgeUnit = badgeDef?.unit ?? "number";
+  const ahead = aheadSaid({ forecast: mainForecast, rule, peak: mainPeak, valueNow: badgeValue, unit: badgeUnit, now: at });
+  // The note of a past action is in the details: it is opened with them.
+  const noteDone = onDone
+    ? (d: ForecastDecision) => {
+        setDetails(true);
+        onDone(d);
+      }
+    : undefined;
+  const decide = (f: ShownForecast | null, metric: string, peak: Peak | null, unit: TwinMetric["unit"], counted: OptionsHeld | null) => (
+    <DecideNow
+      forecast={f}
+      peak={peak}
+      unit={unit}
+      levers={levers}
+      counted={counted}
+      picked={picked && picked.metric === metric ? picked.key : null}
+      onPick={onPick ? (key) => onPick(key ? { metric, key } : null) : undefined}
+      onRecord={onRecord}
+      pickedSupplies={pickedSupplies}
+      supplyName={supplyName}
+      decisions={decisionsOf(decisions, metric)}
+      done={done}
+      onInPlace={onInPlace}
+      onDone={noteDone}
+      onCloseDecision={onCloseDecision}
+      now={at}
+    />
+  );
   const decidedApart = Array.from(new Set((decisions ?? []).map((d) => d.metric.key))).filter((key) => !forecasts.some((f) => f.metric === key));
 
   return (
@@ -310,7 +370,49 @@ export default function SiteInspector({
 
       {folded ? null : (
         <>
-          <div className="min-h-0 overflow-y-auto px-5 pb-2">
+          <div className="min-h-0 overflow-y-auto px-5 pb-3">
+            {/* The figure the map paints, and when its threshold is passed: what there is to act on. */}
+            {badgeDef ? (
+              <div className="pb-3">
+                <div className="flex items-baseline justify-between gap-2 text-[13px] text-ink-muted">
+                  <span className="min-w-0">{badgeDef.label}</span>
+                  {site.openAlertCount > 0 ? (
+                    <span className={cn("shrink-0", site.worstAlertSeverity === "critical" ? "text-danger-ink" : "text-warn-ink")} title={alerts[0] ? calmLead(alerts[0].message) : undefined}>
+                      {site.openAlertCount === 1 ? "1 open alert" : `${site.openAlertCount} open alerts`}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1 flex items-end justify-between gap-3">
+                  <p
+                    className={cn(
+                      "m-0 shrink-0 text-[46px] font-light leading-none tracking-[-0.02em] tabular-nums",
+                      band === "over" ? "text-danger" : band === "near" ? "text-warn" : "text-ink",
+                    )}
+                  >
+                    {badgeValue === null ? "—" : formatMetricValue(badgeValue, badgeDef.unit)}
+                  </p>
+                  <div className="min-w-0 text-right text-[13px] leading-snug">
+                    <p className={cn("m-0", ahead.detail ? "text-ink" : "text-ink-muted")}>{ahead.lead}</p>
+                    {ahead.detail ? <p className="m-0 text-scenario">{ahead.detail}</p> : null}
+                  </div>
+                </div>
+                {/* A figure is given its age, and one that is withheld says why: neither waits for a click. */}
+                {badgeAge && badgeValue !== null ? <p className="m-0 mt-1 text-[13px] text-ink-faint">{agePhrase(badgeAge, badgeDef.unit)}</p> : null}
+                {badge?.withheld ? <p className="m-0 mt-1 text-[13px] text-ink-faint">{badge.withheld}</p> : null}
+              </div>
+            ) : null}
+            {decide(mainForecast, badgeMetric, mainPeak, badgeUnit, mainCounted)}
+            <button
+              type="button"
+              aria-expanded={details}
+              onClick={() => setDetails((d) => !d)}
+              className="flex w-full items-center justify-between border-t border-line-soft pt-3 text-left text-[14px] text-ink-muted hover:text-ink"
+            >
+              Details
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !details && "-rotate-90")} aria-hidden="true" />
+            </button>
+            {details ? (
+            <div role="group" aria-label="Details" className="pt-4">
             {/* The count the ring is drawn from, so the panel and the dot beside it cannot disagree. */}
             {site.openAlertCount > 0 ? (
               <div className="mb-4">
@@ -336,32 +438,16 @@ export default function SiteInspector({
               </div>
             ) : null}
 
-            {/* The measure the map paints leads, because it is the one being asked about. */}
+            {/* Where the figure above stands against its threshold, and how far it moved. */}
             {badgeDef ? (
               <div className="pb-4">
                 <div className="flex justify-between gap-2 text-[13px] text-ink-muted">
                   <span>{badgeDef.label}</span>
                   <span>{rule ? ruleInWords(rule, badgeDef) : "no alert threshold on this measure"}</span>
                 </div>
-                <p
-                  className={cn(
-                    "m-0 text-[46px] font-light leading-[1.05] tracking-[-0.02em] tabular-nums",
-                    band === "over" ? "text-danger" : band === "near" ? "text-warn" : "text-ink",
-                  )}
-                >
-                  {badgeValue === null ? "—" : formatMetricValue(badgeValue, badgeDef.unit)}
-                </p>
                 {badgeValue !== null && rule && badgeDef.unit === "percent" ? <Gauge value={badgeValue} rule={rule} band={band} /> : null}
-                {badgeAge && badgeValue !== null ? (
-                  <>
-                    <p className="m-0 text-[13px] text-ink-faint">{agePhrase(badgeAge, badgeDef.unit)}</p>
-                    {badgeAge.basis !== "observed" ? (
-                      <p className="m-0 text-[13px] text-ink-faint">{explainFreshness(badgeAge.basis, "measure")}</p>
-                    ) : null}
-                  </>
-                ) : null}
+                {badgeAge && badgeValue !== null && badgeAge.basis !== "observed" ? <p className="m-0 text-[13px] text-ink-faint">{explainFreshness(badgeAge.basis, "measure")}</p> : null}
                 {badge?.change ? <p className="m-0 text-[13px] text-ink-faint">{badge.change.says}</p> : null}
-                {badge?.withheld ? <p className="m-0 text-[13px] text-ink-faint">{badge.withheld}</p> : null}
               </div>
             ) : null}
 
@@ -379,15 +465,16 @@ export default function SiteInspector({
                 readPast={readPast}
                 pickedLead={leadsPicked[f.model.key] ?? null}
                 onPickLead={(hours) => pickLead(f.model.key, hours)}
-                pickedAction={picked && picked.metric === f.metric ? picked.key : null}
-                onPick={onPick ? (key) => onPick(key ? { metric: f.metric, key } : null) : undefined}
-                onRecord={onRecord}
+                // What to do about the measure painted is at the top; about any other, it is under its own forecast.
+                counted={f === mainForecast ? mainCounted : undefined}
+                decide={f === mainForecast ? undefined : (peak, unit, counted) => decide(f, f.metric, peak, unit, counted)}
                 decisions={decisionsOf(decisions, f.metric)}
-                onDone={onDone}
+                done={done}
+                onDone={noteDone}
                 // The readings kept are those of the measure the map paints: only its forecast is drawn after them.
                 history={f.metric === badgeMetric && reading.history?.state === "read" ? reading.history.history : null}
                 moment={moment}
-                now={Date.parse(nowIso)}
+                now={at}
               />
             ))}
             {decidedApart.map((key) => {
@@ -395,7 +482,7 @@ export default function SiteInspector({
               const label = metricDefs.find((d) => d.key === key)?.label ?? list[0]!.metric.label;
               return (
                 <div key={key} className="mb-2.5">
-                  <Decisions decisions={list} label={label} now={Date.parse(nowIso)} onDone={onDone} apart />
+                  <Decisions decisions={list} label={label} now={at} done={done} onDone={noteDone} apart />
                 </div>
               );
             })}
@@ -501,9 +588,7 @@ export default function SiteInspector({
                 ))}
               </div>
             ) : null}
-          </div>
-
-          <div className="flex shrink-0 flex-wrap gap-2 px-5 pb-5 pt-3">
+            <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" onClick={onEditLocation} className={ACTION}>
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Edit location
@@ -519,6 +604,9 @@ export default function SiteInspector({
               <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
               Data health
             </Link>
+            </div>
+            </div>
+            ) : null}
           </div>
         </>
       )}
@@ -543,10 +631,10 @@ function Forecast({
   readPast,
   pickedLead,
   onPickLead,
-  pickedAction,
-  onPick,
-  onRecord,
+  counted: countedBy,
+  decide,
   decisions,
+  done,
   onDone,
   history,
   moment,
@@ -564,12 +652,13 @@ function Forecast({
   /** The lead picked for looking back at this model, in hours; null for the one the block opens on. */
   pickedLead: number | null;
   onPickLead: (hours: number) => void;
-  /** The action picked on this forecast, by its key. */
-  pickedAction: string | null;
-  onPick?: (key: string | null) => void;
-  onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** What each action would change at the peak, when the panel already has it counted. Left out, the block asks. */
+  counted?: OptionsHeld | null;
+  /** What to do about this forecast, when it is not already at the top of the panel. */
+  decide?: (peak: Peak | null, unit: TwinMetric["unit"], counted: OptionsHeld | null) => ReactNode;
   /** The decisions recorded on the forecasts of this measure, most recent first. */
   decisions: ForecastDecision[];
+  done?: DecideNowProps["done"];
   onDone?: (decision: ForecastDecision) => void;
   /** The readings kept of this measure for this unit, drawn before the forecast. Null when none were read. */
   history: TwinUnitHistory | null;
@@ -605,24 +694,8 @@ function Forecast({
   const follows =
     readFollows && aimedAt !== null ? (followsHeld && followsHeld.key === followsKey(f.metric, aimedAt, f.issuedAt) ? followsHeld : ({ key: "", state: "reading" } as FollowsHeld)) : null;
   // What an action would change is counted at the peak: what there is to be ready for.
-  // Asked only once an action declares a delay: without one, nothing can be said to be in place by then.
-  const peakAt = peak && levers?.state === "read" && levers.types.some((t) => t.leadHours !== null) ? peak.point.at : null;
-  const [optionsHeld, setOptionsHeld] = useState<OptionsHeld | null>(null);
-  useEffect(() => {
-    if (!readOptions || peakAt === null) return;
-    const key = optionsKey(f.metric, peakAt, f.issuedAt);
-    let cancelled = false;
-    setOptionsHeld((held) => (held && held.key === key ? held : { key, state: "reading" }));
-    readOptions(f.metric, new Date(peakAt).toISOString()).then(
-      (options) => !cancelled && setOptionsHeld({ key, state: "read", options }),
-      () => !cancelled && setOptionsHeld({ key, state: "failed" }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [readOptions, f.metric, f.issuedAt, peakAt]);
-  const counted =
-    readOptions && peakAt !== null ? (optionsHeld && optionsHeld.key === optionsKey(f.metric, peakAt, f.issuedAt) ? optionsHeld : ({ key: "", state: "reading" } as OptionsHeld)) : null;
+  const countedHere = useCounted(countedBy === undefined ? f : null, peak, levers, readOptions);
+  const counted = countedBy === undefined ? countedHere : countedBy;
   const unit = measure?.unit ?? "number";
   const label = measure?.label ?? f.metric;
   const record = recordOf(f);
@@ -713,9 +786,11 @@ function Forecast({
         <p className="m-0 mt-1 text-[13px] leading-snug text-ink-body">{overText(f)}</p>
       )}
 
+      {decide?.(peak, unit, counted)}
+
       {aim && follows ? <Follows held={follows} label={label} when={whenText(aim.point.at, f.step)} measures={measures} /> : null}
 
-      {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} onDone={onDone} /> : null}
+      {decisions.length > 0 ? <Decisions decisions={decisions} label={label} now={now} done={done} onDone={onDone} /> : null}
 
       {peak && levers ? (
         <Levers
@@ -724,9 +799,6 @@ function Forecast({
           counted={counted}
           forecast={f}
           measure={{ key: f.metric, label, unit }}
-          picked={pickedAction}
-          onPick={onPick}
-          onRecord={onRecord}
           decisions={decisions}
           now={now}
         />
@@ -1121,18 +1193,13 @@ function Follows({ held, label, when, measures }: { held: FollowsHeld; label: st
  * says why, and one that would come too late is given no figure: it cannot
  * change this peak.
  *
- * An action that has a figure can be picked: one at a time, and the page draws
- * it on the timeline. What is picked can be recorded as a decision. The page
- * sends no figure: the server counts again, and refuses when the forecast was
- * made again, when the instant has passed, or when the action would no longer
- * be ready. Its refusal is said in its own words. An action already recorded
- * for this peak on this forecast says so and is not picked a second time; on a
- * forecast made since, its figures have changed and it can be retained again.
+ * Nothing is picked here: one picks and decides at the top of the panel, on the
+ * same count. An action already recorded for this peak says so.
  *
  * On screen: the peak, the list, the figures, every state and every refusal,
- * that a count is not a run, that nothing is triggered, and each limit a
- * person can lift with where to lift it (no delay declared). How the bars are
- * read, what the count is made of and what recording keeps are behind the fold.
+ * that a count is not a run, and each limit a person can lift with where to
+ * lift it (no delay declared). How the bars are read and what the count is made
+ * of are behind the fold.
  */
 function Levers({
   peak,
@@ -1140,9 +1207,6 @@ function Levers({
   counted,
   forecast: f,
   measure,
-  picked,
-  onPick,
-  onRecord,
   decisions,
   now,
 }: {
@@ -1152,9 +1216,6 @@ function Levers({
   counted: OptionsHeld | null;
   forecast: ShownForecast;
   measure: { key: string; label: string; unit: TwinMetric["unit"] };
-  picked: string | null;
-  onPick?: (key: string | null) => void;
-  onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
   /** The decisions recorded on the forecasts of this measure, most recent first. */
   decisions: ForecastDecision[];
   now: number;
@@ -1167,27 +1228,9 @@ function Levers({
   const together = read?.together ?? null;
   const nameOf = (key: string) => read?.options.find((o) => o.key === key)?.name ?? key;
   const anyFigure = !!board && !!before && board.rows.some((r) => r.inTime && optionOf(r.key)?.after);
-  // Only what can be ready and has a figure can be picked. A pick that no longer is one is not shown as picked.
-  // What was already retained for this peak. Recorded on this very forecast, it is not picked again: it would be the same record.
+  // What was already retained for this peak, on this forecast or on one made before it.
   const decidedOf = (key: string) => decidedFor(decisions, key, peak.point.at);
   const onThisForecast = (d: ForecastDecision) => Date.parse(d.issuedAt) === Date.parse(f.issuedAt);
-  const canPick = (r: { key: string; inTime: boolean }) => {
-    const decided = decidedOf(r.key);
-    return !!onPick && r.inTime && !!before && !!optionOf(r.key)?.after && !(decided && onThisForecast(decided));
-  };
-  const pickedRow = board?.rows.find((r) => r.key === picked && canPick(r)) ?? null;
-  const [recording, setRecording] = useState<Recording>({ state: "idle" });
-  // A refusal was about what was picked then: another pick starts again.
-  useEffect(() => setRecording({ state: "idle" }), [picked]);
-  const peakIso = new Date(peak.point.at).toISOString();
-  const record = () => {
-    if (!onRecord || !pickedRow) return;
-    setRecording({ state: "recording" });
-    onRecord({ metric: f.metric, at: peakIso, action: pickedRow.key, issuedAt: f.issuedAt }).then(
-      () => setRecording({ state: "idle" }),
-      (err) => setRecording(refusalOf(err)),
-    );
-  };
   const where = (
     <Link href="/studio/manager?view=actionTypes" className="text-brand hover:underline">
       Ontology, Action types
@@ -1227,7 +1270,7 @@ function Levers({
           ) : null}
           <ul className="m-0 mt-0.5 list-none p-0">
             {board.rows.map((r) => (
-              <li key={r.key} {...(canPick(r) ? dragged({ kind: "action", id: r.key, label: r.name }) : {})} className={cn("border-b border-line-faint py-2 last:border-0", canPick(r) && "cursor-grab", pickedRow?.key === r.key && "-mx-3 rounded-lg bg-scenario-soft px-3")}>
+              <li key={r.key} className="border-b border-line-faint py-2 last:border-0">
                 <div className="flex items-baseline justify-between gap-2 text-[13px]">
                   <span className={cn("min-w-0", r.inTime ? "text-ink" : "text-ink-faint")}>{r.name}</span>
                   <span className="shrink-0 text-[13px] text-ink-faint">{r.delay}</span>
@@ -1247,50 +1290,9 @@ function Levers({
                     {onThisForecast(decidedOf(r.key)!) ? "." : ", on an earlier forecast."}
                   </p>
                 ) : null}
-                {canPick(r) ? (
-                  <button
-                    type="button"
-                    aria-pressed={pickedRow?.key === r.key}
-                    onClick={() => onPick!(pickedRow?.key === r.key ? null : r.key)}
-                    className={cn(
-                      "mt-1.5 rounded-full border px-3.5 py-1 text-[13px]",
-                      pickedRow?.key === r.key ? "border-scenario-line bg-surface font-medium text-scenario" : "border-line text-ink-body hover:border-brand",
-                    )}
-                  >
-                    {pickedRow?.key === r.key ? "Picked" : "Pick this action"}
-                    <span className="sr-only">: {r.name}</span>
-                  </button>
-                ) : null}
               </li>
             ))}
           </ul>
-          {pickedRow ? (
-            <div role="group" aria-label="Decision" className="mt-2 rounded-lg bg-scenario-soft px-4 py-3">
-              <p className="m-0 text-[13px] text-ink">Picked: {pickedRow.name}</p>
-              <p className="m-0 text-[13px] leading-snug text-ink-muted">Not recorded yet.</p>
-              {onRecord ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={recording.state === "recording"}
-                    onClick={record}
-                    className="mt-2 h-9 rounded-full bg-brand px-4 text-[14px] text-inverse hover:bg-brand-deep disabled:opacity-60"
-                  >
-                    {recording.state === "recording" ? "Recording…" : "Record the decision"}
-                  </button>
-                  {/* What the button does not do stays beside it. What recording keeps is behind the fold. */}
-                  <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">Kept and followed here. Nothing is sent to the hospital.</p>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {recording.state === "refused" ? (
-            // In ink: in this block red is what a measure crossed, and a refusal crossed nothing.
-            <p role="alert" className="m-0 mt-1 text-[13px] leading-relaxed text-ink">
-              <span className="font-medium">Not recorded.</span> {recording.says}
-              {recording.again ? " The page is reading them again now." : ""}
-            </p>
-          ) : null}
           {before && together ? (
             <div role="group" aria-label={togetherTitle(together.of)} className="mt-1 border-t border-line pt-1">
               <p className="m-0 text-[13px] text-ink">{togetherTitle(together.of)}</p>
@@ -1324,13 +1326,6 @@ function Levers({
             {board.undated.length > 0 && before ? (
               <p>No delay declared: {board.undated.join(", ")}. Nothing says they would be in place at the peak, so they are not counted on it.</p>
             ) : null}
-            {pickedRow ? <p>{pickedRow.says}. Drawn on the timeline from when it would be ready to the peak. Picked is not recorded.</p> : null}
-            {pickedRow && onRecord ? (
-              <p>
-                Recording keeps this action, the forecast it was picked on and the figures as the server counts them again, with who decided and when.
-                {pickedRow.approver ? ` It can be approved by ${pickedRow.approver}.` : ""} Nothing is triggered in the establishment&apos;s systems.
-              </p>
-            ) : null}
           </HowToRead>
         </>
       ) : null}
@@ -1353,7 +1348,7 @@ function Levers({
  * is, and why a reading is set beside what was expected and never subtracted
  * from it, are behind the fold: said once, not under each decision.
  */
-function Decisions({ decisions, label, now, onDone, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; onDone?: (decision: ForecastDecision) => void; apart?: boolean }) {
+function Decisions({ decisions, label, now, done = [], onDone, apart = false }: { decisions: ForecastDecision[]; label: string; now: number; done?: DecideNowProps["done"]; onDone?: (decision: ForecastDecision) => void; apart?: boolean }) {
   const shown = decisions.slice(0, DECISIONS_SHOWN);
   const measured = shown.some((d) => d.measured !== null && d.measured.value !== null);
   return (
@@ -1370,7 +1365,7 @@ function Decisions({ decisions, label, now, onDone, apart = false }: { decisions
             ) : null}
             {d.note ? <p className="m-0 mt-1 text-[13px] leading-snug text-ink-muted">Note: {d.note}</p> : null}
             {/* Whether it was carried out is a person's to say, once it could have been. */}
-            {onDone && !d.counted.option.adds && Date.parse(d.readyAt) <= now ? (
+            {onDone && !d.counted.option.adds && Date.parse(d.readyAt) <= now && inPlaceSince(d, done) === null ? (
               <button type="button" onClick={() => onDone(d)} className="mt-2 block h-8 rounded-full border border-line px-3.5 text-[13px] text-ink">
                 It was done: note it
                 <span className="sr-only">, {d.action.name}</span>

@@ -237,7 +237,7 @@ export interface TimelinePlan {
   decisions: readonly ForecastDecision[];
   /** In Scenario mode, the letter of the scenario on screen: `others` are then its actions, and nothing is picked. */
   scenario?: string | null;
-  /** In Scenario mode, the measure with the actions of that scenario counted, step by step. Null when it counts none. */
+  /** The measure with the actions of that scenario counted, step by step, or with the one picked. Null when none is counted. */
   curve?: { stepMs: number; points: { at: number; value: number }[] } | null;
   /** In Scenario mode, the forecast once the events set on it have hit, step by step, before any action. */
   hit?: { stepMs: number; points: { at: number; value: number }[] } | null;
@@ -262,6 +262,8 @@ export function timelinePlan(a: {
   levers: SiteLevers | undefined;
   /** The key of the action picked on that measure, or null. */
   picked: string | null;
+  /** That action counted alone on the forecast, step by step, once the server gave it. */
+  pickedSteps?: readonly { at: string; after: { value: number } }[] | null;
   /** The decisions recorded on that measure. */
   decisions: readonly ForecastDecision[];
   /** In Scenario mode: the scenario on screen, by its letter and the keys of its actions. */
@@ -302,9 +304,11 @@ export function timelinePlan(a: {
           : null,
     };
   }
+  const stepMs = a.forecast?.step === "day" ? 86_400_000 : 3_600_000;
   return {
-    peak: peak && a.forecast ? { at: peak.point.at, stepMs: a.forecast.step === "day" ? 86_400_000 : 3_600_000 } : null,
+    peak: peak ? { at: peak.point.at, stepMs } : null,
     picked: picked ? bar(picked) : null,
+    ...(picked && a.pickedSteps && a.pickedSteps.length > 0 ? { curve: { stepMs, points: a.pickedSteps.map((s) => ({ at: Date.parse(s.at), value: s.after.value })) } } : {}),
     others: rows.filter((r) => r !== picked && !decided(r.key)).map(bar),
     decisions: a.decisions,
   };

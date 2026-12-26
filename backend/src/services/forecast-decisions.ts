@@ -126,6 +126,8 @@ export interface ForecastDecision extends ForecastDecisionDraft {
    * and when nothing was kept. A reading can say the measure had no value.
    */
   measured: { value: number | null; recordedAt: string } | null;
+  /** When a person closed it: it is no longer followed. Nothing else of the record ever changes. */
+  closedAt: string | null;
 }
 
 interface Row {
@@ -151,12 +153,13 @@ interface Row {
   decided_at: Date;
   measured_value: number | null;
   measured_at: Date | null;
+  closed_at?: Date | null;
 }
 
 // The reading in force when the instant came: the last one written down at or before it. Read only once the instant has come.
 const SELECT = `
   SELECT d.id, d.unit_instance_id, d.unit_name, d.metric, d.metric_label, d.metric_unit, d.aimed_at, d.step_seconds,
-         d.model, d.issued_at, d.action_key, d.action_name, d.approver, d.lead_hours, d.starts_at, d.ends_at, d.counted, d.note,
+         d.model, d.issued_at, d.action_key, d.action_name, d.approver, d.lead_hours, d.starts_at, d.ends_at, d.counted, d.note, d.closed_at,
          u.name AS decided_by_name, d.decided_at, r.value AS measured_value, r.recorded_at AS measured_at
     FROM app.forecast_decision d
     LEFT JOIN app.users u ON u.id = d.decided_by
@@ -187,6 +190,7 @@ function out(r: Row): ForecastDecision {
     decidedAt: r.decided_at.toISOString(),
     readyAt: (r.starts_at ?? new Date(r.decided_at.getTime() + r.lead_hours * 3_600_000)).toISOString(),
     measured: r.measured_at ? { value: r.measured_value, recordedAt: r.measured_at.toISOString() } : null,
+    closedAt: r.closed_at?.toISOString() ?? null,
   };
 }
 
@@ -240,6 +244,18 @@ export async function insertForecastDecision(
     });
   const { rows: back } = await db.query<Row>(`${SELECT} WHERE d.project_id = $1 AND d.id = $2`, [row.projectId, rows[0]!.id]);
   return out(back[0]!);
+}
+
+/**
+ * Closes a decision: a person read what was measured, and it is no longer
+ * followed. The first one to close it is kept; closing it again changes
+ * nothing. What was recorded is not touched.
+ */
+export async function closeForecastDecision(db: DbClient, projectId: string, id: string, userId: string): Promise<ForecastDecision> {
+  await db.query(`UPDATE app.forecast_decision SET closed_at = NOW(), closed_by = $3 WHERE project_id = $1 AND id = $2 AND closed_at IS NULL`, [projectId, id, userId]);
+  const { rows } = await db.query<Row>(`${SELECT} WHERE d.project_id = $1 AND d.id = $2`, [projectId, id]);
+  if (!rows[0]) throw NotFound("DECISION_NOT_FOUND", "That decision is not in this project.");
+  return out(rows[0]);
 }
 
 /** How many decisions a unit's list gives: the latest ones. */

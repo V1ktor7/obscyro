@@ -171,6 +171,16 @@ describe("what the page gives the timeline for the measure it draws", () => {
     expect(timelinePlan({ forecast: { ...FORECAST, step: "day" }, rule: RULE, levers: LEVERS, picked: null, decisions: [], now: NOW }).peak!.stepMs).toBe(24 * HOUR);
   });
 
+  it("draws the forecast with the action picked, step by step, and only while it is picked and counted", () => {
+    const steps = [{ at: new Date(NOW).toISOString(), after: { value: 250 } }, { at: new Date(NOW + HOUR).toISOString(), after: { value: 219 } }];
+    const plan = (over: { picked: string | null; pickedSteps?: typeof steps | null }) => timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, decisions: [], now: NOW, ...over });
+    expect(plan({ picked: "divert", pickedSteps: steps }).curve).toEqual({ stepMs: HOUR, points: [{ at: NOW, value: 250 }, { at: NOW + HOUR, value: 219 }] });
+    expect(plan({ picked: "divert", pickedSteps: null }).curve).toBeUndefined();
+    expect(plan({ picked: null, pickedSteps: steps }).curve).toBeUndefined();
+    // Too late for the peak, it is not picked: no line is drawn for it.
+    expect(plan({ picked: "staff", pickedSteps: steps }).curve).toBeUndefined();
+  });
+
   it("in Scenario mode gives the actions of the scenario on screen, in the order they were added, and no pick", () => {
     const plan = timelinePlan({ forecast: FORECAST, rule: RULE, levers: LEVERS, picked: "divert", decisions: [decision()], scenario: { letter: "B", actions: ["overflow", "divert", "staff", "ward", "gone"] }, now: NOW });
     expect(plan.scenario).toBe("B");

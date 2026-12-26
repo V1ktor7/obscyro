@@ -107,7 +107,7 @@ import {
 } from "./site-metric";
 import WorldSwitch, { type World } from "../WorldSwitch";
 import AlertDetail from "./AlertDetail";
-import { aheadAsAlert, alertsTab, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
+import { aheadAsAlert, alertsTab, aroundOnMap, listedBy, railLabel, type AroundOnMap } from "./alert-detail";
 import { aroundFeatures, tagsBySite, type SiteTag } from "./around-map";
 import AlertsList from "./AlertsList";
 import { endDrag, startDrag, useDrop } from "./drag";
@@ -140,7 +140,9 @@ import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
 import { keepSelected, quietLabel, quietSiteIds } from "./quiet-sites";
 import { SITE_ID, nameSelected, tagAround } from "./site-label";
+import { notePastAction } from "../past-actions-api";
 import {
+  closeForecastDecision,
   fetchForecastDecisions,
   fetchForecastAround,
   fetchForecastFollows,
@@ -2015,6 +2017,14 @@ export default function NetworkTwinView() {
         : undefined,
     [env, readUnitId, selectedSiteId],
   );
+  // What was decided is said to be in place by a person, and closed by a person: both are kept for everyone.
+  const notePlace =
+    env && readUnitId
+      ? (d: ForecastDecision) => notePastAction(env, { unit: d.unit.id, action: d.action.key, startedAt: new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString(), endedAt: null, note: null }).then(() => pastHere.reload())
+      : undefined;
+  const closeDecision = env
+    ? (d: ForecastDecision) => closeForecastDecision(env, d.id).then((kept) => setDecisionsHeld((held) => (held && held.unitId === d.unit.id ? { ...held, list: held.list.map((x) => (x.id === kept.id ? kept : x)) } : held)))
+    : undefined;
   // An action that adds staff or supplies is decided where the shortage is shown, for the hour something is short.
   const decideFill = recordDecision && suppliesStamp ? (d: { action: string; at: string }) => recordDecision({ metric: badgeMetric, issuedAt: suppliesStamp, ...d }) : undefined;
   // Decided for an hour still ahead: one whose hour passed is over, and the action can be decided again.
@@ -2034,6 +2044,34 @@ export default function NetworkTwinView() {
   const [keptRead, setKeptRead] = useState(0);
   const [keeping, setKeeping] = useState<{ key: string; says: string | null } | null>(null);
   const inScenario = world === "scenario";
+  // The option picked in the panel, counted alone hour by hour: the line the timeline draws over the forecast, what the
+  // map writes at the site, and whether there is somebody to carry it out. Asked for the peak the panel answers.
+  const pickForecast = pickedHere && !inScenario ? (unitForecasts.find((f) => f.metric === pickedHere.metric) ?? null) : null;
+  const pickPeak = pickForecast ? peakAhead(pickForecast, ruleForMetric(alertRules, pickForecast.metric), Date.now()) : null;
+  const pickAt = pickPeak ? new Date(pickPeak.point.at).toISOString() : null;
+  const pickMetric = pickForecast?.metric ?? null;
+  const pickAction = pickedHere?.key ?? null;
+  const pickKey = env && readUnitId && pickAction && pickAt ? [env, readUnitId, selectedSiteId, pickMetric, pickAt, pickForecast!.issuedAt, pickAction].join("|") : null;
+  const [pickHeld, setPickHeld] = useState<{ key: string; counted: ForecastOptions } | null>(null);
+  useEffect(() => {
+    if (!pickKey || !env || !readUnitId || !pickMetric || !pickAt || !pickAction) return;
+    let cancelled = false;
+    fetchForecastOptions(env, readUnitId, pickMetric, pickAt, selectedSiteId ?? undefined, [[pickAction]]).then(
+      (counted) => !cancelled && setPickHeld({ key: pickKey, counted }),
+      // Without it the option keeps its figures in the panel: only the line and the label are not drawn.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pickKey, env, readUnitId, pickMetric, pickAt, pickAction, selectedSiteId]);
+  const pickCounted = pickHeld && pickHeld.key === pickKey ? pickHeld.counted : null;
+  const pickAlone = pickCounted?.scenarios?.[0]?.after ? pickCounted.scenarios[0] : null;
+  // A transfer picked is drawn to where it is counted to, whether it was picked in the panel or in an opened alert.
+  const pickOnMap = useMemo(
+    () => (readUnitId && pickCounted ? aroundOnMap({ unitId: readUnitId, around: null, unit: "number", when: "", picked: pickCounted.options.find((o) => o.key === pickAction) ?? null }) : null),
+    [readUnitId, pickCounted, pickAction],
+  );
   const [eventsHeldAll, setEventsHeld] = useState<{ key: string; read: EventsRead | null } | null>(null);
   const eventsKey = env && readUnitId ? `${env}|${readUnitId}|${badgeMetric}` : null;
   useEffect(() => {
@@ -2229,9 +2267,12 @@ export default function NetworkTwinView() {
   const dotSite = inScenario && !scenarioPast && scenarioShown?.after && scenarioShown.of.length > 0 ? selectedSiteId : null;
   const dotValue = scenarioShown?.after?.value ?? null;
   const dotLetter = letterOf(draftIndex);
+  // On the live map, the site of the option picked says what it would come to: only for the measure the map paints.
+  const pickValue = pickMetric === badgeMetric ? (pickAlone?.after?.value ?? null) : null;
   useEffect(() => {
-    setScenarioDot(dotSite && dotValue !== null && scenarioAt ? { siteId: dotSite, letter: dotLetter, value: dotValue, at: Date.parse(scenarioAt) } : null);
-  }, [dotSite, dotValue, dotLetter, scenarioAt]);
+    if (dotSite && dotValue !== null && scenarioAt) setScenarioDot({ siteId: dotSite, letter: dotLetter, value: dotValue, at: Date.parse(scenarioAt) });
+    else setScenarioDot(selectedSiteId && pickValue !== null && pickAt ? { siteId: selectedSiteId, letter: null, value: pickValue, at: Date.parse(pickAt) } : null);
+  }, [dotSite, dotValue, dotLetter, scenarioAt, selectedSiteId, pickValue, pickAt]);
   // What stands between the person and a scenario, said rather than left as an empty panel.
   const scenarioBlocked = !inScenario
     ? null
@@ -2414,6 +2455,7 @@ export default function NetworkTwinView() {
         rule: badgeRule,
         levers: siteLevers,
         picked: pickedHere && pickedHere.metric === badgeMetric ? pickedHere.key : null,
+        pickedSteps: pickMetric === badgeMetric ? (pickAlone?.steps ?? null) : null,
         decisions: scenarioPast ? NO_DECISIONS : decisionsOf(unitDecisions, badgeMetric),
         // In Scenario mode the lane under the forecast holds the actions of the scenario on screen.
         scenario: scenarioOpen ? { letter: letterOf(draftIndex), actions: draftShown.actions, placed: draftShown.placed, short: (scenarioShown?.placed ?? []).filter((p) => staffSaid(p, scenarioShown?.supplies, scenarioNow).some((x) => x.state === "short")).map((p) => p.key), counted: scenarioShown } : null,
@@ -2513,9 +2555,9 @@ export default function NetworkTwinView() {
       const site = siteOfUnit(unitId);
       return site ? (positions.get(site.id) ?? null) : null;
     };
-    (map.getSource(AROUND_SRC) as GeoSource)?.setData({ type: "FeatureCollection", features: aroundFeatures(aroundMap, placeOf, arcCoords) });
+    (map.getSource(AROUND_SRC) as GeoSource)?.setData({ type: "FeatureCollection", features: aroundFeatures(aroundMap?.sent ? aroundMap : pickOnMap, placeOf, arcCoords) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aroundMap, siteOfUnit, positions, mapReady, styleMode]);
+  }, [aroundMap, pickOnMap, siteOfUnit, positions, mapReady, styleMode]);
 
   const missingCoords = network?.sites.filter((s) => s.latitude === null).length ?? 0;
 
@@ -3581,7 +3623,12 @@ export default function NetworkTwinView() {
             picked={pickedHere ? { metric: pickedHere.metric, key: pickedHere.key } : null}
             onPick={readUnitId ? (pick) => setActionPick(pick ? { unitId: readUnitId, ...pick } : null) : undefined}
             onRecord={recordDecision}
+            pickedSupplies={pickAlone?.supplies}
+            supplyName={(key) => (suppliesHere.held.state === "read" ? suppliesHere.held.list.find((s) => s.key === key)?.label : undefined) ?? key}
             decisions={unitDecisions}
+            done={pastHere.list ?? undefined}
+            onInPlace={notePlace}
+            onCloseDecision={closeDecision}
             onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
             supplies={env && readUnitId && suppliesStamp ? <Supplies key={`supplies:${readUnitId}`} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} onDecide={decideFill} decidedAt={fillDecided} /> : null}
             pastActions={
