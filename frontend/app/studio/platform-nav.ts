@@ -21,14 +21,14 @@ export interface NavItem {
 /**
  * Whether a sub-navigation entry is the one the reader is looking at.
  *
- * The rule has to read the query string, not only the path. Three entries under
- * Models all point at `/studio/lab` and differ only by `?tab=`, so a
- * path-prefix test lit all three at once — a sub-navigation whose highlight
+ * The rule has to read the query string, not only the path. The entries under
+ * Ontology all point at `/studio/manager` and differ only by `?view=`, so a
+ * path-prefix test lit them all at once — a sub-navigation whose highlight
  * says "you are in all of these" tells the reader nothing about where they are.
  *
  * Every parameter the entry names must match. An entry that names none is the
  * section's landing page, and it yields to any sibling whose parameters do
- * match, so `/studio/lab?tab=forecast` highlights Forecast rather than both.
+ * match, so `/studio/manager?view=rules` highlights Rules rather than both.
  */
 export function navItemActive(
   item: NavItem,
@@ -191,26 +191,8 @@ export const NAV_SECTIONS: NavSection[] = [
     capability: "models",
     href: "/studio/lab",
     groups: [
-      {
-        // One entry per tab the lab has, in the lab's own order: the page
-        // has no row of tabs of its own, so an entry missing here is a tab
-        // nothing leads to (`lab/lab-tabs.test.ts` holds the two together).
-        // First what forecasts for the project: the one list of its models,
-        // then the record of its forecast loops.
-        items: [
-          { label: "Models", href: "/studio/lab?tab=imported" },
-          { label: "Live forecasts", href: "/studio/lab?tab=live" },
-        ],
-      },
-      {
-        // Where something is trained or tried by hand.
-        title: "Workbench",
-        items: [
-          { label: "Train", href: "/studio/lab?tab=models" },
-          { label: "Forecast", href: "/studio/lab?tab=forecast" },
-          { label: "Notebook", href: "/studio/lab?tab=notebook" },
-        ],
-      },
+      // One page: the list of the project's models, where one trained elsewhere is plugged in and tried on the past.
+      { items: [{ label: "Models", href: "/studio/lab" }] },
     ],
   },
   {

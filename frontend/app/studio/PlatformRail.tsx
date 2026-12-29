@@ -102,15 +102,18 @@ export function SectionList({ capabilities }: { capabilities: string[] | null })
  * The pages of the current section, as a row of tabs above the page.
  *
  * Renders nothing for a section listed down the side, nothing outside any
- * section, and nothing for a section this person has no page of. A group the
- * person cannot reach is left out, title and all.
+ * section, and nothing for a section this person has no page of. Nothing
+ * either for a section of one page: the rail already says where one is, and a
+ * row with a single tab offers no choice. A group the person cannot reach is
+ * left out, title and all.
  */
 export function SectionTabs({ capabilities }: { capabilities: string[] | null }) {
   const pathname = usePathname() ?? "";
   const params = useSearchParams();
   const whole = sectionForPath(pathname);
   const section = whole ? sectionFor(whole, capabilities) : null;
-  if (!whole || !section || !fitsInTabs(whole)) return null;
+  // Counted on the whole section, like the row itself: the page sits at the same height for everybody.
+  if (!whole || !section || !fitsInTabs(whole) || whole.groups.flatMap((g) => g.items).length < 2) return null;
 
   return (
     <nav

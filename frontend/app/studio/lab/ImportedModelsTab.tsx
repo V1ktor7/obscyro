@@ -320,7 +320,6 @@ function ModelList({ rows }: { rows: ModelRow[] }) {
           </tbody>
         </table>
       </div>
-      <Hint label="Where are the trained models?">A model trained in the Workbench is not listed here: it cannot be bound to a measure of the twin yet.</Hint>
     </section>
   );
 }

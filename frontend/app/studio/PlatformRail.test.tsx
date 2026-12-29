@@ -149,4 +149,12 @@ describe("the row of tabs of a section", () => {
     const again = render(<SectionTabs capabilities={OWNER} />);
     expect(again.container.innerHTML).toBe("");
   });
+
+  it("draws nothing for a section of one page: there is nothing to choose", () => {
+    for (const path of ["/studio/lab", "/studio/home"]) {
+      where.path = path;
+      expect(render(<SectionTabs capabilities={OWNER} />).container.innerHTML).toBe("");
+      cleanup();
+    }
+  });
 });

@@ -159,7 +159,6 @@ describe("what is imported", () => {
     // A model's name leads to its card, below; a rule nobody imported has none.
     expect(list.getByRole("link", { name: "Chronos-2" }).getAttribute("href")).toMatch(/^#model-/);
     expect(list.queryByRole("link", { name: "The last value holds" })).toBeNull();
-    expect(list.getByText(/A model trained in the Workbench is not listed here/)).toBeTruthy();
   });
 
   it("draws no list when no model is imported", async () => {

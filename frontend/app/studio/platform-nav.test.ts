@@ -15,7 +15,7 @@ import {
  *
  * A highlight that says "you are in all three of these" is worse than none: it
  * is the one part of the screen whose whole job is to answer "where am I".
- * Three entries under Models point at `/studio/lab` and differ only by `?tab=`,
+ * Entries of one section often point at one page and differ only by a parameter,
  * and a path-prefix test lit every one of them.
  */
 
@@ -81,21 +81,13 @@ describe("the legacy view field still behaves", () => {
   });
 });
 
-describe("the Models section lists what the lab has", () => {
-  it("names every tab, so none is reachable only from inside the page", () => {
+describe("the Models section", () => {
+  it("is one page, lit from its own address and from one kept from before", () => {
     const models = NAV_SECTIONS.find((s) => s.id === "models")!;
-    const tabs = models.groups
-      .flatMap((g) => g.items)
-      .map((i) => new URLSearchParams(i.href.split("?")[1]).get("tab"));
-    expect(tabs.sort()).toEqual(
-      ["forecast", "imported", "live", "models", "notebook"].sort(),
-    );
-  });
-
-  it("gives every entry a different destination", () => {
-    const models = NAV_SECTIONS.find((s) => s.id === "models")!;
-    const hrefs = models.groups.flatMap((g) => g.items).map((i) => i.href);
-    expect(new Set(hrefs).size).toBe(hrefs.length);
+    const items = models.groups.flatMap((g) => g.items);
+    expect(items.map((i) => [i.label, i.href])).toEqual([["Models", "/studio/lab"]]);
+    // Train, Forecast, Notebook and Live forecasts were tabs of it: their addresses open the list.
+    for (const kept of ["", "tab=imported", "tab=live", "tab=models"]) expect(navItemActive(items[0]!, "/studio/lab", q(kept), items)).toBe(true);
   });
 });
 
@@ -180,15 +172,17 @@ describe("six sections instead of ten", () => {
       "/studio/admin?view=keys",
     ];
     // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
-    const added = ["/studio/manager?view=rules", "/studio/analysis"];
+    // The list of models kept its page, which has no tabs any more.
+    const added = ["/studio/manager?view=rules", "/studio/analysis", "/studio/lab"];
     // What went: an event is set on the timeline of the network map, and a view is kept in Analysis.
-    // Then the pages that held nothing, or what another page already says.
+    // Then the pages that held nothing, or what another page already says, and the bench where a model was trained by hand.
     const gone = [
       "/studio/events",
       "/studio/profiles",
       "/studio/dashboards",
       "/studio/parser",
       ...["proposals", "history", "typeGroups", "valueSets", "health", "cleanup"].map((v) => `/studio/manager?view=${v}`),
+      ...["imported", "live", "models", "forecast", "notebook"].map((t) => `/studio/lab?tab=${t}`),
     ];
     const now = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.href)));
     expect([...now].sort()).toEqual([...before.filter((p) => !gone.includes(p)), ...added].sort());
@@ -298,8 +292,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(32);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(32);
+    expect(destinationsFor(OWNER)).toHaveLength(28);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(28);
     expect(labels(["health"])).toEqual(["Home · Overview", "Data · Health"]);
   });
 });
