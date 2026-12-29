@@ -132,15 +132,15 @@ import { Supplies, useSupplies } from "./Supplies";
 import SiteInspector, { type UnitReading } from "./SiteInspector";
 import TimelineRow, { MARKS_ROOM_WIDE } from "./TimelineRow";
 import { laneForecast } from "./site-forecast";
-import { clockText, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
+import { clockText, lastCall, leversAt, peakAhead, siteLeversOf, spanText, unitsAround, type LeversHeld, type SiteLevers } from "./site-levers";
 import { ScenarioResult, WhatIfPanel, type Applying, type ScenarioCandidate } from "./ScenarioPanels";
-import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, dropIn, offered, toggleIn, type Applied, type Place, type WhatIf } from "./forecast-scenario";
+import { SCENARIOS_MOST, addScenario, keptAs, keptRows, openKept, testAction, applyScenario, refusedText, discardScenario, letterOf, firstToDecide, placeAction, planSummary, staffSaid, scenarioChart, scenarioTitle, setsOf, showScenario, shownDraft, startWhatIf, dropIn, offered, toggleIn, type Applied, type Place, type WhatIf } from "./forecast-scenario";
 import { formatMetricValue } from "../twin-ui";
 import { fetchDeclaredActionTypes } from "../analyst-api";
 import { MOMENTS, aheadLabel, dotPaint, forecastBySite, momentLabel, momentText, paintedAhead, scenarioLabel, scenarioPaint, type Moment, type ScenarioOnMap } from "./map-moment";
 import { keepSelected, quietLabel, quietSiteIds } from "./quiet-sites";
 import { SITE_ID, nameSelected, tagAround } from "./site-label";
-import { notePastAction } from "../past-actions-api";
+import { estimatePastAction, notePastAction } from "../past-actions-api";
 import {
   closeForecastDecision,
   fetchForecastDecisions,
@@ -1936,13 +1936,14 @@ export default function NetworkTwinView() {
   );
 
   // What the establishment can do, set against the peak of a forecast (A14, D10).
-  // Read only once a forecast is on screen: without one there is no peak to be
-  // ready for. As declared, without the twin: the inspector ranks the types by
+  // Read only once a forecast is on screen, or an alert is raised ahead: without
+  // one there is nothing to be ready for. As declared, without the twin: the inspector ranks the types by
   // their delay and tests none.
   const forecastOnScreen = unitForecasts.length > 0;
+  const leversWanted = forecastOnScreen || aheadAlerts.length > 0;
   const [leversHeld, setLeversHeld] = useState<LeversHeld | null>(null);
   useEffect(() => {
-    if (!env || !forecastOnScreen) return;
+    if (!env || !leversWanted) return;
     let cancelled = false;
     const read = () =>
       fetchDeclaredActionTypes(env)
@@ -1955,7 +1956,7 @@ export default function NetworkTwinView() {
       cancelled = true;
       clearInterval(again);
     };
-  }, [env, forecastOnScreen]);
+  }, [env, leversWanted]);
   const siteLevers: SiteLevers | undefined = useMemo(() => {
     if (!env || !selected || !readUnitId || !forecastOnScreen) return undefined;
     // A type bounded to some sites is listed where one of them is this unit, or stands above or under it.
@@ -2022,6 +2023,13 @@ export default function NetworkTwinView() {
     env && readUnitId
       ? (d: ForecastDecision) => notePastAction(env, { unit: d.unit.id, action: d.action.key, startedAt: new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString(), endedAt: null, note: null }).then(() => pastHere.reload())
       : undefined;
+  const estimateEffect = env
+    ? (id: string, metric: string) =>
+        estimatePastAction(env, id, metric).then((out) => {
+          if (out.estimate) pastHere.reload();
+          return out;
+        })
+    : undefined;
   const closeDecision = env
     ? (d: ForecastDecision) => closeForecastDecision(env, d.id).then((kept) => setDecisionsHeld((held) => (held && held.unitId === d.unit.id ? { ...held, list: held.list.map((x) => (x.id === kept.id ? kept : x)) } : held)))
     : undefined;
@@ -2447,6 +2455,14 @@ export default function NetworkTwinView() {
     setTimelineOpen(true);
   };
 
+  // From the panel of a site: what was picked there is set in a scenario, and worked on by hand.
+  const testHere = (key: string | null) => {
+    changeWhatIf((w) => testAction(w, key));
+    setWhatIfOpen(true);
+    setResultOpen(true);
+    pickWorld("scenario");
+  };
+
   // What the timeline draws under the forecast of the measure it draws. Computed at each render: "ready" is counted from now.
   const planHere = readUnitId
     ? timelinePlan({
@@ -2499,6 +2515,16 @@ export default function NetworkTwinView() {
     }
     return (unitId: string) => byUnit.get(unitId) ?? null;
   }, [network]);
+
+  // Until when an alert raised ahead can still be answered, from what is declared at its unit. A formula has no action set against it here.
+  const callOf = useCallback(
+    (a: FeedAhead) => {
+      if (a.formula || !leversHeld || leversHeld.env !== env || !leversHeld.types) return null;
+      const site = siteOfUnit(a.unitId);
+      return lastCall(leversAt(leversHeld.types, unitsAround(treeSnap?.nodes ?? [], site ? [a.unitId, site.id] : [a.unitId])), Date.parse(a.crossesAt), Date.now());
+    },
+    [leversHeld, env, siteOfUnit, treeSnap],
+  );
 
   // The alert opened in the explorer, while its site is the one selected: an
   // alert is read with its site, and picking another site goes back to the list.
@@ -3153,7 +3179,7 @@ export default function NetworkTwinView() {
               <AlertsList
                 alerts={everyAlert}
                 say={(metric, value) => formatMetricValue(value, twinMetrics.find((m) => m.key === metric)?.unit ?? "number")}
-                ahead={aheadAlerts} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
+                ahead={aheadAlerts} callOf={callOf} siteOf={siteOfUnit} env={env} selectedSiteId={selectedId} onPick={pickSite} onOpen={setAlertOpen} />
             </>
           ) : null}
 
@@ -3628,6 +3654,8 @@ export default function NetworkTwinView() {
             decisions={unitDecisions}
             done={pastHere.list ?? undefined}
             onInPlace={notePlace}
+            onTest={testHere}
+            onEstimate={estimateEffect}
             onCloseDecision={closeDecision}
             onDone={(d) => setNoteDraft({ unitId: d.unit.id, action: d.action.key, startedAt: d.readyAt })}
             supplies={env && readUnitId && suppliesStamp ? <Supplies key={`supplies:${readUnitId}`} env={env} unitId={readUnitId} held={suppliesHere.held} now={Date.now()} onChanged={suppliesHere.reload} onDecide={decideFill} decidedAt={fillDecided} /> : null}

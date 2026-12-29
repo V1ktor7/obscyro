@@ -17,6 +17,7 @@ import {
   notOffered,
   offered,
   openKept,
+  testAction,
   restsOn,
   changeSaid,
   scenarioActions,
@@ -390,5 +391,17 @@ describe("an action let go over the timeline", () => {
     expect(shownDraft(dropIn(w, "open", NOW + 6 * HOUR, options, NOW)).placed!.open!.until).toBe(NOW + 12 * HOUR);
     expect(shownDraft(dropIn(w, "open", NOW + 20 * HOUR, options, NOW)).placed!.open!.until).toBeNull();
     expect(shownDraft(dropIn(w, "open", NOW + 6 * HOUR, options, NOW)).actions).toEqual(["open"]);
+  });
+});
+
+describe("testing by hand what was picked in the panel of a site", () => {
+  it("sets it in an empty scenario, shows it again, and never touches a scenario being built", () => {
+    const first = testAction(startWhatIf(), "beds");
+    expect(first.drafts.map((d) => d.actions)).toEqual([["beds"]]);
+    expect(testAction(first, "beds")).toEqual(first);
+    expect(testAction(first, null)).toBe(first);
+    const second = testAction(toggleAction(first, "ward"), "divert");
+    expect(second.drafts.map((d) => d.actions)).toEqual([["beds", "ward"], ["divert"]]);
+    expect(shownDraft(second).actions).toEqual(["divert"]);
   });
 });

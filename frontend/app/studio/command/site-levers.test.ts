@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionType } from "../analyst-api";
 import type { ShownForecast } from "../forecast-models-api";
-import { clockText, countText, leverBoard, leversAt, peakAhead, peakText, siteLeversOf, spanText, unitsAround } from "./site-levers";
+import { clockText, countText, lastCall, leverBoard, leversAt, peakAhead, peakText, siteLeversOf, spanText, unitsAround } from "./site-levers";
 
 const HOUR = 3_600_000;
 const MIN = 60_000;
@@ -210,5 +210,25 @@ describe("times, as the list writes them", () => {
     expect(clockText(NOW + 12 * HOUR, NOW, MTL)).toBe("at 21:15");
     expect(clockText(NOW + 20 * HOUR, NOW, MTL)).toBe("Fri 05:15");
     expect(clockText(NOW + 30 * 24 * HOUR, NOW, MTL)).toBe("Jan 2, 09:15");
+  });
+});
+
+describe("until when a shortage can still be answered", () => {
+  const H = 3_600_000;
+  const acts = [
+    { name: "Divert", leadHours: 0 },
+    { name: "Open stretchers", leadHours: 4 },
+    { name: "Call in staff", leadHours: 12 },
+    { name: "Undated", leadHours: null },
+  ];
+  it("is the moment the slowest action still possible would be too late", () => {
+    expect(lastCall(acts, 14 * H, 0)).toEqual({ state: "open", at: 2 * H, name: "Call in staff" });
+    // That one is lost: the next slowest sets the moment.
+    expect(lastCall(acts, 14 * H, 3 * H)).toEqual({ state: "open", at: 10 * H, name: "Open stretchers" });
+  });
+  it("says when nothing can be ready, and nothing when no action has a delay", () => {
+    expect(lastCall([acts[1]!, acts[2]!], 3 * H, 0)).toEqual({ state: "late" });
+    expect(lastCall([acts[3]!], 3 * H, 0)).toBeNull();
+    expect(lastCall([], 3 * H, 0)).toBeNull();
   });
 });

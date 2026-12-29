@@ -265,6 +265,43 @@ describe("the steps at the top of a site's panel", () => {
     expect(onCloseDecision).toHaveBeenCalledTimes(2);
   });
 
+  it("tests by hand what is picked, or starts from nothing", () => {
+    const onTest = vi.fn();
+    const { rerender, props } = panel({ onTest });
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(onTest).toHaveBeenLastCalledWith(null);
+    rerender(<DecideNow {...props} picked="beds" />);
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(onTest).toHaveBeenLastCalledWith("beds");
+    // Testing records nothing.
+    expect(props.onRecord).not.toHaveBeenCalled();
+    cleanup();
+    panel();
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  });
+
+  it("estimates the effect of what was noted in place, and says why when it cannot", async () => {
+    const d = decision({ aimedAt: iso(-1), decidedAt: iso(-5), readyAt: iso(-4), measured: { value: 106, recordedAt: iso(-1.2) } });
+    const noted = { id: "p-1", action: { key: "beds" }, startedAt: iso(-4), alongside: [], estimates: {} };
+    const onEstimate = vi.fn().mockResolvedValue({ estimate: null, why: "The hours after the action are not all measured yet.", ready: null });
+    const { props, rerender } = panel({ decisions: [d], done: [noted], onEstimate });
+    fireEvent.click(screen.getByRole("button", { name: "Estimate its effect" }));
+    expect(onEstimate).toHaveBeenCalledWith("p-1", "occupancy");
+    expect((await screen.findByRole("status")).textContent).toBe("The hours after the action are not all measured yet.");
+    expect(screen.getByText("A change measured after a decision is not its effect.")).toBeTruthy();
+    const estimate = { unit: "percent", effect: -12.4, low: -17.1, high: -8, beyond: true } as never;
+    rerender(<DecideNow {...props} done={[{ ...noted, alongside: ["Divert ambulances"], estimates: { occupancy: estimate } }]} />);
+    const text = screen.getByRole("group", { name: "Estimated effect" }).textContent;
+    expect(text).toContain("−12.4 pts");
+    expect(text).toContain("−17.1 to −8.0 pts");
+    expect(text).toContain("More than similar hospitals moved");
+    expect(text).toContain("Together with Divert ambulances");
+    expect(screen.queryByRole("button", { name: "Estimate its effect" })).toBeNull();
+    // Nobody noted it in place: there is nothing to estimate.
+    rerender(<DecideNow {...props} done={[]} />);
+    expect(screen.queryByRole("button", { name: "Estimate its effect" })).toBeNull();
+  });
+
   it("says why nothing is set beside what was expected, and names what else was decided", () => {
     panel({ decisions: [decision({ aimedAt: iso(-1), decidedAt: iso(-5), readyAt: iso(-4) }), decision({ id: "d-2", action: { key: "divert", name: "Divert ambulances", approver: "", leadHours: 0 } })] });
     expect(lines()[0]).toBe("Measuredno reading was kept");

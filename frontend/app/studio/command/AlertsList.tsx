@@ -17,7 +17,9 @@
  * The alerts raised ahead come first, in a group of their own: what a shown
  * model forecasts past a rule's threshold. They are few, and they are the ones
  * there is still time to act on. They are never counted with the open alerts:
- * one is a forecast, the other a measure.
+ * one is a forecast, the other a measure. The one to decide on first comes
+ * first: by the moment the next declared action would be too late, and by the
+ * crossing itself where no action says how long it takes.
  *
  * The alerts of a rule that compares each unit with its own habit have two
  * groups of their own, the furthest from its habit first: the units higher than
@@ -33,6 +35,7 @@ import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 import { duration, situationHref } from "../alert-feed-state";
 import { aheadLine, zText } from "./alert-detail";
 import { calmLead, calmName } from "./network-overview";
+import { clockText, type LastCall } from "./site-levers";
 
 const RANK: Record<string, number> = { critical: 0, warn: 1, info: 2 };
 const DOT: Record<string, string> = { critical: "bg-danger", warn: "bg-warn", info: "bg-brand" };
@@ -42,6 +45,12 @@ export function inOrder(alerts: readonly TwinAlert[]): TwinAlert[] {
   return [...alerts].sort(
     (a, b) => (RANK[a.severity] ?? 3) - (RANK[b.severity] ?? 3) || Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? "") || a.id.localeCompare(b.id),
   );
+}
+
+/** The alerts raised ahead, the one to decide on first at the top. */
+export function byDeadline(ahead: readonly FeedAhead[], callOf: (a: FeedAhead) => LastCall | null): { alert: FeedAhead; call: LastCall | null }[] {
+  const due = (r: { alert: FeedAhead; call: LastCall | null }) => (r.call?.state === "open" ? r.call.at : Date.parse(r.alert.crossesAt));
+  return ahead.map((alert) => ({ alert, call: callOf(alert) })).sort((a, b) => due(a) - due(b) || a.alert.id.localeCompare(b.alert.id));
 }
 
 /**
@@ -66,6 +75,7 @@ export default function AlertsList({
   alerts,
   say = (_metric, value) => String(Math.round(value)),
   ahead = [],
+  callOf = () => null,
   siteOf,
   env,
   selectedSiteId,
@@ -76,8 +86,10 @@ export default function AlertsList({
   alerts: readonly TwinAlert[];
   /** A value of a measure, in its unit: "103%". */
   say?: (metric: string, value: number) => string;
-  /** The open alerts raised ahead, the nearest crossing first: a forecast, listed apart. */
+  /** The open alerts raised ahead: a forecast, listed apart. */
   ahead?: readonly FeedAhead[];
+  /** Until when one can still be answered, from the actions declared at its unit. Null: not known. */
+  callOf?: (a: FeedAhead) => LastCall | null;
   /** The site that counts an alert's unit, when the map has one. */
   siteOf: (unitId: string) => { id: string; name: string } | null;
   env: string | null;
@@ -111,7 +123,7 @@ export default function AlertsList({
         <section aria-label="Raised ahead" className="pb-1.5">
           <p className="px-3 pb-1 text-[12px] font-medium uppercase tracking-[0.12em] text-scenario">Raised ahead · {ahead.length} · forecast, not a measure</p>
           <ul className="flex flex-col gap-1 px-2">
-            {ahead.map((a) => {
+            {byDeadline(ahead, callOf).map(({ alert: a, call }) => {
               const site = siteOf(a.unitId);
               const on = site !== null && site.id === selectedSiteId;
               return (
@@ -134,6 +146,11 @@ export default function AlertsList({
                         {aheadLine(a, now)}
                         {site ? "" : " · its unit has no site on the map"}
                       </span>
+                      {call ? (
+                        <span className="block text-[13px] tabular-nums text-warn-ink">
+                          {call.state === "open" ? `Decide by ${clockText(call.at, now).replace(/^at /, "")} · ${call.name}` : "No action can be ready before it"}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 </li>

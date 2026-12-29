@@ -45,12 +45,18 @@ export function followedNow(decisions: readonly ForecastDecision[], now: number)
 /** Where a decision stands: its peak is ahead, or it came and what was measured is to be read. */
 export const stageOf = (d: ForecastDecision | null, now: number): Stage => (d === null ? "decide" : Date.parse(d.aimedAt) > now ? "follow" : "close");
 
-/** Since when a decided action is in place, as a person noted it. Null when nobody did. */
-export function inPlaceSince(d: ForecastDecision, done: readonly { action: { key: string }; startedAt: string }[]): number | null {
+/** The note that says a decided action was done: the first of that action since the decision. Null when nobody noted it. */
+export function notedFor<T extends { action: { key: string }; startedAt: string }>(d: ForecastDecision, done: readonly T[]): T | null {
   // Noted to the minute: one noted in the minute it was decided starts before the decision.
   const from = Math.floor(Date.parse(d.decidedAt) / 60_000) * 60_000;
-  const starts = done.filter((a) => a.action.key === d.action.key).map((a) => Date.parse(a.startedAt)).filter((t) => t >= from);
-  return starts.length > 0 ? Math.min(...starts) : null;
+  const since = done.filter((a) => a.action.key === d.action.key && Date.parse(a.startedAt) >= from);
+  return since.length > 0 ? since.reduce((first, a) => (Date.parse(a.startedAt) < Date.parse(first.startedAt) ? a : first)) : null;
+}
+
+/** Since when a decided action is in place, as a person noted it. Null when nobody did. */
+export function inPlaceSince(d: ForecastDecision, done: readonly { action: { key: string }; startedAt: string }[]): number | null {
+  const noted = notedFor(d, done);
+  return noted ? Date.parse(noted.startedAt) : null;
 }
 
 const WORD: Record<BandRule["op"], string> = { ">": "over", ">=": "at or over", "<": "under", "<=": "at or under", "==": "at" };

@@ -461,6 +461,19 @@ export function openKept(w: WhatIf, keys: readonly string[]): WhatIf {
   return { ...w, drafts: [...w.drafts, { id, actions: [...keys] }], shown: id };
 }
 
+/**
+ * Puts the action picked in the panel of a site in a scenario of its own, to be
+ * worked on. A scenario that already holds it alone is shown again. Null opens
+ * the scenarios as they were left.
+ */
+export function testAction(w: WhatIf, key: string | null): WhatIf {
+  if (key === null) return w;
+  const same = w.drafts.find((d) => d.actions.length === 1 && d.actions[0] === key);
+  if (same) return showScenario(w, same.id);
+  const empty = w.drafts.find((d) => d.actions.length === 0);
+  return openKept(empty ? showScenario(w, empty.id) : w, [key]);
+}
+
 /** The kept scenario that holds exactly the actions of a scenario, in their order. Null when none does. */
 export function keptAs<K extends Pick<Kept, "actions">>(draft: ScenarioDraft, kept: readonly K[]): K | null {
   return kept.find((k) => k.actions.length === draft.actions.length && k.actions.every((a, i) => a.key === draft.actions[i])) ?? null;

@@ -227,6 +227,22 @@ export function leverBoard(types: readonly ActionType[], peak: Peak, now: number
   };
 }
 
+/** Until when a shortage can still be answered. `late`: no declared action would be ready before it starts. */
+export type LastCall = { state: "open"; at: number; name: string } | { state: "late" };
+
+/**
+ * The next moment an action is lost: the slowest of those that can still be
+ * ready when the threshold is passed has to be decided by then. Null when no
+ * action declares a delay: nothing is known, and nothing is said.
+ */
+export function lastCall(types: readonly Pick<ActionType, "name" | "leadHours">[], crossesAt: number, now: number): LastCall | null {
+  const dated = types.filter((t) => t.leadHours !== null);
+  if (dated.length === 0) return null;
+  const calls = dated.map((t) => ({ at: crossesAt - t.leadHours! * HOUR, name: t.name })).filter((c) => c.at >= now);
+  if (calls.length === 0) return { state: "late" };
+  return { state: "open", ...calls.reduce((first, c) => (c.at < first.at ? c : first)) };
+}
+
 /** How many of the dated actions can be ready before the peak, in a sentence. */
 export function countText(board: Pick<LeverBoard, "rows" | "inTime">): string {
   const n = board.rows.length;

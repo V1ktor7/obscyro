@@ -6,12 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 import type { ForecastDecision, ShownForecast } from "../forecast-models-api";
+import type { EstimateAnswer, PastAction } from "../past-actions-api";
 import type { SupplyRead } from "../supplies-api";
 import { formatMetricValue } from "../twin-ui";
-import { OPTIONS_SHOWN, followedNow, fromTo, inPlaceSince, inSentence, optionRows, stageOf, type OptionRow, type Stage } from "./decide-now";
+import { OPTIONS_SHOWN, followedNow, fromTo, inPlaceSince, inSentence, notedFor, optionRows, stageOf, type OptionRow, type Stage } from "./decide-now";
 import { dragged } from "./drag";
 import { NOT_ITS_EFFECT, decisionSteps, refusalOf, type Recording } from "./forecast-decisions";
 import type { OptionsHeld } from "./forecast-options";
+import { changeSaid, rangeSaid, verdictSaid } from "./past-actions";
 import { clockText, type Peak, type SiteLevers } from "./site-levers";
 
 /**
@@ -25,6 +27,7 @@ import { clockText, type Peak, type SiteLevers } from "./site-levers";
 
 type Unit = "percent" | "ratio" | "count" | "number" | "hours";
 const MAIN = "h-10 w-full rounded-full bg-brand px-4 text-[14px] text-inverse hover:bg-brand-deep disabled:bg-surface-hover disabled:text-ink-faint";
+const SECOND = "h-10 w-full rounded-full border border-scenario-line px-4 text-[14px] text-scenario hover:bg-scenario-soft disabled:opacity-50";
 const SIDE = "text-[13px] text-ink-muted hover:text-ink hover:underline";
 const STAGES: readonly { key: Stage; label: string }[] = [
   { key: "decide", label: "Decide" },
@@ -44,13 +47,17 @@ export interface DecideNowProps {
   picked: string | null;
   onPick?: (key: string | null) => void;
   onRecord?: (decision: { metric: string; at: string; action: string; issuedAt: string }) => Promise<unknown>;
+  /** Opens Scenario mode on this forecast, with the action picked already set in it, or none. */
+  onTest?: (key: string | null) => void;
   /** What will be missing with the action picked in place, once the page has it counted. */
   pickedSupplies?: readonly SupplyRead[];
   supplyName?: (key: string) => string;
   /** The decisions recorded on the forecasts of this measure, most recent first. */
   decisions: readonly ForecastDecision[];
   /** The actions noted as done at this unit. */
-  done?: readonly { action: { key: string }; startedAt: string }[];
+  done?: readonly (Pick<PastAction, "startedAt"> & { action: { key: string } } & Partial<Pick<PastAction, "id" | "estimates" | "alongside">>)[];
+  /** Has the server estimate what a noted action changed. The answer is kept with the action. */
+  onEstimate?: (id: string, metric: string) => Promise<EstimateAnswer>;
   /** Notes that a decided action is in place, now. */
   onInPlace?: (decision: ForecastDecision) => Promise<unknown>;
   /** Opens the note of a past action for a decision: when it really started is a person's to type. */
@@ -136,6 +143,7 @@ function Decide({
   pickedRow,
   counting,
   onPick,
+  onTest,
   onRecord,
   onRecorded,
   back,
@@ -214,6 +222,11 @@ function Decide({
           {busy ? "Recording…" : pickedRow ? `Decide: ${inSentence(pickedRow.name)}` : "Pick an option"}
         </button>
       ) : null}
+      {onTest ? (
+        <button type="button" disabled={busy} onClick={() => onTest(pickedKey)} className={cn(SECOND, "mt-2")}>
+          Test
+        </button>
+      ) : null}
       {recording.state === "refused" ? (
         // In ink: here red is what a measure crossed, and a refusal crossed nothing.
         <p role="alert" className="m-0 mt-1.5 text-[13px] leading-snug text-ink">
@@ -253,6 +266,7 @@ function Followed({
   onInPlace,
   onDone,
   onCloseDecision,
+  onEstimate,
   onChange,
   now,
 }: DecideNowProps & { decision: ForecastDecision; others: ForecastDecision[]; closing: boolean; onChange?: () => void }) {
@@ -271,6 +285,8 @@ function Followed({
   // The steps already word what was measured, when it was read, and why there is nothing.
   const measured = decisionSteps([d], now).find((s) => s.key === "measured")!;
   const figure = d.measured?.value ?? null;
+  const noted = closing ? notedFor(d, done) : null;
+  const effect = noted?.estimates?.[d.metric.key] ?? null;
   const placed: Line = since !== null ? { label: "In place", value: `since ${clock(since)}` } : ready <= Date.parse(d.decidedAt) ? { label: "Ready", value: "at once" } : { label: "Ready", value: ready < now ? `was due ${clock(ready)}` : clock(ready), warn: ready < now };
   const lines: Line[] = closing
     ? [
@@ -308,6 +324,9 @@ function Followed({
           </div>
         ))}
       </dl>
+      {noted?.id && (effect || onEstimate) ? (
+        <Effect key={noted.id} effect={effect} alongside={noted.alongside ?? []} onEstimate={onEstimate ? () => onEstimate(noted.id!, d.metric.key) : undefined} />
+      ) : null}
       {!closing && since === null && onInPlace ? (
         <button type="button" disabled={act === "busy"} onClick={() => run(onInPlace(d))} className={cn(MAIN, "mt-2")}>
           {act === "busy" ? "Noting…" : "It is in place"}
@@ -340,7 +359,44 @@ function Followed({
           Also decided: {others.map((o) => o.action.name).join(", ")}
         </p>
       ) : null}
-      <p className="m-0 mt-1.5 text-[13px] leading-snug text-ink-faint">{closing ? NOT_ITS_EFFECT : "Nothing was sent to the hospital."}</p>
+      <p className="m-0 mt-1.5 text-[13px] leading-snug text-ink-faint">{closing ? (effect ? "Estimated, and kept with the action for next time." : NOT_ITS_EFFECT) : "Nothing was sent to the hospital."}</p>
+    </>
+  );
+}
+
+/** What the action changed, as the server estimated it: what similar hospitals moved by is taken out. */
+function Effect({ effect: e, alongside, onEstimate }: { effect: PastAction["estimates"][string] | null; alongside: readonly string[]; onEstimate?: () => Promise<EstimateAnswer> }) {
+  const [asked, setAsked] = useState<"idle" | "busy" | { says: string }>("idle");
+  const ask = () => {
+    setAsked("busy");
+    onEstimate!().then(
+      (out) => setAsked(out.estimate === null ? { says: out.ready ? `${out.why} Ask again after ${clockText(Date.parse(out.ready), Date.now()).replace(/^at /, "")}.` : out.why } : "idle"),
+      () => setAsked({ says: "It could not be estimated. Try again." }),
+    );
+  };
+  if (e) {
+    return (
+      <div role="group" aria-label="Estimated effect" className="mt-2 rounded-lg bg-canvas-raised px-3 py-2.5">
+        <p className="m-0 flex items-baseline justify-between gap-2">
+          <span className="text-[13px] text-ink-muted">Estimated effect</span>
+          <span className="text-[20px] font-light leading-none tabular-nums text-ink">{changeSaid(e.effect, e.unit)}</span>
+        </p>
+        <p className="m-0 mt-1 text-right text-[13px] tabular-nums text-ink-faint">{rangeSaid(e, e.unit)}</p>
+        <p className={cn("m-0 mt-1 text-[13px] leading-snug", e.beyond ? "text-ok-ink" : "text-ink-body")}>{verdictSaid(e)}</p>
+        {alongside.length > 0 ? <p className="m-0 mt-1 text-[13px] leading-snug text-warn-ink">Together with {alongside.join(", ")}</p> : null}
+      </div>
+    );
+  }
+  return (
+    <>
+      <button type="button" disabled={asked === "busy"} onClick={ask} className={cn(SECOND, "mt-2")}>
+        {asked === "busy" ? "Estimating, up to a minute…" : "Estimate its effect"}
+      </button>
+      {typeof asked === "object" ? (
+        <p role="status" className="m-0 mt-1.5 text-[13px] leading-snug text-ink-body">
+          {asked.says}
+        </p>
+      ) : null}
     </>
   );
 }

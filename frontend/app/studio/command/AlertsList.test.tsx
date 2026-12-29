@@ -15,6 +15,7 @@ vi.mock("next/link", () => ({
 import type { FeedAhead, TwinAlert } from "@/lib/platform-api";
 
 import AlertsList, { inOrder } from "./AlertsList";
+import type { LastCall } from "./site-levers";
 
 afterEach(cleanup);
 
@@ -136,6 +137,19 @@ describe("the alerts raised ahead, beside the network map", () => {
     // The first row of the panel is the forecast; the measured ones follow under their heading.
     expect(screen.getAllByRole("listitem")[0]!.textContent).toContain("Forecast: Verdun — 104 %");
     expect(screen.getByText("Open · measured")).toBeTruthy();
+  });
+
+  it("puts the one to decide on first at the top, with the action that would be lost", () => {
+    // The later crossing is the first to decide on: what can be done there takes longer.
+    const later: FeedAhead = { ...AHEAD, id: "h2", unitId: "unit-chum", message: "Forecast: CHUM — 109 %", crossesAt: "2026-11-25T06:00:00.000Z" };
+    const lost: FeedAhead = { ...AHEAD, id: "h3", unitId: "unit-hgj", message: "Forecast: HGJ — 101 %", crossesAt: "2026-11-24T23:00:00.000Z" };
+    const callOf = (a: FeedAhead): LastCall | null => (a.id === "h2" ? { state: "open", at: NOW + 3_600_000, name: "Call in staff" } : a.id === "h3" ? { state: "late" } : null);
+    list({ ahead: [AHEAD, lost, later], callOf });
+    const rows = within(screen.getByRole("region", { name: "Raised ahead" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toMatch(/CHUM.*Decide by .*\d\d:\d\d · Call in staff$/);
+    expect(rows[1]).toMatch(/HGJ.*No action can be ready before it$/);
+    // No action says how long it takes: nothing is said of a deadline.
+    expect(rows[2]).toMatch(/Verdun.*Chronos-2$/);
   });
 
   it("selects the site and opens the alert on a click", () => {

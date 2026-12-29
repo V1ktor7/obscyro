@@ -151,6 +151,8 @@ export default function SiteInspector({
   decisions = null,
   done,
   onInPlace,
+  onTest,
+  onEstimate,
   onDone,
   onCloseDecision,
   supplies = null,
@@ -233,6 +235,10 @@ export default function SiteInspector({
   done?: DecideNowProps["done"];
   /** Notes that a decided action is in place, now. Left out, nothing offers it. */
   onInPlace?: (decision: ForecastDecision) => Promise<unknown>;
+  /** Opens Scenario mode on the measure the map paints, with the action picked set in it. */
+  onTest?: DecideNowProps["onTest"];
+  /** Has the server estimate what a noted action changed. */
+  onEstimate?: DecideNowProps["onEstimate"];
   /** Closes a decision whose peak was measured. Left out, nothing offers it. */
   onCloseDecision?: (decision: ForecastDecision) => Promise<unknown>;
   /** A recorded decision was carried out: the page opens the note of a past action with it. Left out, nothing offers it. */
@@ -327,6 +333,8 @@ export default function SiteInspector({
       decisions={decisionsOf(decisions, metric)}
       done={done}
       onInPlace={onInPlace}
+      onTest={metric === badgeMetric ? onTest : undefined}
+      onEstimate={onEstimate}
       onDone={noteDone}
       onCloseDecision={onCloseDecision}
       now={at}
