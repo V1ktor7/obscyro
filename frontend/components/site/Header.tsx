@@ -27,7 +27,9 @@ export default function Header() {
   ];
 
   return (
+    // The desktop application hides what carries this mark: it is the Studio, not the site.
     <header
+      data-site-chrome
       className={cn(
         "sticky top-0 z-40 w-full border-b transition-all duration-200",
         "border-border-subtle bg-bg-primary/80 backdrop-blur-xl",

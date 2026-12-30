@@ -12,6 +12,7 @@
  * create the sync or the ontology binding that the edge represents.
  */
 
+import { askText } from "../ask-text";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
@@ -185,7 +186,7 @@ export default function LineageView() {
 
   async function handleAddSource() {
     if (!selectedEnv) return;
-    const name = window.prompt("Source name (webhook)");
+    const name = await askText("Source name (webhook)");
     if (!name?.trim()) return;
     setBusy("add");
     try {
@@ -200,7 +201,7 @@ export default function LineageView() {
 
   async function handleAddDataset(kind: "stream" | "table") {
     if (!selectedEnv) return;
-    const name = window.prompt(`${kind === "stream" ? "Stream" : "Table"} dataset name`);
+    const name = await askText(`${kind === "stream" ? "Stream" : "Table"} dataset name`);
     if (!name?.trim()) return;
     setBusy("add");
     try {

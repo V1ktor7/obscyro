@@ -35,7 +35,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="border-t border-border-subtle bg-bg-secondary">
+    <footer data-site-chrome className="border-t border-border-subtle bg-bg-secondary">
       <div className="container py-10 sm:py-14">
         <div className="grid gap-8 sm:grid-cols-2 sm:gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div className="sm:col-span-2 md:col-span-1">

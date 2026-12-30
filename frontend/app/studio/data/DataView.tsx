@@ -9,6 +9,7 @@
  * storage and not sent: leaving the Data page lets go of them.
  */
 
+import { askText } from "../ask-text";
 import { ArrowUp, Building2, Database, FileText, Link2, MonitorDot, Plus, Radio, Table as TableIcon, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -162,7 +163,7 @@ function Data({ env }: { env: string }) {
 
   const newStream = async () => {
     setMenu(false);
-    const name = window.prompt("Name of the live feed");
+    const name = await askText("Name of the live feed");
     if (!name?.trim()) return;
     try {
       const ds = await createDataset(env, { name: freeName(name.trim(), (datasets ?? []).map((d) => d.name)), kind: "stream" });

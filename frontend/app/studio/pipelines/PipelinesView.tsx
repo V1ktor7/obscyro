@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "../ask-text";
 import {
   Box,
   Columns3,
@@ -274,7 +275,7 @@ export default function PipelinesView() {
           type="button"
           onClick={async () => {
             if (!selectedEnv) return;
-            const name = window.prompt("Pipeline name");
+            const name = await askText("Pipeline name");
             if (!name?.trim()) return;
             try {
               const p = await createPipeline(selectedEnv, { name: name.trim() });

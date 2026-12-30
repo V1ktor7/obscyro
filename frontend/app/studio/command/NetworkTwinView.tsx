@@ -13,6 +13,7 @@
  * Requires NEXT_PUBLIC_MAPBOX_TOKEN; without it the view renders setup steps.
  */
 
+import { askText } from "../ask-text";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 import { useSearchParams } from "next/navigation";
@@ -1684,11 +1685,11 @@ export default function NetworkTwinView() {
     map.once("style.load", () => map.setProjection(projection));
   }
 
-  function saveCurrentView() {
+  async function saveCurrentView() {
     if (!env) return;
     const map = mapRef.current;
     if (!map) return;
-    const name = window.prompt("Name this view", `View ${savedViews.length + 1}`);
+    const name = await askText("Name this view", `View ${savedViews.length + 1}`);
     if (!name?.trim()) return;
     const view: SavedView = {
       name: name.trim(),

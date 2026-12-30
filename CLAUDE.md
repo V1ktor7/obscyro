@@ -13,6 +13,7 @@ La pièce en construction est la **boucle d'aide à la décision** : signal, sit
 | Dossier | Ce que c'est | Hébergement |
 |---|---|---|
 | `frontend/` | Studio, Next.js 14 | Vercel |
+| `desktop/` | Application de bureau Windows, Electron : une fenêtre sur le Studio du site | Installateur, fabriqué à la main |
 | `backend/` | API Fastify, TypeScript, Postgres | Railway, service `obscyro` |
 | `simulation-service/` | Moteur de simulation et laboratoire, Python | Railway |
 | `model-service/` | Service de modèles : des modèles de prévision déjà entraînés (Chronos-2), servis derrière le contrat, Python | Railway, sans adresse publique |

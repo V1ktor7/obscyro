@@ -1,0 +1,36 @@
+{
+  "name": "obscyro-desktop",
+  "productName": "Obscyro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Obscyro on the desktop: the same Studio, in its own window.",
+  "author": "Obscyro",
+  "homepage": "https://www.obscyro.com",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "icon": "electron scripts/icon.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.obscyro.desktop",
+    "directories": { "output": "dist", "buildResources": "build-resources" },
+    "files": ["src/**/*", "package.json"],
+    "electronLanguages": ["en-US", "fr"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build-resources/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Obscyro-Setup-${version}.${ext}" },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableCookieEncryption": true,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
+    }
+  }
+}

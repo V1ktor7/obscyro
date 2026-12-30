@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "../ask-text";
 import { Loader2, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -974,8 +975,8 @@ function Detail({
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => {
-              const reason = window.prompt(
+            onClick={async () => {
+              const reason = await askText(
                 "Why should this signal not have fired?\nThe reason is what makes the false-alarm rate measurable.",
               );
               if (reason?.trim()) onDismiss(reason.trim());
