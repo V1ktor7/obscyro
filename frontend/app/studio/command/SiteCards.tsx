@@ -334,12 +334,10 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, then, onPick
       {read ? <span className={cn("text-[12px] leading-none first-letter:uppercase", selected ? "text-ink-body" : "text-ink-muted")}>{read}</span> : null}
       <Drawing measure={measure} />
       <span className="mt-auto flex w-full items-baseline justify-between gap-1">
-        <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>
-          {said}
-          {c.call?.state === "open" ? <span className="block tabular-nums text-warn-ink">Decide by {clockText(c.call.at, now).replace(/^at /, "")}</span> : null}
-        </span>
+        <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>{said}</span>
         <span className="text-[27px] font-light leading-none tabular-nums text-ink">{c.value === null ? "—" : figureText(c.value, measure)}</span>
       </span>
+      {c.call?.state === "open" ? <span className="whitespace-nowrap text-[12px] leading-tight tabular-nums text-warn-ink">Decide by {clockText(c.call.at, now).replace(/^at /, "")}</span> : null}
       {shifts && c.shifts.length > 0 ? <Shifts bars={c.shifts} rule={rule} top={top} /> : <Spark values={c.ahead} threshold={rule?.threshold ?? null} measured={then !== null} />}
     </button>
   );
