@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
+import { AppError } from "../lib/errors.js";
 import { generateApiKey } from "../services/auth.js";
 
 const useCaseValues = ["developer", "research", "clinical", "other"] as const;
@@ -87,7 +88,7 @@ const onboardRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "Self-serve onboarding",
         description:
-          "Creates a user record and mints a free-plan API key in one call. The raw key is returned exactly once and never stored in plaintext server-side. Subsequent attempts with the same email while an active key exists return 409.",
+          "Creates a user record and mints a free-plan API key in one call. The raw key is returned exactly once and never stored in plaintext server-side. An email that already has an account is refused with 409, whatever its keys: this route never touches an existing account.",
         tags: ["onboard"],
         security: [],
         body: onboardBody,
@@ -109,16 +110,15 @@ const onboardRoutes: FastifyPluginAsync = async (fastify) => {
       const userInsert = await client.query<UserRow>(
         `INSERT INTO app.users (email, name, company, use_case)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT (email) DO UPDATE SET
-           name = EXCLUDED.name,
-           company = EXCLUDED.company,
-           use_case = EXCLUDED.use_case
+         ON CONFLICT (email) DO NOTHING
          RETURNING id, email, name, company, use_case, created_at`,
         [body.email, body.name, company, useCase],
       );
       const user = userInsert.rows[0];
       if (!user) {
-        throw new Error("Failed to upsert user");
+        // Nothing here proves who is asking. A key minted for an address that
+        // already has an account would hand that account to whoever types it.
+        throw new AppError("EMAIL_ALREADY_HAS_KEY", "An account already uses this email. Sign in instead.", 409);
       }
 
       const { rawKey, hash, prefix } = generateApiKey();
