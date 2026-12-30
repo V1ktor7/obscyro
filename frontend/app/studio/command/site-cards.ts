@@ -20,7 +20,7 @@ export interface CardsWidget {
 }
 
 export const ORDERS: readonly { key: CardOrder; label: string }[] = [
-  { key: "soonest", label: "Past the threshold soonest" },
+  { key: "soonest", label: "To decide first" },
   { key: "peak", label: "Highest peak ahead" },
   { key: "highest", label: "Highest now" },
   { key: "lowest", label: "Lowest now" },

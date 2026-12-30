@@ -2,6 +2,7 @@ import type { TwinNetworkSite, TwinValueAge } from "@/lib/platform-api";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { STEP_MS } from "./site-forecast";
+import type { LastCall } from "./site-levers";
 import { siteValue, wouldFire, type BandRule } from "./site-metric";
 
 // ---------------------------------------------------------------------------
@@ -106,6 +107,8 @@ export interface SiteCard {
   over: boolean;
   /** The first hour it is forecast past the threshold, when it is not past it now. */
   crossesAt: number | null;
+  /** Until when that crossing can still be answered. Null when it is not known, or nothing is about to cross. */
+  call: LastCall | null;
   /** The worst hour of the forecast. */
   peak: number | null;
   /** The forecast, hour by hour from now: what its line is drawn from. */
@@ -134,7 +137,9 @@ export function shiftsAhead(ahead: readonly (number | null)[], first: number, hi
 
 /**
  * The sites to show. "soonest": those that are fine now and forecast past the
- * threshold, the soonest first, then those past it, the furthest first.
+ * threshold while something can still be done, the first to decide on first;
+ * then those where nothing can be ready in time, then those past it, the
+ * furthest first. With no delay declared, the crossing itself is the order.
  * "chosen": the ones a person named, in their order, with or without a value.
  */
 export function cardsOf(
@@ -148,6 +153,7 @@ export function cardsOf(
   computed?: ReadonlyMap<string, number>,
   /** At a moment behind now, the hours read before it: they take the place of a forecast, and nothing is said to cross a threshold ahead. */
   before?: (site: TwinNetworkSite) => { first: number; values: (number | null)[] },
+  callOf?: (siteId: string, crossesAt: number) => LastCall | null,
 ): SiteCard[] {
   const first = Math.floor(now / HOUR) * HOUR;
   const high = !rule || rule.op.startsWith(">");
@@ -159,6 +165,7 @@ export function cardsOf(
     const ahead = behind ? behind.values : f ? Array.from({ length: 72 }, (_, h) => valueAt(f, first + h * HOUR)) : [];
     const over = value !== null && !!rule && wouldFire(value, rule);
     const h = over || !rule || behind ? -1 : ahead.findIndex((v) => v !== null && wouldFire(v, rule));
+    const crossesAt = h < 0 ? null : first + h * HOUR;
     return [
       {
         id: s.id,
@@ -166,7 +173,8 @@ export function cardsOf(
         value,
         age: s.metrics.valueAges?.[metric] ?? null,
         over,
-        crossesAt: h < 0 ? null : first + h * HOUR,
+        crossesAt,
+        call: crossesAt === null ? null : (callOf?.(s.id, crossesAt) ?? null),
         peak: ahead.reduce<number | null>((m, v) => worse(m, v, high), null),
         ahead,
         shifts: behind ? shiftsAhead(ahead, behind.first, high, 99).slice(-6) : f?.step === "hour" ? shiftsAhead(ahead, first, high) : [],
@@ -179,9 +187,10 @@ export function cardsOf(
     const [x, y] = [of(a), of(b)];
     return x === null || y === null ? Number(x === null) - Number(y === null) : down ? y - x : x - y;
   };
-  const rank = (c: SiteCard) => (c.crossesAt !== null ? 0 : c.over ? 1 : 2);
+  const rank = (c: SiteCard) => (c.crossesAt !== null ? (c.call?.state === "late" ? 1 : 0) : c.over ? 2 : 3);
+  const due = (c: SiteCard) => (c.call?.state === "open" ? c.call.at : (c.crossesAt ?? 0));
   const compare: Record<CardOrder, (a: SiteCard, b: SiteCard) => number> = {
-    soonest: (a, b) => rank(a) - rank(b) || (a.crossesAt ?? 0) - (b.crossesAt ?? 0) || by((c) => c.value, high)(a, b),
+    soonest: (a, b) => rank(a) - rank(b) || due(a) - due(b) || by((c) => c.value, high)(a, b),
     peak: by((c) => c.peak, high),
     highest: by((c) => c.value, true),
     lowest: by((c) => c.value, false),

@@ -24,7 +24,7 @@ import { dragged, putOn, useDrop } from "./drag";
 import { calmName, cardsOf, type ShiftBar, type SiteCard } from "./network-overview";
 import { COUNTS, ORDERS, WIDGETS_MOST, addWidget, canTake, newWidget, orderLabel, orderLabelThen, placeSite, readWidgets, type CardsWidget } from "./site-cards";
 import { computedNow, figureText, nowhereText, pastWord, ruleOf, type Figure } from "./site-figures";
-import { clockText } from "./site-levers";
+import { clockText, type LastCall } from "./site-levers";
 import { siteValue, wouldFire, type BandRule } from "./site-metric";
 
 const NO_FORECAST: ReadonlyMap<string, UnitForecast> = new Map();
@@ -71,6 +71,8 @@ export interface SiteCardsProps {
   past?: { at: number; reads: ReadonlyMap<string, PastRead>; reading: boolean };
   /** Said beside what the bars are: in a scenario, that the cards are the forecast with nothing done. */
   note?: string;
+  /** Until when a site about to cross can still be answered, from the actions declared there. */
+  callOf?: (siteId: string, crossesAt: number) => LastCall | null;
   onPick: (siteId: string) => void;
 }
 
@@ -103,6 +105,7 @@ function Widget({
   now,
   note,
   past,
+  callOf,
   onPick,
   onChange,
   onRemove,
@@ -127,9 +130,9 @@ function Widget({
   const computed = useMemo(() => (own?.formula ? computedNow(sites, figures, now) : undefined), [own, sites, figures, now]);
   const before = past?.reads.get(measure.key);
   const cards = useMemo(
-    () => cardsOf(sites, past ? NO_FORECAST : forecasts, measure.key, rule, past?.at ?? now, w, computed, past ? (s) => hoursBefore(s, before, past.at) : undefined),
+    () => cardsOf(sites, past ? NO_FORECAST : forecasts, measure.key, rule, past?.at ?? now, w, computed, past ? (s) => hoursBefore(s, before, past.at) : undefined, measure.formula ? undefined : callOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sites, forecasts, measure.key, rule, now, w, computed, past?.at, before],
+    [sites, forecasts, measure.key, rule, now, w, computed, past?.at, before, callOf, measure.formula],
   );
   const counting = past ? past.reading && !before : own !== null && figures === undefined && env !== null;
   const shown = cards.map((c) => c.id);
@@ -331,7 +334,10 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, then, onPick
       {read ? <span className={cn("text-[12px] leading-none first-letter:uppercase", selected ? "text-ink-body" : "text-ink-muted")}>{read}</span> : null}
       <Drawing measure={measure} />
       <span className="mt-auto flex w-full items-baseline justify-between gap-1">
-        <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>{said}</span>
+        <span className={cn("text-[12px] leading-tight", selected ? "text-ink-body" : "text-ink-muted")}>
+          {said}
+          {c.call?.state === "open" ? <span className="block tabular-nums text-warn-ink">Decide by {clockText(c.call.at, now).replace(/^at /, "")}</span> : null}
+        </span>
         <span className="text-[27px] font-light leading-none tabular-nums text-ink">{c.value === null ? "—" : figureText(c.value, measure)}</span>
       </span>
       {shifts && c.shifts.length > 0 ? <Shifts bars={c.shifts} rule={rule} top={top} /> : <Spark values={c.ahead} threshold={rule?.threshold ?? null} measured={then !== null} />}

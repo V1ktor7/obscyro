@@ -1936,11 +1936,11 @@ export default function NetworkTwinView() {
   );
 
   // What the establishment can do, set against the peak of a forecast (A14, D10).
-  // Read only once a forecast is on screen, or an alert is raised ahead: without
+  // Read only once a site has a forecast, or an alert is raised ahead: without
   // one there is nothing to be ready for. As declared, without the twin: the inspector ranks the types by
   // their delay and tests none.
   const forecastOnScreen = unitForecasts.length > 0;
-  const leversWanted = forecastOnScreen || aheadAlerts.length > 0;
+  const leversWanted = forecastOnScreen || aheadAlerts.length > 0 || forecastOfSite.size > 0;
   const [leversHeld, setLeversHeld] = useState<LeversHeld | null>(null);
   useEffect(() => {
     if (!env || !leversWanted) return;
@@ -2516,14 +2516,19 @@ export default function NetworkTwinView() {
     return (unitId: string) => byUnit.get(unitId) ?? null;
   }, [network]);
 
-  // Until when an alert raised ahead can still be answered, from what is declared at its unit. A formula has no action set against it here.
+  // Until when a site about to cross can still be answered, from what is declared there: the cards and the alerts raised ahead are in that order.
+  const leversOfSite = useMemo(() => {
+    const types = leversHeld?.env === env ? leversHeld.types : null;
+    return new Map(types ? (network?.sites ?? []).map((s) => [s.id, leversAt(types, unitsAround(treeSnap?.nodes ?? [], [s.id, ...(s.contributingUnits ?? []).map((u) => u.id)]))]) : []);
+  }, [leversHeld, env, network, treeSnap]);
+  const callAt = useCallback((siteId: string, crossesAt: number) => lastCall(leversOfSite.get(siteId) ?? [], crossesAt, Date.now()), [leversOfSite]);
+  // A formula has no action set against it here.
   const callOf = useCallback(
     (a: FeedAhead) => {
-      if (a.formula || !leversHeld || leversHeld.env !== env || !leversHeld.types) return null;
-      const site = siteOfUnit(a.unitId);
-      return lastCall(leversAt(leversHeld.types, unitsAround(treeSnap?.nodes ?? [], site ? [a.unitId, site.id] : [a.unitId])), Date.parse(a.crossesAt), Date.now());
+      const site = a.formula ? null : siteOfUnit(a.unitId);
+      return site ? callAt(site.id, Date.parse(a.crossesAt)) : null;
     },
-    [leversHeld, env, siteOfUnit, treeSnap],
+    [callAt, siteOfUnit],
   );
 
   // The alert opened in the explorer, while its site is the one selected: an
@@ -2620,6 +2625,7 @@ export default function NetworkTwinView() {
       now={mapClock}
       past={pastShown === null ? undefined : { at: pastShown, reads: past.reads, reading: past.reading }}
       note={note}
+      callOf={callAt}
       onPick={pickSite}
     />
   );

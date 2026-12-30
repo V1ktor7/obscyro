@@ -147,9 +147,9 @@ describe("the alerts raised ahead, beside the network map", () => {
     list({ ahead: [AHEAD, lost, later], callOf });
     const rows = within(screen.getByRole("region", { name: "Raised ahead" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows[0]).toMatch(/CHUM.*Decide by .*\d\d:\d\d · Call in staff$/);
-    expect(rows[1]).toMatch(/HGJ.*No action can be ready before it$/);
+    expect(rows[2]).toMatch(/HGJ.*No action can be ready before it$/);
     // No action says how long it takes: nothing is said of a deadline.
-    expect(rows[2]).toMatch(/Verdun.*Chronos-2$/);
+    expect(rows[1]).toMatch(/Verdun.*Chronos-2$/);
   });
 
   it("selects the site and opens the alert on a click", () => {

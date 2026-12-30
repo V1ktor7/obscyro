@@ -49,8 +49,9 @@ export function inOrder(alerts: readonly TwinAlert[]): TwinAlert[] {
 
 /** The alerts raised ahead, the one to decide on first at the top. */
 export function byDeadline(ahead: readonly FeedAhead[], callOf: (a: FeedAhead) => LastCall | null): { alert: FeedAhead; call: LastCall | null }[] {
+  const late = (r: { call: LastCall | null }) => Number(r.call?.state === "late");
   const due = (r: { alert: FeedAhead; call: LastCall | null }) => (r.call?.state === "open" ? r.call.at : Date.parse(r.alert.crossesAt));
-  return ahead.map((alert) => ({ alert, call: callOf(alert) })).sort((a, b) => due(a) - due(b) || a.alert.id.localeCompare(b.alert.id));
+  return ahead.map((alert) => ({ alert, call: callOf(alert) })).sort((a, b) => late(a) - late(b) || due(a) - due(b) || a.alert.id.localeCompare(b.alert.id));
 }
 
 /**

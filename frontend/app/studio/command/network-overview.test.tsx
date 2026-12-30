@@ -8,6 +8,7 @@ import type { TwinNetworkSite } from "@/lib/platform-api";
 
 import type { UnitForecast } from "../forecast-models-api";
 import { NetworkOverview } from "./NetworkOverview";
+import type { LastCall } from "./site-levers";
 import { SiteCards } from "./SiteCards";
 import { busiest, calmLead, calmName, cardsOf, heartOf, overAhead, shiftsAhead, tallyNow, type CardOrder } from "./network-overview";
 import { addWidget, newWidget, readWidgets, type CardsWidget } from "./site-cards";
@@ -46,6 +47,15 @@ describe("what is counted", () => {
     // Chosen by hand: in the order they were named, and even with nothing read.
     expect(ids("chosen", ["D", "A"])).toEqual(["D", "A"]);
     expect(cardsOf(SITES, FORECASTS, "occ", RULE, NOW, { order: "soonest", ids: [], most: 4 })[0]).toMatchObject({ over: false, crossesAt: FIRST + 2 * HOUR, peak: 112 });
+  });
+  it("puts first the site to decide on first, and after it the one where nothing can be ready in time", () => {
+    const calls = (of: (id: string) => LastCall | null) => cardsOf(SITES, FORECASTS, "occ", RULE, NOW, { order: "soonest", ids: [], most: 4 }, undefined, undefined, of).map((c) => c.id);
+    const open = (at: number): LastCall => ({ state: "open", at, name: "Call in staff" });
+    expect(calls((id) => open(id === "A" ? NOW + HOUR : NOW + 1))).toEqual(["C", "A", "B"]);
+    expect(calls((id) => (id === "A" ? { state: "late" } : open(NOW + HOUR)))).toEqual(["C", "A", "B"]);
+    render(<SiteCards env={null} sites={SITES} map={{ measure: { key: "occ", label: "Occupancy", unit: "percent" }, rule: RULE, forecasts: FORECASTS }} measures={[]} rules={[]} widgets={[newWidget()]} onWidgets={vi.fn()} selectedId={null} now={NOW} callOf={(id) => (id === "A" ? open(NOW + HOUR) : { state: "late" })} onPick={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "To decide first" })).toBeTruthy();
+    expect(screen.getAllByText(/^Decide by .*\d\d:\d\d$/)).toHaveLength(1);
   });
   it("cuts the hours ahead into shifts of eight hours, each with its worst hour", () => {
     const start = new Date(2026, 11, 17, 14).getTime();
