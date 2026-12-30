@@ -13,7 +13,7 @@ import { Card, Disc, RoundButton, since } from "./data-ui";
 
 const PAGE = 25;
 
-export function SourceDetail({ dataset, feeds, now, onBack, onDeleted }: { dataset: Dataset; feeds: string[]; now: number; onBack: () => void; onDeleted: () => void }) {
+export function SourceDetail({ dataset, feeds, now, onBack, onDeleted }: { dataset: Dataset; feeds: string; now: number; onBack: () => void; onDeleted: () => void }) {
   const [detail, setDetail] = useState<{ preview: Record<string, unknown>[]; downstream: ReferenceEdge[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -63,7 +63,7 @@ export function SourceDetail({ dataset, feeds, now, onBack, onDeleted }: { datas
         </section>
         <ul className="flex min-w-0 flex-col gap-2">
           <Card icon={<Clock />} title="Last written" big={age ?? "Never"} unit={age ? "ago" : ""} says={dataset.kind === "stream" ? `Live feed, kept ${dataset.retentionDays} days` : (dataset.description ?? undefined)} />
-          <Card icon={<Workflow />} title={feeds.length ? `Feeds ${feeds.join(", ")}` : "Not linked to the ontology"} says={others.length ? `Also read by ${others.map((r) => r.type.replace(/_/g, " ")).join(", ")}` : undefined} />
+          <Card icon={<Workflow />} title={feeds} says={others.length ? `Also read by ${others.map((r) => r.type.replace(/_/g, " ")).join(", ")}` : undefined} />
         </ul>
       </div>
       {detail && detail.preview.length > 1 ? (

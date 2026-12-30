@@ -7,6 +7,8 @@ const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), lo
 vi.mock("../datasets-api", () => ds);
 const con = vi.hoisted(() => ({ listDatasources: vi.fn() }));
 vi.mock("../connectivity-api", () => con);
+const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
+vi.mock("../pipelines-api", () => pipes);
 const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
 const push = vi.hoisted(() => vi.fn());
@@ -34,6 +36,7 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
   ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), dataset({ id: "d2", name: "Wastewater", columnSchema: [] })] });
   con.listDatasources.mockResolvedValue({ datasources: [{ datasetId: "d1", objectTypeName: "Emergency room" }] });
+  pipes.listPipelines.mockResolvedValue({ pipelines: [] });
   ds.getDataset.mockResolvedValue({ preview: [{ Nb_civieres: 13 }, { Nb_civieres: 9 }], references: { upstream: [], downstream: [] } });
   ai.fetchModels.mockResolvedValue(MODELS);
   ai.propose.mockResolvedValue({ changes: [], cannot: null, model: "h" });

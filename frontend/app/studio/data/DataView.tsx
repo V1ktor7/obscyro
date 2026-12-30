@@ -18,10 +18,12 @@ import { cn } from "@/lib/cn";
 import { listDatasources } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
 import { createDataset, deleteDataset, listDatasets, loadRows, type Dataset } from "../datasets-api";
+import { listPipelines } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
 import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
 import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
+import { feedsOf, feedsText } from "./feeds";
 import { ImportView, type Import } from "./ImportView";
 import { SourceDetail } from "./SourceDetail";
 
@@ -40,7 +42,7 @@ export default function DataView() {
 function Data({ env }: { env: string }) {
   const router = useRouter();
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
-  const [feeds, setFeeds] = useState<Map<string, string[]>>(new Map());
+  const [feeds, setFeeds] = useState<Map<string, string[]> | null>(null);
   const [models, setModels] = useState<Models | null>(null);
   const [kept, setKept] = useState<string | null>(null);
   const [imports, setImports] = useState<Import[]>([]);
@@ -59,9 +61,11 @@ function Data({ env }: { env: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [list, links] = await Promise.all([listDatasets(env), listDatasources(env).catch(() => ({ datasources: [] }))]);
-      const by = new Map<string, string[]>();
-      for (const s of links.datasources) by.set(s.datasetId, Array.from(new Set([...(by.get(s.datasetId) ?? []), s.objectTypeName])));
+      const [list, by] = await Promise.all([
+        listDatasets(env),
+        // Half an answer would say "not linked" of a source that is.
+        Promise.all([listDatasources(env), listPipelines(env)]).then(([m, p]) => feedsOf(m.datasources, p.pipelines)).catch(() => null),
+      ]);
       setFeeds(by);
       setDatasets(list.datasets);
       setNow(Date.now());
@@ -199,8 +203,7 @@ function Data({ env }: { env: string }) {
   const show = (id: string) => { setOpen({ k: "source", id }); setQ(""); };
   const card = (d: Dataset) => {
     const age = since(d.lastWrittenAt, now);
-    const f = feeds.get(d.id);
-    return <Card key={d.id} icon={d.kind === "stream" ? <Radio /> : <TableIcon />} title={d.name} big={age ?? "Empty"} unit={age ? "since last read" : ""} says={f ? `Feeds ${f.join(", ")}` : "Not linked to the ontology"} faint={!f} onOpen={() => show(d.id)} />;
+    return <Card key={d.id} icon={d.kind === "stream" ? <Radio /> : <TableIcon />} title={d.name} big={age ?? "Empty"} unit={age ? "since last read" : ""} says={feedsText(feeds, d.id)} faint={!feeds?.has(d.id)} onOpen={() => show(d.id)} />;
   };
   const item = (label: string, icon: ReactNode, act: (() => void) | null) => (
     <button key={label} type="button" disabled={!act} onClick={act ?? undefined} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[16px] text-ink enabled:hover:bg-surface-hover disabled:text-ink-faint [&>svg]:h-[18px] [&>svg]:w-[18px]">
@@ -243,7 +246,7 @@ function Data({ env }: { env: string }) {
         {error ? <p role="alert" className="rounded-xl bg-surface px-4 py-3 text-[15px] text-danger-ink">{error}</p> : null}
 
         {source && !words ? (
-          <SourceDetail dataset={source} feeds={feeds.get(source.id) ?? []} now={now} onBack={() => setOpen(null)} onDeleted={() => { setOpen(null); void load(); }} />
+          <SourceDetail dataset={source} feeds={feedsText(feeds, source.id)} now={now} onBack={() => setOpen(null)} onDeleted={() => { setOpen(null); void load(); }} />
         ) : (
           <>
             {imports.length && !words ? (
