@@ -163,10 +163,14 @@ const config: Config = {
           "0%": { transform: "translateX(-100%)" },
           "100%": { transform: "translateX(100%)" },
         },
+        // The two rings of the mark, crossing while the Data page reads.
+        ring: { "0%, 100%": { transform: "translateX(0)" }, "50%": { transform: "translateX(10px)" } },
       },
       animation: {
         "fade-in": "fade-in 0.4s ease-out both",
         scan: "scan 3s linear infinite",
+        "ring-a": "ring 1.5s ease-in-out infinite",
+        "ring-b": "ring 1.5s ease-in-out -0.75s infinite",
       },
       typography: ({ theme }: { theme: (path: string) => string }) => ({
         DEFAULT: {

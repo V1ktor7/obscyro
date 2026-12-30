@@ -21,6 +21,10 @@
 | `CORS_ORIGINS` | `https://obscyro.vercel.app,https://obscyro.com` |
 | `ANTHROPIC_API_KEY` | Claude API key (optional). The analyst (the Analyst panel of the Network page, and the Analyst button of the other pages) reads the twin through it. Unset: the analyst is off and says so; nothing else depends on it. The Investigate tab of that panel searches the web through the same key: it needs no variable of its own, but web search must be allowed for the organisation in the Claude Console (it is by default), and it is billed per search on top of tokens. See `docs/analyst.md` |
 | `ANALYST_MODEL` | Optional. The Claude model the analyst runs on: `claude-opus-5-5` (the default when unset), `claude-sonnet-5-5` or `claude-haiku-5-5`, which cost less per question. Any other value switches the analyst off, and it says which value it was given: it never falls back on another model. The whole set of reference questions has passed on `claude-haiku-5-5`; `claude-sonnet-5-5` has never been replayed, so replay them before relying on it. Read at start-up: restart the service after changing it. See `docs/analyst.md` |
+| `OPENAI_API_KEY` + `OPENAI_MODELS` | Optional. OpenAI models a person may choose on the Data page: the key, and the names of the models allowed, separated by commas. Both are needed. Read when a question is asked; Railway restarts the service when they change |
+| `GEMINI_API_KEY` + `GEMINI_MODELS` | The same, for Google |
+| `MISTRAL_API_KEY` + `MISTRAL_MODELS` | The same, for Mistral |
+| `OWN_MODEL_URL` + `OWN_MODELS` | A model the institution runs itself, behind the chat completions format: its address up to `/v1` and the names allowed. `OWN_MODEL_KEY` only if it asks for a key |
 
 ### Optional feature tunables (safe defaults; override only to tune)
 

@@ -1,382 +1,290 @@
 "use client";
 
 /**
- * Project workspace — the file-tree view of the data spine. Projects hold
- * datasets; a dataset is a `table` (versioned) or a `stream` (append-only with
- * retention). Selecting one shows its schema, a row preview, and the
- * references that would break if it were deleted.
+ * The Data page: one box to search what is connected or drop a file, and a
+ * card per source. A file opens on `ImportView`, a source on `SourceDetail`.
+ *
+ * Imports live in this page's memory and nowhere else. They hold the rows of a
+ * file that may be a patient record, so they are not kept in the browser's
+ * storage and not sent: leaving the Data page lets go of them.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  Database,
-  Loader2,
-  Plus,
-  Radio,
-  Table as TableIcon,
-  Upload,
-} from "lucide-react";
+import { ArrowUp, Building2, Database, FileText, Link2, MonitorDot, Plus, Radio, Table as TableIcon, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { listDatasources } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
-import { deleteDataset,
-  createDataset,
-  getDataset,
-  listDatasets,
-  loadRows,
-  type Dataset,
-  type ReferenceEdge,
-} from "../datasets-api";
-import { DeleteControl } from "../DeleteControl";
+import { createDataset, deleteDataset, listDatasets, loadRows, type Dataset } from "../datasets-api";
 import { useStudio } from "../StudioShell";
-import { Hint } from "../Hint";
+import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
+import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
+import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
+import { ImportView, type Import } from "./ImportView";
+import { SourceDetail } from "./SourceDetail";
 
-/** Load in chunks so a large CSV doesn't exceed the request body cap. */
-const LOAD_CHUNK = 5000;
+/** What the API takes in one version. */
+const MAX_ROWS = 50_000;
+const flat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function DataView() {
   const { hasKey, selectedEnv } = useStudio();
+  if (!hasKey) return <p className="p-8 text-sm text-ink-faint">Sign in to see your data.</p>;
+  if (!selectedEnv) return <p className="p-8 text-sm text-ink-faint">Select an environment first.</p>;
+  // Another project is another page: nothing of a file crosses over.
+  return <Data key={selectedEnv} env={selectedEnv} />;
+}
 
-  const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{
-    dataset: Dataset;
-    preview: Record<string, unknown>[];
-    references: { upstream: ReferenceEdge[]; downstream: ReferenceEdge[] };
-  } | null>(null);
-
-  const [expanded, setExpanded] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
+function Data({ env }: { env: string }) {
+  const router = useRouter();
+  const [datasets, setDatasets] = useState<Dataset[] | null>(null);
+  const [feeds, setFeeds] = useState<Map<string, string[]>>(new Map());
+  const [models, setModels] = useState<Models | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
+  const [imports, setImports] = useState<Import[]>([]);
+  const [removed, setRemoved] = useState<Import[]>([]);
+  const [sure, setSure] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ k: "import" | "source"; id: string } | null>(null);
+  const [q, setQ] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const picker = useRef<HTMLInputElement>(null);
+  const menuBox = useRef<HTMLDivElement>(null);
+  /** The question in flight for each import. An answer to an older one is let go. */
+  const asked = useRef(new Map<string, number>());
 
-  const loadDatasets = useCallback(async () => {
-    if (!selectedEnv) {
-      setDatasets([]);
-      return;
-    }
+  const load = useCallback(async () => {
     try {
-      const { datasets: d } = await listDatasets(selectedEnv);
-      setDatasets(d);
-      setSelected((cur) => (cur && d.some((x) => x.id === cur) ? cur : d[0]?.id ?? null));
-    } catch (err) {
-      setError((err as Error).message);
+      const [list, links] = await Promise.all([listDatasets(env), listDatasources(env).catch(() => ({ datasources: [] }))]);
+      const by = new Map<string, string[]>();
+      for (const s of links.datasources) by.set(s.datasetId, Array.from(new Set([...(by.get(s.datasetId) ?? []), s.objectTypeName])));
+      setFeeds(by);
+      setDatasets(list.datasets);
+      setNow(Date.now());
+    } catch (e) {
+      setDatasets((d) => d ?? []);
+      setError((e as Error).message);
     }
-  }, [selectedEnv]);
-
+  }, [env]);
   useEffect(() => {
-    void loadDatasets();
-  }, [loadDatasets]);
-
+    void load();
+    setKept(keptModel());
+    // Without the list there is no model to ask, and the page works by hand.
+    fetchModels(env).then(setModels).catch(() => setModels(null));
+  }, [env, load]);
   useEffect(() => {
-    if (!selected) {
-      setDetail(null);
-      return;
-    }
-    let cancelled = false;
-    getDataset(selected, 25)
-      .then((d) => {
-        if (!cancelled) setDetail(d);
-      })
-      .catch((err) => {
-        if (!cancelled) setError((err as Error).message);
+    if (!menu) return;
+    const away = (e: MouseEvent) => { if (!menuBox.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [menu]);
+
+  const model = modelToAsk(models, kept);
+  const change = useCallback((id: string, fn: (i: Import) => Import) => setImports((l) => l.map((i) => (i.id === id ? fn(i) : i))), []);
+
+  /** One question to the assistant: the first reading when `request` is null, else what the person asked for. */
+  const question = async (imp: Import, request: string | null) => {
+    if (!model) return;
+    const turn = (asked.current.get(imp.id) ?? 0) + 1;
+    asked.current.set(imp.id, turn);
+    const live = () => asked.current.get(imp.id) === turn;
+    change(imp.id, (i) => ({ ...i, busy: request ? "Working on your request" : "Finding what the columns mean", note: null, proposal: null }));
+    try {
+      const res = await propose(env, { model, columns: describeColumns(imp.draft), request });
+      if (!live()) return;
+      change(imp.id, (i) => {
+        const fields = withChanges(i.draft, res.changes, request !== null);
+        const moved = differ(i.draft.fields, fields);
+        if (!request) return { ...i, busy: null, draft: moved.length ? step(i.draft, "As the AI read it", labelOf(models, model) ?? "AI", { fields }) : i.draft };
+        if (!moved.length) return { ...i, busy: null, note: res.cannot ?? "Nothing to change." };
+        const say = request.replace(/^About the column "[^"]*": /, "");
+        return { ...i, busy: null, proposal: { fields, say: say.length > 90 ? `${say.slice(0, 89)}…` : say }, note: null };
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [selected]);
-
-  async function handleNewStream() {
-    if (!selectedEnv) return;
-    const name = window.prompt("Stream dataset name (e.g. ADT raw)");
-    if (!name?.trim()) return;
-    setBusy("stream");
-    try {
-      await createDataset(selectedEnv, { name: name.trim(), kind: "stream" });
-      await loadDatasets();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(null);
+    } catch (e) {
+      if (live()) change(imp.id, (i) => ({ ...i, busy: null, note: `${(e as Error).message}${request ? "" : " The software's own reading stands."}` }));
     }
-  }
+  };
 
-  /** CSV upload -> a table dataset carrying one immutable version. */
-  async function handleUpload(file: File) {
-    if (!selectedEnv) return;
-    setBusy("upload");
+  const take = async (file: File | undefined) => {
+    if (!file) return;
     setError(null);
+    setMenu(false);
     try {
+      if (!/\.(csv|tsv|txt)$/i.test(file.name)) throw new Error("Only CSV files can be read for now.");
       const rows = parseCsvRows(await file.text());
-      if (rows.length === 0) throw new Error("No rows found in that file.");
-      const name = file.name.replace(/\.[^.]+$/, "");
-      const ds = await createDataset(selectedEnv, {
-        name,
-        kind: "table",
-        description: `Uploaded from ${file.name}`,
-      });
-      for (let i = 0; i < rows.length; i += LOAD_CHUNK) {
-        await loadRows(ds.id, rows.slice(i, i + LOAD_CHUNK), `upload ${file.name}`);
-      }
-      await loadDatasets();
-      setSelected(ds.id);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(null);
-      if (fileRef.current) fileRef.current.value = "";
+      if (!rows.length) throw new Error("No rows found in that file.");
+      if (Object.keys(rows[0]!).length > 150) throw new Error("This file has more than 150 columns.");
+      const imp: Import = { id: `${Date.now()}`, draft: newDraft(file.name, rows), busy: null, proposal: null, note: null, fresh: true };
+      setImports((l) => [imp, ...l]);
+      setOpen({ k: "import", id: imp.id });
+      setQ("");
+      void question(imp, null);
+    } catch (e) {
+      setError((e as Error).message);
     }
+  };
+
+  const discard = (imp: Import) => {
+    asked.current.delete(imp.id);
+    setImports((l) => l.filter((i) => i.id !== imp.id));
+    setRemoved((l) => [{ ...imp, busy: null, proposal: null, fresh: false }, ...l]);
+    setOpen(null);
+  };
+
+  const connect = async (imp: Import, rows: Record<string, string | number>[]) => {
+    if (rows.length > MAX_ROWS) return change(imp.id, (i) => ({ ...i, note: `More than ${MAX_ROWS.toLocaleString("en-CA")} lines would enter. Split the file.` }));
+    change(imp.id, (i) => ({ ...i, busy: "Connecting" }));
+    let made: Dataset | null = null;
+    try {
+      // Read again just before: a colleague may have taken the name, and the server would write over their data.
+      const { datasets: there } = await listDatasets(env);
+      const people = imp.draft.people !== false;
+      const name = freeName(imp.draft.file, there.map((d) => d.name));
+      made = await createDataset(env, { name, kind: "table", description: people ? `Totals of ${imp.draft.rows.length.toLocaleString("en-CA")} rows. No person` : "From a file" });
+      await loadRows(made.id, rows, people ? "Totals of a file" : "File");
+      setImports((l) => l.filter((i) => i.id !== imp.id));
+      await load();
+      setOpen({ k: "source", id: made.id });
+    } catch (e) {
+      // A dataset with nothing in it is not left behind.
+      if (made) await deleteDataset(made.id).catch(() => undefined);
+      change(imp.id, (i) => ({ ...i, busy: null, note: (e as Error).message }));
+    }
+  };
+
+  const newStream = async () => {
+    setMenu(false);
+    const name = window.prompt("Name of the live feed");
+    if (!name?.trim()) return;
+    try {
+      const ds = await createDataset(env, { name: freeName(name.trim(), (datasets ?? []).map((d) => d.name)), kind: "stream" });
+      await load();
+      setOpen({ k: "source", id: ds.id });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const today = useMemo(() => new Date(now).toISOString().slice(0, 10), [now]);
+  const imp = open?.k === "import" ? imports.find((i) => i.id === open.id) : undefined;
+  const importId = imp?.id;
+  const changeOpen = useCallback((fn: (i: Import) => Import) => { if (importId) change(importId, fn); }, [importId, change]);
+  if (imp) {
+    return (
+      <ImportView
+        key={imp.id}
+        imp={imp}
+        models={models}
+        model={model}
+        onModel={(id) => { keepModel(id); setKept(id); }}
+        onChange={changeOpen}
+        onAsk={(t) => void question(imp, t)}
+        onStop={() => { asked.current.delete(imp.id); changeOpen((i) => ({ ...i, busy: null })); }}
+        onBack={() => setOpen(null)}
+        onDiscard={() => discard(imp)}
+        onConnect={(rows) => void connect(imp, rows)}
+        today={today}
+      />
+    );
   }
 
-  if (!hasKey) {
-    return <p className="p-8 text-sm text-ink-faint">Sign in to browse projects.</p>;
-  }
-  if (!selectedEnv) {
-    return <p className="p-8 text-sm text-ink-faint">Select an environment first.</p>;
-  }
+  const source = open?.k === "source" ? datasets?.find((d) => d.id === open.id) : undefined;
+  const words = flat(q.trim());
+  const hits = words ? (datasets ?? []).filter((d) => flat(d.name).includes(words)) : (datasets ?? []);
+  const fields = words ? (datasets ?? []).flatMap((d) => d.columnSchema.filter((c) => flat(c.name).includes(words)).map((c) => ({ d, c: c.name }))).slice(0, 12) : [];
+  const show = (id: string) => { setOpen({ k: "source", id }); setQ(""); };
+  const card = (d: Dataset) => {
+    const age = since(d.lastWrittenAt, now);
+    const f = feeds.get(d.id);
+    return <Card key={d.id} icon={d.kind === "stream" ? <Radio /> : <TableIcon />} title={d.name} big={age ?? "Empty"} unit={age ? "since last read" : ""} says={f ? `Feeds ${f.join(", ")}` : "Not linked to the ontology"} faint={!f} onOpen={() => show(d.id)} />;
+  };
+  const item = (label: string, icon: ReactNode, act: (() => void) | null) => (
+    <button key={label} type="button" disabled={!act} onClick={act ?? undefined} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[16px] text-ink enabled:hover:bg-surface-hover disabled:text-ink-faint [&>svg]:h-[18px] [&>svg]:w-[18px]">
+      {icon}
+      {label}
+      {act ? null : <span className="ml-auto text-[13px]">not available yet</span>}
+    </button>
+  );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {error ? (
-        <p className="mx-3 mt-2 rounded border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-ink">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="flex min-h-0 flex-1">
-        {/* Resource tree */}
-        <aside className="w-[190px] shrink-0 overflow-y-auto border-r border-line bg-surface p-2">
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-ink hover:bg-surface-hover"
+    <div
+      className="min-h-0 flex-1 overflow-auto bg-canvas px-4 pb-8 pt-3"
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}
+    >
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
+        <h1 className="sr-only">Data</h1>
+        <div ref={menuBox} className="relative" onKeyDown={(e) => { if (e.key === "Escape") setMenu(false); }}>
+          <form
+            onSubmit={(e) => { e.preventDefault(); if (words && hits[0]) show(hits[0].id); else if (words && fields[0]) show(fields[0].d.id); }}
+            className={cn("flex items-center gap-1.5 rounded-xl bg-surface p-2 ring-1 ring-transparent focus-within:ring-brand-edge", over && "bg-surface-hover ring-ink")}
           >
-            {expanded ? (
-              <ChevronDown className="h-3 w-3" />
-            ) : (
-              <ChevronRight className="h-3 w-3" />
-            )}
-            <Database className="h-3.5 w-3.5 text-ink-muted" />
-            Datasets
-            <span className="ml-auto text-[12px] text-ink-faint">{datasets.length}</span>
-          </button>
-
-          {expanded
-            ? datasets.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setSelected(d.id)}
-                  className={cn(
-                    "ml-3 flex w-[calc(100%-0.75rem)] items-center gap-1.5 rounded px-2 py-1 text-left text-[13px]",
-                    d.id === selected
-                      ? "bg-brand-soft font-medium text-brand-deep"
-                      : "text-ink hover:bg-surface-hover",
-                  )}
-                >
-                  {d.kind === "stream" ? (
-                    <Radio className="h-3.5 w-3.5 shrink-0 text-ok-ink" />
-                  ) : (
-                    <TableIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                  )}
-                  <span className="truncate">{d.name}</span>
-                </button>
-              ))
-            : null}
-
-          {datasets.length === 0 ? (
-            <p className="px-2 py-3 text-[13px] leading-relaxed text-ink-faint">
-              No datasets yet. Upload a CSV to create your first one.
-            </p>
-          ) : null}
-
-          <div className="mt-2 border-t border-line-soft pt-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,.tsv,.txt"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleUpload(f);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy !== null}
-              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
-            >
-              {busy === "upload" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Upload className="h-3.5 w-3.5" />
-              )}
-              Upload CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleNewStream()}
-              disabled={busy !== null}
-              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] text-brand-deep hover:bg-surface-hover disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New stream
-            </button>
-          </div>
-        </aside>
-
-        {/* Detail */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-4">
-          {!detail ? (
-            <div className="rounded-md border border-dashed border-line bg-canvas px-6 py-12 text-center">
-              <p className="text-sm font-medium text-ink">
-                {`${selectedEnv} has no datasets yet`}
-              </p>
-              <Hint label="What a dataset is" className="mx-auto mt-1 w-fit max-w-md">
-                Upload a CSV to create a versioned table, or add a stream for a live feed.
-                Datasets sit between a source and the ontology, so what arrives can be
-                previewed and replayed.
-              </Hint>
-              {/* The primary actions belong where the user is already looking. */}
-              <div className="mt-3.5 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded border border-brand bg-surface px-3 py-1.5 text-xs font-medium text-brand-deep hover:bg-brand-soft disabled:opacity-50"
-                >
-                  {busy === "upload" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5" />
-                  )}
-                  Upload CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleNewStream()}
-                  disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded border border-line bg-surface px-3 py-1.5 text-xs text-ink hover:border-brand disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New stream
-                </button>
-              </div>
+            <RoundButton label="Add data" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><Plus /></RoundButton>
+            <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(null); }} aria-label="Search your data" placeholder={over ? "Drop it" : "Search or drop data"} className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-[17px] text-ink outline-none placeholder:text-ink-faint" />
+            <button type="submit" aria-label="Open the first result" disabled={!words} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-inverse hover:bg-ink-muted disabled:opacity-40"><ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" /></button>
+          </form>
+          {menu ? (
+            <div className="absolute left-2 top-14 z-20 w-80 max-w-[calc(100vw-3rem)] rounded-xl border border-line-strong bg-canvas-raised p-1.5 shadow-2xl">
+              {item("File", <FileText />, () => picker.current?.click())}
+              {item("Address or API", <Link2 />, () => router.push(`/studio/sources?view=sources&env=${encodeURIComponent(env)}`))}
+              {item("Live feed", <Radio />, () => void newStream())}
+              {item("Institution", <Building2 />, null)}
+              {item("Database", <Database />, null)}
+              {item("Hospital system", <MonitorDot />, null)}
             </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand-deep">
-                  {detail.dataset.kind === "stream" ? (
-                    <Radio className="h-4 w-4" />
-                  ) : (
-                    <TableIcon className="h-4 w-4" />
-                  )}
-                </span>
-                <h1 className="text-[15px] font-medium">{detail.dataset.name}</h1>
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-0.5 text-[12px] font-medium",
-                    detail.dataset.kind === "stream"
-                      ? "bg-ok-soft text-ok-ink"
-                      : "bg-canvas text-ink-muted",
-                  )}
-                >
-                  {detail.dataset.kind}
-                </span>
-                <span className="text-[13px] text-ink-faint">
-                  {detail.dataset.rowCount.toLocaleString()} rows
-                  {detail.dataset.kind === "stream"
-                    ? ` · ${detail.dataset.retentionDays}d retention`
-                    : ""}
-                </span>
-              </div>
+          ) : null}
+          <input ref={picker} type="file" accept=".csv,.tsv,.txt" aria-label="Choose a file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void take(f); }} />
+        </div>
+        {error ? <p role="alert" className="rounded-xl bg-surface px-4 py-3 text-[15px] text-danger-ink">{error}</p> : null}
 
-              {detail.references.downstream.length > 0 ? (
-                <p className="mt-2 flex items-start gap-2 rounded border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn-ink">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  Deleting this would break {detail.references.downstream.length} resource
-                  {detail.references.downstream.length === 1 ? "" : "s"}:{" "}
-                  {detail.references.downstream.map((r) => `${r.type} ${r.id}`).join(", ")}
-                </p>
-              ) : null}
-
-              <div className="mt-2">
-                <DeleteControl
-                  key={detail.dataset.id}
-                  what="dataset"
-                  name={detail.dataset.name}
-                  goes={`Its ${detail.dataset.rowCount.toLocaleString()} rows go with it.`}
-                  onDelete={() => deleteDataset(detail.dataset.id)}
-                  onDeleted={() => void loadDatasets()}
-                />
-              </div>
-
-              <p className="mt-3.5 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
-                Schema
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {detail.dataset.columnSchema.map((c) => (
-                  <span
-                    key={c.name}
-                    className="rounded border border-line px-1.5 py-0.5 text-[12px] text-ink"
-                  >
-                    {c.name}
-                    <span className="ml-1 text-ink-faint">{c.type}</span>
-                  </span>
+        {source && !words ? (
+          <SourceDetail dataset={source} feeds={feeds.get(source.id) ?? []} now={now} onBack={() => setOpen(null)} onDeleted={() => { setOpen(null); void load(); }} />
+        ) : (
+          <>
+            {imports.length && !words ? (
+              <Cards title="To review" count={imports.length}>
+                {imports.map((i) => {
+                  const n = i.draft.columns.filter((c) => ["ask", "passed"].includes(i.draft.fields[c.name]!.state)).length + (i.draft.people === null ? 1 : 0);
+                  return <Card key={i.id} icon={<FileText />} title={i.draft.file} big={i.busy ? "Reading" : n ? String(n) : "Ready"} unit={i.busy || !n ? "" : "to decide"} says="Kept until you leave Data" onOpen={() => setOpen({ k: "import", id: i.id })} />;
+                })}
+              </Cards>
+            ) : null}
+            {fields.length ? <Cards title="In your data" count={fields.length}>{fields.map(({ d, c }) => <Card key={`${d.id} ${c}`} icon={<TableIcon />} title={c} says={`From ${d.name}`} onOpen={() => show(d.id)} />)}</Cards> : null}
+            {datasets === null ? (
+              <p role="status" className="text-[15px] text-ink-faint">Reading what is connected…</p>
+            ) : hits.length ? (
+              <Cards title={words ? "Sources" : "Connected"} count={hits.length}>{hits.map(card)}</Cards>
+            ) : !fields.length ? (
+              <Cards title={words ? "Nothing in your data matches" : "Nothing connected yet"}><Card icon={<Plus />} title="Add a file" onOpen={() => picker.current?.click()} /></Cards>
+            ) : null}
+            {removed.length && !words ? (
+              <Cards title="Removed" count={removed.length}>
+                {removed.map((i) => (
+                  <Card key={i.id} icon={<Trash2 />} title={i.draft.file} says={sure === i.id ? "Erase for good? There is no way back." : `${i.draft.columns.filter((c) => isIn(i.draft.fields[c.name]!)).length} columns, set aside`}>
+                    <span className="mt-auto flex gap-2 pt-1">
+                      {sure === i.id ? (
+                        <>
+                          <Pill main onClick={() => setSure(null)}>Keep</Pill>
+                          <Pill onClick={() => { setRemoved((l) => l.filter((x) => x.id !== i.id)); setSure(null); }}>Erase</Pill>
+                        </>
+                      ) : (
+                        <>
+                          <Pill onClick={() => { setRemoved((l) => l.filter((x) => x.id !== i.id)); setImports((l) => [i, ...l]); }}>Put back</Pill>
+                          <Pill onClick={() => setSure(i.id)}>Erase</Pill>
+                        </>
+                      )}
+                    </span>
+                  </Card>
                 ))}
-                {detail.dataset.columnSchema.length === 0 ? (
-                  <span className="text-[13px] text-ink-faint">
-                    Inferred once the first rows arrive.
-                  </span>
-                ) : null}
-              </div>
-
-              <p className="mt-3.5 text-[12px] font-medium uppercase tracking-wide text-ink-faint">
-                Preview
-              </p>
-              {detail.preview.length === 0 ? (
-                <p className="mt-1 text-[13px] text-ink-faint">No rows yet.</p>
-              ) : (
-                <div className="mt-1 overflow-x-auto rounded-md border border-line">
-                  <table className="w-full text-left text-[13px]">
-                    <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
-                      <tr>
-                        {Object.keys(detail.preview[0]).slice(0, 8).map((k) => (
-                          <th key={k} className="whitespace-nowrap px-2.5 py-1.5 font-medium">
-                            {k}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.preview.slice(0, 15).map((row, i) => (
-                        <tr key={i} className="border-t border-line-soft">
-                          {Object.keys(detail.preview[0])
-                            .slice(0, 8)
-                            .map((k) => (
-                              <td
-                                key={k}
-                                className="max-w-[200px] truncate whitespace-nowrap px-2.5 py-1 text-ink-muted"
-                              >
-                                {String(row[k] ?? "")}
-                              </td>
-                            ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
-        </main>
+              </Cards>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );
