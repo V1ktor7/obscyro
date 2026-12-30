@@ -33,6 +33,7 @@ import { cn } from "@/lib/cn";
 
 import { Hint } from "../Hint";
 import NameField from "../NameField";
+import { DesktopAppCard } from "./DesktopAppCard";
 import { useStudio } from "../StudioShell";
 
 /** What a project holds, asked for before offering to destroy it. */
@@ -273,6 +274,8 @@ export default function HomeView() {
           </span>
         </div>
       ) : null}
+
+      <DesktopAppCard />
 
       {/* Projects */}
       <div className="mb-2 flex items-baseline gap-2">
