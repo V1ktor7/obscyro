@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-/** What a block holds, asked for before offering to destroy it. */
+/** What a project holds, asked for before offering to destroy it. */
 export interface Contents {
   objectTypes: number;
   instances: number;
@@ -13,14 +13,14 @@ export interface Contents {
 }
 
 /**
- * The confirmation for destroying a block.
+ * The confirmation for destroying a project.
  *
  * It names what goes rather than asking "are you sure?", which is answered yes
- * by reflex. And it asks for the block's name to be typed: this is the one
+ * by reflex. And it asks for the project's name to be typed: this is the one
  * action in the product with no undo and no export behind it, and a
  * misplaced click on a card is otherwise all it takes.
  */
-export function DeleteBlockDialog({
+export function DeleteProjectDialog({
   project,
   contents,
   countsError = null,
@@ -65,17 +65,17 @@ export function DeleteBlockDialog({
 
         {!contents ? (
           <p className="mt-2 rounded border border-warn-line bg-warn-soft px-2 py-1.5 text-xs leading-relaxed text-warn-ink">
-            {countsError ?? "Could not read what this block holds."} The delete below still
+            {countsError ?? "Could not read what this project holds."} The delete below still
             works — it just cannot tell you in advance what goes.
           </p>
         ) : holds.length === 0 ? (
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-            This block is empty. Nothing is lost.
+            This project is empty. Nothing is lost.
           </p>
         ) : (
           <>
             <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-              This deletes the block and everything filed under it:
+              This deletes the project and everything filed under it:
             </p>
             <ul className="mt-2 flex flex-col gap-0.5">
               {holds.map(([n, noun]) => (
@@ -93,7 +93,7 @@ export function DeleteBlockDialog({
           There is no undo, and nothing is exported first.
         </p>
 
-        <label className="mt-3 block text-[13px] text-ink-muted">
+        <label className="mt-3 project text-[13px] text-ink-muted">
           Type <strong className="font-medium text-ink">{project.name}</strong> to confirm
           <input
             autoFocus
@@ -103,7 +103,7 @@ export function DeleteBlockDialog({
               if (e.key === "Escape") onCancel();
               if (e.key === "Enter" && typed.trim() === project.name) onConfirm();
             }}
-            aria-label="Type the block name to confirm"
+            aria-label="Type the project name to confirm"
             className="mt-1 w-full rounded border border-line px-2 py-1.5 text-xs focus:border-danger focus:outline-none"
           />
         </label>

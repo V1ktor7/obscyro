@@ -111,22 +111,22 @@ export function disconnectPlan(env: string, pipelineId: string): Promise<{ type:
 // What a person looks at.
 // ---------------------------------------------------------------------------
 
-export type Tab = "data" | "model" | "mapping" | "checks";
 export interface Change {
+  /** `type`, `fields`, `newest`, or `link` and the name of the link. */
   id: string;
-  /** What it is made of: a change that was kept and then altered has to be looked at again. */
-  mark: string;
-  tab: Tab;
   title: string;
+  /** What it adds, in a word or two. */
+  adds: string;
 }
 
-export function changesOf(plan: Plan, isNew: boolean): Change[] {
-  const change = (id: string, tab: Tab, title: string, of: unknown): Change => ({ id, tab, title, mark: `${id} ${JSON.stringify(of)}` });
+/** What connecting would change, a line each: a line is undone alone, or read in full. */
+export function changesOf(plan: Plan, report: Report): Change[] {
+  const n = (x: number) => x.toLocaleString("en-CA");
   return [
-    change("type", "model", isNew ? `New type ${plan.type}` : `Into ${plan.type}`, [plan.type, plan.key]),
-    ...plan.links.map((l) => change(`link ${l.link}`, "model", `Linked to ${l.type}`, l)),
-    change("fields", "mapping", `${plan.fields.length} column${plan.fields.length === 1 ? "" : "s"} mapped`, plan.fields),
-    ...(plan.newest ? [change("newest", "data", `Newest ${plan.newest} only`, plan.newest)] : []),
+    { id: "type", title: report.isNew ? `New type ${plan.type}` : `Into ${plan.type}`, adds: `+${n(report.objects - report.updates)} object${report.objects - report.updates === 1 ? "" : "s"}` },
+    ...plan.links.map((l) => ({ id: `link ${l.link}`, title: `Linked to ${l.type}`, adds: `+${n(report.links.find((x) => x.link === l.link)?.matched ?? 0)} found` })),
+    { id: "fields", title: `${plan.fields.length} column${plan.fields.length === 1 ? "" : "s"} mapped`, adds: `+${plan.fields.length}` },
+    ...(plan.newest ? [{ id: "newest", title: `Newest ${plan.newest} only`, adds: `${n(report.kept)} of ${n(report.rows)} rows` }] : []),
   ];
 }
 
@@ -155,27 +155,32 @@ export interface Talk {
   log: Entry[];
   plan: Plan | null;
   report: Report | null;
-  /** Marks of the changes a person kept. */
-  kept: string[];
   busy: string | null;
   connected: Connected | null;
   /** Where each answer can be taken back to. */
-  past: { plan: Plan | null; report: Report | null; kept: string[]; log: Entry[] }[];
+  past: { plan: Plan | null; report: Report | null; log: Entry[] }[];
 }
-export const NEW_TALK: Talk = { log: [], plan: null, report: null, kept: [], busy: null, connected: null, past: [] };
+export const NEW_TALK: Talk = { log: [], plan: null, report: null, busy: null, connected: null, past: [] };
 
-export const remember = (t: Talk): Talk => ({ ...t, past: [...t.past.slice(-19), { plan: t.plan, report: t.report, kept: t.kept, log: t.log }] });
+export const remember = (t: Talk): Talk => ({ ...t, past: [...t.past.slice(-19), { plan: t.plan, report: t.report, log: t.log }] });
 export const restore = (t: Talk): Talk => {
   const last = t.past.at(-1);
   return last ? { ...t, ...last, past: t.past.slice(0, -1) } : t;
 };
+/** The results stay under the last thing done to them: one place, moved down as the talk goes on. */
+const showPlan = (log: Entry[]): Entry[] => [...log.filter((e) => e.k !== "plan"), { k: "plan" }];
+
 /** One line of the agent, added to what is on screen. */
 export function heard(t: Talk, e: AgentEvent): Talk {
   if (e.type === "status") return { ...t, busy: e.message };
-  if (e.type === "step") return { ...t, log: [...t.log, { k: "step", step: e.step }] };
-  if (e.type === "plan") return { ...t, plan: e.plan, report: e.report };
+  if (e.type === "step") {
+    const under = t.log.at(-1)?.k === "plan";
+    const step: Entry = { k: "step", step: e.step };
+    return { ...t, log: under ? [...t.log.slice(0, -1), step, { k: "plan" }] : [...t.log, step] };
+  }
+  if (e.type === "plan") return { ...t, plan: e.plan, report: e.report, connected: null, log: showPlan(t.log) };
   if (e.type === "failed") return { ...t, busy: null, log: [...t.log, { k: "say", text: e.message }] };
   const stuck = e.report?.problems.length ? "This plan does not hold yet. Tell me what to change, or correct it by hand." : null;
   const say = e.say ?? stuck ?? (e.plan ? "Ready to review." : "I found nothing to propose.");
-  return { ...t, busy: null, log: [...t.log, ...(e.plan ? [{ k: "plan" } as const] : []), { k: "say", text: say }] };
+  return { ...t, busy: null, log: [...t.log, { k: "say", text: say }] };
 }

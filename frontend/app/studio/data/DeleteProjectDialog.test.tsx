@@ -9,7 +9,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DeleteBlockDialog } from "./DeleteBlockDialog";
+import { DeleteProjectDialog } from "./DeleteProjectDialog";
 
 afterEach(cleanup);
 
@@ -44,7 +44,7 @@ function dialog(
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   render(
-    <DeleteBlockDialog
+    <DeleteProjectDialog
       project={PROJECT}
       contents={contents}
       countsError={countsError}
@@ -78,9 +78,9 @@ describe("what it says", () => {
     expect(screen.queryByText(/saved event/)).toBeNull();
   });
 
-  it("says plainly that an empty block loses nothing", () => {
+  it("says plainly that an empty project loses nothing", () => {
     dialog({ ...CONTENTS, objectTypes: 0, instances: 0, links: 0, datasets: 0, scenarios: 0, events: 0 });
-    expect(screen.getByText(/This block is empty/)).toBeTruthy();
+    expect(screen.getByText(/This project is empty/)).toBeTruthy();
   });
 
   it("says there is no undo, because there is not", () => {
@@ -95,7 +95,7 @@ describe("when the counts could not be read", () => {
   // button that did nothing and explained nothing.
   it("still offers the delete", () => {
     const { onConfirm } = dialog(null, false, "Could not count (HTTP 404: Not Found).");
-    fireEvent.change(screen.getByLabelText("Type the block name to confirm"), {
+    fireEvent.change(screen.getByLabelText("Type the project name to confirm"), {
       target: { value: "chum_operations" },
     });
     const button = screen.getByRole("button", { name: "Delete permanently" }) as HTMLButtonElement;
@@ -113,7 +113,7 @@ describe("when the counts could not be read", () => {
     // The dangerous confusion: "nothing is lost" next to a project holding
     // four thousand instances.
     dialog(null, false, "boom");
-    expect(screen.queryByText(/This block is empty/)).toBeNull();
+    expect(screen.queryByText(/This project is empty/)).toBeNull();
   });
 });
 
@@ -123,12 +123,12 @@ describe("what it takes", () => {
     const button = screen.getByRole("button", { name: "Delete permanently" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("Type the block name to confirm"), {
+    fireEvent.change(screen.getByLabelText("Type the project name to confirm"), {
       target: { value: "chum" },
     });
     expect(button.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("Type the block name to confirm"), {
+    fireEvent.change(screen.getByLabelText("Type the project name to confirm"), {
       target: { value: "chum_operations" },
     });
     expect(button.disabled).toBe(false);
@@ -138,7 +138,7 @@ describe("what it takes", () => {
 
   it("cancels on Escape, so the way out is not only a button", () => {
     const { onCancel } = dialog();
-    fireEvent.keyDown(screen.getByLabelText("Type the block name to confirm"), {
+    fireEvent.keyDown(screen.getByLabelText("Type the project name to confirm"), {
       key: "Escape",
     });
     expect(onCancel).toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe("what it takes", () => {
 
   it("does not fire on Enter until the name matches", () => {
     const { onConfirm } = dialog();
-    const input = screen.getByLabelText("Type the block name to confirm");
+    const input = screen.getByLabelText("Type the project name to confirm");
     fireEvent.change(input, { target: { value: "chum" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onConfirm).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("what it takes", () => {
 
   it("cannot be fired twice while the first delete is in flight", () => {
     dialog(CONTENTS, true);
-    fireEvent.change(screen.getByLabelText("Type the block name to confirm"), {
+    fireEvent.change(screen.getByLabelText("Type the project name to confirm"), {
       target: { value: "chum_operations" },
     });
     expect((screen.getByRole("button", { name: "Deleting…" }) as HTMLButtonElement).disabled).toBe(

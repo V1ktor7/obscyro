@@ -91,14 +91,14 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={OWNER} />);
 
     const row = screen.getByRole("navigation", { name: "Data navigation" });
-    expect(names(row)).toEqual(["Blocks", "Datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]);
+    expect(names(row)).toEqual(["Workspace", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]);
     expect(within(row).getByText("Lineage")).toBeTruthy();
     expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("Graph");
   });
 
-  it("lights the blocks or the datasets of one, never both, though they are two groups", () => {
+  it("lights the workspace or the kept series, never both, though they are two groups", () => {
     where.path = "/studio/data";
-    for (const [search, label] of [["", "Blocks"], ["view=datasets&env=mtl", "Datasets"], ["view=series", "Kept series"]] as const) {
+    for (const [search, label] of [["", "Workspace"], ["view=datasets&env=mtl", "Workspace"], ["view=series", "Kept series"]] as const) {
       where.search = search;
       render(<SectionTabs capabilities={OWNER} />);
       expect(screen.getAllByRole("link", { current: "page" }).map((l) => l.textContent)).toEqual([label]);
@@ -116,7 +116,7 @@ describe("the row of tabs of a section", () => {
     expect(group.querySelector("span")).toBeNull();
     expect(group.className).toContain("border-l");
     // The first group opens the row: nothing to be set apart from.
-    const first = within(row).getByRole("link", { name: "Blocks" }).parentElement!;
+    const first = within(row).getByRole("link", { name: "Workspace" }).parentElement!;
     expect(first.className).not.toContain("border-l");
   });
 
@@ -125,7 +125,7 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={ANALYST} />);
 
     const row = screen.getByRole("navigation", { name: "Data navigation" });
-    expect(names(row)).toEqual(["Blocks", "Health"]);
+    expect(names(row)).toEqual(["Workspace", "Health"]);
     expect(within(row).queryByText("Lineage")).toBeNull();
     expect(within(row).queryByText("Connect")).toBeNull();
   });

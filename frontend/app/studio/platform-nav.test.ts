@@ -173,7 +173,7 @@ describe("five sections instead of ten", () => {
     ];
     // What came since: the alert rules, which were a dialog of the Units page and had no address, and the Analysis page.
     // The list of models kept its page, which has no tabs any more.
-    const added = ["/studio/manager?view=rules", "/studio/analysis", "/studio/lab", "/studio/data?view=datasets", "/studio/admin?view=app"];
+    const added = ["/studio/manager?view=rules", "/studio/analysis", "/studio/lab", "/studio/admin?view=app"];
     // What went: an event is set on the timeline of the network map, and a view is kept in Analysis.
     // Then the pages that held nothing, or what another page already says, and the bench where a model was trained by hand.
     const gone = [
@@ -231,7 +231,7 @@ describe("what one person sees of a section", () => {
 
   it("is what the three sections Data, Lineage and Health showed a data engineer, and Analysis", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
-      ["Data", ["Blocks", "Datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]],
+      ["Data", ["Workspace", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]],
       ["Twin", ["Analysis"]],
       ["Govern", ["Desktop app"]],
     ]);
@@ -240,7 +240,7 @@ describe("what one person sees of a section", () => {
   it("leaves out the groups a person cannot reach, and hides a section nothing is left of", () => {
     // An analyst reads the health of the data without owning the datasets.
     expect(seen(ANALYST)).toEqual([
-      ["Data", ["Blocks", "Health"]],
+      ["Data", ["Workspace", "Health"]],
       [
         "Ontology",
         [
@@ -253,7 +253,7 @@ describe("what one person sees of a section", () => {
       ["Govern", ["Desktop app"]],
     ]);
     expect(seen(AUDITOR)).toEqual([
-      ["Data", ["Blocks"]],
+      ["Data", ["Workspace"]],
       ["Govern", ["Audit log", "Review queue", "Desktop app"]],
     ]);
   });
@@ -262,7 +262,7 @@ describe("what one person sees of a section", () => {
     const href = (capabilities: string[], id: string) => sectionsFor(capabilities).find((s) => s.id === id)?.href;
     expect(href(OWNER, "data")).toBe("/studio/data");
     expect(href(OWNER, "twin")).toBe("/studio/command");
-    // Everybody reaches the blocks. No map: the rail must not lead to a page the server refuses.
+    // Everybody reaches the workspace. No map: the rail must not lead to a page the server refuses.
     expect(href(ANALYST, "data")).toBe("/studio/data");
     expect(href(ANALYST, "twin")).toBe("/studio/analysis");
   });
@@ -270,7 +270,7 @@ describe("what one person sees of a section", () => {
   it("keeps the titles of the groups it keeps", () => {
     const titles = (capabilities: string[]) =>
       sectionFor(NAV_SECTIONS.find((s) => s.id === "data")!, capabilities)!.groups.map((g) => g.title ?? null);
-    // Blocks, the datasets and Health have no title.
+    // The workspace, the kept series and Health have no title.
     expect(titles(["data"])).toEqual([null, null, "Connect"]);
     expect(titles(["health", "pipelines"])).toEqual([null, "Lineage", null]);
     expect(sectionFor(NAV_SECTIONS.find((s) => s.id === "models")!, AUDITOR)).toBeNull();
@@ -293,8 +293,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(29);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(29);
-    expect(labels(["health"])).toEqual(["Data · Blocks", "Data · Health", "Govern · Desktop app"]);
+    expect(destinationsFor(OWNER)).toHaveLength(28);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(28);
+    expect(labels(["health"])).toEqual(["Data · Workspace", "Data · Health", "Govern · Desktop app"]);
   });
 });

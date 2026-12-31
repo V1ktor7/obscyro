@@ -110,13 +110,12 @@ export const NAV_SECTIONS: NavSection[] = [
     // the page names do not. The row has to fit beside the rail on a laptop.
     groups: [
       {
-        // The first page of the Studio. Always visible: it is how one reaches a block.
+        // The first page of the Studio: the sources, and the agent that connects them. Always visible.
         capability: "*",
-        items: [{ label: "Blocks", href: "/studio/data" }],
+        items: [{ label: "Workspace", href: "/studio/data" }],
       },
       {
         items: [
-          { label: "Datasets", href: "/studio/data?view=datasets", view: "datasets" },
           // What a model can be shown of the past: the twin's measures, and the datasets kept as series.
           { label: "Kept series", href: "/studio/data?view=series", view: "series" },
         ],

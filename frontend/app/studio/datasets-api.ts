@@ -33,6 +33,9 @@ export interface Dataset {
   updatedAt: string;
 }
 
+/** The folder a dataset is filed under; null when it is in none. */
+export const folderOf = (d: Pick<Dataset, "path">): string | null => d.path?.replace(/^\/+/, "") || null;
+
 export interface ReferenceEdge {
   type: string;
   id: string;
@@ -45,6 +48,11 @@ function enc(s: string): string {
 
 export async function listDatasets(env: string): Promise<{ datasets: Dataset[] }> {
   return apiFetch(`/v1/ontology/${enc(env)}/datasets`);
+}
+
+/** File a dataset under a folder; null takes it out. A folder is only a name its datasets share. */
+export async function moveDataset(env: string, id: string, folder: string | null): Promise<Dataset> {
+  return apiFetch(`/v1/ontology/${enc(env)}/datasets/${id}`, { method: "PATCH", body: { folder } });
 }
 
 export async function createDataset(

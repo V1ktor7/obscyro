@@ -30,6 +30,8 @@ test("a link to a file, a script or a program goes nowhere", () => {
 
 test("the page may copy, and ask for nothing else", () => {
   assert.equal(mayAsk("clipboard-sanitized-write", HOME), true);
+  assert.equal(mayAsk("fullscreen", HOME), true);
+  assert.equal(mayAsk("fullscreen", "https://example.org"), false);
   assert.equal(mayAsk("clipboard-sanitized-write", "https://example.org"), false);
   for (const p of ["media", "geolocation", "clipboard-read", "notifications", "openExternal", "hid", "usb"]) assert.equal(mayAsk(p, HOME), false, p);
 });

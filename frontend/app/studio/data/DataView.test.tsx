@@ -3,8 +3,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn() }));
-vi.mock("../datasets-api", () => ds);
+const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn(), moveDataset: vi.fn() }));
+vi.mock("../datasets-api", async (orig) => ({ ...(await orig<typeof import("../datasets-api")>()), ...ds }));
 const con = vi.hoisted(() => ({ listDatasources: vi.fn() }));
 vi.mock("../connectivity-api", () => con);
 const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
@@ -13,9 +13,11 @@ const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("../StudioShell", () => ({ useStudio: () => ({ hasKey: true, selectedEnv: "mtl" }) }));
+const studio = vi.hoisted(() => ({ hasKey: true, selectedEnv: "mtl" as string | null, environments: [{ slug: "mtl", name: "Montreal" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }));
+vi.mock("../StudioShell", () => ({ useStudio: () => studio }));
 
 import DataView from "./DataView";
+import { forgetTalks } from "./use-talks";
 
 const dataset = (over: object) => ({ id: "d1", name: "Emergency rooms", kind: "table", columnSchema: [{ name: "Nb_civieres", type: "number", nullable: false }], rowCount: 137, retentionDays: 30, description: null, lastWrittenAt: new Date().toISOString(), ...over });
 const MODELS = {
@@ -33,6 +35,9 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
+  forgetTalks();
+  studio.fullScreen = false;
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
   ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), dataset({ id: "d2", name: "Wastewater", columnSchema: [] })] });
   con.listDatasources.mockResolvedValue({ datasources: [{ datasetId: "d1", objectTypeName: "Emergency room" }] });
@@ -48,27 +53,102 @@ afterEach(() => {
 
 const opened = async () => {
   render(<DataView />);
-  await screen.findByText("Wastewater");
+  await screen.findAllByText("Wastewater");
   drop();
   await screen.findByText(/columns passed every check/, undefined, { timeout: 3000 });
 };
 
-describe("home", () => {
-  it("shows a card per source, what it feeds, and opens it on a real row", async () => {
+const panel = () => within(screen.getByRole("region", { name: "Sources" }));
+const tabs = () => within(screen.getByRole("group", { name: "Tabs" }));
+
+describe("the workspace", () => {
+  it("opens a source on its real rows, once, in a tab that closes", async () => {
     render(<DataView />);
-    expect(await screen.findByText("Feeds Emergency room")).toBeTruthy();
-    expect(screen.getByText("Not linked to the ontology")).toBeTruthy();
-    press(/^Emergency rooms/);
+    fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
     expect(await screen.findByText("13")).toBeTruthy();
+    expect(screen.getByText("Feeds Emergency room")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete dataset Emergency rooms" })).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Wastewater, not connected" }));
+    fireEvent.click(panel().getByRole("button", { name: "Emergency rooms" }));
+    expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(2);
+    press("Close Emergency rooms");
+    expect(tabs().getByRole("button", { current: "page" }).textContent).toBe("Wastewater");
+    press("Close Wastewater");
+    expect(screen.getByText("What do you want to connect?")).toBeTruthy();
   });
 
-  it("finds a source by its name or by a column", async () => {
+  it("finds its tabs again after the page was left, and drops the one of a source that is gone", async () => {
+    window.sessionStorage.setItem("obscyro.data.tabs.mtl", JSON.stringify(["s:d1", "s:gone", "i:1", 7]));
+    window.sessionStorage.setItem("obscyro.data.at.mtl", JSON.stringify("s:d1"));
     render(<DataView />);
-    await screen.findByText("Wastewater");
-    fireEvent.change(screen.getByLabelText("Search your data"), { target: { value: "civières" } });
-    expect(screen.getByText("From Emergency rooms")).toBeTruthy();
-    expect(screen.queryByText("Wastewater")).toBeNull();
+    expect(await screen.findByText("13")).toBeTruthy();
+    expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(1);
+  });
+
+  it("turns the tab of a source into its mapping, rather than add one", async () => {
+    render(<DataView source="d2" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Map it" }));
+    expect(screen.getByLabelText("Ask the agent")).toBeTruthy();
+    expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(1);
+  });
+
+  it("opens the source a link asks for", async () => {
+    render(<DataView source="d1" />);
+    expect(await screen.findByText("Feeds Emergency room")).toBeTruthy();
+  });
+
+  it("finds a source by a column", async () => {
+    ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), ...Array.from({ length: 9 }, (_, i) => dataset({ id: `x${i}`, name: `Source ${i}`, columnSchema: [] }))] });
+    render(<DataView />);
+    fireEvent.change(await screen.findByLabelText("Search your sources"), { target: { value: "civières" } });
+    expect(panel().getByText("Nb_civieres")).toBeTruthy();
+    expect(panel().queryByText("Source 1")).toBeNull();
+  });
+
+  it("files a source in a folder made here, and puts it back when the server refuses", async () => {
+    ds.moveDataset.mockResolvedValueOnce({});
+    render(<DataView />);
+    await screen.findAllByText("Wastewater");
+    press("New folder");
+    fireEvent.change(screen.getByLabelText("Folder name"), { target: { value: "Réseau / 2026" } });
+    fireEvent.keyDown(screen.getByLabelText("Folder name"), { key: "Enter" });
+    expect(panel().getByText("Drop a source here")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: /^Wastewater/ }));
+    const folder = screen.getByLabelText("Folder") as HTMLSelectElement;
+    fireEvent.change(folder, { target: { value: "Réseau 2026" } });
+    await waitFor(() => expect(ds.moveDataset).toHaveBeenCalledWith("mtl", "d2", "Réseau 2026"));
+    expect(folder.value).toBe("Réseau 2026");
+    expect(panel().queryByText("Drop a source here")).toBeNull();
+    ds.moveDataset.mockRejectedValueOnce(new Error("Not allowed"));
+    fireEvent.change(folder, { target: { value: "" } });
+    expect(await screen.findByText("Not allowed")).toBeTruthy();
+  });
+
+  it("takes the full screen on one click, and the panel is then called over the page", async () => {
+    render(<DataView />);
+    await screen.findAllByText("Wastewater");
+    press("Full screen");
+    expect(studio.setFullScreen).toHaveBeenCalledWith(true);
+    cleanup();
+    studio.fullScreen = true;
+    render(<DataView />);
+    await screen.findAllByText("Wastewater");
+    const nav = screen.getByRole("navigation", { name: "Data" });
+    expect(nav.className).toContain("hidden");
+    press("Menu");
+    expect(nav.className).not.toContain("hidden");
+    press("Leave the full screen");
+    expect(studio.setFullScreen).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lists what arrives by itself, and says what is not connected", async () => {
+    ds.listDatasets.mockResolvedValue({ datasets: [dataset({ kind: "stream" }), dataset({ id: "d2", name: "Wastewater" })] });
+    render(<DataView />);
+    await screen.findAllByText("Wastewater");
+    press("Live sources");
+    expect(within(screen.getByRole("region", { name: "Open tab" })).queryByText("Wastewater")).toBeNull();
+    fireEvent.click(within(screen.getByRole("region", { name: "Open tab" })).getByRole("button", { name: /^Emergency rooms/ }));
+    expect(await screen.findByText("Feeds Emergency room")).toBeTruthy();
   });
 });
 
@@ -140,18 +220,18 @@ describe("a file", () => {
   it("is kept when one goes back, and comes back from Removed", async () => {
     await opened();
     press("Back");
-    expect(screen.getByText("To review")).toBeTruthy();
-    press(/visites\.csv/);
+    fireEvent.click(within(screen.getByRole("region", { name: "Mappings" })).getByRole("button", { name: "visites.csv, waiting for you" }));
     press("Discard this import");
+    expect(screen.queryByRole("button", { name: "Close visites.csv" })).toBeNull();
     expect(screen.getByText("Removed")).toBeTruthy();
     press("Put back");
-    expect(screen.getByText("To review")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close visites.csv" })).toBeTruthy();
   });
 
   it("still stands when the model fails", async () => {
     ai.propose.mockRejectedValue(new Error("Anthropic could not be reached."));
     render(<DataView />);
-    await screen.findByText("Wastewater");
+    await screen.findAllByText("Wastewater");
     drop();
     expect(await screen.findByText(/could not be reached.*own reading stands/)).toBeTruthy();
     press("OK");

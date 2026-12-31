@@ -36,8 +36,8 @@ function whereTo(url) {
   return p === "https:" || p === "http:" || p === "mailto:" ? "browser" : "refuse";
 }
 
-/** The page copies a key or an address, and nothing more: no camera, microphone, location or reading of the clipboard. */
-const mayAsk = (permission, url) => permission === "clipboard-sanitized-write" && isOurs(url);
+/** The page copies a key or an address, takes the full screen, and nothing more: no camera, microphone, location or reading of the clipboard. */
+const mayAsk = (permission, url) => ["clipboard-sanitized-write", "fullscreen"].includes(permission) && isOurs(url);
 
 /** The size and place to open at: the last ones, unless that screen is no longer there. */
 function openAt(kept, areas) {

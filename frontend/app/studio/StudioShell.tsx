@@ -63,6 +63,9 @@ type StudioContextValue = {
   ontologyVersion: number;
   bumpOntology: () => void;
   signOut: () => void;
+  /** The page takes the whole screen: the bars of the Studio are put away until it is left. */
+  fullScreen: boolean;
+  setFullScreen: (on: boolean) => void;
 };
 
 /** Shape of GET /v1/me — identity plus capability strings for the rail. */
@@ -131,6 +134,26 @@ export default function StudioShell({ children }: { children: ReactNode }) {
   const [ontologyVersion, setOntologyVersion] = useState(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fullScreen, setFull] = useState(false);
+
+  // The browser is asked for the screen too. Where it refuses, the page still
+  // takes the whole window.
+  const setFullScreen = useCallback((on: boolean) => {
+    setFull(on);
+    if (on) document.documentElement.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!fullScreen) return;
+    const left = () => { if (!document.fullscreenElement) setFull(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) setFullScreen(false); };
+    document.addEventListener("fullscreenchange", left);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fullScreen, setFullScreen]);
 
   // Identity drives role-filtered navigation. Server-side checks are the real
   // access control; this only decides what the rail shows.
@@ -281,6 +304,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
       ontologyVersion,
       bumpOntology,
       signOut,
+      fullScreen,
+      setFullScreen,
     }),
     [
       hasKey,
@@ -297,6 +322,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
       ontologyVersion,
       bumpOntology,
       signOut,
+      fullScreen,
+      setFullScreen,
     ],
   );
 
@@ -322,7 +349,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
       */}
       <div className="studio relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
         {/* Over a page that is a map, the bars have no ground of their own: the map runs under them. */}
-        <header className="pointer-events-none relative z-20 flex h-14 shrink-0 items-center gap-3 px-5 [&>*]:pointer-events-auto">
+        {fullScreen ? null : <header className="pointer-events-none relative z-20 flex h-14 shrink-0 items-center gap-3 px-5 [&>*]:pointer-events-auto">
           <Link href="/studio/data" aria-label="Obscyro Studio" className="mr-2 flex shrink-0 items-center">
             <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" fill="none" strokeWidth="3.2" className="stroke-ink">
               <circle cx="11" cy="11" r="8.4" />
@@ -360,7 +387,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
               </span>
             ) : (
               <Link href="/studio/data" className="text-[13px] text-brand-deep hover:underline">
-                Choose a block
+                Choose a project
               </Link>
             )}
             <HealthPill health={health} />
@@ -372,29 +399,29 @@ export default function StudioShell({ children }: { children: ReactNode }) {
               Sign out
             </button>
           </div>
-        </header>
+        </header>}
 
         <AlertStrip env={selectedEnv} />
 
         <div className="flex min-h-0 flex-1">
           <Suspense fallback={null}>
-            <SectionList capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
+            {fullScreen ? null : <SectionList capabilities={identity?.capabilities?.length ? identity.capabilities : null} />}
           </Suspense>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <Suspense fallback={<div className="h-11 shrink-0" />}>
-              <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
+              {fullScreen ? null : <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />}
             </Suspense>
             {children}
           </div>
         </div>
 
-        <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 px-5 text-[12px] text-ink-faint">
+        {fullScreen ? null : <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 px-5 text-[12px] text-ink-faint">
           {identity?.organizationName ? <span>{identity.organizationName} ·</span> : null}
           <span>{identity?.email ?? "—"}</span>
           {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}
           <span className="ml-auto">{selectedEnv ?? "no environment"}</span>
           <span>EN · FR</span>
-        </footer>
+        </footer>}
       </div>
 
       <CommandPalette

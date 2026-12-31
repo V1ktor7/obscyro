@@ -180,6 +180,19 @@ export async function createDataset(
   return out(rows[0]!);
 }
 
+/** "/CHUM" for the folder CHUM, "/" for none. One level: a name keeps no slash. */
+export function folderPath(folder: string | null): string {
+  const name = (folder ?? "").replace(/[/\s]+/g, " ").trim();
+  return name ? `/${name}` : "/";
+}
+
+/** File a dataset under a folder of its project. Its rows, and what reads them, do not move. */
+export async function moveDataset(db: DbClient, projectId: string, id: string, folder: string | null): Promise<DatasetRow> {
+  const { rowCount } = await db.query(`UPDATE app.dataset SET path = $3 WHERE id = $1 AND project_id = $2`, [id, projectId, folderPath(folder)]);
+  if (!rowCount) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
+  return getDataset(db, id);
+}
+
 /**
  * Append rows to a stream dataset. Single round trip — this sits on the live
  * ingestion path, so it must not become a multi-statement transaction.

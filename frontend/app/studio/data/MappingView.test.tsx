@@ -1,25 +1,24 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn() }));
-vi.mock("../datasets-api", () => ds);
+vi.mock("../datasets-api", async (orig) => ({ ...(await orig<typeof import("../datasets-api")>()), ...ds }));
 const con = vi.hoisted(() => ({ listDatasources: vi.fn() }));
 vi.mock("../connectivity-api", () => con);
 const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
 vi.mock("../pipelines-api", () => pipes);
-const plat = vi.hoisted(() => ({ listEnvTypes: vi.fn() }));
-vi.mock("@/lib/platform-api", () => plat);
 const ai = vi.hoisted(() => ({ fetchModels: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
 const agent = vi.hoisted(() => ({ askAgent: vi.fn(), testPlan: vi.fn(), connectPlan: vi.fn(), disconnectPlan: vi.fn() }));
 vi.mock("./data-agent-api", async (orig) => ({ ...(await orig<typeof import("./data-agent-api")>()), ...agent }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("../StudioShell", () => ({ useStudio: () => ({ hasKey: true, selectedEnv: "mtl" }) }));
+vi.mock("../StudioShell", () => ({ useStudio: () => ({ hasKey: true, selectedEnv: "mtl", environments: [{ slug: "mtl", name: "Montreal" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }) }));
 
 import DataView from "./DataView";
-import { bringIn, changesOf, leaveOut, readLines, rename, without, type AgentEvent, type Plan, type Report } from "./data-agent-api";
+import { bringIn, changesOf, heard, leaveOut, NEW_TALK, readLines, rename, without, type AgentEvent, type Plan, type Report } from "./data-agent-api";
+import { forgetTalks } from "./use-talks";
 
 const plan: Plan = {
   type: "Capacity", description: "", key: ["site", "unit"], newest: "month",
@@ -34,14 +33,15 @@ const report: Report = {
 };
 const answers = (...events: AgentEvent[]) => agent.askAgent.mockImplementation(async (_e: string, _b: unknown, on: (e: AgentEvent) => void) => events.forEach(on));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-const review = () => within(screen.getByRole("group", { name: "Review" }));
+const changes = () => within(screen.getByRole("region", { name: "Ontology changes" }));
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
+  forgetTalks();
   ds.listDatasets.mockResolvedValue({ datasets: [{ id: "d1234567-x", name: "Permits", kind: "table", columnSchema: ["month", "code_site", "unit", "beds", "owner"].map((name) => ({ name, type: name === "beds" ? "number" : "string", nullable: false })), rowCount: 200, retentionDays: 30, description: null, lastWrittenAt: new Date().toISOString() }] });
   con.listDatasources.mockResolvedValue({ datasources: [] });
   pipes.listPipelines.mockResolvedValue({ pipelines: [] });
-  plat.listEnvTypes.mockResolvedValue({ types: [{ name: "Installation" }], linkTypes: [] });
   ds.getDataset.mockResolvedValue({ preview: [{ month: "2026-11", code_site: "s-old" }, { month: "2026-12", code_site: "s-new" }], references: { upstream: [], downstream: [] } });
   ai.fetchModels.mockResolvedValue({ model: "anthropic/h", providers: [{ id: "anthropic", label: "Anthropic", ready: true, why: null, models: [{ id: "anthropic/h", label: "Haiku" }] }] });
   agent.testPlan.mockResolvedValue(report);
@@ -51,7 +51,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const open = async () => {
   render(<DataView />);
-  fireEvent.click(await screen.findByRole("button", { name: /Permits/ }));
+  fireEvent.click(within(await screen.findByRole("region", { name: "Not connected yet" })).getByRole("button", { name: /Permits/ }));
   await screen.findByText("s-new");
 };
 const proposed = async () => {
@@ -68,18 +68,17 @@ describe("a source and its agent", () => {
     await screen.findByText("One row is a capacity.");
     expect(agent.askAgent.mock.calls[0]![1]).toMatchObject({ model: "anthropic/h", request: null, plan: null });
     expect(screen.getByText("site: 9 duplicates")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New type Capacity" })).toBeTruthy();
     expect(screen.getByText("19")).toBeTruthy();
+    expect(changes().getByText("4 ontology changes")).toBeTruthy();
+    fireEvent.click(changes().getByRole("button", { name: /^New type Capacity/ }));
+    expect(changes().getByText("site + unit")).toBeTruthy();
   });
 
-  it("connects only once every change was kept", async () => {
+  it("enters the ontology on one click, and is taken back only once sure", async () => {
     agent.connectPlan.mockResolvedValue({ pipelineId: "p", objects: 100, linked: 95, undoable: true });
     agent.disconnectPlan.mockResolvedValue({ type: "Capacity", objects: 100 });
     await proposed();
-    for (let i = 0; i < 4; i++) {
-      expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-      fireEvent.click(review().getByRole("button", { name: "Keep" }));
-    }
+    expect(agent.connectPlan).not.toHaveBeenCalled();
     press("Connect");
     expect(await screen.findByText("Connected. 100 objects written, 95 links.")).toBeTruthy();
     expect(agent.connectPlan).toHaveBeenCalledWith("mtl", "d1234567-x", plan);
@@ -91,7 +90,6 @@ describe("a source and its agent", () => {
 
   it("tries a change made by hand on every row, and Restore brings the plan back", async () => {
     await proposed();
-    fireEvent.click(screen.getByRole("tab", { name: /Mapping/ }));
     press("Leave out beds");
     await waitFor(() => expect(agent.testPlan).toHaveBeenCalled());
     expect(agent.testPlan.mock.calls[0]![2].fields).toHaveLength(2);
@@ -106,10 +104,35 @@ describe("a source and its agent", () => {
     await open();
     press("Find what this source is, and connect it");
     expect(await screen.findByText(/does not hold yet/)).toBeTruthy();
-    press("Keep all");
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-    press(/cannot be the key/);
-    expect(screen.getByRole("tab", { name: "Checks" }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(screen.getByRole("region", { name: "Checks" })).getByText(/cannot be the key/)).toBeTruthy();
+  });
+
+  it("undoes one change alone, and brings the whole proposal back", async () => {
+    await proposed();
+    fireEvent.click(changes().getByRole("button", { name: "Undo Linked to Installation" }));
+    await waitFor(() => expect(changes().getByText("3 ontology changes")).toBeTruthy());
+    expect(agent.testPlan.mock.calls[0]![2].links).toEqual([]);
+    fireEvent.click(changes().getByRole("button", { name: "Undo New type Capacity" }));
+    expect(screen.queryByRole("region", { name: "Ontology changes" })).toBeNull();
+    press("Restore");
+    expect(changes().getByText("3 ontology changes")).toBeTruthy();
+  });
+
+  it("goes on while another tab is read, and is still there after the page was left", async () => {
+    let on: (e: AgentEvent) => void = () => undefined;
+    let end: () => void = () => undefined;
+    agent.askAgent.mockImplementation((_e: string, _b: unknown, f: (e: AgentEvent) => void) => { on = f; return new Promise<void>((r) => { end = r; }); });
+    await open();
+    press("Find what this source is, and connect it");
+    fireEvent.click(screen.getByRole("button", { name: "Live sources" }));
+    expect(screen.getByRole("button", { name: "Permits, working" })).toBeTruthy();
+    act(() => { on({ type: "plan", plan, report }); on({ type: "done", say: "One row is a capacity.", plan, report, model: "h" }); end(); });
+    fireEvent.click(await screen.findByRole("button", { name: "Permits, waiting for you" }));
+    expect(screen.getByText("4 ontology changes")).toBeTruthy();
+    cleanup();
+    render(<DataView />);
+    expect(await screen.findByText("4 ontology changes")).toBeTruthy();
   });
 
   it("sends the plan on the table with a request, and says when the answer was cut", async () => {
@@ -123,15 +146,16 @@ describe("a source and its agent", () => {
 
   it("knows a source it connected before", async () => {
     pipes.listPipelines.mockResolvedValue({ pipelines: [{ id: "p", slug: "link-d1234567-capacity", status: "live", lastRunAt: "x", lastStatus: "succeeded", edges: [], nodes: [{ id: "o", kind: "object_output", config: { madeType: true } }] }] });
-    await open();
-    expect(await screen.findByText("Connected")).toBeTruthy();
+    render(<DataView />);
+    fireEvent.click(within(await screen.findByRole("region", { name: "Mappings" })).getByRole("button", { name: "Permits, connected" }));
+    expect(await screen.findByText("Connected to your ontology")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Take back" })).toBeTruthy();
   });
 });
 
 describe("a plan in the browser", () => {
   it("is changed one piece at a time", () => {
-    expect(changesOf(plan, true).map((c) => c.id)).toEqual(["type", "link belongs_to", "fields", "newest"]);
+    expect(changesOf(plan, report).map((c) => c.id)).toEqual(["type", "link belongs_to", "fields", "newest"]);
     expect(without(plan, "link belongs_to")!.links).toEqual([]);
     expect(without(plan, "newest")!.newest).toBeNull();
     expect(without(plan, "type")).toBeNull();
@@ -140,9 +164,10 @@ describe("a plan in the browser", () => {
     expect(bringIn(plan, "Bêds", "text").fields.at(-1)!.property).toBe("beds_2");
   });
 
-  it("has to be looked at again once a kept change was altered", () => {
-    const mark = (p: Plan) => changesOf(p, true).find((c) => c.id === "fields")!.mark;
-    expect(mark(plan)).not.toBe(mark(leaveOut(plan, "beds")));
+  it("stays in one place of the talk, under what was last done to it", () => {
+    const step = (title: string): AgentEvent => ({ type: "step", step: { title, ok: true, detail: [] } });
+    const t = [step("a"), { type: "plan", plan, report } as AgentEvent, step("b"), { type: "plan", plan, report } as AgentEvent, step("c")].reduce(heard, NEW_TALK);
+    expect(t.log.map((e) => (e.k === "step" ? e.step.title : e.k))).toEqual(["a", "b", "c", "plan"]);
   });
 
   it("reads lines however the network cuts them", async () => {

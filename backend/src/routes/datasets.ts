@@ -15,6 +15,7 @@ import {
   getReferences,
   listDatasets,
   loadTableVersion,
+  moveDataset,
   previewRows,
 } from "../services/datasets.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
@@ -148,6 +149,36 @@ const datasetRoutes: FastifyPluginAsync = async (fastify) => {
         metadata: { kind: ds.kind, slug: ds.slug },
       });
       return reply.code(201).send(ds);
+    },
+  );
+
+  app.patch(
+    "/ontology/:env/datasets/:id",
+    {
+      schema: {
+        summary: "File a dataset under a folder",
+        description:
+          "A folder is a name the datasets of a project share: it exists as long as one of them is in it. `folder: null` takes the " +
+          "dataset out of its folder. Nothing else changes: its rows, its connections and what reads it stay as they are.",
+        tags: ["datasets"],
+        params: z.object({ env: z.string().min(1), id: z.string().uuid() }),
+        body: z.object({ folder: z.string().trim().min(1).max(80).nullable() }),
+        response: { 200: datasetOut, 404: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const ds = await moveDataset(req.db, env.id, req.params.id, req.body.folder);
+      await recordAudit(req.db, {
+        projectId: env.id,
+        actorUserId: userId,
+        action: "dataset.move",
+        resourceType: "dataset",
+        resourceId: ds.id,
+        metadata: { path: ds.path },
+      });
+      return ds;
     },
   );
 
