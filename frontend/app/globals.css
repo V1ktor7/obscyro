@@ -137,6 +137,11 @@ body {
   outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
+/* A field one types in shows its caret, which is enough to say where one is:
+   `outline-none` on it means no frame, and one stayed there while typing. */
+:is(input, textarea).outline-none:focus-visible {
+  outline: none;
+}
 
 /*
  * The public pages.
