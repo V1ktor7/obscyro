@@ -47,11 +47,11 @@ export async function download(app: NonNullable<DesktopApp["installer"]>, onPart
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** The version is in the name `npm run dist` gives the file. */
-export async function putInstaller(file: File, onPart: (done: number) => void): Promise<void> {
+/** Applications already installed take it by themselves. The version is in the name `npm run dist` gives the file. */
+export async function putInstaller(file: File, code: string, onPart: (done: number) => void): Promise<void> {
   const version = /^Obscyro-Setup-(\d+\.\d+\.\d+)( \(\d+\))?\.exe$/.exec(file.name)?.[1];
   if (!version) throw new Error("Choose the file named Obscyro-Setup-<version>.exe.");
-  const { id, part } = await apiFetch<{ id: string; part: number }>(`${AT}/installer`, { method: "POST", body: { version, size: file.size } });
+  const { id, part } = await apiFetch<{ id: string; part: number }>(`${AT}/installer`, { method: "POST", body: { version, size: file.size, code } });
   for (let n = 0; n * part < file.size; n++) {
     await check(
       await fetch(`${API_BASE}${AT}/installer/${id}/parts/${n}`, {
@@ -62,5 +62,5 @@ export async function putInstaller(file: File, onPart: (done: number) => void): 
     );
     onPart(Math.min(1, ((n + 1) * part) / file.size));
   }
-  await apiFetch(`${AT}/installer/${id}/finish`, { method: "POST", body: { sha256: await hashOf(await file.arrayBuffer()) } });
+  await apiFetch(`${AT}/installer/${id}/finish`, { method: "POST", body: { sha256: await hashOf(await file.arrayBuffer()), code } });
 }

@@ -59,6 +59,13 @@ export function DesktopAppCard() {
     setEmail("");
     await reload();
   };
+  /** Every installed application runs what is put here, so the code is asked and a key is not enough. */
+  const putNew = async (f: File) => {
+    const code = await askText("Your access code, to put this version on every computer:", "", true);
+    if (!code) return;
+    await putInstaller(f, code, percent("Sending"));
+    await read();
+  };
   const reload = async () => setPeople(await listPeople());
   const percent = (what: string) => (done: number) => setBusy(`${what} ${Math.floor(done * 100)}%`);
 
@@ -109,7 +116,7 @@ export function DesktopAppCard() {
               <button type="button" className={quiet} onClick={() => setMade(null)}>Done</button>
             </div>
           ) : null}
-          <input ref={file} type="file" accept=".exe" aria-label="Choose the installer" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run("Sending", async () => { await putInstaller(f, percent("Sending")); await read(); }); }} />
+          <input ref={file} type="file" accept=".exe" aria-label="Choose the installer" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run("Sending", () => putNew(f)); }} />
         </div>
       ) : null}
     </section>

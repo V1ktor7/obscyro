@@ -10,6 +10,7 @@ import { PART } from "../services/desktop-app.js";
 import desktopAppRoutes from "./desktop-app.js";
 
 const id = (n: number) => `6f1a4a56-0000-4000-8000-00000000000${n}`;
+const CODE = "the code";
 const [OWNER, FRIEND, STRANGER] = [id(1), id(2), id(3)];
 
 /** The three tables, as far as these routes read them. The SQL itself was run on Postgres apart. */
@@ -24,6 +25,11 @@ function world() {
     const rows = ((): unknown[] => {
       if (sql.includes("app.api_keys")) return [{ user_id: p[0] }];
       if (sql.includes("app.audit_log")) return audit.push(String(p[4])), [];
+      if (sql.includes("INSERT INTO app.login_tries")) return [{ tries: 1, wait: 15 }];
+      if (sql.includes("app.login_tries")) return [];
+      if (sql.includes("SELECT email FROM app.users")) return [{ email: "owner@example.org" }];
+      if (sql.includes("password_hash\n")) return [{ id: OWNER, email: "owner@example.org", password_hash: "h" }];
+      if (sql.includes("AS match")) return [{ match: p[0] === CODE }];
       if (sql.includes("SELECT may_grant")) return access.has(p[0] as string) ? [{ may_grant: access.get(p[0] as string) }] : [];
       if (sql.includes("SELECT id FROM app.users")) return users.has(p[0] as string) ? [{ id: users.get(p[0] as string) }] : [];
       if (sql.includes("INSERT INTO app.desktop_access")) return access.has(p[0] as string) || access.set(p[0] as string, false), [];
@@ -69,9 +75,9 @@ file.write("MZ", 0, "latin1");
 const sha = createHash("sha256").update(file).digest("hex");
 
 async function put(as: Awaited<ReturnType<typeof start>>["as"], hash = sha) {
-  const { id: up } = (await as(OWNER, "POST", "/installer", { version: "0.1.0", size: file.length })).json() as { id: string };
+  const { id: up } = (await as(OWNER, "POST", "/installer", { version: "0.1.0", size: file.length, code: CODE })).json() as { id: string };
   for (let n = 0; n < 2; n++) assert.equal((await as(OWNER, "POST", `/installer/${up}/parts/${n}`, file.subarray(n * PART, (n + 1) * PART))).statusCode, 200);
-  return as(OWNER, "POST", `/installer/${up}/finish`, { sha256: hash });
+  return as(OWNER, "POST", `/installer/${up}/finish`, { sha256: hash, code: CODE });
 }
 
 test("the file goes to whom it was shared with, whole, and to no one else", async () => {
@@ -100,10 +106,21 @@ test("someone it was shared with cannot share it, see the list or change the fil
     await as(FRIEND, "GET", "/access"),
     await as(FRIEND, "POST", "/access", { email: "stranger@example.org" }),
     await as(FRIEND, "DELETE", `/access/${OWNER}`),
-    await as(FRIEND, "POST", "/installer", { version: "9.9.9", size: 10 }),
+    await as(FRIEND, "POST", "/installer", { version: "9.9.9", size: 10, code: CODE }),
     await as(FRIEND, "POST", `/installer/${id(9)}/parts/0`, Buffer.from("MZ")),
-    await as(FRIEND, "POST", `/installer/${id(9)}/finish`, { sha256: sha }),
+    await as(FRIEND, "POST", `/installer/${id(9)}/finish`, { sha256: sha, code: CODE }),
   ]) assert.equal(r.statusCode, 403, r.body);
+});
+
+test("a key alone puts no version: the access code is asked at the start and at the end", async () => {
+  const { as } = await start();
+  const body = { version: "0.1.0", size: file.length };
+  assert.equal((await as(OWNER, "POST", "/installer", body)).statusCode, 400);
+  assert.equal((await as(OWNER, "POST", "/installer", { ...body, code: "wrong" })).statusCode, 403);
+  const { id: up } = (await as(OWNER, "POST", "/installer", { ...body, code: CODE })).json() as { id: string };
+  for (let n = 0; n < 2; n++) await as(OWNER, "POST", `/installer/${up}/parts/${n}`, file.subarray(n * PART, (n + 1) * PART));
+  assert.equal((await as(OWNER, "POST", `/installer/${up}/finish`, { sha256: sha, code: "wrong" })).statusCode, 403);
+  assert.equal((await as(OWNER, "GET", "")).json().installer, null);
 });
 
 test("an email without an account is refused, and whoever shares cannot be removed", async () => {
@@ -116,9 +133,9 @@ test("a file that is not whole, not the same or not a program is never offered",
   const { as } = await start();
   assert.equal((await put(as, "0".repeat(64))).statusCode, 400);
   assert.equal((await as(OWNER, "GET", "")).json().installer, null);
-  const { id: up } = (await as(OWNER, "POST", "/installer", { version: "0.1.1", size: file.length })).json() as { id: string };
+  const { id: up } = (await as(OWNER, "POST", "/installer", { version: "0.1.1", size: file.length, code: CODE })).json() as { id: string };
   assert.equal((await as(OWNER, "POST", `/installer/${up}/parts/0`, Buffer.alloc(PART, 1))).statusCode, 400);
   assert.equal((await as(OWNER, "POST", `/installer/${up}/parts/1`, Buffer.alloc(5))).statusCode, 400);
-  assert.equal((await as(OWNER, "POST", `/installer/${up}/finish`, { sha256: sha })).statusCode, 400);
+  assert.equal((await as(OWNER, "POST", `/installer/${up}/finish`, { sha256: sha, code: CODE })).statusCode, 400);
   assert.equal((await as(OWNER, "GET", "/installer")).statusCode, 404);
 });

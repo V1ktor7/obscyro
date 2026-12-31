@@ -4,9 +4,12 @@ Une fenêtre Windows sur le même Studio que le site. Le logiciel reste sur le s
 
 - **Dans la fenêtre :** le Studio et la connexion. Le site public, sa documentation et tout autre site s'ouvrent dans le navigateur de la personne.
 - **Fermé à la page :** fichiers du poste, micro, caméra, position. Elle peut copier du texte, rien d'autre.
+- **Mise à jour :** l'application cherche une version plus récente 15 secondes après l'ouverture, puis chaque heure, avec la clé de la personne connectée. Elle la télécharge, compare son empreinte, et l'installe quand la fenêtre se ferme. Sans connexion ou sans accès, rien ne change. Une version se dépose depuis Home, « New version », avec son code d'accès.
 - **Sans réseau :** l'application le dit et propose de réessayer. Elle ne marche pas hors ligne.
 
-Les règles sont dans `src/policy.js`, leurs tests dans `src/policy.test.js`.
+Les règles sont dans `src/policy.js`, la mise à jour dans `src/update.js`, leurs tests à côté.
+
+Pour publier : monter `version` dans `package.json`, `npm run dist`, puis déposer le fichier.
 
 ```bash
 npm install

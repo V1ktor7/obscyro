@@ -6,7 +6,7 @@ import { z } from "zod";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { recordAudit } from "../services/audit.js";
 import { accessOf, assertMay, begin, bytesOf, current, finish, give, PART, people, putPart, takeBack } from "../services/desktop-app.js";
-import { resolveUserIdForApiKey } from "../services/login.js";
+import { confirmCode, resolveUserIdForApiKey } from "../services/login.js";
 
 const errorEnvelope = z.object({ error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }) });
 const refused = { 400: errorEnvelope, 403: errorEnvelope, 404: errorEnvelope };
@@ -126,15 +126,16 @@ const desktopAppRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         summary: "Start putting a new version of the installer",
-        description: "Answers with the size of the parts to send. The version in place stays until the new one is complete.",
+        description: "Answers with the size of the parts to send. The version in place stays until the new one is complete. Asks for the access code as well as the key, here and at the end: installed applications run what is put here by themselves.",
         tags: ["desktop-app"],
-        body: z.object({ version: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/), size: z.number().int().positive() }),
+        body: z.object({ version: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/), size: z.number().int().positive(), code: z.string().min(1).max(500) }),
         response: { 200: z.object({ id: z.string(), part: z.number() }), ...refused },
       },
     },
     async (req) => {
       const userId = await caller(req);
       await assertMay(req.db, userId, "grant");
+      await confirmCode(req.db, userId, req.body.code);
       return { id: await begin(req.db, req.body.version, req.body.size, userId), part: PART };
     },
   );
@@ -165,13 +166,15 @@ const desktopAppRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Check the installer arrived whole, and put it in place",
         tags: ["desktop-app"],
         params: byId,
-        body: z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
+        body: z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/), code: z.string().min(1).max(500) }),
         response: { 200: done, ...refused },
       },
     },
     async (req) => {
       const userId = await caller(req);
       await assertMay(req.db, userId, "grant");
+      // Asked again with the fingerprint: the parts alone could be replaced by whoever has the key.
+      await confirmCode(req.db, userId, req.body.code);
       await finish(req.db, req.params.id, req.body.sha256);
       await note(req, userId, "desktop_app.installer.put", req.params.id, { sha256: req.body.sha256 });
       return { ok: true as const };

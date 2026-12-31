@@ -6,14 +6,18 @@
  * computer: no preload, no Node, a sandboxed process.
  */
 
-const { app, BrowserWindow, Menu, nativeTheme, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, nativeTheme, net, screen, session, shell } = require("electron");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const { HOME, isOurs, mayAsk, openAt, whereTo } = require("./policy");
+const { createUpdater } = require("./update");
 
 const OFFLINE = path.join(__dirname, "offline.html");
 let win = null;
+let updater = null;
+let shuttingDown = false;
 
 const kept = () => path.join(app.getPath("userData"), "window.json");
 const readKept = () => {
@@ -23,6 +27,23 @@ const readKept = () => {
     return null;
   }
 };
+
+/** The key the Studio in the window signs its requests with; null when nobody is signed in. */
+async function keyInWindow() {
+  const page = win?.webContents;
+  if (!page || !isOurs(page.getURL())) return null;
+  const key = await page.executeJavaScript('window.localStorage.getItem("obs_api_key")');
+  return typeof key === "string" && /^[\x21-\x7e]{1,200}$/.test(key) ? key : null;
+}
+
+const lookForUpdate = () => void keyInWindow().then((key) => updater.look(key)).catch(() => undefined);
+
+/** A newer version goes in once the window is closed, without a question. */
+function installOnQuit() {
+  if (shuttingDown) return; // Windows would cut the installer halfway.
+  const file = updater?.take();
+  if (file) spawn(file, ["--updated", "/S"], { detached: true, stdio: "ignore" }).on("error", () => undefined).unref();
+}
 
 /** Leaves the window only for a site opened in the person's own browser. */
 function elsewhere(url) {
@@ -50,6 +71,7 @@ function open() {
       // The place of the window is a comfort: not being able to keep it stops nothing.
     }
   });
+  win.on("session-end", () => { shuttingDown = true; });
   win.on("closed", () => { win = null; });
 
   const page = win.webContents;
@@ -124,6 +146,15 @@ else {
     s.setPermissionRequestHandler((page, permission, answer, d) => answer(mayAsk(permission, d.requestingUrl ?? page.getURL())));
     s.setPermissionCheckHandler((_page, permission, origin) => mayAsk(permission, origin));
     Menu.setApplicationMenu(menu());
+    updater = createUpdater({
+      api: require("../package.json").api,
+      mine: app.getVersion(),
+      dir: path.join(app.getPath("userData"), "update"),
+      fetch: (url, init) => net.fetch(url, { ...init, credentials: "omit", cache: "no-store" }),
+    });
     open();
+    setTimeout(lookForUpdate, 15_000);
+    setInterval(lookForUpdate, 60 * 60_000);
   });
+  app.on("will-quit", installOnQuit);
 }

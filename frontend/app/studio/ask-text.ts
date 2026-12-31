@@ -4,8 +4,9 @@
  * The desktop application has no `window.prompt`, and a browser may suppress
  * it: in both, the button that called it did nothing and said nothing. This is
  * the page's own dialog, called the same way: the text, or null when cancelled.
+ * `secret` hides what is typed.
  */
-export function askText(question: string, initial = ""): Promise<string | null> {
+export function askText(question: string, initial = "", secret = false): Promise<string | null> {
   return new Promise((resolve) => {
     const before = document.activeElement as HTMLElement | null;
     const dialog = document.createElement("dialog");
@@ -20,6 +21,10 @@ export function askText(question: string, initial = ""): Promise<string | null> 
     label.append(document.createTextNode(question));
     const input = document.createElement("input");
     input.value = initial;
+    if (secret) {
+      input.type = "password";
+      input.autocomplete = "current-password";
+    }
     input.className = "min-h-11 rounded-xl bg-canvas px-3 text-[15px] text-ink outline-none ring-1 ring-line focus:ring-brand-edge";
     label.append(input);
 

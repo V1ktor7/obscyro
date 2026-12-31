@@ -58,6 +58,24 @@ describe("the desktop application", () => {
     expect(await screen.findByText("The server is away.")).toBeTruthy();
   });
 
+  it("puts a new version only with the access code", async () => {
+    render(<DesktopAppCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Who has access" }));
+    const f = new File(["MZ"], "Obscyro-Setup-0.2.0.exe");
+    const choose = async () => {
+      await waitFor(() => expect((button("New version") as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.change(screen.getByLabelText("Choose the installer"), { target: { files: [f] } });
+    };
+    await screen.findByLabelText("Choose the installer");
+    askText.mockResolvedValueOnce(null);
+    await choose();
+    await waitFor(() => expect(askText).toHaveBeenCalledWith(expect.any(String), "", true));
+    expect(api.putInstaller).not.toHaveBeenCalled();
+    askText.mockResolvedValueOnce("code");
+    await choose();
+    await waitFor(() => expect(api.putInstaller).toHaveBeenCalledWith(f, "code", expect.any(Function)));
+  });
+
   it("makes the account when there is none, shows its code once, and makes nothing if cancelled", async () => {
     const none = new ApiError(404, "USER_NOT_FOUND", "No account uses this email.");
     render(<DesktopAppCard />);

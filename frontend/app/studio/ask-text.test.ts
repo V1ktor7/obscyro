@@ -33,6 +33,11 @@ describe("asking for a line of text", () => {
     expect(await b).toBeNull();
   });
 
+  it("hides a code as it is typed", () => {
+    void askText("Code", "", true);
+    expect((screen.getByLabelText("Code", { selector: "input" }) as HTMLInputElement).type).toBe("password");
+  });
+
   it("shows a question as text, not as markup", () => {
     void askText("<img src=x>");
     expect(document.querySelector("img")).toBeNull();
