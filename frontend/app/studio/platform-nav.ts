@@ -88,26 +88,18 @@ export interface NavSection {
 }
 
 /**
- * Six sections, each one idea a person can say in a few words: what comes in
+ * Five sections, each one idea a person can say in a few words: what comes in
  * (Data), what exists and what may be done about it (Ontology), what is
  * forecast (Models), where one sees and decides (Twin), who may do what and
  * what was done (Govern).
  *
- * There were ten. Lineage and Health said things about the data, Dashboard was
+ * There were ten. Home listed the projects one enters to see their data: it is
+ * the first page of Data. Lineage and Health said things about the data, Dashboard was
  * one more place to read the network, and Admin was the other half of Govern:
  * four icons that each made a person ask which one a page was under. Every page
  * kept its address; only where it is listed changed.
  */
 export const NAV_SECTIONS: NavSection[] = [
-  {
-    id: "home",
-    label: "Home",
-    icon: "Home",
-    // Always visible: it is how you reach a project without a dropdown.
-    capability: "*",
-    href: "/studio/home",
-    groups: [{ items: [{ label: "Overview", href: "/studio/home" }] }],
-  },
   {
     id: "data",
     label: "Data",
@@ -118,8 +110,13 @@ export const NAV_SECTIONS: NavSection[] = [
     // the page names do not. The row has to fit beside the rail on a laptop.
     groups: [
       {
+        // The first page of the Studio. Always visible: it is how one reaches a block.
+        capability: "*",
+        items: [{ label: "Blocks", href: "/studio/data" }],
+      },
+      {
         items: [
-          { label: "Projects & datasets", href: "/studio/data" },
+          { label: "Datasets", href: "/studio/data?view=datasets", view: "datasets" },
           // What a model can be shown of the past: the twin's measures, and the datasets kept as series.
           { label: "Kept series", href: "/studio/data?view=series", view: "series" },
         ],
@@ -254,6 +251,11 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "API keys", href: "/studio/admin?view=keys", view: "keys" },
         ],
       },
+      {
+        // For whoever it was shared with, whatever their role: the page says so to the others.
+        capability: "*",
+        items: [{ label: "Desktop app", href: "/studio/admin?view=app", view: "app" }],
+      },
     ],
   },
 ];
@@ -306,7 +308,6 @@ export function destinationsFor(capabilities: string[] | null): { href: string; 
 /** Which section a pathname belongs to (longest prefix wins). */
 export function sectionForPath(pathname: string): NavSection | null {
   const byPrefix: Record<string, string> = {
-    "/studio/home": "home",
     "/studio/data": "data",
     "/studio/sources": "data",
     "/studio/lineage": "data",

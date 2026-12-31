@@ -1,11 +1,6 @@
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
-import HomeView from "./HomeView";
-
+/** Home became the first page of Data. Its address still leads there. */
 export default function HomePage() {
-  return (
-    <Suspense fallback={<div className="flex-1" />}>
-      <HomeView />
-    </Suspense>
-  );
+  redirect("/studio/data");
 }

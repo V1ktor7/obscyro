@@ -24,16 +24,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("the desktop application", () => {
-  it("shows nothing to someone it was not shared with, or when the answer is not known", async () => {
+  it("offers nothing to someone it was not shared with, or when the answer is not known", async () => {
     api.readDesktopApp.mockResolvedValueOnce({ mayDownload: false, mayGrant: false, installer: null });
-    const { container } = render(<DesktopAppCard />);
-    await waitFor(() => expect(api.readDesktopApp).toHaveBeenCalled());
-    expect(container.innerHTML).toBe("");
+    render(<DesktopAppCard />);
+    expect(await screen.findByText(/not shared with you/)).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
     cleanup();
     api.readDesktopApp.mockRejectedValueOnce(new Error("down"));
-    const again = render(<DesktopAppCard />);
-    await waitFor(() => expect(api.readDesktopApp).toHaveBeenCalledTimes(2));
-    expect(again.container.innerHTML).toBe("");
+    render(<DesktopAppCard />);
+    expect(await screen.findByText(/not shared with you/)).toBeTruthy();
   });
 
   it("lets someone it was shared with download, and not share", async () => {

@@ -323,7 +323,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
       <div className="studio relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
         {/* Over a page that is a map, the bars have no ground of their own: the map runs under them. */}
         <header className="pointer-events-none relative z-20 flex h-14 shrink-0 items-center gap-3 px-5 [&>*]:pointer-events-auto">
-          <Link href="/studio/home" aria-label="Obscyro Studio" className="mr-2 flex shrink-0 items-center">
+          <Link href="/studio/data" aria-label="Obscyro Studio" className="mr-2 flex shrink-0 items-center">
             <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" fill="none" strokeWidth="3.2" className="stroke-ink">
               <circle cx="11" cy="11" r="8.4" />
               <circle cx="22" cy="11" r="8.4" strokeOpacity="0.55" />
@@ -352,10 +352,6 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             <EnvBadge env={currentEnv} />
             {currentEnv ? (
               <span className="hidden items-center gap-1.5 text-[13px] sm:flex">
-                <Link href="/studio/home" className="text-ink-muted hover:text-ink">
-                  Home
-                </Link>
-                <span className="text-ink-faint">/</span>
                 <EnvSwitcher
                   environments={environments}
                   current={currentEnv}
@@ -363,8 +359,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
                 />
               </span>
             ) : (
-              <Link href="/studio/home" className="text-[13px] text-brand-deep hover:underline">
-                Choose a project
+              <Link href="/studio/data" className="text-[13px] text-brand-deep hover:underline">
+                Choose a block
               </Link>
             )}
             <HealthPill health={health} />

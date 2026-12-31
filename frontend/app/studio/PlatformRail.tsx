@@ -18,7 +18,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import {
   Box,
-  Home,
   Database,
   LineChart,
   Map as MapIcon,
@@ -31,7 +30,6 @@ import { cn } from "@/lib/cn";
 import { navItemActive, sectionFor, sectionForPath, sectionsFor, type NavSection } from "./platform-nav";
 
 const ICONS: Record<string, LucideIcon> = {
-  Home,
   Database,
   Box,
   LineChart,
@@ -134,7 +132,7 @@ export function SectionTabs({ capabilities }: { capabilities: string[] | null })
             </span>
           ) : null}
           {g.items.map((item) => {
-            const on = navItemActive(item, pathname, params, g.items);
+            const on = navItemActive(item, pathname, params, section.groups.flatMap((x) => x.items));
             return (
               <Link
                 key={item.href}
@@ -180,7 +178,7 @@ function SideList({
             </p>
           ) : null}
           {g.items.map((item) => {
-            const on = navItemActive(item, pathname, params, g.items);
+            const on = navItemActive(item, pathname, params, section.groups.flatMap((x) => x.items));
             return (
               <Link
                 key={item.href}

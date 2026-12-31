@@ -28,12 +28,12 @@ const names = (el: HTMLElement) => within(el).getAllByRole("link").map((a) => a.
 describe("the rail of sections", () => {
   it("has six entries for somebody who can reach everything", () => {
     render(<PlatformRail capabilities={OWNER} />);
-    expect(names(rail())).toEqual(["Home", "Data", "Ontology", "Models", "Twin", "Govern"]);
+    expect(names(rail())).toEqual(["Data", "Ontology", "Models", "Twin", "Govern"]);
   });
 
-  it("shows all six until identity is known, rather than an empty rail", () => {
+  it("shows all five until identity is known, rather than an empty rail", () => {
     render(<PlatformRail capabilities={null} />);
-    expect(names(rail())).toHaveLength(6);
+    expect(names(rail())).toHaveLength(5);
   });
 
   it("marks the section that took a page in: lineage is under Data, Analysis under Twin, the keys under Govern", () => {
@@ -57,8 +57,8 @@ describe("the rail of sections", () => {
 
   it("leads a person to the first page they have, not to one the server would refuse", () => {
     render(<PlatformRail capabilities={ANALYST} />);
-    expect(names(rail())).toEqual(["Home", "Data", "Ontology", "Twin"]);
-    expect(within(rail()).getByRole("link", { name: "Data" }).getAttribute("href")).toBe("/studio/flux");
+    expect(names(rail())).toEqual(["Data", "Ontology", "Twin", "Govern"]);
+    expect(within(rail()).getByRole("link", { name: "Data" }).getAttribute("href")).toBe("/studio/data");
     expect(within(rail()).getByRole("link", { name: "Twin" }).getAttribute("href")).toBe("/studio/analysis");
   });
 
@@ -91,9 +91,19 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={OWNER} />);
 
     const row = screen.getByRole("navigation", { name: "Data navigation" });
-    expect(names(row)).toEqual(["Projects & datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]);
+    expect(names(row)).toEqual(["Blocks", "Datasets", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]);
     expect(within(row).getByText("Lineage")).toBeTruthy();
     expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("Graph");
+  });
+
+  it("lights the blocks or the datasets of one, never both, though they are two groups", () => {
+    where.path = "/studio/data";
+    for (const [search, label] of [["", "Blocks"], ["view=datasets&env=mtl", "Datasets"], ["view=series", "Kept series"]] as const) {
+      where.search = search;
+      render(<SectionTabs capabilities={OWNER} />);
+      expect(screen.getAllByRole("link", { current: "page" }).map((l) => l.textContent)).toEqual([label]);
+      cleanup();
+    }
   });
 
   it("sets a group of one page apart from its neighbours, though it has no title", () => {
@@ -106,7 +116,7 @@ describe("the row of tabs of a section", () => {
     expect(group.querySelector("span")).toBeNull();
     expect(group.className).toContain("border-l");
     // The first group opens the row: nothing to be set apart from.
-    const first = within(row).getByRole("link", { name: "Projects & datasets" }).parentElement!;
+    const first = within(row).getByRole("link", { name: "Blocks" }).parentElement!;
     expect(first.className).not.toContain("border-l");
   });
 
@@ -115,7 +125,7 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={ANALYST} />);
 
     const row = screen.getByRole("navigation", { name: "Data navigation" });
-    expect(names(row)).toEqual(["Health"]);
+    expect(names(row)).toEqual(["Blocks", "Health"]);
     expect(within(row).queryByText("Lineage")).toBeNull();
     expect(within(row).queryByText("Connect")).toBeNull();
   });
@@ -135,7 +145,7 @@ describe("the row of tabs of a section", () => {
     render(<SectionTabs capabilities={OWNER} />);
 
     const row = screen.getByRole("navigation", { name: "Govern navigation" });
-    expect(names(row)).toEqual(["Audit log", "Review queue", "Users & roles", "Environments", "API keys"]);
+    expect(names(row)).toEqual(["Audit log", "Review queue", "Users & roles", "Environments", "API keys", "Desktop app"]);
     expect(within(row).getByRole("link", { current: "page" }).textContent).toBe("API keys");
   });
 
@@ -151,7 +161,7 @@ describe("the row of tabs of a section", () => {
   });
 
   it("draws nothing for a section of one page: there is nothing to choose", () => {
-    for (const path of ["/studio/lab", "/studio/home"]) {
+    for (const path of ["/studio/lab"]) {
       where.path = path;
       expect(render(<SectionTabs capabilities={OWNER} />).container.innerHTML).toBe("");
       cleanup();

@@ -10,16 +10,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { AlertTriangle, KeyRound, Loader2, Settings, Users } from "lucide-react";
+import { AlertTriangle, KeyRound, Loader2, MonitorDown, Settings, Users } from "lucide-react";
 
 import { apiFetch } from "@/lib/auth";
 
 import { useStudio } from "../StudioShell";
 import AccessCodeCard from "./AccessCodeCard";
 import ApiKeysPanel from "./ApiKeysPanel";
+import { DesktopAppCard } from "./DesktopAppCard";
 
-type View = "members" | "environments" | "keys";
-const TITLE: Record<View, string> = { members: "Users & roles", environments: "Environments", keys: "API keys" };
+type View = "members" | "environments" | "keys" | "app";
+const TITLE: Record<View, string> = { members: "Users & roles", environments: "Environments", keys: "API keys", app: "Desktop app" };
 
 interface Member {
   userId: string;
@@ -53,7 +54,7 @@ export default function AdminView() {
   const { hasKey, environments } = useStudio();
   const searchParams = useSearchParams();
   const asked = searchParams?.get("view");
-  const view: View = asked === "environments" || asked === "keys" ? asked : "members";
+  const view: View = asked === "environments" || asked === "keys" || asked === "app" ? asked : "members";
 
   const [members, setMembers] = useState<Member[]>([]);
   const [orgName, setOrgName] = useState<string | null>(null);
@@ -104,7 +105,7 @@ export default function AdminView() {
       <header className="border-b border-line bg-surface px-5 py-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand-deep">
-            {view === "members" ? <Users className="h-4 w-4" /> : view === "keys" ? <KeyRound className="h-4 w-4" /> : <Settings className="h-4 w-4" />}
+            {view === "members" ? <Users className="h-4 w-4" /> : view === "keys" ? <KeyRound className="h-4 w-4" /> : view === "app" ? <MonitorDown className="h-4 w-4" /> : <Settings className="h-4 w-4" />}
           </span>
           <h1 className="text-[15px] font-medium">{TITLE[view]}</h1>
           {orgName && view === "members" ? (
@@ -181,6 +182,8 @@ export default function AdminView() {
             <AccessCodeCard />
             <ApiKeysPanel />
           </div>
+        ) : view === "app" ? (
+          <DesktopAppCard />
         ) : (
           <div className="space-y-1.5">
             {environments.map((e) => (

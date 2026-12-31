@@ -41,15 +41,16 @@ function connectionOf(pipelines: readonly Pipeline[], datasetId: string): Connec
   return { pipelineId: p.id, objects: 0, linked: 0, undoable: p.nodes.some((n) => n.kind === "object_output" && n.config.madeType === true) };
 }
 
-export default function DataView() {
+/** `source`: the dataset a search or a link asked for. */
+export default function DataView({ source = null }: { source?: string | null }) {
   const { hasKey, selectedEnv } = useStudio();
   if (!hasKey) return <p className="p-8 text-sm text-ink-faint">Sign in to see your data.</p>;
   if (!selectedEnv) return <p className="p-8 text-sm text-ink-faint">Select an environment first.</p>;
   // Another project is another page: nothing of a file crosses over.
-  return <Data key={selectedEnv} env={selectedEnv} />;
+  return <Data key={selectedEnv} env={selectedEnv} first={source} />;
 }
 
-function Data({ env }: { env: string }) {
+function Data({ env, first }: { env: string; first: string | null }) {
   const router = useRouter();
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
   const [feeds, setFeeds] = useState<Map<string, string[]> | null>(null);
@@ -62,7 +63,7 @@ function Data({ env }: { env: string }) {
   const [imports, setImports] = useState<Import[]>([]);
   const [removed, setRemoved] = useState<Import[]>([]);
   const [sure, setSure] = useState<string | null>(null);
-  const [open, setOpen] = useState<{ k: "import" | "source"; id: string } | null>(null);
+  const [open, setOpen] = useState<{ k: "import" | "source"; id: string } | null>(first ? { k: "source", id: first } : null);
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
   const [over, setOver] = useState(false);
@@ -214,7 +215,7 @@ function Data({ env }: { env: string }) {
   const source = open?.k === "source" ? datasets?.find((d) => d.id === open.id) : undefined;
   const words = flat(q.trim());
   if (source && !words) {
-    const first = { ...NEW_TALK, connected: connectionOf(pipelines, source.id) };
+    const fresh = { ...NEW_TALK, connected: connectionOf(pipelines, source.id) };
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-canvas px-3 pb-3 pt-2">
         <SourceView
@@ -229,8 +230,8 @@ function Data({ env }: { env: string }) {
           models={models}
           model={model}
           onModel={(id) => { keepModel(id); setKept(id); }}
-          talk={talks[source.id] ?? first}
-          onTalk={(fn) => setTalks((t) => ({ ...t, [source.id]: fn(t[source.id] ?? first) }))}
+          talk={talks[source.id] ?? fresh}
+          onTalk={(fn) => setTalks((t) => ({ ...t, [source.id]: fn(t[source.id] ?? fresh) }))}
           onOpen={(id) => setOpen({ k: "source", id })}
           onBack={() => setOpen(null)}
           onChanged={() => void load()}

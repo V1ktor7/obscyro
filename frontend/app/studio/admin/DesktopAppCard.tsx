@@ -2,7 +2,7 @@
 
 /**
  * The desktop application: a button for the people it was shared with, and for
- * whoever may share it, the list of those people. Nobody else sees anything.
+ * whoever may share it, the list of those people. The others are told so.
  * The server decides; this only shows what it answered.
  */
 
@@ -17,7 +17,7 @@ import { createAccount, download, listPeople, putInstaller, readDesktopApp, shar
 const quiet = "flex min-h-10 items-center gap-2 rounded-full bg-surface-hover px-4 text-[14px] text-ink hover:text-ink-muted disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4";
 
 export function DesktopAppCard() {
-  const [app, setApp] = useState<DesktopApp | null>(null);
+  const [app, setApp] = useState<DesktopApp | null | "reading">("reading");
   const [people, setPeople] = useState<Person[] | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function DesktopAppCard() {
   const [copied, setCopied] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  // Not read: nothing is shown, as for someone it was not shared with.
+  // Not read: said as for someone it was not shared with.
   const read = useCallback(() => readDesktopApp().then(setApp).catch(() => setApp(null)), []);
   useEffect(() => void read(), [read]);
 
@@ -69,7 +69,8 @@ export function DesktopAppCard() {
   const reload = async () => setPeople(await listPeople());
   const percent = (what: string) => (done: number) => setBusy(`${what} ${Math.floor(done * 100)}%`);
 
-  if (!app?.mayDownload || (!app.installer && !app.mayGrant)) return null;
+  if (app === "reading") return null;
+  if (!app?.mayDownload || (!app.installer && !app.mayGrant)) return <p className="text-[15px] text-ink-muted">The desktop app was not shared with you.</p>;
   const got = app.installer;
   return (
     <section aria-label="Desktop app" className="mb-3.5 rounded-xl bg-surface p-3">
