@@ -7,6 +7,8 @@ import type {
 import {
   API_BASE,
   apiFetch,
+  clearSession,
+  clearStoredKey,
   getStoredKey,
   setSession,
   setStoredKey,
@@ -46,15 +48,23 @@ export async function login(email: string, code: string): Promise<LoginResult> {
   });
 }
 
-export async function mintKey(
+/** The key this browser signs its requests with from now on, closed by `signOut`. */
+export async function openSession(
   email: string,
   code: string,
-  name: string,
 ): Promise<{ key: { id: string; rawKey: string; prefix: string; name: string } }> {
   return apiFetch("/v1/keys/mint", {
     method: "POST",
-    body: { email, code, name },
+    body: { email, code, name: /Electron\//.test(navigator.userAgent) ? "Windows app" : "Browser", session: true },
   });
+}
+
+/** Leaves at once; the server closes the session behind. Without a network it closes by itself after a month unused. */
+export function signOut(): void {
+  const key = getStoredKey();
+  clearSession();
+  clearStoredKey();
+  if (key) void apiFetch("/v1/sign-out", { method: "POST", bearer: key, keepalive: true }).catch(() => undefined);
 }
 
 export async function createKey(

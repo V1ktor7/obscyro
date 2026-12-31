@@ -6,7 +6,7 @@ import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { generateApiKey } from "../services/auth.js";
 import { recordAudit } from "../services/audit.js";
-import { changeCode, listUserKeys, resolveUserIdForApiKey, verifyUserLogin } from "../services/login.js";
+import { changeCode, closeOldSessions, closeSession, listUserKeys, resolveUserIdForApiKey, verifyUserLogin } from "../services/login.js";
 
 const FREE_QUOTA = 1000;
 
@@ -86,13 +86,14 @@ async function mintKeyForUser(
   userEmail: string,
   userName: string,
   keyName: string,
+  session = false,
 ) {
   const { rawKey, hash, prefix } = generateApiKey();
   const inserted = await db.query<{ id: string }>(
-    `INSERT INTO app.api_keys (key_hash, key_prefix, name, owner_email, plan, monthly_quota, user_id)
-     VALUES ($1, $2, $3, $4, 'free', $5, $6)
+    `INSERT INTO app.api_keys (key_hash, key_prefix, name, owner_email, plan, monthly_quota, user_id, is_session)
+     VALUES ($1, $2, $3, $4, 'free', $5, $6, $7)
      RETURNING id`,
-    [hash, prefix, keyName, userEmail, FREE_QUOTA, userId],
+    [hash, prefix, keyName, userEmail, FREE_QUOTA, userId, session],
   );
   const id = inserted.rows[0]?.id;
   if (!id) throw new AppError("KEY_CREATE_FAILED", "Failed to create API key.", 500);
@@ -164,12 +165,15 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         summary: "Create API key using email + access code (login flow)",
+        description:
+          "With `session`, the key is that of a sign-in: `POST /sign-out` closes it, and so does a month without use, looked at each time the account signs in. Without it the key stays until it is revoked.",
         tags: ["auth"],
         security: [],
         body: z.object({
           email: z.string().trim().email().toLowerCase(),
           code: z.string().min(1),
           name: z.string().trim().min(1).max(80),
+          session: z.boolean().default(false),
         }),
         response: { 201: createKeyResponse, 401: errorEnvelope, 429: errorEnvelope },
       },
@@ -182,8 +186,27 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         user.email,
         user.name,
         req.body.name,
+        req.body.session,
       );
+      if (req.body.session) await closeOldSessions(req.db, user.id);
       return reply.code(201).send({ key });
+    },
+  );
+
+  app.post(
+    "/sign-out",
+    {
+      schema: {
+        summary: "Close the session of the caller",
+        description: "Revokes the key the request came with if it was made by signing in. Any other key is left as it is.",
+        tags: ["auth"],
+        response: { 200: z.object({ ok: z.literal(true) }), 401: errorEnvelope },
+      },
+    },
+    async (req) => {
+      if (!req.apiKey) throw new AppError("INVALID_API_KEY", "API key required.", 401);
+      await closeSession(req.db, req.apiKey.id);
+      return { ok: true as const };
     },
   );
 

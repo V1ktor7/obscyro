@@ -14,13 +14,13 @@ import {
 
 import { useT } from "@/lib/i18n/context";
 import {
-  clearSession,
   clearStoredKey,
   fetchMe,
   getSession,
   getStoredKey,
   type MeResult,
 } from "@/lib/auth";
+import { signOut as closeSession } from "@/lib/platform-api";
 import { cn } from "@/lib/cn";
 
 type AppContextValue = {
@@ -116,8 +116,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
 
   function signOut() {
-    clearSession();
-    clearStoredKey();
+    closeSession();
     router.replace("/");
   }
 

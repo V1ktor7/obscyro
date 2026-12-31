@@ -21,7 +21,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { apiFetch, clearSession, clearStoredKey, getSession, getStoredKey } from "@/lib/auth";
+import { apiFetch, getSession, getStoredKey } from "@/lib/auth";
+import { signOut as closeSession } from "@/lib/platform-api";
 import { cn } from "@/lib/cn";
 import { Suspense } from "react";
 
@@ -258,8 +259,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
   }, [refreshTypes, ontologyVersion]);
 
   const signOut = useCallback(() => {
-    clearSession();
-    clearStoredKey();
+    closeSession();
     router.replace("/");
   }, [router]);
 

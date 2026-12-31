@@ -84,6 +84,18 @@ export async function verifyUserLogin(
   return safe;
 }
 
+/** The access code asked again of someone already signed in, before what a stolen key must not be enough for. */
+export async function confirmCode(db: DbClient, userId: string, code: string): Promise<void> {
+  const { rows } = await db.query<{ email: string }>(`SELECT email FROM app.users WHERE id = $1`, [userId]);
+  try {
+    await verifyUserLogin(db, rows[0]?.email ?? "", code);
+  } catch (e) {
+    // Not a 401: the person is signed in, only this code is wrong.
+    if (e instanceof AppError && e.code === "INVALID_CREDENTIALS") throw new AppError("WRONG_CODE", "The access code is not right.", 403);
+    throw e;
+  }
+}
+
 export const MIN_CODE = 12;
 /** bcrypt reads no further: a longer code would be cut without a word. */
 export const MAX_CODE_BYTES = 72;
@@ -96,14 +108,7 @@ export async function changeCode(db: DbClient, userId: string, current: string, 
   if ([...next].length < MIN_CODE) throw BadRequest("CODE_TOO_SHORT", `The new code needs at least ${MIN_CODE} characters.`);
   if (Buffer.byteLength(next) > MAX_CODE_BYTES) throw BadRequest("CODE_TOO_LONG", "The new code is too long.");
   if (next === current) throw BadRequest("CODE_UNCHANGED", "The new code is the same as the present one.");
-  const { rows } = await db.query<{ email: string }>(`SELECT email FROM app.users WHERE id = $1`, [userId]);
-  try {
-    await verifyUserLogin(db, rows[0]?.email ?? "", current);
-  } catch (e) {
-    // Not a 401: the person is signed in, only this code is wrong.
-    if (e instanceof AppError && e.code === "INVALID_CREDENTIALS") throw new AppError("WRONG_CODE", "The present code is not right.", 403);
-    throw e;
-  }
+  await confirmCode(db, userId, current);
   await db.query(`UPDATE app.users SET password_hash = crypt($1, gen_salt('bf', 12)) WHERE id = $2`, [next, userId]);
 }
 
@@ -119,6 +124,23 @@ export async function listUserKeys(
     [userId],
   );
   return rows;
+}
+
+export const SESSION_DAYS = 30;
+
+/** Closes the sessions of the account that nobody used for a month: a browser wiped, a computer given away. */
+export async function closeOldSessions(db: DbClient, userId: string): Promise<void> {
+  await db.query(
+    `UPDATE app.api_keys SET revoked_at = NOW()
+      WHERE user_id = $1 AND is_session AND revoked_at IS NULL
+        AND COALESCE(last_used_at, created_at) < NOW() - make_interval(days => $2)`,
+    [userId, SESSION_DAYS],
+  );
+}
+
+/** Closes the session a request came with. A key someone created by hand is left alone: something else may use it. */
+export async function closeSession(db: DbClient, apiKeyId: string): Promise<void> {
+  await db.query(`UPDATE app.api_keys SET revoked_at = NOW() WHERE id = $1 AND is_session AND revoked_at IS NULL`, [apiKeyId]);
 }
 
 export async function resolveUserIdForApiKey(
