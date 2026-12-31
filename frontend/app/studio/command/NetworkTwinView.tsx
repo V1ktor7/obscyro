@@ -1318,6 +1318,15 @@ export default function NetworkTwinView() {
   }, [network]);
 
   // Saved shapes onto the map.
+  // The map follows its tab: the panel beside it opens and folds without the window changing size.
+  useEffect(() => {
+    const box = containerRef.current;
+    if (!box || !mapReady || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => mapRef.current?.resize());
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [mapReady]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -2632,10 +2641,10 @@ export default function NetworkTwinView() {
   );
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
-      {/* The map is the page. Everything else floats on it: the layer above
-          lets clicks through to the map, each panel takes them back. */}
-      <div className="fixed inset-x-0 bottom-6 top-0 isolate">
+    <>
+      {/* The map is the page, and runs under the tabs too. Everything else floats
+          on it: the layer above lets clicks through to the map, each panel takes them back. */}
+      <div className="absolute inset-0 isolate">
         {!MAPBOX_TOKEN ? (
             <div className="flex h-full items-center justify-center p-6">
               <div className="max-w-md rounded-md border border-line bg-surface p-5 text-sm text-ink-body">
@@ -2688,7 +2697,7 @@ export default function NetworkTwinView() {
         ) : null}
       </div>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 px-5 pb-1 pt-2">
+      <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-5 pb-3 pt-2">
         {error ? (
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[13px] text-danger-ink shadow-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
@@ -3831,7 +3840,7 @@ export default function NetworkTwinView() {
           onClose={() => setShowCoverage(false)}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

@@ -1,15 +1,16 @@
 "use client";
 
 /**
- * StudioShell — the global platform shell (spec Part 3.1): top bar, icon rail
- * with contextual sub-navigation, persistent environment badge, command
- * palette, and status bar. Owns session gating, the environment switcher,
- * health polling, identity/capabilities, and sign-out so every section shares
- * one source of truth. Anything created in one section becomes visible to the
- * others via `refreshEnvironments` / `bumpOntology`.
+ * StudioShell: what every page of the Studio stands on. The session, the
+ * project one is in, who is signed in and what their role opens, the health of
+ * the server, the open alerts, the full screen and the command palette.
+ *
+ * It draws no menu: the panel and the tabs are the frame's (`Workspace`).
+ * Anything created on one page becomes visible to the others via
+ * `refreshEnvironments` / `bumpOntology`.
+
  */
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -23,7 +24,6 @@ import {
 
 import { apiFetch, getSession, getStoredKey } from "@/lib/auth";
 import { signOut as closeSession } from "@/lib/platform-api";
-import { cn } from "@/lib/cn";
 import { Suspense } from "react";
 
 import {
@@ -34,8 +34,6 @@ import {
   writeStoredEnv,
 } from "./env-persist";
 
-import { AlertTriangle, ChevronDown, Search } from "lucide-react";
-
 import {
   getHealth,
   listEnvironments,
@@ -45,10 +43,10 @@ import {
   type HealthStatus,
 } from "@/lib/platform-api";
 
-import { AlertPill, AlertStrip } from "./AlertBanner";
+import { AlertStrip } from "./AlertBanner";
 import { AlertFeedProvider } from "./AlertFeed";
 import CommandPalette from "./CommandPalette";
-import PlatformRail, { SectionList, SectionTabs } from "./PlatformRail";
+import Workspace from "./data/Workspace";
 
 type StudioContextValue = {
   hasKey: boolean;
@@ -63,7 +61,7 @@ type StudioContextValue = {
   ontologyVersion: number;
   bumpOntology: () => void;
   signOut: () => void;
-  /** The page takes the whole screen: the bars of the Studio are put away until it is left. */
+  /** The page takes the whole screen: the panel is put away until it is left. */
   fullScreen: boolean;
   setFullScreen: (on: boolean) => void;
 };
@@ -88,22 +86,6 @@ export function useStudio(): StudioContextValue {
     throw new Error("useStudio must be used inside <StudioShell>");
   }
   return ctx;
-}
-
-function HealthPill({ health }: { health: HealthStatus | "checking" }) {
-  const map: Record<HealthStatus | "checking", { dot: string; label: string }> = {
-    checking: { dot: "bg-ink-ghost", label: "Checking API…" },
-    ok: { dot: "bg-ok", label: "Live — connected to API" },
-    degraded: { dot: "bg-warn", label: "Degraded — database issue" },
-    offline: { dot: "bg-ink-ghost", label: "Offline — API unreachable" },
-  };
-  const { dot, label } = map[health];
-  return (
-    <span title={label} className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted lg:inline-flex">
-      <span className={cn("h-2 w-2 rounded-full", dot, health === "ok" && "shadow-[0_0_0_3px_rgb(var(--s-ok)/0.18)]")} />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
 }
 
 export default function StudioShell({ children }: { children: ReactNode }) {
@@ -133,6 +115,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
   const [envTypes, setEnvTypes] = useState<EnvObjectType[]>([]);
   const [ontologyVersion, setOntologyVersion] = useState(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
+  /** Until the projects were read once: no page starts on a project it would have to leave. */
+  const [finding, setFinding] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [fullScreen, setFull] = useState(false);
 
@@ -274,7 +258,7 @@ export default function StudioShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (ready) void refreshEnvironments();
+    if (ready) void refreshEnvironments().finally(() => setFinding(false));
   }, [ready, refreshEnvironments]);
 
   useEffect(() => {
@@ -286,10 +270,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
     router.replace("/");
   }, [router]);
 
-  const currentEnv = useMemo(
-    () => environments.find((e) => e.slug === selectedEnv),
-    [environments, selectedEnv],
-  );
+  // Not known yet, or a server that does not say: everything is listed, and it refuses what the role cannot reach.
+  const capabilities = identity?.capabilities.length ? identity.capabilities : null;
 
   const value = useMemo<StudioContextValue>(
     () => ({
@@ -347,81 +329,20 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         (`:root` in globals.css). The shell is the ground: panels sit one step
         lighter on it.
       */}
-      <div className="studio relative flex h-screen flex-col overflow-x-auto overflow-y-hidden bg-canvas text-ink">
-        {/* Over a page that is a map, the bars have no ground of their own: the map runs under them. */}
-        {fullScreen ? null : <header className="pointer-events-none relative z-20 flex h-14 shrink-0 items-center gap-3 px-5 [&>*]:pointer-events-auto">
-          <Link href="/studio/data" aria-label="Obscyro Studio" className="mr-2 flex shrink-0 items-center">
-            <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" fill="none" strokeWidth="3.2" className="stroke-ink">
-              <circle cx="11" cy="11" r="8.4" />
-              <circle cx="22" cy="11" r="8.4" strokeOpacity="0.55" />
-            </svg>
-          </Link>
-          <Suspense fallback={<div className="h-10 w-96" />}>
-            <PlatformRail capabilities={identity?.capabilities?.length ? identity.capabilities : null} />
-          </Suspense>
-
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            aria-label="Search or run a command"
-            title="Search or run a command"
-            className="ml-auto hidden h-9 items-center gap-2 rounded-full bg-surface-hover/80 px-3 text-[14px] text-ink-muted transition-colors hover:text-ink md:flex"
-          >
-            <Search className="h-4 w-4" />
-            <span className="hidden whitespace-nowrap min-[1900px]:inline">Search or run a command</span>
-            <kbd className="ml-auto rounded-sm border border-line-strong px-1 font-mono text-[13px]">
-              ⌘K
-            </kbd>
-          </button>
-
-          <div className="flex items-center gap-3">
-            <AlertPill env={selectedEnv} />
-            <EnvBadge env={currentEnv} />
-            {currentEnv ? (
-              <span className="hidden items-center gap-1.5 text-[13px] sm:flex">
-                <EnvSwitcher
-                  environments={environments}
-                  current={currentEnv}
-                  onSelect={setSelectedEnv}
-                />
-              </span>
-            ) : (
-              <Link href="/studio/data" className="text-[13px] text-brand-deep hover:underline">
-                Choose a project
-              </Link>
-            )}
-            <HealthPill health={health} />
-            <button
-              type="button"
-              onClick={signOut}
-              className="h-8 whitespace-nowrap px-2 text-[13px] text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-            >
-              Sign out
-            </button>
-          </div>
-        </header>}
-
+      <div className="studio relative flex h-screen flex-col overflow-hidden bg-canvas text-ink">
         <AlertStrip env={selectedEnv} />
 
-        <div className="flex min-h-0 flex-1">
-          <Suspense fallback={null}>
-            {fullScreen ? null : <SectionList capabilities={identity?.capabilities?.length ? identity.capabilities : null} />}
-          </Suspense>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <Suspense fallback={<div className="h-11 shrink-0" />}>
-              {fullScreen ? null : <SectionTabs capabilities={identity?.capabilities?.length ? identity.capabilities : null} />}
-            </Suspense>
+        <Suspense fallback={null}>
+          <Workspace
+            finding={finding}
+            capabilities={capabilities}
+            email={identity?.email || null}
+            role={identity?.roles[0] ?? null}
+            onSearch={() => setPaletteOpen(true)}
+          >
             {children}
-          </div>
-        </div>
-
-        {fullScreen ? null : <footer className="pointer-events-none relative z-20 flex h-6 shrink-0 items-center gap-3 px-5 text-[12px] text-ink-faint">
-          {identity?.organizationName ? <span>{identity.organizationName} ·</span> : null}
-          <span>{identity?.email ?? "—"}</span>
-          {identity?.roles?.length ? <span>· {identity.roles[0]}</span> : null}
-          <span className="ml-auto">{selectedEnv ?? "no environment"}</span>
-          <span>EN · FR</span>
-        </footer>}
+          </Workspace>
+        </Suspense>
       </div>
 
       <CommandPalette
@@ -429,75 +350,9 @@ export default function StudioShell({ children }: { children: ReactNode }) {
         onClose={() => setPaletteOpen(false)}
         environments={environments.map((e) => ({ slug: e.slug, name: e.name }))}
         onSelectEnv={(slug) => setSelectedEnv(slug)}
-        capabilities={identity?.capabilities?.length ? identity.capabilities : null}
+        capabilities={capabilities}
       />
      </AlertFeedProvider>
     </StudioContext.Provider>
-  );
-}
-
-/**
- * Persistent environment badge (spec §3.1: "non-negotiable"). Colour-coded so
- * a destructive operation in the wrong environment is hard to do by accident.
- */
-/**
- * The environment name, as a control rather than a label.
- *
- * It was plain text, and the command palette was the only way to change
- * environments — which nobody discovers. A native select is deliberate here:
- * it is keyboard-reachable, it works on a phone, and it shows the type beside
- * each name so switching from a reference environment to a production one is a
- * decision rather than an accident.
- */
-function EnvSwitcher({
-  environments,
-  current,
-  onSelect,
-}: {
-  environments: EnvironmentSummary[];
-  current: EnvironmentSummary;
-  onSelect: (slug: string) => void;
-}) {
-  return (
-    <span className="relative inline-flex items-center">
-      <select
-        value={current.slug}
-        onChange={(e) => onSelect(e.target.value)}
-        aria-label="Environment"
-        title="Switch environment"
-        className="cursor-pointer appearance-none rounded border border-transparent bg-transparent py-0.5 pl-1 pr-5 text-[13px] font-medium text-ink hover:border-line hover:bg-surface-hover focus:border-brand focus:outline-none"
-      >
-        {environments.map((e) => (
-          <option key={e.slug} value={e.slug}>
-            {e.name} · {e.type}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-1 h-3 w-3 text-ink-faint" />
-    </span>
-  );
-}
-
-function EnvBadge({ env }: { env: EnvironmentSummary | undefined }) {
-  if (!env) return null;
-  const tone =
-    env.type === "operations"
-      ? { bg: "bg-warn-soft", text: "text-warn-ink", border: "border-warn-line", label: "PRODUCTION" }
-      : env.type === "reference"
-        ? { bg: "bg-brand-soft", text: "text-brand-deep", border: "border-brand-line", label: "REFERENCE" }
-        : { bg: "bg-ok-soft", text: "text-ok-ink", border: "border-ok-line", label: "SANDBOX" };
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[12px] font-medium tracking-[0.04em]",
-        tone.bg,
-        tone.text,
-        tone.border,
-      )}
-      title={`${env.name} · ${env.type}`}
-    >
-      <AlertTriangle className="h-3 w-3" />
-      {tone.label}
-    </span>
   );
 }

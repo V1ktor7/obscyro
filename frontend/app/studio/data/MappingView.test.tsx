@@ -13,10 +13,11 @@ const ai = vi.hoisted(() => ({ fetchModels: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
 const agent = vi.hoisted(() => ({ askAgent: vi.fn(), testPlan: vi.fn(), connectPlan: vi.fn(), disconnectPlan: vi.fn() }));
 vi.mock("./data-agent-api", async (orig) => ({ ...(await orig<typeof import("./data-agent-api")>()), ...agent }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => { const router = { push: vi.fn() }; const params = new URLSearchParams(); return { useRouter: () => router, usePathname: () => "/studio/data", useSearchParams: () => params }; });
+vi.mock("../AlertBanner", () => ({ AlertPill: () => null }));
 vi.mock("../StudioShell", () => ({ useStudio: () => ({ hasKey: true, selectedEnv: "mtl", environments: [{ slug: "mtl", name: "Montreal" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }) }));
 
-import DataView from "./DataView";
+import Workspace from "./Workspace";
 import { bringIn, changesOf, heard, leaveOut, NEW_TALK, readLines, rename, without, type AgentEvent, type Plan, type Report } from "./data-agent-api";
 import { forgetTalks } from "./use-talks";
 
@@ -50,7 +51,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const open = async () => {
-  render(<DataView />);
+  render(<Workspace />);
   fireEvent.click(within(await screen.findByRole("region", { name: "Not connected yet" })).getByRole("button", { name: /Permits/ }));
   await screen.findByText("s-new");
 };
@@ -131,7 +132,7 @@ describe("a source and its agent", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Permits, waiting for you" }));
     expect(screen.getByText("4 ontology changes")).toBeTruthy();
     cleanup();
-    render(<DataView />);
+    render(<Workspace />);
     expect(await screen.findByText("4 ontology changes")).toBeTruthy();
   });
 
@@ -146,7 +147,7 @@ describe("a source and its agent", () => {
 
   it("knows a source it connected before", async () => {
     pipes.listPipelines.mockResolvedValue({ pipelines: [{ id: "p", slug: "link-d1234567-capacity", status: "live", lastRunAt: "x", lastStatus: "succeeded", edges: [], nodes: [{ id: "o", kind: "object_output", config: { madeType: true } }] }] });
-    render(<DataView />);
+    render(<Workspace />);
     fireEvent.click(within(await screen.findByRole("region", { name: "Mappings" })).getByRole("button", { name: "Permits, connected" }));
     expect(await screen.findByText("Connected to your ontology")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Take back" })).toBeTruthy();

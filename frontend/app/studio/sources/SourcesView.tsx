@@ -152,7 +152,7 @@ export default function SourcesView() {
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand-deep">
             <Plug className="h-4 w-4" />
           </span>
-          <h1 className="text-[15px] font-medium">{view === "sources" ? "Sources" : "Syncs"}</h1>
+          <h1 className="text-[15px] font-medium">{view === "sources" ? "Connections" : "Syncs"}</h1>
           <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
             {view === "sources" ? sources.length : syncs.length}
           </span>

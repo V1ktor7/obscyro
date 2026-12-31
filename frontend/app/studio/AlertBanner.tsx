@@ -5,12 +5,12 @@
  *
  * Two pieces, both in the shell so no page can be without them.
  *
- * The **pill** in the top bar is the standing summary: how many alerts are
+ * The **pill** beside the tabs is the standing summary: how many alerts are
  * open, and whether that number can be trusted right now. It opens the list,
  * where each alert says since when it has been open, how old its value is, and
  * leads in one click to its situation card, to its unit and to its signal.
  *
- * The **strip** under the top bar is the interruption: it appears only for an
+ * The **strip** over the tabs is the interruption: it appears only for an
  * alert that opened while this screen was being watched, and goes away after
  * two minutes or when dismissed. Forty alerts that were already open when the
  * page loaded are a state, not news — announcing them would teach people to
@@ -138,7 +138,7 @@ export function AlertPill({ env }: { env: string | null }) {
           <div
             role="dialog"
             aria-label="Open alerts"
-            className="absolute right-0 top-full z-50 mt-1.5 flex max-h-[70vh] w-[440px] max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-lg"
+            className="absolute right-0 top-full z-50 mt-1.5 flex max-h-[70vh] w-[440px] max-w-[calc(100vw-5rem)] flex-col rounded-md border border-line bg-surface shadow-lg"
           >
             <div className="flex flex-col gap-1 border-b border-line-soft px-3 py-2">
               <p className="text-[14px] font-semibold text-ink">

@@ -80,7 +80,7 @@ export interface NavGroup {
 export interface NavSection {
   id: string;
   label: string;
-  /** Tabler-style lucide icon name resolved in PlatformRail. */
+  /** Lucide icon name, resolved in the left panel. */
   icon: string;
   capability: string;
   href: string;
@@ -106,8 +106,8 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: "Database",
     capability: "data",
     href: "/studio/data",
-    // Four groups in one row: a title is spent only where it says something
-    // the page names do not. The row has to fit beside the rail on a laptop.
+    // A page is read in a tab, without its section or its group beside it:
+    // its name has to say on its own what it is.
     groups: [
       {
         // The first page of the Studio: the sources, and the agent that connects them. Always visible.
@@ -123,24 +123,22 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         title: "Connect",
         items: [
-          { label: "Sources", href: "/studio/sources?view=sources", view: "sources" },
+          { label: "Connections", href: "/studio/sources?view=sources", view: "sources" },
           { label: "Syncs", href: "/studio/sources?view=syncs", view: "syncs" },
         ],
       },
       {
         // Where a dataset comes from and what is built on it. It was a section of its own.
-        title: "Lineage",
         capability: "pipelines",
         items: [
-          { label: "Graph", href: "/studio/lineage" },
-          { label: "Builder", href: "/studio/pipelines" },
+          { label: "Lineage", href: "/studio/lineage" },
+          { label: "Pipelines", href: "/studio/pipelines" },
         ],
       },
       {
-        // Whether the data still arrives. It was a section of its own, "Health",
-        // with this one page: the tab keeps the name people clicked on the rail.
+        // Whether the data still arrives. It was a section of its own, "Health".
         capability: "health",
-        items: [{ label: "Health", href: "/studio/flux" }],
+        items: [{ label: "Data health", href: "/studio/flux" }],
       },
     ],
   },
@@ -328,3 +326,20 @@ export function sectionForPath(pathname: string): NavSection | null {
     .sort((a, b) => b.length - a.length)[0];
   return hit ? (NAV_SECTIONS.find((s) => s.id === byPrefix[hit]) ?? null) : null;
 }
+
+const PAGES = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items));
+/** Reached from an alert or a signal, never from the panel. */
+const SITUATION = "/studio/situation";
+
+/**
+ * The tab an address belongs to: the address the page is listed under. One page
+ * is one tab, whatever unit or signal its address names besides. Null outside
+ * the Studio's pages.
+ */
+export function pageAt(pathname: string, params: URLSearchParams | null): string | null {
+  const on = PAGES.find((i) => navItemActive(i, pathname, params, PAGES)) ?? PAGES.find((i) => path(i) === pathname);
+  return on?.href ?? (pathname.startsWith(SITUATION) ? SITUATION : null);
+}
+
+/** What the tab of a page is called; undefined for a page that no longer exists. */
+export const pageName = (id: string): string | undefined => (id === SITUATION ? "Situation" : PAGES.find((i) => i.href === id)?.label);

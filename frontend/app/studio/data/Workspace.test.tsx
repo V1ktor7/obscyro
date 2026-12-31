@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn(), moveDataset: vi.fn() }));
@@ -11,12 +11,20 @@ const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
 vi.mock("../pipelines-api", () => pipes);
 const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
-const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-const studio = vi.hoisted(() => ({ hasKey: true, selectedEnv: "mtl" as string | null, environments: [{ slug: "mtl", name: "Montreal" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }));
+const nav = vi.hoisted(() => ({ url: "/studio/data", push: vi.fn(), again: new Set<() => void>() }));
+/** An address that really changes, as the browser's does. */
+const go = (url: string) => { nav.url = url; nav.again.forEach((f) => f()); };
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore, useMemo } = await import("react");
+  const useUrl = () => useSyncExternalStore((f) => { nav.again.add(f); return () => void nav.again.delete(f); }, () => nav.url);
+  const router = { push: nav.push, replace: nav.push };
+  return { useRouter: () => router, usePathname: () => useUrl().split("?")[0], useSearchParams: () => { const q = useUrl().split("?")[1] ?? ""; return useMemo(() => new URLSearchParams(q), [q]); } };
+});
+vi.mock("../AlertBanner", () => ({ AlertPill: () => null }));
+const studio = vi.hoisted(() => ({ hasKey: true, selectedEnv: "mtl" as string | null, health: "ok", signOut: vi.fn(), environments: [{ slug: "mtl", name: "Montreal", type: "operations" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }));
 vi.mock("../StudioShell", () => ({ useStudio: () => studio }));
 
-import DataView from "./DataView";
+import Workspace from "./Workspace";
 import { forgetTalks } from "./use-talks";
 
 const dataset = (over: object) => ({ id: "d1", name: "Emergency rooms", kind: "table", columnSchema: [{ name: "Nb_civieres", type: "number", nullable: false }], rowCount: 137, retentionDays: 30, description: null, lastWrittenAt: new Date().toISOString(), ...over });
@@ -38,6 +46,9 @@ beforeEach(() => {
   window.sessionStorage.clear();
   forgetTalks();
   studio.fullScreen = false;
+  studio.selectedEnv = "mtl";
+  nav.url = "/studio/data";
+  nav.push.mockImplementation(go);
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
   ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), dataset({ id: "d2", name: "Wastewater", columnSchema: [] })] });
   con.listDatasources.mockResolvedValue({ datasources: [{ datasetId: "d1", objectTypeName: "Emergency room" }] });
@@ -52,7 +63,7 @@ afterEach(() => {
 });
 
 const opened = async () => {
-  render(<DataView />);
+  render(<Workspace />);
   await screen.findAllByText("Wastewater");
   drop();
   await screen.findByText(/columns passed every check/, undefined, { timeout: 3000 });
@@ -63,7 +74,7 @@ const tabs = () => within(screen.getByRole("group", { name: "Tabs" }));
 
 describe("the workspace", () => {
   it("opens a source on its real rows, once, in a tab that closes", async () => {
-    render(<DataView />);
+    render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
     expect(await screen.findByText("13")).toBeTruthy();
     expect(screen.getByText("Feeds Emergency room")).toBeTruthy();
@@ -80,26 +91,28 @@ describe("the workspace", () => {
   it("finds its tabs again after the page was left, and drops the one of a source that is gone", async () => {
     window.sessionStorage.setItem("obscyro.data.tabs.mtl", JSON.stringify(["s:d1", "s:gone", "i:1", 7]));
     window.sessionStorage.setItem("obscyro.data.at.mtl", JSON.stringify("s:d1"));
-    render(<DataView />);
+    render(<Workspace />);
     expect(await screen.findByText("13")).toBeTruthy();
     expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(1);
   });
 
   it("turns the tab of a source into its mapping, rather than add one", async () => {
-    render(<DataView source="d2" />);
+    nav.url = "/studio/data?source=d2";
+    render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Map it" }));
     expect(screen.getByLabelText("Ask the agent")).toBeTruthy();
     expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(1);
   });
 
   it("opens the source a link asks for", async () => {
-    render(<DataView source="d1" />);
+    nav.url = "/studio/data?source=d1";
+    render(<Workspace />);
     expect(await screen.findByText("Feeds Emergency room")).toBeTruthy();
   });
 
   it("finds a source by a column", async () => {
     ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), ...Array.from({ length: 9 }, (_, i) => dataset({ id: `x${i}`, name: `Source ${i}`, columnSchema: [] }))] });
-    render(<DataView />);
+    render(<Workspace />);
     fireEvent.change(await screen.findByLabelText("Search your sources"), { target: { value: "civières" } });
     expect(panel().getByText("Nb_civieres")).toBeTruthy();
     expect(panel().queryByText("Source 1")).toBeNull();
@@ -107,7 +120,7 @@ describe("the workspace", () => {
 
   it("files a source in a folder made here, and puts it back when the server refuses", async () => {
     ds.moveDataset.mockResolvedValueOnce({});
-    render(<DataView />);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
     press("New folder");
     fireEvent.change(screen.getByLabelText("Folder name"), { target: { value: "Réseau / 2026" } });
@@ -125,25 +138,25 @@ describe("the workspace", () => {
   });
 
   it("takes the full screen on one click, and the panel is then called over the page", async () => {
-    render(<DataView />);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
     press("Full screen");
     expect(studio.setFullScreen).toHaveBeenCalledWith(true);
     cleanup();
     studio.fullScreen = true;
-    render(<DataView />);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
-    const nav = screen.getByRole("navigation", { name: "Data" });
-    expect(nav.className).toContain("hidden");
+    const menu = screen.getByRole("navigation", { name: "Studio" });
+    expect(menu.className).toContain("hidden");
     press("Menu");
-    expect(nav.className).not.toContain("hidden");
+    expect(menu.className).not.toContain("hidden");
     press("Leave the full screen");
     expect(studio.setFullScreen).toHaveBeenLastCalledWith(false);
   });
 
   it("lists what arrives by itself, and says what is not connected", async () => {
     ds.listDatasets.mockResolvedValue({ datasets: [dataset({ kind: "stream" }), dataset({ id: "d2", name: "Wastewater" })] });
-    render(<DataView />);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
     press("Live sources");
     expect(within(screen.getByRole("region", { name: "Open tab" })).queryByText("Wastewater")).toBeNull();
@@ -230,7 +243,7 @@ describe("a file", () => {
 
   it("still stands when the model fails", async () => {
     ai.propose.mockRejectedValue(new Error("Anthropic could not be reached."));
-    render(<DataView />);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
     drop();
     expect(await screen.findByText(/could not be reached.*own reading stands/)).toBeTruthy();
@@ -257,5 +270,107 @@ describe("the model", () => {
     await opened();
     expect(ai.propose).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Confirm all" })).toBeTruthy();
+  });
+});
+
+describe("the pages, in tabs", () => {
+  const menu = () => within(screen.getByRole("navigation", { name: "Studio" }));
+  const at = () => tabs().getByRole("button", { current: "page" }).textContent;
+  const Page = () => <p>The page itself</p>;
+  const follow = (name: string) => act(() => go(menu().getByRole("link", { name }).getAttribute("href")!));
+
+  it("lists every page of the Studio, one section unfolded at a time", async () => {
+    render(<Workspace><Page /></Workspace>);
+    await screen.findAllByText("Wastewater");
+    const links = () => within(screen.getByRole("region", { name: "Pages" })).getAllByRole("link").map((a) => a.textContent);
+    expect(links()).toEqual(["Ontology", "Twin", "Models", "Data tools", "Govern"]);
+    press("Pages of Twin");
+    expect(links()).toEqual(["Ontology", "Twin", "Network", "Analysis", "Response", "Units", "Models", "Data tools", "Govern"]);
+    press("Pages of Data tools");
+    expect(links()).toEqual(["Ontology", "Twin", "Models", "Data tools", "Kept series", "Connections", "Syncs", "Lineage", "Pipelines", "Data health", "Govern"]);
+    // The workspace is this very panel: it is not listed in itself.
+    expect(menu().queryByRole("link", { name: "Workspace" })).toBeNull();
+  });
+
+  it("opens a page in a tab, once, and closing it goes back to the one beside", async () => {
+    render(<Workspace><Page /></Workspace>);
+    fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
+    follow("Twin");
+    expect(screen.getByText("The page itself")).toBeTruthy();
+    expect(at()).toBe("Network");
+    act(() => go("/studio/analysis?env=mtl"));
+    act(() => go("/studio/command?env=mtl"));
+    expect(tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Close Emergency rooms", "Close Network", "Close Analysis"]);
+    press("Close Network");
+    expect(at()).toBe("Analysis");
+    press("Close Analysis");
+    expect(at()).toBe("Emergency rooms");
+    expect(nav.url).toBe("/studio/data?env=mtl");
+    expect(screen.queryByText("The page itself")).toBeNull();
+  });
+
+  it("keeps the row of tabs short: past eight pages the oldest closes, never a source", async () => {
+    render(<Workspace><Page /></Workspace>);
+    fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
+    for (const v of ["discover", "objectTypes", "linkTypes", "properties", "schema", "instances", "actionTypes", "functions", "rules"]) act(() => go(`/studio/manager?view=${v}`));
+    const open = tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
+    expect(open).toHaveLength(9);
+    expect(open[0]).toBe("Close Emergency rooms");
+    expect(open).not.toContain("Close Discover");
+    expect(at()).toBe("Rules");
+  });
+
+  it("finds a page where it was left, and after a reload too", async () => {
+    nav.url = "/studio/live?env=mtl&unit=u7";
+    const { unmount } = render(<Workspace><Page /></Workspace>);
+    expect(at()).toBe("Units");
+    fireEvent.click(menu().getByRole("button", { name: "New mapping" }));
+    expect(await screen.findByText("What do you want to connect?")).toBeTruthy();
+    unmount();
+    render(<Workspace><Page /></Workspace>);
+    fireEvent.click(tabs().getByRole("button", { name: "Units" }));
+    expect(nav.url).toBe("/studio/live?env=mtl&unit=u7");
+  });
+
+  it("keeps a file being read while another page is looked at", async () => {
+    await opened();
+    act(() => go("/studio/command?env=mtl"));
+    fireEvent.click(tabs().getByRole("button", { name: "visites.csv" }));
+    expect(screen.getByText(/columns passed every check/)).toBeTruthy();
+  });
+
+  it("leaves the map its width, and folds the panel beside any page on one click", async () => {
+    nav.url = "/studio/command?env=mtl";
+    render(<Workspace><Page /></Workspace>);
+    await act(async () => undefined);
+    const panelClass = () => screen.getByRole("navigation", { name: "Studio", hidden: true }).className;
+    expect(panelClass()).not.toContain("lg:flex");
+    press("Menu");
+    expect(panelClass()).toContain("lg:flex");
+    act(() => go("/studio/manager?view=rules"));
+    expect(at()).toBe("Rules");
+    press("Menu");
+    expect(panelClass()).not.toContain("lg:flex");
+  });
+
+  it("lists only what a role opens, and reads no source for one that has none", async () => {
+    render(<Workspace capabilities={["ontology"]} email="a@b.ca" role="viewer" />);
+    await act(async () => undefined);
+    expect(within(screen.getByRole("region", { name: "Pages" })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Ontology", "Govern"]);
+    expect(screen.queryByRole("region", { name: "Sources" })).toBeNull();
+    expect(ds.listDatasets).not.toHaveBeenCalled();
+    expect(screen.getByText("a@b.ca")).toBeTruthy();
+    press("Sign out");
+    expect(studio.signOut).toHaveBeenCalled();
+  });
+
+  it("starts no page before the project is known, and still has its menu without one", () => {
+    studio.selectedEnv = null;
+    nav.url = "/studio/command";
+    const { rerender } = render(<Workspace finding><Page /></Workspace>);
+    expect(screen.queryByText("The page itself")).toBeNull();
+    rerender(<Workspace><Page /></Workspace>);
+    expect(screen.getByText("The page itself")).toBeTruthy();
+    expect(menu().getByRole("link", { name: "Govern" })).toBeTruthy();
   });
 });

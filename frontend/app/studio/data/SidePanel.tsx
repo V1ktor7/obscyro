@@ -1,25 +1,26 @@
 "use client";
 
 /**
- * The left of the Data page: what one can do, the mappings with where each one
- * stands, and the sources in their folders.
+ * The left of the Studio, and its only menu: what one can do, every page, the
+ * mappings with where each one stands, and the sources in their folders.
  *
  * A folder is a name its sources share, so it can hold a hospital, the weather
  * or a trial. One that was just made and holds nothing is remembered by this
  * browser only, until a source is put in it.
  */
 
-import { Box, ChevronRight, Folder, FolderPlus, Pencil, Radio, Search, SendHorizontal, X } from "lucide-react";
+import { Box, ChevronRight, Database, Folder, FolderPlus, LineChart, LogOut, Map as MapIcon, Pencil, Radio, Search, SendHorizontal, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
 import { folderOf, type Dataset } from "../datasets-api";
+import { sectionForPath, sectionsFor } from "../platform-nav";
 import { ProjectMenu } from "./ProjectMenu";
 import { Dot } from "./results";
 
-export type At = "new" | "live" | `m:${string}` | `s:${string}` | `i:${string}`;
+export type At = "new" | "live" | `m:${string}` | `s:${string}` | `i:${string}` | `p:${string}`;
 export interface MappingLine {
   at: At;
   name: string;
@@ -41,9 +42,64 @@ const LINE = "flex min-h-[38px] w-full shrink-0 items-center gap-2.5 rounded-[10
 const lit = (on: boolean) => (on ? "bg-surface-hover text-ink" : "text-ink-muted hover:bg-canvas-raised hover:text-ink");
 const TYPE = "application/x-obscyro-source";
 
+const ICONS: Record<string, LucideIcon> = { Database, Box, LineChart, Map: MapIcon, ShieldCheck };
+/** What is most used first. The workspace is the panel itself: what is left of Data are its tools. */
+const ORDER = ["ontology", "twin", "models", "data", "govern"];
+
+/** Every page a person may reach, by section. One section is unfolded at a time. */
+export function Pages({ at, capabilities, hrefOf }: { at: At; capabilities: string[] | null; hrefOf: (page: string) => string }) {
+  const page = at.startsWith("p:") ? at.slice(2) : null;
+  const here = page ? (sectionForPath(page.split("?")[0]!)?.id ?? null) : null;
+  const [open, setOpen] = useState<string | null>(here);
+  useEffect(() => { if (here) setOpen(here); }, [here]);
+  const sections = sectionsFor(capabilities)
+    .map((s) => ({ id: s.id, label: s.id === "data" ? "Data tools" : s.label, icon: ICONS[s.icon] ?? Box, items: s.groups.flatMap((g) => g.items).filter((i) => i.href !== "/studio/data"), first: s.href }))
+    .filter((s) => s.items.length)
+    .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  return (
+    <section aria-label="Pages" className="flex flex-col gap-0.5">
+      {sections.map((s) => {
+        const one = s.items.length === 1;
+        const unfolded = open === s.id && !one;
+        // The section opens on its own first page, when the list has it.
+        const first = s.items.find((i) => i.href === s.first)?.href ?? s.items[0]!.href;
+        const lead = <><s.icon className="h-[18px] w-[18px] shrink-0 text-ink-faint" aria-hidden="true" />{s.label}</>;
+        return (
+          <div key={s.id} className="flex flex-col gap-0.5">
+            <div className="relative">
+              <Link href={hrefOf(first)} aria-current={one && page === first ? "page" : undefined} className={cn(LINE, "pr-10", one && page === first ? lit(true) : here === s.id ? "text-ink hover:bg-canvas-raised" : lit(false))}>{lead}</Link>
+              {one ? null : (
+                <button type="button" aria-expanded={unfolded} aria-label={`Pages of ${s.label}`} onClick={() => setOpen(unfolded ? null : s.id)} className="absolute right-1 top-[3px] flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-hover hover:text-ink">
+                  <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", unfolded && "rotate-90")} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {unfolded ? s.items.map((i) => <Link key={i.href} href={hrefOf(i.href)} aria-current={page === i.href ? "page" : undefined} className={cn(LINE, "pl-[38px]", lit(page === i.href))}>{i.label}</Link>) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Who is signed in, whether the server answers, and the way out. */
+export function Account({ email, role, health, onSignOut }: { email: string | null; role: string | null; health: "checking" | "ok" | "degraded" | "offline"; onSignOut: () => void }) {
+  const said = { checking: "Checking the server", ok: "Connected", degraded: "The database has a problem", offline: "The server does not answer" }[health];
+  return (
+    <div className="mt-2 flex shrink-0 items-center gap-2.5 rounded-[10px] bg-canvas-raised py-1.5 pl-3 pr-1.5 text-[14px] text-ink-muted">
+      <span title={said} className="flex shrink-0"><Dot is={health === "ok" ? "green" : health === "checking" ? "hollow" : "red"} /><span className="sr-only">{said}</span></span>
+      <span className="min-w-0 leading-tight"><span className="block truncate" title={email ?? undefined}>{email || "Signed in"}</span>{role ? <span className="block truncate text-[13px] text-ink-faint">{role}</span> : null}</span>
+      <button type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut} className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-hover hover:text-ink"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
+    </div>
+  );
+}
+
 export interface SidePanelProps {
-  env: string;
   at: At;
+  /** The pages, between what one can do and what is connected. */
+  pages: ReactNode;
+  /** Whether this person's role opens the sources. */
+  canData: boolean;
   onOpen: (at: At) => void;
   mappings: MappingLine[];
   datasets: Dataset[] | null;
@@ -54,7 +110,7 @@ export interface SidePanelProps {
   onMove: (ids: string[], folder: string | null) => void;
 }
 
-export function SidePanel({ env, at, onOpen, mappings, datasets, linked, made, onMade, onMove }: SidePanelProps) {
+export function SidePanel({ at, pages, canData, onOpen, mappings, datasets, linked, made, onMade, onMove }: SidePanelProps) {
   const [q, setQ] = useState("");
   const [shut, setShut] = useState<string[]>([]);
   /** The folder being named: a new one when `was` is null. */
@@ -112,11 +168,11 @@ export function SidePanel({ env, at, onOpen, mappings, datasets, linked, made, o
   return (
     <>
       <ProjectMenu />
-      {entry("new", "New mapping", <SendHorizontal aria-hidden="true" />)}
-      {entry("live", "Live sources", <Radio aria-hidden="true" />)}
-      <Link href={`/studio/manager?view=discover&env=${encodeURIComponent(env)}`} className={cn(LINE, lit(false), "[&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:text-ink-faint")}><Box aria-hidden="true" />Ontology</Link>
+      {canData ? entry("new", "New mapping", <SendHorizontal aria-hidden="true" />) : null}
+      {canData ? entry("live", "Live sources", <Radio aria-hidden="true" />) : null}
+      {pages}
 
-      {mappings.length ? (
+      {canData && mappings.length ? (
         <section aria-label="Mappings" className="flex flex-col gap-0.5">
           <h2 className={head}>Mappings</h2>
           {mappings.map((m) => (
@@ -129,7 +185,7 @@ export function SidePanel({ env, at, onOpen, mappings, datasets, linked, made, o
         </section>
       ) : null}
 
-      <section aria-label="Sources" className={cn("flex flex-1 flex-col gap-0.5 rounded-xl", over === "" && "bg-canvas-raised")} {...drop(null)}>
+      {canData ? <section aria-label="Sources" className={cn("flex flex-1 flex-col gap-0.5 rounded-xl", over === "" && "bg-canvas-raised")} {...drop(null)}>
         <h2 className={head}>
           Sources
           <button type="button" aria-label="New folder" title="New folder" onClick={() => setNaming({ was: null, to: "" })} className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg hover:bg-surface-hover hover:text-ink"><FolderPlus className="h-4 w-4" aria-hidden="true" /></button>
@@ -169,7 +225,7 @@ export function SidePanel({ env, at, onOpen, mappings, datasets, linked, made, o
             {!datasets.length && !folders.length ? <p className="px-2.5 py-2 text-[15px] text-ink-faint">Nothing yet.</p> : null}
           </>
         )}
-      </section>
+      </section> : null}
     </>
   );
 }

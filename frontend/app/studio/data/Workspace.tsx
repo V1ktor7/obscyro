@@ -1,29 +1,36 @@
 "use client";
 
 /**
- * The Data page: sources and mappings on the left, and one thing at a time in
- * the middle, each in a tab that can be closed.
+ * The frame of the Studio: one panel on the left, and one thing at a time in
+ * the middle, each in a tab that can be closed. There is no other menu.
  *
- * A tab is a mapping (the conversation about a source), a source (its rows) or
- * a file being read before it enters. More kinds will come: the ontology, the
- * twin. A tab already open is shown again rather than opened twice.
+ * A tab is a page of the Studio (the map, the object types, the audit log), a
+ * mapping (the conversation about a source), a source (its rows) or a file
+ * being read before it enters. A tab already open is shown again rather than
+ * opened twice.
  *
- * Imports live in this page's memory and nowhere else. They hold the rows of a
- * file that may be a patient record, so they are not kept in the browser's
- * storage and not sent: leaving the Data page lets go of them.
+ * A page keeps its address: the address decides which page is shown, so a
+ * link, an alert or the browser's Back opens the right tab by itself. The rest
+ * is drawn here, at the address of the workspace.
+ *
+ * Imports live in this frame's memory and nowhere else. They hold the rows of
+ * a file that may be a patient record, so they are not kept in the browser's
+ * storage and not sent: closing the Studio, or changing project, lets go of them.
  */
 
-import { Database, FileText, Link2, Maximize2, Menu, Minimize2, Plus, Radio, Table as TableIcon, Trash2, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Database, FileText, Link2, Maximize2, Menu, Minimize2, Plus, Radio, Search, Table as TableIcon, Trash2, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { AlertPill } from "../AlertBanner";
 import { askText } from "../ask-text";
 import { listDatasources } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
 import { createDataset, deleteDataset, folderOf, listDatasets, loadRows, moveDataset, type Dataset } from "../datasets-api";
 import { DeleteControl } from "../DeleteControl";
+import { pageAt, pageName } from "../platform-nav";
 import { listPipelines, type Pipeline } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
@@ -35,7 +42,7 @@ import { ImportView, type Import } from "./ImportView";
 import { MappingView, sizeOf, useRows } from "./MappingView";
 import { ProjectMenu } from "./ProjectMenu";
 import { Dot, num, Rows, Tile } from "./results";
-import { isLive, SidePanel, type At, type MappingLine } from "./SidePanel";
+import { Account, isLive, Pages, SidePanel, type At, type MappingLine } from "./SidePanel";
 import { useTalks } from "./use-talks";
 
 /** What the API takes in one version. */
@@ -65,20 +72,62 @@ function keep(store: () => Storage, key: string, value: unknown): void {
 }
 const session = () => window.sessionStorage;
 const local = () => window.localStorage;
-const isKept = (a: unknown): a is At => typeof a === "string" && /^[ms]:/.test(a);
+const isKept = (a: unknown): a is At => typeof a === "string" && /^[msp]:/.test(a);
 
-/** `source`: the dataset a link asked for. */
-export default function DataView({ source = null }: { source?: string | null }) {
-  const { hasKey, selectedEnv } = useStudio();
-  if (!hasKey) return <p className="p-8 text-sm text-ink-faint">Sign in to see your data.</p>;
-  if (!selectedEnv) return <div className="m-auto w-72"><ProjectMenu /></div>;
-  // Another project is another page: nothing of a file crosses over.
-  return <Data key={selectedEnv} env={selectedEnv} first={source} />;
+/** The address the workspace is drawn at. */
+const HOME = "/studio/data";
+const withEnv = (href: string, env: string) => `${href}${href.includes("?") ? "&" : "?"}env=${encodeURIComponent(env)}`;
+/** Pages open at once. Past it the oldest one closes: it holds nothing that its address does not give back. */
+const MAX_PAGES = 8;
+const fewer = (l: At[]) => (l.filter((t) => t.startsWith("p:")).length > MAX_PAGES ? l.filter((t) => t !== l.find((x) => x.startsWith("p:"))) : l);
+const KIND: Record<string, string> = { operations: "Production", reference: "Reference", sandbox: "Sandbox" };
+
+export interface WorkspaceProps {
+  children?: ReactNode;
+  /** Whether the project to open is still being looked for. */
+  finding?: boolean;
+  /** What the role opens; null when not known yet, and then everything is listed. */
+  capabilities?: string[] | null;
+  email?: string | null;
+  role?: string | null;
+  onSearch?: () => void;
 }
 
-function Data({ env, first }: { env: string; first: string | null }) {
+export default function Workspace(props: WorkspaceProps) {
+  const { hasKey, selectedEnv, health, signOut } = useStudio();
+  const pathname = usePathname() ?? HOME;
+  const params = useSearchParams();
+  // Nothing is drawn before the project is known: a page would start twice, and the map with it.
+  if (props.finding) return <p role="status" className="m-auto text-[15px] text-ink-faint">Opening…</p>;
+  // Another project is another workspace: nothing of a file crosses over.
+  if (hasKey && selectedEnv) return <Frame key={selectedEnv} env={selectedEnv} {...props} />;
+  const page = pageAt(pathname, params);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 lg:flex-row">
+      <nav aria-label="Studio" className="flex shrink-0 flex-col gap-0.5 rounded-2xl bg-surface p-2.5 lg:w-[270px]">
+        {hasKey ? <ProjectMenu /> : null}
+        <Pages at={page && page !== HOME ? `p:${page}` : "new"} capabilities={props.capabilities ?? null} hrefOf={(h) => h} />
+        <span className="flex-1" />
+        <Account email={props.email ?? null} role={props.role ?? null} health={health} onSignOut={signOut} />
+      </nav>
+      <section aria-label="Open tab" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {page === HOME || page === null ? <p className="m-auto p-8 text-[16px] text-ink-muted">{hasKey ? "Choose a project, or make one." : "Sign in to see your data."}</p> : props.children}
+      </section>
+    </div>
+  );
+}
+
+function Frame({ env, children, capabilities = null, email = null, role = null, onSearch }: WorkspaceProps & { env: string }) {
   const router = useRouter();
-  const { fullScreen, setFullScreen, bumpOntology } = useStudio();
+  const pathname = usePathname() ?? HOME;
+  const params = useSearchParams();
+  const { fullScreen, setFullScreen, bumpOntology, environments, health, signOut } = useStudio();
+  /** The page the address names; null on the workspace itself. */
+  const listed = pageAt(pathname, params);
+  const page = listed === HOME ? null : listed;
+  /** The dataset a link asked for. */
+  const first = page ? null : (params?.get("source") ?? null);
+  const canData = capabilities === null || capabilities.includes("data");
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
   const [feeds, setFeeds] = useState<Map<string, string[]> | null>(null);
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
@@ -91,12 +140,20 @@ function Data({ env, first }: { env: string; first: string | null }) {
     const open = Array.isArray(was) ? was.filter(isKept) : [];
     return first && !open.includes(`s:${first}`) ? [...open, `s:${first}`] : open;
   });
-  const [at, setAt] = useState<At>(() => (first ? `s:${first}` : recall<At>(session, `obscyro.data.at.${env}`, "new")));
+  /** What the workspace shows when no page is over it. */
+  const [within, setWithin] = useState<At>(() => (first ? `s:${first}` : recall<At>(session, `obscyro.data.at.${env}`, "new")));
   const [made, setMade] = useState<string[]>(() => recall<string[]>(local, `obscyro.data.folders.${env}`, []));
   /** What was typed and not sent, for each conversation. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const at: At = page ? `p:${page}` : within;
+  /** Where each page was left: a tab is found again on the unit or the signal it showed. */
+  const [places, setPlaces] = useState<Record<string, string>>(() => recall(session, `obscyro.data.places.${env}`, {}));
   /** The left panel, called over the page where there is no room for it beside. */
   const [side, setSide] = useState(false);
+  /** The panel put away beside a page. The map starts without it: it has columns of its own, and wants the width. */
+  const [folded, setFolded] = useState<{ map: boolean; rest: boolean }>(() => ({ map: true, rest: false, ...recall(local, "obscyro.panel", {}) }));
+  const onMap = page === "/studio/command";
+  const away = onMap ? folded.map : folded.rest;
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -106,7 +163,9 @@ function Data({ env, first }: { env: string; first: string | null }) {
   /** The question in flight for each import. An answer to an older one is let go. */
   const asked = useRef(new Map<string, number>());
 
+  const read = useRef(0);
   const load = useCallback(async () => {
+    read.current = Date.now();
     try {
       const [list, by] = await Promise.all([
         listDatasets(env),
@@ -122,29 +181,48 @@ function Data({ env, first }: { env: string; first: string | null }) {
     }
   }, [env]);
   useEffect(() => {
+    if (!canData) return setDatasets([]);
     void load();
     setKept(keptModel());
     // Without the list there is no model to ask, and the page works by hand.
     fetchModels(env).then(setModels).catch(() => setModels(null));
-  }, [env, load]);
+  }, [env, load, canData]);
+  // Another page may have changed what is here: read again on the way back, but not at every glance.
+  useEffect(() => { if (!page && canData && read.current && Date.now() - read.current > 20_000) void load(); }, [page, canData, load]);
 
   const known = useCallback((id: string) => connectionOf(pipelines, id), [pipelines]);
   const talks = useTalks(env, known, () => { void load(); bumpOntology(); });
 
-  useEffect(() => { keep(session, `obscyro.data.tabs.${env}`, tabs.filter(isKept)); keep(session, `obscyro.data.at.${env}`, at.startsWith("i:") ? "new" : at); }, [env, tabs, at]);
+  useEffect(() => { keep(session, `obscyro.data.tabs.${env}`, tabs.filter(isKept)); keep(session, `obscyro.data.at.${env}`, within.startsWith("i:") ? "new" : within); keep(session, `obscyro.data.places.${env}`, places); }, [env, tabs, within, places]);
   useEffect(() => keep(local, `obscyro.data.folders.${env}`, made), [env, made]);
   // On a narrow screen the row of tabs is longer than what shows: the one that is read stays in sight.
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { row.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [at, tabs, datasets]);
-  // The other pages have no way out of the full screen: it is left with this one.
-  useEffect(() => () => setFullScreen(false), [setFullScreen]);
+  useEffect(() => keep(local, "obscyro.panel", folded), [folded]);
+  // Whatever opened a page, a click here, an alert or the browser's Back, it has its tab.
+  const search = params?.toString() ?? "";
+  useEffect(() => {
+    if (!page) return;
+    setTabs((l) => (l.includes(`p:${page}`) ? l : fewer([...l, `p:${page}`])));
+    setPlaces((p) => ({ ...p, [page]: search ? `${pathname}?${search}` : pathname }));
+    setSide(false);
+  }, [page, pathname, search]);
+  useEffect(() => {
+    if (!first) return;
+    setWithin(`s:${first}`);
+    setTabs((l) => (l.includes(`s:${first}`) ? l : [...l, `s:${first}`]));
+  }, [first]);
 
-  const show = useCallback((to: At) => {
-    setAt(to);
+  /** A page whose tab is open is found where it was left; any other opens at its own address. */
+  const hrefOf = (id: string) => (id !== page && tabs.includes(`p:${id}`) ? places[id] : undefined) ?? withEnv(id, env);
+  const show = (to: At) => {
     setSide(false);
     setError(null);
+    if (to.startsWith("p:")) return router.push(hrefOf(to.slice(2)));
+    setWithin(to);
     if (to !== "new" && to !== "live") setTabs((l) => (l.includes(to) ? l : [...l, to]));
-  }, []);
+    if (page || first) router.push(withEnv(HOME, env));
+  };
   /** Close a tab; what is read next is the one beside it, or `then`. */
   const close = (gone: At, then?: At) => {
     // Read as they are now: a file can finish entering long after it was sent.
@@ -152,7 +230,7 @@ function Data({ env, first }: { env: string; first: string | null }) {
     const i = open.indexOf(gone);
     const left = open.filter((t) => t !== gone);
     setTabs(then ? open.flatMap((t) => (t === gone ? (left.includes(then) ? [] : [then]) : [t])) : left);
-    if (latest.current.at === gone) setAt(then ?? left[Math.min(i, left.length - 1)] ?? "new");
+    if (latest.current.at === gone) show(then ?? left[Math.min(i, left.length - 1)] ?? "new");
   };
 
   const model = modelToAsk(models, kept);
@@ -203,8 +281,8 @@ function Data({ env, first }: { env: string; first: string | null }) {
     asked.current.delete(imp.id);
     setImports((l) => l.filter((i) => i.id !== imp.id));
     setRemoved((l) => [{ ...imp, busy: null, proposal: null, fresh: false }, ...l]);
-    close(`i:${imp.id}`, undefined);
-    setAt("new");
+    setTabs((l) => l.filter((t) => t !== `i:${imp.id}`));
+    setWithin("new");
   };
 
   const connect = async (imp: Import, rows: Record<string, string | number>[]) => {
@@ -258,7 +336,7 @@ function Data({ env, first }: { env: string; first: string | null }) {
   const today = useMemo(() => new Date(now).toISOString().slice(0, 10), [now]);
   const linked = feeds ? (id: string) => feeds.has(id) : null;
   const of = (id: string) => datasets?.find((d) => d.id === id);
-  const nameOf = (t: At) => (t === "new" ? "New mapping" : t === "live" ? "Live sources" : t.startsWith("i:") ? imports.find((i) => i.id === t.slice(2))?.draft.file : of(t.slice(2))?.name);
+  const nameOf = (t: At) => (t === "new" ? "New mapping" : t === "live" ? "Live sources" : t.startsWith("p:") ? pageName(t.slice(2)) : t.startsWith("i:") ? imports.find((i) => i.id === t.slice(2))?.draft.file : of(t.slice(2))?.name);
 
   const mappings: MappingLine[] = [
     ...imports.map((i) => ({ at: `i:${i.id}` as const, name: i.draft.file, state: i.busy ? ("working" as const) : ("waiting" as const) })),
@@ -273,49 +351,63 @@ function Data({ env, first }: { env: string; first: string | null }) {
   const importId = imp?.id;
   const changeOpen = useCallback((fn: (i: Import) => Import) => { if (importId) change(importId, fn); }, [importId, change]);
   const dataset = at.startsWith("m:") || at.startsWith("s:") ? of(at.slice(2)) : undefined;
-  const lost = datasets !== null && !imp && !dataset && at !== "new" && at !== "live";
+  const lost = !page && datasets !== null && !imp && !dataset && at !== "new" && at !== "live";
   /** A tab whose source was deleted elsewhere has nothing to show. */
-  const shown = tabs.filter((t) => datasets === null || nameOf(t));
+  const shown = tabs.filter((t) => (datasets === null && !t.startsWith("p:")) || nameOf(t));
+  const kind = environments.find((e) => e.slug === env)?.type;
+  const callPanel = () => {
+    // Beside the page where there is room for it, over the page where there is not.
+    if (fullScreen || !window.matchMedia("(min-width: 1024px)").matches) return setSide((v) => !v);
+    setFolded((f) => (onMap ? { ...f, map: !f.map } : { ...f, rest: !f.rest }));
+  };
 
   return (
     <div
-      className={cn("relative grid min-h-0 flex-1 gap-2.5 bg-canvas p-2.5", fullScreen ? "grid-cols-1" : "pt-1 lg:grid-cols-[270px_minmax(0,1fr)]")}
-      onDragOver={(e) => { if (!e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setOver(true); }}
+      className={cn("relative grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-2.5 bg-canvas p-2.5", fullScreen || away ? "grid-cols-1" : "lg:grid-cols-[270px_minmax(0,1fr)]")}
+      onDragOver={(e) => { if (page || !canData || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setOver(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
-      onDrop={(e) => { if (!e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}
+      onDrop={(e) => { if (page || !canData || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}
     >
-      <h1 className="sr-only">Data</h1>
+      {page ? null : <h1 className="sr-only">Data</h1>}
       <input ref={picker} type="file" accept=".csv,.tsv,.txt" aria-label="Choose a file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void take(f); }} />
-      {side ? <div aria-hidden="true" className="absolute inset-0 z-20 bg-canvas/70" onClick={() => setSide(false)} /> : null}
-      <nav aria-label="Data" onKeyDown={(e) => { if (e.key === "Escape" && side) { e.stopPropagation(); setSide(false); } }} className={cn("min-h-0 flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface p-2.5", side ? "absolute inset-y-2.5 left-2.5 z-30 flex w-[290px] shadow-2xl" : fullScreen ? "hidden" : "hidden lg:flex")}>
-        <SidePanel env={env} at={at} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
+      {side ? <div aria-hidden="true" className="absolute inset-0 z-[35] bg-canvas/70" onClick={() => setSide(false)} /> : null}
+      <nav aria-label="Studio" onKeyDown={(e) => { if (e.key === "Escape" && side) { e.stopPropagation(); setSide(false); } }} className={cn("min-h-0 flex-col rounded-2xl bg-surface p-2.5", side ? "absolute inset-y-2.5 left-2.5 z-40 flex w-[290px] shadow-2xl" : fullScreen || away ? "hidden" : "hidden lg:flex")}>
+        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+          <SidePanel at={at} pages={<Pages at={at} capabilities={capabilities} hrefOf={hrefOf} />} canData={canData} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
+        </div>
+        <Account email={email} role={role} health={health} onSignOut={signOut} />
       </nav>
 
-      <section aria-label="Open tab" className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-surface", over && "ring-2 ring-ink")}>
-        <div className="flex shrink-0 items-center gap-1.5 px-2.5 py-2">
-          <RoundButton label="Menu" aria-expanded={side} onClick={() => setSide((v) => !v)} className={fullScreen ? "" : "lg:hidden"}><Menu /></RoundButton>
-          <div ref={row} role="group" aria-label="Tabs" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      <section aria-label="Open tab" className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl", !page && "bg-surface", over && "ring-2 ring-ink")}>
+        <div className="relative z-30 flex shrink-0 items-center gap-1.5 px-2.5 py-2">
+          <RoundButton label="Menu" aria-expanded={side || !(fullScreen || away)} onClick={callPanel}><Menu /></RoundButton>
+          <div ref={row} role="group" aria-label="Tabs" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto ![scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {shown.map((t) => (
-              <div key={t} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? "bg-surface-hover text-ink" : "text-ink-faint hover:text-ink")}>
+              <div key={t} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? "bg-surface-hover text-ink" : "text-ink-muted hover:text-ink")}>
                 <button type="button" aria-current={t === at ? "page" : undefined} title={nameOf(t)} onClick={() => show(t)} className="flex min-h-[38px] max-w-[220px] items-center gap-2 pl-3.5 pr-1 text-[15px]">
-                  {t.startsWith("s:") ? <TableIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> : t.startsWith("m:") && talks.of(t.slice(2)).connected ? <Dot is="green" /> : <Dot is="white" />}
+                  {t.startsWith("p:") ? null : t.startsWith("s:") ? <TableIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> : t.startsWith("m:") && talks.of(t.slice(2)).connected ? <Dot is="green" /> : <Dot is="white" />}
                   <span className="min-w-0 truncate">{nameOf(t) ?? "…"}</span>
                 </button>
                 <button type="button" aria-label={`Close ${nameOf(t) ?? "this tab"}`} onClick={() => close(t)} className="mr-0.5 flex h-[34px] w-[30px] items-center justify-center rounded-lg hover:bg-line-strong"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
               </div>
             ))}
-            {at === "new" || at === "live" ? <span className="flex min-h-[38px] shrink-0 items-center rounded-[10px] bg-surface-hover px-3.5 text-[15px] text-ink">{nameOf(at)}</span> : <RoundButton label="New mapping" onClick={() => show("new")} className="h-9 w-9"><Plus /></RoundButton>}
+            {at === "new" || at === "live" ? <span className="flex min-h-[38px] shrink-0 items-center rounded-[10px] bg-surface-hover px-3.5 text-[15px] text-ink">{nameOf(at)}</span> : canData ? <RoundButton label="New mapping" onClick={() => show("new")} className="h-9 w-9"><Plus /></RoundButton> : null}
           </div>
+          {kind ? <span className="hidden shrink-0 px-1.5 text-[14px] text-ink-muted sm:inline" title="What this project is">{KIND[kind] ?? kind}</span> : null}
+          {onSearch ? <RoundButton label="Search or run a command (Ctrl K)" onClick={onSearch}><Search /></RoundButton> : null}
+          <AlertPill env={env} />
           <RoundButton label={fullScreen ? "Leave the full screen" : "Full screen"} aria-pressed={fullScreen} onClick={() => { setSide(false); setFullScreen(!fullScreen); }}>{fullScreen ? <Minimize2 /> : <Maximize2 />}</RoundButton>
         </div>
-        {error ? <p role="alert" className="mx-3 mb-2 flex items-center gap-3 rounded-xl bg-danger-soft px-4 py-2 text-[15px] text-danger-ink"><span className="min-w-0">{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError(null)} className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-surface-hover"><X className="h-4 w-4" aria-hidden="true" /></button></p> : null}
+        {error && !page && canData ? <p role="alert" className="mx-3 mb-2 flex items-center gap-3 rounded-xl bg-danger-soft px-4 py-2 text-[15px] text-danger-ink"><span className="min-w-0">{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError(null)} className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-surface-hover"><X className="h-4 w-4" aria-hidden="true" /></button></p> : null}
 
-        {imp ? (
+        {page ? children : !canData ? (
+          <p className="m-auto p-8 text-[16px] text-ink-muted">Your role does not open the sources. Choose a page on the left.</p>
+        ) : imp ? (
           <ImportView key={imp.id} imp={imp} models={models} model={model} onModel={onModel} onChange={changeOpen} onAsk={(t) => void question(imp, t)} onStop={() => { asked.current.delete(imp.id); changeOpen((i) => ({ ...i, busy: null })); }} onBack={() => show("new")} onDiscard={() => discard(imp)} onConnect={(rows) => void connect(imp, rows)} today={today} />
         ) : dataset && at.startsWith("m:") ? (
           <MappingView key={dataset.id} dataset={dataset} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={() => show(`s:${dataset.id}`)} onAdd={() => show("new")} />
         ) : dataset ? (
-          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setAt("new"); void load(); }} />
+          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:px-5">
             {lost ? <p className="mx-auto max-w-[820px] text-[16px] text-ink-muted">This source is no longer there.</p>

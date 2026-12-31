@@ -4,6 +4,8 @@ import {
   NAV_SECTIONS,
   destinationsFor,
   navItemActive,
+  pageAt,
+  pageName,
   sectionFor,
   sectionForPath,
   sectionsFor,
@@ -231,7 +233,7 @@ describe("what one person sees of a section", () => {
 
   it("is what the three sections Data, Lineage and Health showed a data engineer, and Analysis", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
-      ["Data", ["Workspace", "Kept series", "Sources", "Syncs", "Graph", "Builder", "Health"]],
+      ["Data", ["Workspace", "Kept series", "Connections", "Syncs", "Lineage", "Pipelines", "Data health"]],
       ["Twin", ["Analysis"]],
       ["Govern", ["Desktop app"]],
     ]);
@@ -240,7 +242,7 @@ describe("what one person sees of a section", () => {
   it("leaves out the groups a person cannot reach, and hides a section nothing is left of", () => {
     // An analyst reads the health of the data without owning the datasets.
     expect(seen(ANALYST)).toEqual([
-      ["Data", ["Workspace", "Health"]],
+      ["Data", ["Workspace", "Data health"]],
       [
         "Ontology",
         [
@@ -272,7 +274,7 @@ describe("what one person sees of a section", () => {
       sectionFor(NAV_SECTIONS.find((s) => s.id === "data")!, capabilities)!.groups.map((g) => g.title ?? null);
     // The workspace, the kept series and Health have no title.
     expect(titles(["data"])).toEqual([null, null, "Connect"]);
-    expect(titles(["health", "pipelines"])).toEqual([null, "Lineage", null]);
+    expect(titles(["health", "pipelines"])).toEqual([null, null, null]);
     expect(sectionFor(NAV_SECTIONS.find((s) => s.id === "models")!, AUDITOR)).toBeNull();
   });
 });
@@ -283,8 +285,8 @@ describe("where the command palette can take one person", () => {
   it("names a page with its section and its group, so the word one knew still finds it", () => {
     const all = destinationsFor(OWNER);
     const labelOf = (href: string) => all.find((d) => d.href === href)?.label;
-    expect(labelOf("/studio/lineage")).toBe("Data · Lineage · Graph");
-    expect(labelOf("/studio/flux")).toBe("Data · Health");
+    expect(labelOf("/studio/lineage")).toBe("Data · Lineage");
+    expect(labelOf("/studio/flux")).toBe("Data · Data health");
     expect(labelOf("/studio/analysis")).toBe("Twin · Analysis");
     expect(labelOf("/studio/admin?view=keys")).toBe("Govern · Admin · API keys");
     expect(labelOf("/studio/manager?view=rules")).toBe("Ontology · Actions, functions and rules · Rules");
@@ -295,6 +297,27 @@ describe("where the command palette can take one person", () => {
   it("offers every page once, and only the pages the person may reach", () => {
     expect(destinationsFor(OWNER)).toHaveLength(28);
     expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(28);
-    expect(labels(["health"])).toEqual(["Data · Workspace", "Data · Health", "Govern · Desktop app"]);
+    expect(labels(["health"])).toEqual(["Data · Workspace", "Data · Data health", "Govern · Desktop app"]);
+  });
+});
+
+describe("the tab an address belongs to", () => {
+  it("is one per page, whatever else the address says", () => {
+    expect(pageAt("/studio/live", q("env=mtl&unit=u1"))).toBe("/studio/live");
+    expect(pageAt("/studio/manager", q("view=rules&edit=r1"))).toBe("/studio/manager?view=rules");
+    expect(pageAt("/studio/data", q("source=d1"))).toBe("/studio/data");
+    expect(pageAt("/studio/data", q("view=series"))).toBe("/studio/data?view=series");
+  });
+
+  it("is the first page of a list when the address names none of them", () => {
+    expect(pageAt("/studio/manager", q(""))).toBe("/studio/manager?view=discover");
+    expect(pageAt("/studio/admin", q(""))).toBe("/studio/admin?view=members");
+  });
+
+  it("has a name for every page, and for the situation an alert opens", () => {
+    for (const s of NAV_SECTIONS) for (const g of s.groups) for (const i of g.items) expect(pageName(pageAt(i.href.split("?")[0]!, q(i.href.split("?")[1] ?? ""))!)).toBe(i.label);
+    expect(pageName(pageAt("/studio/situation", q("signal=s1"))!)).toBe("Situation");
+    expect(pageAt("/studio/elsewhere", q(""))).toBeNull();
+    expect(pageName("/studio/gone")).toBeUndefined();
   });
 });
