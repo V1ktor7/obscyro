@@ -40,7 +40,8 @@ const chips = () => screen.getAllByRole("button", { name: /^Take .* off$/ }).map
 describe("Analysis", () => {
   it("opens on the measure of the twin with its three worst sites, and every view answers the same question", async () => {
     render(<AnalysisView />);
-    await waitFor(() => expect(chips()).toEqual(["Take Beta off", "Take Gamma off", "Take Hôpital Alpha off"]));
+    // The first drawing of the page takes over a second when the whole suite runs.
+    await waitFor(() => expect(chips()).toEqual(["Take Beta off", "Take Gamma off", "Take Hôpital Alpha off"]), { timeout: 10_000 });
     expect((screen.getByRole("combobox", { name: "Series" }) as HTMLSelectElement).value).toBe("twin:occ");
     const ranked = within(screen.getByRole("region", { name: "Every site" }));
     expect(ranked.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["1Beta130%", "2Gamma110%", "3Hôpital Alpha80%", "4Delta60%"]);
@@ -52,7 +53,7 @@ describe("Analysis", () => {
     fireEvent.click(ranked.getByRole("button", { name: /Beta/ }));
     expect(chips()).toEqual(["Take Gamma off", "Take Hôpital Alpha off", "Take Delta off"]);
     expect(window.location.search).toContain("series=twin%3Aocc");
-  });
+  }, 20_000);
   it("finds a site whatever its accents, and reads another period", async () => {
     render(<AnalysisView />);
     await waitFor(() => expect(chips()).toHaveLength(3));
