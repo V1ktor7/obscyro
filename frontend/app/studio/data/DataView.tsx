@@ -2,7 +2,7 @@
 
 /**
  * The Data page: one box to search what is connected or drop a file, and a
- * card per source. A file opens on `ImportView`, a source on `SourceDetail`.
+ * card per source. A file opens on `ImportView`, a source on `SourceView`.
  *
  * Imports live in this page's memory and nowhere else. They hold the rows of a
  * file that may be a patient record, so they are not kept in the browser's
@@ -19,18 +19,27 @@ import { cn } from "@/lib/cn";
 import { listDatasources } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
 import { createDataset, deleteDataset, listDatasets, loadRows, type Dataset } from "../datasets-api";
-import { listPipelines } from "../pipelines-api";
+import { listEnvTypes } from "@/lib/platform-api";
+import { listPipelines, type Pipeline } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
+import { NEW_TALK, type Connected, type Talk } from "./data-agent-api";
 import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
 import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
 import { feedsOf, feedsText } from "./feeds";
 import { ImportView, type Import } from "./ImportView";
-import { SourceDetail } from "./SourceDetail";
+import { SourceView } from "./SourceView";
 
 /** What the API takes in one version. */
 const MAX_ROWS = 50_000;
 const flat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** The connection the agent made for a source, if there is one: its pipeline says so by its name. */
+function connectionOf(pipelines: readonly Pipeline[], datasetId: string): Connected | null {
+  const p = pipelines.find((x) => x.slug.startsWith(`link-${datasetId.slice(0, 8)}-`) && x.lastStatus === "succeeded");
+  if (!p) return null;
+  return { pipelineId: p.id, objects: 0, linked: 0, undoable: p.nodes.some((n) => n.kind === "object_output" && n.config.madeType === true) };
+}
 
 export default function DataView() {
   const { hasKey, selectedEnv } = useStudio();
@@ -44,6 +53,10 @@ function Data({ env }: { env: string }) {
   const router = useRouter();
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
   const [feeds, setFeeds] = useState<Map<string, string[]> | null>(null);
+  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
+  const [types, setTypes] = useState<string[] | null>(null);
+  /** What was said and proposed about each source, for as long as the page is open. */
+  const [talks, setTalks] = useState<Record<string, Talk>>({});
   const [models, setModels] = useState<Models | null>(null);
   const [kept, setKept] = useState<string | null>(null);
   const [imports, setImports] = useState<Import[]>([]);
@@ -65,9 +78,10 @@ function Data({ env }: { env: string }) {
       const [list, by] = await Promise.all([
         listDatasets(env),
         // Half an answer would say "not linked" of a source that is.
-        Promise.all([listDatasources(env), listPipelines(env)]).then(([m, p]) => feedsOf(m.datasources, p.pipelines)).catch(() => null),
+        Promise.all([listDatasources(env), listPipelines(env)]).then(([m, p]) => { setPipelines(p.pipelines); return feedsOf(m.datasources, p.pipelines); }).catch(() => null),
       ]);
       setFeeds(by);
+      listEnvTypes(env).then((r) => setTypes(r.types.map((t) => t.name))).catch(() => setTypes(null));
       setDatasets(list.datasets);
       setNow(Date.now());
     } catch (e) {
@@ -199,6 +213,32 @@ function Data({ env }: { env: string }) {
 
   const source = open?.k === "source" ? datasets?.find((d) => d.id === open.id) : undefined;
   const words = flat(q.trim());
+  if (source && !words) {
+    const first = { ...NEW_TALK, connected: connectionOf(pipelines, source.id) };
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-canvas px-3 pb-3 pt-2">
+        <SourceView
+          key={source.id}
+          env={env}
+          dataset={source}
+          datasets={datasets ?? []}
+          types={types}
+          linked={feeds ? (id) => feeds.has(id) : null}
+          feeds={feedsText(feeds, source.id)}
+          now={now}
+          models={models}
+          model={model}
+          onModel={(id) => { keepModel(id); setKept(id); }}
+          talk={talks[source.id] ?? first}
+          onTalk={(fn) => setTalks((t) => ({ ...t, [source.id]: fn(t[source.id] ?? first) }))}
+          onOpen={(id) => setOpen({ k: "source", id })}
+          onBack={() => setOpen(null)}
+          onChanged={() => void load()}
+          onDeleted={() => { setOpen(null); void load(); }}
+        />
+      </div>
+    );
+  }
   const hits = words ? (datasets ?? []).filter((d) => flat(d.name).includes(words)) : (datasets ?? []);
   const fields = words ? (datasets ?? []).flatMap((d) => d.columnSchema.filter((c) => flat(c.name).includes(words)).map((c) => ({ d, c: c.name }))).slice(0, 12) : [];
   const show = (id: string) => { setOpen({ k: "source", id }); setQ(""); };
@@ -246,10 +286,7 @@ function Data({ env }: { env: string }) {
         </div>
         {error ? <p role="alert" className="rounded-xl bg-surface px-4 py-3 text-[15px] text-danger-ink">{error}</p> : null}
 
-        {source && !words ? (
-          <SourceDetail dataset={source} feeds={feedsText(feeds, source.id)} now={now} onBack={() => setOpen(null)} onDeleted={() => { setOpen(null); void load(); }} />
-        ) : (
-          <>
+        <>
             {imports.length && !words ? (
               <Cards title="To review" count={imports.length}>
                 {imports.map((i) => {
@@ -287,8 +324,7 @@ function Data({ env }: { env: string }) {
                 ))}
               </Cards>
             ) : null}
-          </>
-        )}
+        </>
       </div>
     </div>
   );

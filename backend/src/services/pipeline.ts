@@ -9,6 +9,7 @@ import {
   type MappingRule,
 } from "./channel-runner.js";
 import { addReference, loadTableVersion, previewRows } from "./datasets.js";
+import { newestOf as newestValue, newestRows } from "./data-profile.js";
 import {
   findInstanceIdByKey,
   type KeyLookup,
@@ -1266,7 +1267,16 @@ export async function execute(
       switch (node.kind) {
         case "dataset_input": {
           const datasetId = String(node.config.datasetId);
-          out = preview && opts.readInput ? await opts.readInput(datasetId, limit) : ((await previewRows(db, datasetId, limit)) as Row[]);
+          // A source that keeps every past extraction enters by its newest one
+          // alone: found again at each run, never a date written in the graph.
+          const newestOf = String(node.config.newestOf ?? "");
+          if (preview && opts.readInput) {
+            out = await opts.readInput(datasetId, limit);
+            if (newestOf) {
+              const last = newestValue(out.map((r) => (r[newestOf] === null || r[newestOf] === undefined ? null : String(r[newestOf]))));
+              out = out.filter((r) => last !== null && String(r[newestOf]) === last);
+            }
+          } else out = newestOf ? await newestRows(db, datasetId, newestOf, limit) : ((await previewRows(db, datasetId, limit)) as Row[]);
           rowsIn += out.length;
           break;
         }
@@ -1681,7 +1691,7 @@ async function writeObjects(
   // candidates. Without one there is no parent to confine to, and the output is
   // complete for the whole type — a registry, not a per-room feed.
   const parentRule = resolved[0];
-  const scope = parentRule
+  let scope = parentRule
     ? (parentRule.rule.direction ?? "out") === "out"
       ? `AND EXISTS (SELECT 1 FROM app.ontology_link_instances li
                       WHERE li.link_type_id = $3 AND li.from_instance_id = o.id
@@ -1690,7 +1700,12 @@ async function writeObjects(
                       WHERE li.link_type_id = $3 AND li.to_instance_id = o.id
                         AND li.from_instance_id = ANY($4::uuid[]))`
     : "";
-  const scopeArgs = parentRule ? [parentRule.linkTypeId, Array.from(touchedParents)] : [];
+  const scopeArgs: unknown[] = parentRule ? [parentRule.linkTypeId, Array.from(touchedParents)] : [];
+  // An output that answers only for itself never removes what another pipeline wrote.
+  if (node.config.retireOwnOnly === true) {
+    scopeArgs.push(pipeline.id);
+    scope += ` AND o.provenance->>'pipelineId' = $${scopeArgs.length + 2}`;
+  }
   const { rows: cnt } = await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM app.ontology_object_instances o
       WHERE o.object_type_id = $1 AND NOT (o.id = ANY($2::uuid[])) ${scope}`,
