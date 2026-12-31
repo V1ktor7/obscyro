@@ -51,11 +51,15 @@ import { useTalks } from "./use-talks";
 const MAX_ROWS = 50_000;
 
 /** The connection the agent made for a source, if there is one: its pipeline says so by its name. */
-function connectionOf(pipelines: readonly Pipeline[], datasetId: string): Connected | null {
-  const p = pipelines.find((x) => x.slug.startsWith(`link-${datasetId.slice(0, 8)}-`) && x.lastStatus === "succeeded");
+function connectionOf(pipelines: readonly Pipeline[], datasets: readonly Dataset[], datasetId: string): Connected | null {
+  const of = (id: string) => `link-${id.slice(0, 8)}-`;
+  const p = pipelines.find((x) => x.slug.startsWith(of(datasetId)) && x.lastStatus === "succeeded");
   if (!p) return null;
   const out = p.nodes.find((n) => n.kind === "object_output")?.config;
-  return { pipelineId: p.id, objects: 0, linked: 0, undoable: out?.madeType === true, type: typeof out?.objectTypeName === "string" ? out.objectTypeName : undefined };
+  // Those connected in the same click go back with it, as long as they are still there.
+  const together = (Array.isArray(out?.together) ? (out.together as string[]) : []).filter((slug) => pipelines.some((x) => x.slug === slug));
+  const others = datasets.filter((d) => d.id !== datasetId && together.some((slug) => slug.startsWith(of(d.id)))).map((d) => d.id);
+  return { pipelineId: p.id, with: others, objects: 0, linked: 0, undoable: out?.madeType === true, type: typeof out?.objectTypeName === "string" ? out.objectTypeName : undefined };
 }
 
 /** What this browser remembers of a project: which tabs were open, and the folders that hold nothing yet. */
@@ -206,7 +210,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   // Another page may have changed what is here: read again on the way back, but not at every glance.
   useEffect(() => { if (!page && canData && read.current && Date.now() - read.current > 20_000) void load(); }, [page, canData, load]);
 
-  const known = useCallback((id: string) => connectionOf(pipelines, id), [pipelines]);
+  const known = useCallback((id: string) => connectionOf(pipelines, datasets ?? [], id), [pipelines, datasets]);
   const talks = useTalks(env, known, () => { void load(); bumpOntology(); }, (id, what) => openPage(what, id));
 
   useEffect(() => { keep(session, `obscyro.data.tabs.${env}`, tabs.filter(isKept)); keep(session, `obscyro.data.at.${env}`, within.startsWith("i:") ? "new" : within); keep(session, `obscyro.data.places.${env}`, places); }, [env, tabs, within, places]);
@@ -478,7 +482,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         ) : imp ? (
           <ImportView key={imp.id} imp={imp} models={models} model={model} onModel={onModel} onChange={changeOpen} onAsk={(t) => void question(imp, t)} onStop={() => { asked.current.delete(imp.id); changeOpen((i) => ({ ...i, busy: null })); }} onBack={() => show("new")} onDiscard={() => discard(imp)} onConnect={(rows) => void connect(imp, rows)} today={today} />
         ) : dataset && at.startsWith("m:") ? (
-          <MappingView key={dataset.id} dataset={dataset} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={() => show(`s:${dataset.id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
+          <MappingView key={dataset.id} dataset={dataset} sources={datasets ?? []} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={(id) => show(`s:${id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
         ) : dataset ? (
           <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
         ) : (

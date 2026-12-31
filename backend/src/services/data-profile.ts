@@ -235,6 +235,58 @@ export async function findMatches(db: DbClient, organizationId: string, source: 
   return rows;
 }
 
+/** Two columns of two sources whose values are, for a good part, the same. */
+export interface Shared {
+  /** Which source of the list, and its column. */
+  a: { source: number; column: string; distinct: number };
+  b: { source: number; column: string; distinct: number };
+  matched: number;
+}
+
+/** Every column of each source against every column of the others. Case and outer spaces do not count, as for a key. */
+export async function findShared(db: DbClient, sources: readonly Source[]): Promise<Shared[]> {
+  const params: unknown[] = [];
+  const reads: string[] = [];
+  for (const [i, s] of sources.entries()) {
+    const now = await currentRows(db, s.dataset);
+    const names = s.columns.filter(comparable).map((c) => c.name);
+    if (!now || !names.length) continue;
+    params.push(now.id, names);
+    reads.push(
+      `SELECT DISTINCT ${i} AS s, e.key AS col, lower(btrim(e.value)) AS value
+         FROM app.dataset_row r, jsonb_each_text(r.data) e
+        WHERE ${now.where.replace("$1", `$${params.length - 1}`)} AND e.key = ANY($${params.length}::text[]) AND length(btrim(e.value)) BETWEEN 2 AND 200`,
+    );
+  }
+  if (reads.length < 2) return [];
+  const { rows } = await db.query<{ sa: number; ca: string; na: number; sb: number; cb: string; nb: number; matched: number }>(
+    `WITH src AS (${reads.join(" UNION ALL ")}),
+     size AS (SELECT s, col, count(*)::int AS n FROM src GROUP BY 1, 2)
+     SELECT a.s AS sa, a.col AS ca, x.n AS na, b.s AS sb, b.col AS cb, y.n AS nb, count(*)::int AS matched
+       FROM src a JOIN src b ON b.value = a.value AND b.s > a.s
+       JOIN size x ON x.s = a.s AND x.col = a.col
+       JOIN size y ON y.s = b.s AND y.col = b.col
+      GROUP BY 1, 2, 3, 4, 5, 6
+     HAVING count(*) >= greatest(2, 0.3 * least(x.n, y.n))
+      ORDER BY count(*)::float / least(x.n, y.n) DESC, count(*) DESC, 1, 2, 4, 5
+      LIMIT 20`,
+    params,
+  );
+  return rows.map((r) => ({ a: { source: r.sa, column: r.ca, distinct: r.na }, b: { source: r.sb, column: r.cb, distinct: r.nb }, matched: r.matched }));
+}
+
+/** The types each source already feeds, by a pipeline that reads it. */
+export async function typesFed(db: DbClient, datasetIds: string[]): Promise<Map<string, string[]>> {
+  const { rows } = await db.query<{ dataset: string; types: string[] }>(
+    `SELECT i->'config'->>'datasetId' AS dataset, array_agg(DISTINCT o->'config'->>'objectTypeName') AS types
+       FROM app.pipeline p, jsonb_array_elements(p.nodes) i, jsonb_array_elements(p.nodes) o
+      WHERE p.status = 'live' AND i->>'kind' = 'dataset_input' AND o->>'kind' = 'object_output' AND i->'config'->>'datasetId' = ANY($1::text[])
+      GROUP BY 1`,
+    [datasetIds],
+  );
+  return new Map(rows.map((r) => [r.dataset, r.types.filter(Boolean)]));
+}
+
 /** The newest of a column's values: as numbers when all are, else as text, which is right for dates written year first. */
 export function newestOf(values: readonly (string | null)[]): string | null {
   const real = values.filter((v): v is string => v !== null && v.trim() !== "");

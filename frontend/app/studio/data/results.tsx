@@ -14,7 +14,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 import { askText } from "../ask-text";
-import { bringIn, changesOf, leaveOut, rename, without, type Kind, type Plan, type Report, type Talk } from "./data-agent-api";
+import { bringIn, changesOf, leaveOut, rename, without, type Kind, type Part, type Plan, type Report, type Talk } from "./data-agent-api";
 import { Pill } from "./data-ui";
 
 export const num = (n: number) => n.toLocaleString("en-CA");
@@ -146,6 +146,39 @@ function Stat({ big, says, share, more }: { big: string; says: string; share?: n
   );
 }
 
+/**
+ * Sources that become one type, side by side: a line for each property, and
+ * under each source the column it comes from. This is the merge itself.
+ */
+export function Merged({ parts, nameOf }: { parts: Part[]; nameOf: (datasetId: string) => string }) {
+  const { type, key } = parts[0]!.plan;
+  const properties = Array.from(new Set([...key, ...parts.flatMap((p) => p.plan.fields.map((f) => f.property))]));
+  const links = Array.from(new Set(parts.flatMap((p) => p.plan.links.map((l) => l.type))));
+  const both = parts.reduce((n, p) => n + p.report.shared, 0);
+  const objects = parts.reduce((n, p) => n + p.report.objects, 0) - both;
+  const from = (p: Part, property: string) => p.plan.fields.find((f) => f.property === property)?.column ?? (p.plan.origin === property ? "its folder" : undefined);
+  const head = "pb-2 pr-5 text-left align-bottom text-[14px] font-normal text-ink-faint";
+  const line = (name: string, of: (p: Part) => string | undefined, first = false) => (
+    <tr key={name}>
+      <th scope="row" className={cn("py-1.5 pr-5 text-left text-[15px] font-normal", first ? "text-ok-ink" : "text-ink")}>{name}</th>
+      {parts.map((p) => { const c = of(p); return <td key={p.datasetId} className={cn("max-w-[260px] truncate py-1.5 pr-5 font-mono text-[13px]", c ? "text-ink-muted" : "text-ink-ghost")}>{c ?? <><span aria-hidden="true">–</span><span className="sr-only">nothing</span></>}</td>; })}
+    </tr>
+  );
+  return (
+    <Tile name={type} note={`${num(objects)} objects, ${both ? `${num(both)} in ${parts.length === 2 ? "both" : "more than one"}` : "none in common"}`}>
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={`${type}, merged`}>
+        <table className="whitespace-nowrap">
+          <thead><tr><td />{parts.map((p) => <th key={p.datasetId} scope="col" className={cn(head, "max-w-[260px] truncate")}>{nameOf(p.datasetId)}</th>)}</tr></thead>
+          <tbody>
+            {properties.map((x) => line(x, (p) => from(p, x), key.includes(x)))}
+            {links.map((t) => line(`link to ${t}`, (p) => p.plan.links.find((l) => l.type === t)?.column))}
+          </tbody>
+        </table>
+      </div>
+    </Tile>
+  );
+}
+
 /** What was counted on every row. */
 export function Checks({ plan, report }: { plan: Plan; report: Report }) {
   const odd = report.fields.filter((f) => f.unreadable || f.blank);
@@ -159,6 +192,7 @@ export function Checks({ plan, report }: { plan: Plan; report: Report }) {
       ) : null}
       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
         <Stat big={num(report.kept)} says={report.kept === report.rows ? "rows, all of them" : `of ${num(report.rows)} rows, ${plan.newest} ${report.newest}`} />
+        {report.shared ? <Stat big={num(report.shared)} says="also in another source" share={report.objects ? report.shared / report.objects : 0} /> : null}
         <Stat big={num(report.duplicates)} says={`duplicates by ${plan.key.join(" + ")}`} />
         {report.links.map((l) => (
           <Stat key={l.link} big={num(l.matched)} says={`of ${num(l.values)} found in ${l.type}`} share={l.values ? l.matched / l.values : 0} more={l.missing.length ? { label: l.values - l.matched > l.missing.length ? `${l.missing.length} of the others` : `See the ${num(l.values - l.matched)} other${l.values - l.matched === 1 ? "" : "s"}`, items: l.missing } : undefined} />
@@ -192,25 +226,29 @@ function Detail({ id, plan, report, canEdit, onPlan }: { id: string; plan: Plan;
     const r = report.links.find((x) => x.link === link.link);
     return <ul className={box}>{row(link.link.replace(/_/g, " "), `${plan.type} to ${link.type}`, "link")}{row(link.column, `${link.type} ${link.property}`, "by")}{r && r.values > r.matched ? row("not found, left without a link", num(r.values - r.matched), "missing", true) : null}</ul>;
   }
-  return <ul className={box}>{plan.fields.map((f) => row(f.property, plan.key.includes(f.property) ? "key" : f.kind, f.property))}</ul>;
+  return <ul className={box}>{plan.fields.map((f) => row(f.property, plan.key.includes(f.property) ? "key" : f.kind, f.property))}{plan.origin ? row(plan.origin, "its folder", "origin") : null}</ul>;
 }
 
 /**
  * The changes to the ontology, like the files an editor says were changed:
- * a line each, undone alone, and one button that makes them real.
+ * a line each, undone alone, and one button that makes them real. With several
+ * sources, the lines of each are under its name and enter together.
  */
-export function Changes({ talk, idle, onPlan, onConnect, onTakeBack, onRestore, onSee }: { talk: Talk; idle: boolean; onPlan: (p: Plan | null) => void; onConnect: () => void; onTakeBack: () => void; onRestore: () => void; onSee: (type: string) => void }) {
+export function Changes({ talk, idle, nameOf, onPlan, onConnect, onTakeBack, onRestore, onSee }: { talk: Talk; idle: boolean; nameOf: (datasetId: string) => string; onPlan: (datasetId: string, p: Plan | null) => void; onConnect: () => void; onTakeBack: () => void; onRestore: () => void; onSee: (type: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const { plan, report, connected } = talk;
-  const list = plan && report ? changesOf(plan, report) : [];
-  if (!connected && !list.length) return null;
+  const { parts, connected } = talk;
+  const lists = parts.map((p) => ({ ...p, list: changesOf(p.plan, p.report) }));
+  const count = lists.reduce((n, l) => n + l.list.length, 0);
+  if (!connected && !count) return null;
   const canEdit = idle && !connected;
+  const problem = parts.flatMap((p) => p.report.problems)[0];
+  const others = connected?.with ?? [];
   return (
     <section aria-label="Ontology changes" className={cn("overflow-hidden rounded-2xl pb-2", connected ? "bg-ok-soft" : "bg-canvas-raised")}>
       <div className="flex flex-wrap items-center gap-2 px-2.5 pb-1 pl-4 pt-2.5">
         <h3 className="mr-auto flex min-h-10 min-w-0 items-center gap-2.5 text-[17px] font-normal text-ink">
-          {connected ? <><Dot is="green" />{sure ? "Remove the type and its objects?" : "Connected to your ontology"}</> : `${list.length} ontology change${list.length === 1 ? "" : "s"}`}
+          {connected ? <><Dot is="green" />{sure ? (others.length ? `Remove what it brought, with ${others.map(nameOf).join(", ")}?` : "Remove the type and its objects?") : "Connected to your ontology"}</> : `${count} ontology change${count === 1 ? "" : "s"}`}
         </h3>
         {connected ? (
           sure ? (
@@ -224,25 +262,33 @@ export function Changes({ talk, idle, onPlan, onConnect, onTakeBack, onRestore, 
         ) : (
           <>
             {talk.past.length ? <button type="button" disabled={!idle} title="Back to before the last change" onClick={onRestore} className="min-h-10 rounded-full px-3 text-[15px] text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50">Restore</button> : null}
-            <Pill main disabled={!idle || !!report?.problems.length} title={report?.problems[0]} onClick={onConnect}>Connect</Pill>
+            <Pill main disabled={!idle || !!problem} title={problem} onClick={onConnect}>Connect</Pill>
           </>
         )}
       </div>
-      <ul>
-        {list.map((c) => (
-          <li key={c.id}>
-            <div className="flex items-center gap-1 px-2">
-              <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((o) => (o === c.id ? null : c.id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left text-[15px] text-ink hover:bg-surface-hover">
-                <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform", open === c.id && "rotate-90")} aria-hidden="true" />
-                <span className="min-w-0 truncate">{c.title}</span>
-                <span className="ml-auto shrink-0 text-ok-ink">{c.adds}</span>
-              </button>
-              {connected ? null : c.id === "fields" ? <span className="w-16 shrink-0" /> : <button type="button" disabled={!idle} aria-label={`Undo ${c.title}`} onClick={() => onPlan(without(plan!, c.id))} className="min-h-11 w-16 shrink-0 rounded-xl text-[15px] text-ink-faint hover:bg-surface-hover hover:text-ink disabled:opacity-50">Undo</button>}
-            </div>
-            {open === c.id ? <Detail id={c.id} plan={plan!} report={report!} canEdit={canEdit} onPlan={onPlan} /> : null}
-          </li>
-        ))}
-      </ul>
+      {lists.map(({ datasetId, plan, report, list }) => (
+        <div key={datasetId} role={lists.length > 1 ? "group" : undefined} aria-label={lists.length > 1 ? nameOf(datasetId) : undefined}>
+          {lists.length > 1 ? <p className="truncate px-4 pb-0.5 pt-2 text-[14px] text-ink-faint">{nameOf(datasetId)}</p> : null}
+          <ul>
+            {list.map((c) => {
+              const id = `${datasetId} ${c.id}`;
+              return (
+                <li key={c.id}>
+                  <div className="flex items-center gap-1 px-2">
+                    <button type="button" aria-expanded={open === id} onClick={() => setOpen((o) => (o === id ? null : id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left text-[15px] text-ink hover:bg-surface-hover">
+                      <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform", open === id && "rotate-90")} aria-hidden="true" />
+                      <span className="min-w-0 truncate">{c.title}</span>
+                      <span className="ml-auto shrink-0 text-ok-ink">{c.adds}</span>
+                    </button>
+                    {connected ? null : c.id === "fields" ? <span className="w-16 shrink-0" /> : <button type="button" disabled={!idle} aria-label={`Undo ${c.title}`} onClick={() => onPlan(datasetId, without(plan, c.id))} className="min-h-11 w-16 shrink-0 rounded-xl text-[15px] text-ink-faint hover:bg-surface-hover hover:text-ink disabled:opacity-50">Undo</button>}
+                  </div>
+                  {open === id ? <Detail id={c.id} plan={plan} report={report} canEdit={canEdit && lists.length === 1} onPlan={(p) => onPlan(datasetId, p)} /> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

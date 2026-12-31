@@ -3,13 +3,13 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { DbClient } from "../lib/db.js";
-import { AppError, NotFound } from "../lib/errors.js";
+import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { streamLines } from "../lib/ndjson.js";
 import { defaultModel, providers } from "../services/ai-models.js";
 import { recordAudit } from "../services/audit.js";
 import { runAgent, type AgentEvent } from "../services/data-agent.js";
 import { changeOut, columnIn, propose } from "../services/data-assistant.js";
-import { connect, disconnect, planSchema, testPlan, type Connected } from "../services/data-plan.js";
+import { connect, disconnect, MAX_SOURCES, planSchema, testPlans, type Connected, type Part, type Plan } from "../services/data-plan.js";
 import { readSourceOnce, type Source } from "../services/data-profile.js";
 import { getDataset } from "../services/datasets.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
@@ -36,6 +36,13 @@ async function sourceOf(db: DbClient, projectId: string, datasetId: string): Pro
   if ((await getDataset(db, datasetId)).projectId !== projectId) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
   return readSourceOnce(db, datasetId);
 }
+const partsIn = z.array(z.object({ datasetId: z.string().uuid(), plan: planSchema })).max(MAX_SOURCES).refine((l) => new Set(l.map((p) => p.datasetId)).size === l.length, "One plan for each source.");
+/** One after the other: a reading goes through every row. */
+async function partsOf(db: DbClient, projectId: string, given: { datasetId: string; plan: Plan }[]): Promise<Part[]> {
+  const parts: Part[] = [];
+  for (const p of given) parts.push({ source: await sourceOf(db, projectId, p.datasetId), plan: p.plan });
+  return parts;
+}
 /** A refusal of ours in its own words; anything else says only that it failed. */
 const inWords = (err: unknown) => (err instanceof AppError ? err.message : "Something went wrong on the server. Nothing more was written.");
 
@@ -46,6 +53,7 @@ const reportOut = z.object({
   objects: z.number(),
   isNew: z.boolean(),
   updates: z.number(),
+  shared: z.number(),
   duplicates: z.number(),
   duplicateExample: z.array(z.record(z.unknown())),
   fields: z.array(z.object({ property: z.string(), filled: z.number(), blank: z.number(), unreadable: z.number(), unreadableAs: z.array(z.string()), isNew: z.boolean() })),
@@ -144,37 +152,40 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
     "/ontology/:env/data-agent/ask",
     {
       schema: {
-        summary: "Ask the data agent how a connected source enters the ontology",
+        summary: "Ask the data agent how one or several connected sources enter the ontology",
         description:
-          "Streams one JSON line per event: `status`, `step` (what the software read or tested), `plan` (a proposal with its test on every row), `open` (a page to show in a tab, from a closed list), " +
+          "Streams one JSON line per event: `status`, `step` (what the software read or tested), `plan` (a plan for each source it is about, with its test on every row), `open` (a page to show in a tab, from a closed list), " +
           "then `done`, or `failed`. The model is shown counts, how values are written, and codes shared by at least five rows; a column that " +
           "identifies a person reaches it by name alone. Nothing is written but the audit line: a plan enters only through `/data-agent/connect`.",
         tags: ["datasets"],
         params: z.object({ env: z.string().min(1) }),
         body: z.object({
-          datasetId: z.string().uuid(),
+          /** The source the conversation is about, then those added to it. */
+          datasetIds: z.array(z.string().uuid()).min(1).max(MAX_SOURCES).refine((l) => new Set(l).size === l.length, "Each source once."),
           model: z.string().min(1).max(200),
           request: z.string().trim().min(1).max(1000).nullable(),
           before: z.array(z.string().max(1000)).max(20).default([]),
-          plan: planSchema.nullable().default(null),
+          parts: partsIn.default([]),
         }),
       },
     },
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const { datasetId, ...input } = req.body;
-      if ((await getDataset(req.db, datasetId)).projectId !== env.id) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
+      const { datasetIds, ...input } = req.body;
+      for (const id of datasetIds) if ((await getDataset(req.db, id)).projectId !== env.id) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
       return streamLines<AgentEvent>(reply, async (write, gone) => {
         try {
-          write({ type: "status", message: "Reading the source" });
-          const use = await runAgent(req.db, env, await sourceOf(req.db, env.id, datasetId), input, write, gone);
+          write({ type: "status", message: datasetIds.length > 1 ? "Reading the sources" : "Reading the source" });
+          const sources: Source[] = [];
+          for (const id of datasetIds) sources.push(await sourceOf(req.db, env.id, id));
+          const use = await runAgent(req.db, env, sources, input, write, gone);
           await recordAudit(req.db, {
             projectId: env.id,
             actorUserId: userId,
             action: "data_agent.ask",
             resourceType: "dataset",
-            resourceId: datasetId,
+            resourceId: datasetIds[0]!,
             metadata: { asked: input.model, ...use },
           });
         } catch (err) {
@@ -189,18 +200,18 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
     "/ontology/:env/data-agent/test",
     {
       schema: {
-        summary: "Try a plan on every row of its source",
-        description: "Counts what the plan would write, what would not be read, and what would not link. `problems` is empty when it can be connected. Writes nothing and asks no model.",
+        summary: "Try the plans of one or several sources on every row",
+        description: "Each plan is tried as if the others had entered, so a source can link to what another brings. Counts what each would write, what would not be read, and what would not link. `problems` is empty when it can be connected. Writes nothing and asks no model.",
         tags: ["datasets"],
         params: z.object({ env: z.string().min(1) }),
-        body: z.object({ datasetId: z.string().uuid(), plan: planSchema }),
-        response: { 200: reportOut, 400: errorEnvelope, 404: errorEnvelope },
+        body: z.object({ parts: partsIn }),
+        response: { 200: z.object({ reports: z.array(reportOut) }), 400: errorEnvelope, 404: errorEnvelope },
       },
     },
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      return testPlan(req.db, env, await sourceOf(req.db, env.id, req.body.datasetId), req.body.plan);
+      return { reports: await testPlans(req.db, env, await partsOf(req.db, env.id, req.body.parts)) };
     },
   );
 
@@ -208,31 +219,32 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
     "/ontology/:env/data-agent/connect",
     {
       schema: {
-        summary: "Connect a source to the ontology by a confirmed plan",
+        summary: "Connect one or several sources to the ontology by confirmed plans",
         description:
-          "Tests the plan again, makes the type and the links it names when they are missing, and writes the objects through a pipeline that then " +
-          "follows the source. Streams `status` while it writes, then `connected` or `failed`. A failure before the first run ends leaves no new type behind.",
+          "Tests the plans again, makes the types and the links they name when they are missing, and writes the objects through one pipeline per source that then " +
+          "follows the source. Streams `status` while it writes, then `connected` or `failed`. When one of several fails, those that entered are taken back if everything they wrote was new; else the message says which entered.",
         tags: ["datasets"],
         params: z.object({ env: z.string().min(1) }),
-        body: z.object({ datasetId: z.string().uuid(), plan: planSchema }),
+        body: z.object({ parts: partsIn }),
       },
     },
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const { datasetId, plan } = req.body;
-      if ((await getDataset(req.db, datasetId)).projectId !== env.id) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
+      const given = req.body.parts;
+      if (!given.length) throw BadRequest("NOTHING_TO_CONNECT", "There is no plan to connect.");
+      for (const p of given) if ((await getDataset(req.db, p.datasetId)).projectId !== env.id) throw NotFound("DATASET_NOT_FOUND", "Dataset not found.");
       return streamLines<{ type: "status"; message: string } | ({ type: "connected" } & Connected) | { type: "failed"; message: string }>(reply, async (write) => {
         try {
           write({ type: "status", message: "Connecting" });
-          const made = await connect(req.db, env, await sourceOf(req.db, env.id, datasetId), plan, userId);
+          const made = await connect(req.db, env, await partsOf(req.db, env.id, given), userId, (at, of) => { if (of > 1) write({ type: "status", message: `Connecting ${at} of ${of}` }); });
           await recordAudit(req.db, {
             projectId: env.id,
             actorUserId: userId,
             action: "data_agent.connect",
             resourceType: "pipeline",
             resourceId: made.pipelineId,
-            metadata: { type: plan.type, objects: made.objects, linked: made.linked },
+            metadata: { types: [...new Set(given.map((p) => p.plan.type))], sources: given.length, objects: made.objects, linked: made.linked },
           });
           write({ type: "connected", ...made });
         } catch (err) {
@@ -249,7 +261,7 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "Take a connection back",
         description:
-          "Removes the pipeline, and the type with its objects when they exist only because of it. Refused, with nothing removed, when the type was " +
+          "Removes the pipeline and those connected in the same click, and the types with their objects when they exist only because of them. Refused, with nothing removed, when the type was " +
           "there before or something else writes it. The source keeps its rows.",
         tags: ["datasets"],
         params: z.object({ env: z.string().min(1) }),

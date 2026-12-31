@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The conversations with the data agent, one per source.
+ * The conversations with the data agent, one per source. Others can be added to it.
  *
  * They are held here and not in the view that shows one: the agent goes on
  * working while another tab is read, and a plan is still there after a look at
@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getStoredKey } from "@/lib/auth";
 
-import { askAgent, connectPlan, disconnectPlan, heard, NEW_TALK, remember, restore, testPlan, type Connected, type Opening, type Plan, type Talk } from "./data-agent-api";
+import { askAgent, bare, connectPlans, disconnectPlan, heard, NEW_TALK, remember, restore, tag, tagsOf, testPlans, untag, type Connected, type Opening, type Plan, type Talk } from "./data-agent-api";
 
 type Talks = Record<string, Talk>;
 
@@ -28,7 +28,7 @@ function recall(env: string): Talks {
 }
 
 /** A write goes on without the page: where it ended is read from the server, not from here. */
-const WRITING = ["Connecting", "Taking it back"];
+const WRITING = /^(Connecting|Taking it back)/;
 const num = (n: number) => n.toLocaleString("en-CA");
 const say = (t: Talk, text: string): Talk => ({ ...t, busy: null, log: [...t.log, { k: "say", text }] });
 
@@ -45,7 +45,7 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
   useEffect(() => {
     // Nobody is left to see what was running end: it is said to have stopped, not left turning.
     recall(env);
-    memory.by.set(env, Object.fromEntries(Object.entries(talks).filter(([, t]) => !WRITING.includes(t.busy ?? "")).map(([id, t]) => [id, t.busy ? say(t, "Stopped: the page was left.") : t])));
+    memory.by.set(env, Object.fromEntries(Object.entries(talks).filter(([, t]) => !WRITING.test(t.busy ?? "")).map(([id, t]) => [id, t.busy ? say(t, "Stopped: the page was left.") : t])));
   }, [env, talks]);
   useEffect(() => {
     const all = running.current;
@@ -61,17 +61,19 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
     return () => turns.current.get(id) === turn;
   };
 
-  const ask = async (id: string, model: string, request: string | null) => {
-    const talk = of(id);
+  /** `adding`: sources named in the sentence itself, added as it is sent. */
+  const ask = async (id: string, model: string, request: string | null, adding: string[] = []) => {
+    const talk = tag(of(id), adding);
     if (talk.busy) return;
     const mine = next(id);
     const control = new AbortController();
     running.current.set(id, control);
     const before = talk.log.flatMap((e) => (e.k === "me" ? [e.text] : [])).slice(-20);
-    change(id, (t) => ({ ...remember(t), busy: "Reading the source", log: request ? [...t.log, { k: "me", text: request }] : t.log }));
+    change(id, (t) => { const now = tag(t, adding); return { ...remember(t), busy: "Reading the source", log: request ? [...now.log, { k: "me", text: request }] : now.log }; });
+    const datasetIds = [id, ...tagsOf(talk)];
     let ended = false;
     try {
-      await askAgent(env, { datasetId: id, model, request, before, plan: talk.connected ? null : talk.plan }, (e) => {
+      await askAgent(env, { datasetIds, model, request, before, parts: talk.connected ? [] : talk.parts.filter((p) => datasetIds.includes(p.datasetId)).map(bare) }, (e) => {
         if (!mine()) return;
         if (e.type === "done" || e.type === "failed") ended = true;
         change(id, (t) => heard(t, e));
@@ -85,27 +87,32 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
     }
   };
 
-  /** A change made by hand is tried on every row like the agent's own. Null takes the whole proposal off. */
-  const apply = async (id: string, plan: Plan | null) => {
+  /** A change made by hand to what one source becomes is tried on every row like the agent's own. Null takes that source off the proposal. */
+  const apply = async (id: string, datasetId: string, plan: Plan | null) => {
     const mine = next(id);
-    if (!plan) return change(id, (t) => ({ ...remember(t), plan: null, report: null }));
-    if (!plan.fields.length || !plan.key.length) return change(id, (t) => say(t, "A plan needs at least one column, and a key to tell the objects apart."));
+    const parts = of(id).parts.flatMap((p) => (p.datasetId !== datasetId ? [bare(p)] : plan ? [{ datasetId, plan }] : []));
+    if (!parts.length) return change(id, (t) => ({ ...remember(t), parts: [] }));
+    if (plan && (!plan.fields.length || !plan.key.length)) return change(id, (t) => say(t, "A plan needs at least one column, and a key to tell the objects apart."));
     change(id, (t) => ({ ...remember(t), busy: "Testing on every row" }));
     try {
-      const report = await testPlan(env, id, plan);
-      if (mine()) change(id, (t) => ({ ...t, plan, report, busy: null }));
+      const tried = await testPlans(env, parts);
+      if (mine()) change(id, (t) => ({ ...t, parts: tried, busy: null }));
     } catch (e) {
       if (mine()) change(id, (t) => say(t, (e as Error).message));
     }
   };
 
   const connect = async (id: string) => {
-    const { plan } = of(id);
-    if (!plan) return;
+    const { parts } = of(id);
+    if (!parts.length) return;
     change(id, (t) => ({ ...t, busy: "Connecting" }));
     try {
-      const made = await connectPlan(env, id, plan);
-      change(id, (t) => ({ ...say(t, `Connected. ${num(made.objects)} objects written${made.linked ? `, ${num(made.linked)} links` : ""}.`), connected: { ...made, type: plan.type }, past: [] }));
+      const made = await connectPlans(env, parts, (message) => change(id, (t) => ({ ...t, busy: message })));
+      const all = parts.map((p) => p.datasetId);
+      // A conversation of its own about one of the others has to know too.
+      const about = (own: string): Connected => ({ ...made, type: parts.find((p) => p.datasetId === own)?.plan.type ?? parts[0]!.plan.type, with: all.filter((x) => x !== own) });
+      setTalks((l) => Object.fromEntries(Object.entries(l).map(([k, t]) => [k, k !== id && all.includes(k) ? { ...t, connected: about(k) } : t])));
+      change(id, (t) => ({ ...say(t, `Connected. ${num(made.objects)} objects written${made.linked ? `, ${num(made.linked)} links` : ""}.`), connected: about(id), past: [] }));
       onChanged();
     } catch (e) {
       change(id, (t) => say(t, (e as Error).message));
@@ -118,7 +125,8 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
     change(id, (t) => ({ ...t, busy: "Taking it back" }));
     try {
       const r = await disconnectPlan(env, made.pipelineId);
-      change(id, (t) => ({ ...say(t, `Taken back. ${num(r.objects)} objects removed, the source is untouched.`), connected: null }));
+      setTalks((l) => Object.fromEntries(Object.entries(l).map(([k, t]) => [k, k !== id && made.with?.includes(k) ? { ...t, connected: null } : t])));
+      change(id, (t) => ({ ...say(t, `Taken back. ${num(r.objects)} objects removed, the source${made.with?.length ? "s are" : " is"} untouched.`), connected: null }));
       onChanged();
     } catch (e) {
       change(id, (t) => say(t, (e as Error).message));
@@ -133,10 +141,18 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
     connect,
     takeBack,
     undo: (id: string) => change(id, restore),
+    tag: (id: string, ids: string[]) => change(id, (t) => tag(t, ids)),
+    /** What was proposed for the source leaves with it, and the rest is tried again without it. */
+    untag: (id: string, gone: string) => {
+      const has = of(id).parts.some((p) => p.datasetId === gone) && !of(id).connected;
+      if (has) void apply(id, gone, null);
+      change(id, (t) => untag(t, gone));
+    },
     stop: (id: string) => running.current.get(id)?.abort(),
     /** Only a question to a model can be stopped; a write is waited for. */
     canStop: (id: string) => running.current.has(id),
-    forget: (id: string) => setTalks((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id))),
+    /** A source that was deleted: its conversation goes, and it leaves the others. */
+    forget: (id: string) => setTalks((all) => Object.fromEntries(Object.entries(all).flatMap(([k, t]) => (k === id ? [] : [[k, { ...untag(t, id), parts: t.parts.filter((p) => p.datasetId !== id) }]])))),
   };
 }
 export type TalksApi = ReturnType<typeof useTalks>;

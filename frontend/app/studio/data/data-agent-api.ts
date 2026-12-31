@@ -1,8 +1,8 @@
 /**
- * The data agent: how a connected source enters the ontology.
+ * The data agent: how connected sources enter the ontology, one or several.
  *
- * What comes back is a plan and its test on every row, both made by the
- * server. This file holds what the page does with them, away from the screen:
+ * What comes back is a plan for each source and its test on every row, both made
+ * by the server. This file holds what the page does with them, away from the screen:
  * which changes a person has to look at, and what a plan becomes when one of
  * them is refused or corrected by hand.
  */
@@ -17,6 +17,8 @@ export interface Plan {
   newest: string | null;
   fields: { column: string; property: string; kind: Kind }[];
   links: { column: string; link: string; type: string; property: string }[];
+  /** The property the software fills with the folder of the source, where its rows never say whose they are. */
+  origin?: string | null;
 }
 export interface Report {
   rows: number;
@@ -25,12 +27,20 @@ export interface Report {
   objects: number;
   isNew: boolean;
   updates: number;
+  /** Objects another source of the same proposal also describes. */
+  shared: number;
   duplicates: number;
   duplicateExample: Record<string, unknown>[];
   fields: { property: string; filled: number; blank: number; unreadable: number; unreadableAs: string[]; isNew: boolean }[];
   links: { link: string; type: string; values: number; matched: number; missing: string[] }[];
   sample: Record<string, unknown>[];
   problems: string[];
+}
+/** How one source enters, and what every row said of it. */
+export interface Part {
+  datasetId: string;
+  plan: Plan;
+  report: Report;
 }
 export interface Step {
   title: string;
@@ -44,6 +54,8 @@ export interface Connected {
   undoable: boolean;
   /** The type its objects are in, when it is known. */
   type?: string;
+  /** The other sources connected in the same click: taken back with it. */
+  with?: string[];
 }
 /** A page the agent puts in a tab: it shows it, and changes nothing in it. */
 export interface Opening {
@@ -54,9 +66,9 @@ export interface Opening {
 export type AgentEvent =
   | { type: "status"; message: string }
   | { type: "step"; step: Step }
-  | { type: "plan"; plan: Plan; report: Report }
+  | { type: "plan"; parts: Part[] }
   | ({ type: "open" } & Opening)
-  | { type: "done"; say: string | null; plan: Plan | null; report: Report | null; model: string }
+  | { type: "done"; say: string | null; parts: Part[]; model: string }
   | { type: "failed"; message: string };
 
 const at = (env: string, what: string) => `/v1/ontology/${encodeURIComponent(env)}/data-agent/${what}`;
@@ -96,16 +108,20 @@ async function stream<E>(path: string, body: unknown, onLine: (line: E) => void,
   await readLines(res.body, onLine);
 }
 
-export function askAgent(env: string, body: { datasetId: string; model: string; request: string | null; before: string[]; plan: Plan | null }, onLine: (e: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
+export function askAgent(env: string, body: { datasetIds: string[]; model: string; request: string | null; before: string[]; parts: Pick<Part, "datasetId" | "plan">[] }, onLine: (e: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
   return stream(at(env, "ask"), body, onLine, signal);
 }
-export function testPlan(env: string, datasetId: string, plan: Plan): Promise<Report> {
-  return apiFetch(at(env, "test"), { method: "POST", body: { datasetId, plan } });
+/** Each plan is tried as if the others had entered: changing one can change what the test says of another. */
+export async function testPlans(env: string, parts: Pick<Part, "datasetId" | "plan">[]): Promise<Part[]> {
+  const { reports } = await apiFetch<{ reports: Report[] }>(at(env, "test"), { method: "POST", body: { parts: parts.map(bare) } });
+  return parts.map((p, i) => ({ ...bare(p), report: reports[i]! }));
 }
-export async function connectPlan(env: string, datasetId: string, plan: Plan): Promise<Connected> {
+export const bare = ({ datasetId, plan }: Pick<Part, "datasetId" | "plan">) => ({ datasetId, plan });
+export async function connectPlans(env: string, parts: Pick<Part, "datasetId" | "plan">[], onStatus: (message: string) => void): Promise<Connected> {
   let made: Connected | null = null;
   let why = "The connection was cut before the end. Open the source again to see where it stands.";
-  await stream<{ type: string; message?: string } & Partial<Connected>>(at(env, "connect"), { datasetId, plan }, (e) => {
+  await stream<{ type: string; message?: string } & Partial<Connected>>(at(env, "connect"), { parts: parts.map(bare) }, (e) => {
+    if (e.type === "status") onStatus(e.message!);
     if (e.type === "connected") made = { pipelineId: e.pipelineId!, objects: e.objects!, linked: e.linked!, undoable: e.undoable! };
     if (e.type === "failed") why = e.message!;
   });
@@ -159,23 +175,28 @@ export function bringIn(plan: Plan, column: string, kind: Kind): Plan {
   return { ...plan, fields: [...plan.fields, { column, property, kind }] };
 }
 
-export type Entry = { k: "me"; text: string } | { k: "say"; text: string } | { k: "step"; step: Step } | { k: "open"; open: Opening } | { k: "plan" };
+export type Entry = { k: "me"; text: string } | { k: "source"; id: string } | { k: "say"; text: string } | { k: "step"; step: Step } | { k: "open"; open: Opening } | { k: "plan" };
 export interface Talk {
   log: Entry[];
-  plan: Plan | null;
-  report: Report | null;
+  parts: Part[];
   busy: string | null;
   connected: Connected | null;
   /** Where each answer can be taken back to. */
-  past: { plan: Plan | null; report: Report | null; log: Entry[] }[];
+  past: { parts: Part[]; log: Entry[] }[];
 }
-export const NEW_TALK: Talk = { log: [], plan: null, report: null, busy: null, connected: null, past: [] };
+export const NEW_TALK: Talk = { log: [], parts: [], busy: null, connected: null, past: [] };
 
-export const remember = (t: Talk): Talk => ({ ...t, past: [...t.past.slice(-19), { plan: t.plan, report: t.report, log: t.log }] });
+export const remember = (t: Talk): Talk => ({ ...t, past: [...t.past.slice(-19), { parts: t.parts, log: t.log }] });
 export const restore = (t: Talk): Talk => {
   const last = t.past.at(-1);
   return last ? { ...t, ...last, past: t.past.slice(0, -1) } : t;
 };
+/** The sources added to a conversation. Each is a line of it, so going back takes off what came after. */
+export const tagsOf = (t: Talk): string[] => t.log.flatMap((e) => (e.k === "source" ? [e.id] : []));
+export const tag = (t: Talk, ids: string[]): Talk => ({ ...t, log: [...t.log, ...ids.filter((id) => !tagsOf(t).includes(id)).map((id): Entry => ({ k: "source", id }))] });
+/** Without a source, what was proposed for it goes too. */
+export const untag = (t: Talk, id: string): Talk => ({ ...t, log: t.log.filter((e) => e.k !== "source" || e.id !== id) });
+export const isNew = (t: Talk) => t.log.every((e) => e.k === "source");
 /** The results stay under the last thing done to them: one place, moved down as the talk goes on. */
 const showPlan = (log: Entry[]): Entry[] => [...log.filter((e) => e.k !== "plan"), { k: "plan" }];
 
@@ -187,12 +208,12 @@ export function heard(t: Talk, e: AgentEvent): Talk {
     const step: Entry = { k: "step", step: e.step };
     return { ...t, log: under ? [...t.log.slice(0, -1), step, { k: "plan" }] : [...t.log, step] };
   }
-  if (e.type === "plan") return { ...t, plan: e.plan, report: e.report, connected: null, log: showPlan(t.log) };
+  if (e.type === "plan") return { ...t, parts: e.parts, connected: null, log: showPlan(t.log) };
   if (e.type === "open") return { ...t, log: [...t.log, { k: "open", open: { page: e.page, object: e.object } }] };
   if (e.type === "failed") return { ...t, busy: null, log: [...t.log, { k: "say", text: e.message }] };
-  const stuck = e.report?.problems.length ? "This plan does not hold yet. Tell me what to change, or correct it by hand." : null;
+  const stuck = e.parts.some((p) => p.report.problems.length) ? "This plan does not hold yet. Tell me what to change, or correct it by hand." : null;
   // What was opened says enough by itself.
   if (!e.say && t.log.at(-1)?.k === "open") return { ...t, busy: null };
-  const say = e.say ?? stuck ?? (e.plan ? "Ready to review." : "I found nothing to propose.");
+  const say = e.say ?? stuck ?? (e.parts.length ? "Ready to review." : "I found nothing to propose.");
   return { ...t, busy: null, log: [...t.log, { k: "say", text: say }] };
 }

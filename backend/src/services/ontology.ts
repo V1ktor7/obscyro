@@ -304,7 +304,17 @@ export async function findInstanceIdByKey(
       LIMIT 2`,
     [objectTypeId, keyProp, keyValue],
   );
-  return { id: rows[0]?.id ?? null, ambiguous: rows.length > 1 };
+  if (rows[0]) return { id: rows[0].id, ambiguous: rows.length > 1 };
+  // "u-120" and "U-120" are one object where this property alone identifies it:
+  // two sources that spell it differently were merged by that rule, so a link
+  // has to find it by the same one.
+  const { rows: same } = await db.query<{ id: string }>(
+    `SELECT x.instance_id AS id
+       FROM app.instance_identity x JOIN app.ontology_object_types t ON t.id = x.object_type_id
+      WHERE x.object_type_id = $1 AND t.identity_properties = ARRAY[$2::text] AND x.identity_key = $3`,
+    [objectTypeId, keyProp, identityKeyOf({ [keyProp]: keyValue }, [keyProp])],
+  );
+  return { id: same[0]?.id ?? null, ambiguous: false };
 }
 
 /**
