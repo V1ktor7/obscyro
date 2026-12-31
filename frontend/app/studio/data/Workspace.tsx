@@ -30,11 +30,13 @@ import { listDatasources } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
 import { createDataset, deleteDataset, folderOf, listDatasets, loadRows, moveDataset, type Dataset } from "../datasets-api";
 import { DeleteControl } from "../DeleteControl";
-import { pageAt, pageName } from "../platform-nav";
+import { PageOf } from "../pages";
+import { pageAt, pageName, sectionsFor } from "../platform-nav";
 import { listPipelines, type Pipeline } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
+import { TabPage } from "../tab-page";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
-import type { Connected } from "./data-agent-api";
+import type { Connected, Opening } from "./data-agent-api";
 import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
 import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
 import { feedsOf, feedsText } from "./feeds";
@@ -52,7 +54,8 @@ const MAX_ROWS = 50_000;
 function connectionOf(pipelines: readonly Pipeline[], datasetId: string): Connected | null {
   const p = pipelines.find((x) => x.slug.startsWith(`link-${datasetId.slice(0, 8)}-`) && x.lastStatus === "succeeded");
   if (!p) return null;
-  return { pipelineId: p.id, objects: 0, linked: 0, undoable: p.nodes.some((n) => n.kind === "object_output" && n.config.madeType === true) };
+  const out = p.nodes.find((n) => n.kind === "object_output")?.config;
+  return { pipelineId: p.id, objects: 0, linked: 0, undoable: out?.madeType === true, type: typeof out?.objectTypeName === "string" ? out.objectTypeName : undefined };
 }
 
 /** What this browser remembers of a project: which tabs were open, and the folders that hold nothing yet. */
@@ -77,13 +80,26 @@ const isKept = (a: unknown): a is At => typeof a === "string" && /^[msp]:/.test(
 /** The address the workspace is drawn at. */
 const HOME = "/studio/data";
 const withEnv = (href: string, env: string) => `${href}${href.includes("?") ? "&" : "?"}env=${encodeURIComponent(env)}`;
-/** Pages open at once. Past it the oldest one closes: it holds nothing that its address does not give back. */
+/** Pages open at once. Past it, the one unused for longest closes; never one in which something was typed. */
 const MAX_PAGES = 8;
-const fewer = (l: At[]) => (l.filter((t) => t.startsWith("p:")).length > MAX_PAGES ? l.filter((t) => t !== l.find((x) => x.startsWith("p:"))) : l);
+/** What only says where a page is; anything else in its address names something to open. */
+const PLACE = new Set(["env", "view"]);
+/** Pages that read what their address names once, when they open: a link to them opens them anew. */
+const READ_ONCE = new Set(["/studio/analysis", "/studio/manager?view=functions"]);
+/** The pages the agent may open, under the names it knows them by. */
+const OPENS: Record<string, string> = {
+  network: "/studio/command",
+  units: "/studio/live",
+  analysis: "/studio/analysis",
+  object_types: "/studio/manager?view=objectTypes",
+  objects: "/studio/manager?view=instances",
+  schema: "/studio/manager?view=schema",
+  action_types: "/studio/manager?view=actionTypes",
+  rules: "/studio/manager?view=rules",
+};
 const KIND: Record<string, string> = { operations: "Production", reference: "Reference", sandbox: "Sandbox" };
 
 export interface WorkspaceProps {
-  children?: ReactNode;
   /** Whether the project to open is still being looked for. */
   finding?: boolean;
   /** What the role opens; null when not known yet, and then everything is listed. */
@@ -111,13 +127,13 @@ export default function Workspace(props: WorkspaceProps) {
         <Account email={props.email ?? null} role={props.role ?? null} health={health} onSignOut={signOut} />
       </nav>
       <section aria-label="Open tab" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {page === HOME || page === null ? <p className="m-auto p-8 text-[16px] text-ink-muted">{hasKey ? "Choose a project, or make one." : "Sign in to see your data."}</p> : props.children}
+        {page === HOME || page === null ? <p className="m-auto p-8 text-[16px] text-ink-muted">{hasKey ? "Choose a project, or make one." : "Sign in to see your data."}</p> : <PageOf id={page} />}
       </section>
     </div>
   );
 }
 
-function Frame({ env, children, capabilities = null, email = null, role = null, onSearch }: WorkspaceProps & { env: string }) {
+function Frame({ env, capabilities = null, email = null, role = null, onSearch }: WorkspaceProps & { env: string }) {
   const router = useRouter();
   const pathname = usePathname() ?? HOME;
   const params = useSearchParams();
@@ -191,7 +207,7 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
   useEffect(() => { if (!page && canData && read.current && Date.now() - read.current > 20_000) void load(); }, [page, canData, load]);
 
   const known = useCallback((id: string) => connectionOf(pipelines, id), [pipelines]);
-  const talks = useTalks(env, known, () => { void load(); bumpOntology(); });
+  const talks = useTalks(env, known, () => { void load(); bumpOntology(); }, (id, what) => openPage(what, id));
 
   useEffect(() => { keep(session, `obscyro.data.tabs.${env}`, tabs.filter(isKept)); keep(session, `obscyro.data.at.${env}`, within.startsWith("i:") ? "new" : within); keep(session, `obscyro.data.places.${env}`, places); }, [env, tabs, within, places]);
   useEffect(() => keep(local, `obscyro.data.folders.${env}`, made), [env, made]);
@@ -199,11 +215,38 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { row.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [at, tabs, datasets]);
   useEffect(() => keep(local, "obscyro.panel", folded), [folded]);
-  // Whatever opened a page, a click here, an alert or the browser's Back, it has its tab.
   const search = params?.toString() ?? "";
+  /** Pages opened since the Studio was: each stays as it was left. Those only remembered from before open when looked at. */
+  const [alive, setAlive] = useState<string[]>([]);
+  const [arrivals, setArrivals] = useState<Record<string, number>>({});
+  /** Pages in the order they were last looked at, and those in which something was typed. */
+  const used = useRef<string[]>([]);
+  const typed = useRef(new Set<string>());
+  const before = useRef<string | null>(null);
+  /** Whether the page about to show is found again by its tab, the panel or Back, and not opened by a link that names something. */
+  const again = useRef(false);
   useEffect(() => {
+    const back = () => { again.current = true; };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  const withPage = (l: At[], id: string): At[] => {
+    if (l.includes(`p:${id}`)) return l;
+    const pages = l.flatMap((t) => (t.startsWith("p:") ? [t.slice(2)] : []));
+    const free = pages.length < MAX_PAGES ? undefined : pages.filter((p) => !typed.current.has(p) && `p:${p}` !== latest.current.at).sort((a, b) => used.current.indexOf(a) - used.current.indexOf(b))[0];
+    return [...l.filter((t) => t !== `p:${free}`), `p:${id}`];
+  };
+  // Whatever opened a page, a click here, an alert or the browser's Back, it has its tab.
+  useEffect(() => {
+    const was = before.current;
+    const found = again.current;
+    before.current = page;
+    again.current = false;
     if (!page) return;
-    setTabs((l) => (l.includes(`p:${page}`) ? l : fewer([...l, `p:${page}`])));
+    used.current = [...used.current.filter((p) => p !== page), page];
+    if (was !== page && !found && Array.from(new URLSearchParams(search).keys()).some((k) => !PLACE.has(k))) setArrivals((a) => ({ ...a, [page]: (a[page] ?? 0) + 1 }));
+    setAlive((l) => (l.includes(page) ? l : [...l, page]));
+    setTabs((l) => withPage(l, page));
     setPlaces((p) => ({ ...p, [page]: search ? `${pathname}?${search}` : pathname }));
     setSide(false);
   }, [page, pathname, search]);
@@ -218,10 +261,29 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
   const show = (to: At) => {
     setSide(false);
     setError(null);
-    if (to.startsWith("p:")) return router.push(hrefOf(to.slice(2)));
+    if (to.startsWith("p:")) {
+      again.current = to !== at;
+      return router.push(hrefOf(to.slice(2)));
+    }
     setWithin(to);
     if (to !== "new" && to !== "live") setTabs((l) => (l.includes(to) ? l : [...l, to]));
     if (page || first) router.push(withEnv(HOME, env));
+  };
+  /** The page the agent means, when this role has it. */
+  const opens = (what: Opening) => {
+    const id = Object.hasOwn(OPENS, what.page) ? OPENS[what.page]! : null;
+    return id && sectionsFor(capabilities).some((s) => s.groups.some((g) => g.items.some((i) => i.href === id))) ? id : null;
+  };
+  /** Shown at once to whoever is in the conversation `from`; to anybody gone elsewhere, a tab that waits and takes nothing away. */
+  const openPage = (what: Opening, from?: string) => {
+    const id = opens(what);
+    if (!id) return;
+    const href = withEnv(id, env) + (what.object ? `&type=${encodeURIComponent(what.object)}` : "");
+    if (!from || latest.current.at === `m:${from}`) return router.push(href);
+    if (latest.current.at === `p:${id}`) return;
+    setTabs((l) => withPage(l, id));
+    setPlaces((p) => ({ ...p, [id]: href }));
+    if (what.object) setArrivals((a) => ({ ...a, [id]: (a[id] ?? 0) + 1 }));
   };
   /** Close a tab; what is read next is the one beside it, or `then`. */
   const close = (gone: At, then?: At) => {
@@ -229,6 +291,10 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
     const open = latest.current.tabs;
     const i = open.indexOf(gone);
     const left = open.filter((t) => t !== gone);
+    if (gone.startsWith("p:")) {
+      typed.current.delete(gone.slice(2));
+      setAlive((l) => l.filter((p) => p !== gone.slice(2)));
+    }
     setTabs(then ? open.flatMap((t) => (t === gone ? (left.includes(then) ? [] : [then]) : [t])) : left);
     if (latest.current.at === gone) show(then ?? left[Math.min(i, left.length - 1)] ?? "new");
   };
@@ -373,7 +439,7 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
       {side ? <div aria-hidden="true" className="absolute inset-0 z-[35] bg-canvas/70" onClick={() => setSide(false)} /> : null}
       <nav aria-label="Studio" onKeyDown={(e) => { if (e.key === "Escape" && side) { e.stopPropagation(); setSide(false); } }} className={cn("min-h-0 flex-col rounded-2xl bg-surface p-2.5", side ? "absolute inset-y-2.5 left-2.5 z-40 flex w-[290px] shadow-2xl" : fullScreen || away ? "hidden" : "hidden lg:flex")}>
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-          <SidePanel at={at} pages={<Pages at={at} capabilities={capabilities} hrefOf={hrefOf} />} canData={canData} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
+          <SidePanel at={at} pages={<Pages at={at} capabilities={capabilities} hrefOf={hrefOf} onGo={(id) => { again.current = id !== page && alive.includes(id); }} />} canData={canData} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
         </div>
         <Account email={email} role={role} health={health} onSignOut={signOut} />
       </nav>
@@ -400,12 +466,19 @@ function Frame({ env, children, capabilities = null, email = null, role = null, 
         </div>
         {error && !page && canData ? <p role="alert" className="mx-3 mb-2 flex items-center gap-3 rounded-xl bg-danger-soft px-4 py-2 text-[15px] text-danger-ink"><span className="min-w-0">{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError(null)} className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-surface-hover"><X className="h-4 w-4" aria-hidden="true" /></button></p> : null}
 
-        {page ? children : !canData ? (
+        {Array.from(new Set([...alive.filter((p) => tabs.includes(`p:${p}`)), ...(page ? [page] : [])])).map((p) => (
+          <div key={p} className={p === page ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} onInput={() => typed.current.add(p)}>
+            <TabPage search={p === page ? search : (places[p]?.split("?")[1] ?? "")} onScreen={p === page} arrivals={arrivals[p]}>
+              <PageOf key={READ_ONCE.has(p) ? arrivals[p] : 0} id={p} />
+            </TabPage>
+          </div>
+        ))}
+        {page ? null : !canData ? (
           <p className="m-auto p-8 text-[16px] text-ink-muted">Your role does not open the sources. Choose a page on the left.</p>
         ) : imp ? (
           <ImportView key={imp.id} imp={imp} models={models} model={model} onModel={onModel} onChange={changeOpen} onAsk={(t) => void question(imp, t)} onStop={() => { asked.current.delete(imp.id); changeOpen((i) => ({ ...i, busy: null })); }} onBack={() => show("new")} onDiscard={() => discard(imp)} onConnect={(rows) => void connect(imp, rows)} today={today} />
         ) : dataset && at.startsWith("m:") ? (
-          <MappingView key={dataset.id} dataset={dataset} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={() => show(`s:${dataset.id}`)} onAdd={() => show("new")} />
+          <MappingView key={dataset.id} dataset={dataset} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={() => show(`s:${dataset.id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
         ) : dataset ? (
           <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
         ) : (

@@ -343,7 +343,7 @@ export default function SiteInspector({
   const decidedApart = Array.from(new Set((decisions ?? []).map((d) => d.metric.key))).filter((key) => !forecasts.some((f) => f.metric === key));
 
   return (
-    <aside className={cn(OVERLAY_BAR, "flex max-h-full w-[344px] flex-col bg-surface-glass/80", className ?? "shrink-0")} aria-label={`${site.name}, inspector`}>
+    <aside className={cn(OVERLAY_BAR, "flex max-h-full w-[344px] max-w-full flex-col bg-surface-glass/80", className ?? "shrink-0")} aria-label={`${site.name}, inspector`}>
       <div className="flex items-start gap-2.5 px-5 pb-3 pt-4">
         <span
           className={cn(

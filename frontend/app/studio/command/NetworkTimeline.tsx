@@ -376,8 +376,8 @@ export default function NetworkTimeline({
   );
 
   return (
-    <div className={cn(OVERLAY_BAR, "px-5 py-4", className)}>
-      <div className={cn("flex items-center gap-2", several && open && "flex-wrap")}>
+    <div className={cn(OVERLAY_BAR, "px-4 py-3 sm:px-5 sm:py-4", className)}>
+      <div className={cn("flex items-center gap-2", open && (several ? "flex-wrap" : "max-sm:flex-wrap"))}>
         <button
           type="button"
           aria-expanded={open}
@@ -410,7 +410,7 @@ export default function NetworkTimeline({
             type="button"
             aria-pressed={windowHours === h && !(frame && !frame.wide)}
             onClick={() => onWindow(h)}
-            className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", windowHours === h && !(frame && !frame.wide) ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}
+            className={cn("h-7 shrink-0 rounded-full px-3 text-[13px]", !open && "max-sm:hidden", windowHours === h && !(frame && !frame.wide) ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink")}
           >
             {label}
           </button>

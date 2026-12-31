@@ -9,7 +9,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 
 import {
   AlertTriangle,
@@ -52,6 +51,7 @@ import { DeleteControl } from "../DeleteControl";
 import UnattachedSources from "./UnattachedSources";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
+import { useOnReturn, usePageParams } from "../tab-page";
 
 function ago(iso: string | null): string {
   if (!iso) return "never";
@@ -71,7 +71,7 @@ const STATUS_TONE: Record<string, string> = {
 
 export default function SourcesView() {
   const { hasKey, selectedEnv } = useStudio();
-  const searchParams = useSearchParams();
+  const searchParams = usePageParams();
   const view = searchParams?.get("view") === "syncs" ? "syncs" : "sources";
 
   const [connectors, setConnectors] = useState<Connector[]>([]);
@@ -108,6 +108,7 @@ export default function SourcesView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useOnReturn(() => void load());
 
   async function openRuns(syncId: string) {
     if (expanded === syncId) {

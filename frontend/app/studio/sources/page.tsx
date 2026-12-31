@@ -1,11 +1,4 @@
-import { Suspense } from "react";
-
-import SourcesView from "./SourcesView";
-
-export default function SourcesPage() {
-  return (
-    <Suspense fallback={<div className="flex-1" />}>
-      <SourcesView />
-    </Suspense>
-  );
+/** The address only: the frame around every page draws it in its tab (`studio/pages.tsx`). */
+export default function Page() {
+  return null;
 }

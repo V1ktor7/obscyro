@@ -11,7 +11,7 @@
 
 import { Box, ChevronRight, Database, Folder, FolderPlus, LineChart, LogOut, Map as MapIcon, Pencil, Radio, Search, SendHorizontal, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -47,7 +47,8 @@ const ICONS: Record<string, LucideIcon> = { Database, Box, LineChart, Map: MapIc
 const ORDER = ["ontology", "twin", "models", "data", "govern"];
 
 /** Every page a person may reach, by section. One section is unfolded at a time. */
-export function Pages({ at, capabilities, hrefOf }: { at: At; capabilities: string[] | null; hrefOf: (page: string) => string }) {
+export function Pages({ at, capabilities, hrefOf, onGo }: { at: At; capabilities: string[] | null; hrefOf: (page: string) => string; /** Said before the page shows. Not for a click that opens a window of its own. */ onGo?: (page: string) => void }) {
+  const go = (id: string) => (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onGo?.(id); };
   const page = at.startsWith("p:") ? at.slice(2) : null;
   const here = page ? (sectionForPath(page.split("?")[0]!)?.id ?? null) : null;
   const [open, setOpen] = useState<string | null>(here);
@@ -67,14 +68,14 @@ export function Pages({ at, capabilities, hrefOf }: { at: At; capabilities: stri
         return (
           <div key={s.id} className="flex flex-col gap-0.5">
             <div className="relative">
-              <Link href={hrefOf(first)} aria-current={one && page === first ? "page" : undefined} className={cn(LINE, "pr-10", one && page === first ? lit(true) : here === s.id ? "text-ink hover:bg-canvas-raised" : lit(false))}>{lead}</Link>
+              <Link href={hrefOf(first)} onClick={go(first)} aria-current={one && page === first ? "page" : undefined} className={cn(LINE, "pr-10", one && page === first ? lit(true) : here === s.id ? "text-ink hover:bg-canvas-raised" : lit(false))}>{lead}</Link>
               {one ? null : (
                 <button type="button" aria-expanded={unfolded} aria-label={`Pages of ${s.label}`} onClick={() => setOpen(unfolded ? null : s.id)} className="absolute right-1 top-[3px] flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-hover hover:text-ink">
                   <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", unfolded && "rotate-90")} aria-hidden="true" />
                 </button>
               )}
             </div>
-            {unfolded ? s.items.map((i) => <Link key={i.href} href={hrefOf(i.href)} aria-current={page === i.href ? "page" : undefined} className={cn(LINE, "pl-[38px]", lit(page === i.href))}>{i.label}</Link>) : null}
+            {unfolded ? s.items.map((i) => <Link key={i.href} href={hrefOf(i.href)} onClick={go(i.href)} aria-current={page === i.href ? "page" : undefined} className={cn(LINE, "pl-[38px]", lit(page === i.href))}>{i.label}</Link>) : null}
           </div>
         );
       })}

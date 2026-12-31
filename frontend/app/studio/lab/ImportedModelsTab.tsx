@@ -57,6 +57,7 @@ import {
   type ModelForm,
 } from "./imported-models";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
@@ -99,6 +100,7 @@ export default function ImportedModelsTab({ env }: { env: string | null }) {
     };
   }, [env]);
   useEffect(() => load(), [load]);
+  useOnReturn(() => void load());
 
   if (!env) return <p className="text-sm text-ink-faint">Select an environment first.</p>;
   if (read.state === "loading") return <p className="text-sm text-ink-muted">Reading the imported models…</p>;

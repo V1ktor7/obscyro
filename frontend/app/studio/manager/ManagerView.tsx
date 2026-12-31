@@ -12,7 +12,7 @@
  * and the Studio "Ontology source" node immediately see new types/instances.
  */
 
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -110,6 +110,7 @@ import SchemaGraphCanvas from "./SchemaGraphCanvas";
 import { TypeCarries } from "./TypeCarries";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
+import { useArrivals, useEvery, useOnReturn, useOnScreen, usePageParams } from "../tab-page";
 
 const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","functions","rules","config"] as const;
 
@@ -209,17 +210,18 @@ export default function ManagerView() {
     bumpOntology,
   } = useStudio();
 
-  const [view, setView] = useState<View>("discover");
-
-  // The rail's sub-navigation deep-links with ?view=; keep URL and state in
-  // sync both ways so back/forward and shared links work.
-  const searchParams = useSearchParams();
-  const urlView = searchParams?.get("view") ?? null;
-  useEffect(() => {
-    if (urlView && (VIEW_NAMES as readonly string[]).includes(urlView)) {
-      setView(urlView as View);
-    }
-  }, [urlView]);
+  // The view is the address: each one is a tab of its own.
+  const router = useRouter();
+  const params = usePageParams();
+  const urlView = params?.get("view") ?? null;
+  const view: View = urlView && (VIEW_NAMES as readonly string[]).includes(urlView) ? (urlView as View) : "discover";
+  /** The type a link asks for, opened again each time a link leads here. */
+  const askedType = params?.get("type") ?? null;
+  const arrivals = useArrivals();
+  const onScreen = useOnScreen();
+  const seen = useRef(onScreen);
+  seen.current = onScreen;
+  const every = useEvery();
   const [types, setTypes] = useState<EnvObjectType[]>([]);
   const [linkTypes, setLinkTypes] = useState<EnvLinkType[]>([]);
   const [summary, setSummary] = useState<OntologySummary | null>(null);
@@ -228,7 +230,7 @@ export default function ManagerView() {
   const [search, setSearch] = useState("");
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(askedType);
   const [objects, setObjects] = useState<EnvInstance[]>([]);
   const [flagCounts, setFlagCounts] = useState<Map<string, number>>(new Map());
   const [whereInput, setWhereInput] = useState("");
@@ -249,6 +251,10 @@ export default function ManagerView() {
   const saveLayoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const env = selectedEnv;
+  const goTo = useCallback((to: View, type?: string) => {
+    const q = new URLSearchParams({ view: to, ...(env ? { env } : {}), ...(type ? { type } : {}) });
+    router.push(`/studio/manager?${q.toString()}`);
+  }, [env, router]);
 
   // Editor panels
   const [panel, setPanel] = useState<"none" | "newType" | "newLinkType" | "newInstance">(
@@ -330,37 +336,49 @@ export default function ManagerView() {
   );
 
   useEffect(() => {
+    // Changed from another tab: read on the way back, not by every view that is open.
+    if (!seen.current) return;
     setDetail(null);
     void loadTypes();
   }, [loadTypes, ontologyVersion]);
+  useEffect(() => {
+    if (!askedType) return;
+    setSelectedType((cur) => {
+      if (cur !== askedType) {
+        setDetail(null);
+        setPanel("none");
+      }
+      return askedType;
+    });
+  }, [askedType, arrivals]);
 
   useEffect(() => {
     setFavorites(env ? loadFavorites(env) : []);
     setRecents(env ? loadRecents(env) : []);
   }, [env]);
 
-  // Cmd/Ctrl+K focuses the manager search from anywhere in the view.
+  // Cmd/Ctrl+K focuses the search of the types, where there is one. Elsewhere it opens the Studio's own.
   useEffect(() => {
+    if (!onScreen || view !== "discover") return;
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setView("discover");
         requestAnimationFrame(() => searchRef.current?.focus());
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [onScreen, view]);
 
   const openType = useCallback(
     (name: string, target: View = "instances") => {
+      if (env) setRecents(pushRecent(env, name));
+      if (target !== view) return goTo(target, name);
       setSelectedType(name);
       setDetail(null);
       setPanel("none");
-      setView(target);
-      if (env) setRecents(pushRecent(env, name));
     },
-    [env],
+    [env, goTo, view],
   );
 
   const handleToggleFavorite = useCallback(
@@ -408,7 +426,7 @@ export default function ManagerView() {
   }, [env, selectedType, whereInput]);
 
   useEffect(() => {
-    if (view === "instances") void loadObjects();
+    if (view === "instances" && seen.current) void loadObjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, env, selectedType, ontologyVersion]);
 
@@ -416,17 +434,19 @@ export default function ManagerView() {
   // the table doesn't flash a spinner every poll.
   useEffect(() => {
     if (view !== "instances" || !env) return;
-    const id = setInterval(() => void loadObjects({ silent: true }), 10_000);
-    return () => clearInterval(id);
-  }, [view, env, loadObjects]);
+    return every(() => void loadObjects({ silent: true }), 10_000);
+  }, [view, env, loadObjects, every]);
+  useOnReturn(() => {
+    void loadTypes({ silent: true });
+    if (view === "instances") void loadObjects({ silent: true });
+  });
 
   // Same for the Discover landing: the type cards + counts are what a user
   // watches while a feed runs, so poll the type list and summary too.
   useEffect(() => {
     if (view !== "discover" || !env) return;
-    const id = setInterval(() => void loadTypes({ silent: true }), 10_000);
-    return () => clearInterval(id);
-  }, [view, env, loadTypes]);
+    return every(() => void loadTypes({ silent: true }), 10_000);
+  }, [view, env, loadTypes, every]);
 
   async function openInstance(id: string) {
     if (!env) return;
@@ -469,22 +489,19 @@ export default function ManagerView() {
       {/* Search, the project, the primary action. The page's own title stands under them. */}
       <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 pb-1">
         <div className="flex flex-1">
-          <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface/85 px-4 focus-within:ring-1 focus-within:ring-brand-edge">
+          {view === "discover" ? <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface/85 px-4 focus-within:ring-1 focus-within:ring-brand-edge">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
             <input
               ref={searchRef}
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setView("discover");
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search object types by name or description…"
               className="w-full bg-transparent text-[14px] text-ink placeholder:text-ink-faint focus:outline-none"
             />
             <kbd className="shrink-0 rounded border border-line bg-surface px-1 text-[12px] text-ink-muted">
               ⌘K
             </kbd>
-          </div>
+          </div> : null}
         </div>
         <span className="hidden h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body md:flex">
           <GitFork className="h-3 w-3 text-ink-muted" />
@@ -514,7 +531,7 @@ export default function ManagerView() {
                     ["Object type", () => setPanel("newType"), true],
                     ["Link type", () => setPanel("newLinkType"), types.length >= 1],
                     ["Instance", () => setPanel("newInstance"), Boolean(selectedTypeDef)],
-                    ["Environment", () => setView("config"), true],
+                    ["Environment", () => goTo("config"), true],
                   ] as const
                 ).map(([label, action, enabled]) => (
                   <button
@@ -548,7 +565,7 @@ export default function ManagerView() {
               <button
                 key={v}
                 type="button"
-                onClick={() => setView(v)}
+                onClick={() => (v === view ? undefined : goTo(v, selectedType ?? undefined))}
                 className={cn(
                   "rounded-full px-4 py-1 text-[14px] capitalize transition-colors",
                   view === v ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink",
@@ -632,7 +649,7 @@ export default function ManagerView() {
             onOpenType={openType}
             onToggleFavorite={handleToggleFavorite}
             onNewType={() => setPanel("newType")}
-            onNavigate={setView}
+            onNavigate={goTo}
           />
         ) : view === "schema" ? (
           <SchemaGraphCanvas
@@ -1520,7 +1537,7 @@ export function ResourcePages({
 function FunctionsView({ env }: { env: string | null }) {
   const [part, setPart] = useState<"declared" | "costs">("declared");
   // The function to open in its form, when the address names one.
-  const asked = useSearchParams().get("edit");
+  const asked = usePageParams().get("edit");
   const [edit] = useState<{ key: string } | null>(asked ? { key: asked } : null);
   const PARTS = [
     { key: "declared", label: "Declared in this project" },

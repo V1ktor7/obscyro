@@ -8,7 +8,6 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 
 import { AlertTriangle, KeyRound, Loader2, MonitorDown, Settings, Users } from "lucide-react";
 
@@ -18,6 +17,7 @@ import { useStudio } from "../StudioShell";
 import AccessCodeCard from "./AccessCodeCard";
 import ApiKeysPanel from "./ApiKeysPanel";
 import { DesktopAppCard } from "./DesktopAppCard";
+import { useOnReturn, usePageParams } from "../tab-page";
 
 type View = "members" | "environments" | "keys" | "app";
 const TITLE: Record<View, string> = { members: "Users & roles", environments: "Environments", keys: "API keys", app: "Desktop app" };
@@ -52,7 +52,7 @@ const ROLES = [
 
 export default function AdminView() {
   const { hasKey, environments } = useStudio();
-  const searchParams = useSearchParams();
+  const searchParams = usePageParams();
   const asked = searchParams?.get("view");
   const view: View = asked === "environments" || asked === "keys" || asked === "app" ? asked : "members";
 
@@ -82,6 +82,7 @@ export default function AdminView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useOnReturn(() => void load());
 
   async function changeRole(userId: string, role: string) {
     try {

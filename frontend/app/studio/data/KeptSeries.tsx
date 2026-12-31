@@ -70,6 +70,7 @@ import {
   type SeriesForm,
 } from "./kept-series";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
@@ -110,6 +111,7 @@ export default function KeptSeriesView() {
     };
   }, [env, hasKey]);
   useEffect(() => load(), [load]);
+  useOnReturn(() => void load());
 
   if (!hasKey) return <p className="p-8 text-sm text-ink-faint">Sign in to see what is kept.</p>;
   if (!env) return <p className="p-8 text-sm text-ink-faint">Select an environment first.</p>;

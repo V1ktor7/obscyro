@@ -42,11 +42,20 @@ export interface Connected {
   objects: number;
   linked: number;
   undoable: boolean;
+  /** The type its objects are in, when it is known. */
+  type?: string;
+}
+/** A page the agent puts in a tab: it shows it, and changes nothing in it. */
+export interface Opening {
+  page: string;
+  /** The object type it opens on. */
+  object: string | null;
 }
 export type AgentEvent =
   | { type: "status"; message: string }
   | { type: "step"; step: Step }
   | { type: "plan"; plan: Plan; report: Report }
+  | ({ type: "open" } & Opening)
   | { type: "done"; say: string | null; plan: Plan | null; report: Report | null; model: string }
   | { type: "failed"; message: string };
 
@@ -150,7 +159,7 @@ export function bringIn(plan: Plan, column: string, kind: Kind): Plan {
   return { ...plan, fields: [...plan.fields, { column, property, kind }] };
 }
 
-export type Entry = { k: "me"; text: string } | { k: "say"; text: string } | { k: "step"; step: Step } | { k: "plan" };
+export type Entry = { k: "me"; text: string } | { k: "say"; text: string } | { k: "step"; step: Step } | { k: "open"; open: Opening } | { k: "plan" };
 export interface Talk {
   log: Entry[];
   plan: Plan | null;
@@ -179,8 +188,11 @@ export function heard(t: Talk, e: AgentEvent): Talk {
     return { ...t, log: under ? [...t.log.slice(0, -1), step, { k: "plan" }] : [...t.log, step] };
   }
   if (e.type === "plan") return { ...t, plan: e.plan, report: e.report, connected: null, log: showPlan(t.log) };
+  if (e.type === "open") return { ...t, log: [...t.log, { k: "open", open: { page: e.page, object: e.object } }] };
   if (e.type === "failed") return { ...t, busy: null, log: [...t.log, { k: "say", text: e.message }] };
   const stuck = e.report?.problems.length ? "This plan does not hold yet. Tell me what to change, or correct it by hand." : null;
+  // What was opened says enough by itself.
+  if (!e.say && t.log.at(-1)?.k === "open") return { ...t, busy: null };
   const say = e.say ?? stuck ?? (e.plan ? "Ready to review." : "I found nothing to propose.");
   return { ...t, busy: null, log: [...t.log, { k: "say", text: say }] };
 }

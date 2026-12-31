@@ -69,6 +69,7 @@ import {
   usesLines,
 } from "./action-types";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
@@ -94,7 +95,11 @@ export function ActionTypesPage({ env }: { env: string | null }) {
         if (!stale) setRead({ state: "read", list });
       },
       (e: unknown) => {
-        if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
+        if (stale) return;
+        const said = why(e, "Check the connection and read again.");
+        // A list already on screen stays there, with the form open on it.
+        setRead((cur) => (cur.state === "read" ? cur : { state: "failed", why: said }));
+        setProblem(`The list could not be read again: ${said}`);
       },
     );
     return () => {
@@ -102,6 +107,7 @@ export function ActionTypesPage({ env }: { env: string | null }) {
     };
   }, [env]);
   useEffect(() => load(), [load]);
+  useOnReturn(() => void load());
   // What the past uses of each gave. Read apart: the list stands without it.
   const [uses, setUses] = useState<PastUses[]>([]);
   useEffect(() => {

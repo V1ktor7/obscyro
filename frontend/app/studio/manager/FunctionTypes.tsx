@@ -70,6 +70,7 @@ import {
   type ValueForm,
 } from "./function-types";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 const LABEL = "text-[12px] font-medium uppercase tracking-wide text-ink-faint";
 const FIELD = "rounded border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60";
@@ -105,13 +106,20 @@ export function FunctionTypesPage({ env, edit = null, onChanged }: { env: string
     // The action types say which function sizes them. Unread, the list still shows, and says less.
     Promise.all([fetchFunctionTypes(env), fetchDeclaredActionTypes(env).catch(() => null)]).then(
       ([list, actions]) => !stale && setRead({ state: "read", list, actions }),
-      (e: unknown) => !stale && setRead({ state: "failed", why: why(e, "Check the connection and read again.") }),
+      (e: unknown) => {
+        if (stale) return;
+        const said = why(e, "Check the connection and read again.");
+        // A list already on screen stays there, with the form open on it.
+        setRead((cur) => (cur.state === "read" ? cur : { state: "failed", why: said }));
+        setProblem(`The list could not be read again: ${said}`);
+      },
     );
     return () => {
       stale = true;
     };
   }, [env]);
   useEffect(() => load(), [load]);
+  useOnReturn(() => void load());
 
   if (!env) return <p className="text-xs text-ink-muted">Open an environment to read its function types.</p>;
   if (read.state === "loading") return <p className="text-xs text-ink-muted">Reading the function types…</p>;

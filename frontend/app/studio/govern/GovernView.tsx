@@ -7,7 +7,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 
@@ -15,6 +14,7 @@ import { apiFetch } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
 import { useStudio } from "../StudioShell";
+import { useOnReturn, usePageParams } from "../tab-page";
 
 interface AuditEvent {
   id: string;
@@ -47,7 +47,7 @@ const OUTCOME_TONE: Record<string, string> = {
 
 export default function GovernView() {
   const { hasKey, selectedEnv } = useStudio();
-  const searchParams = useSearchParams();
+  const searchParams = usePageParams();
   const view = searchParams?.get("view") === "review" ? "review" : "audit";
 
   const [events, setEvents] = useState<AuditEvent[]>([]);
@@ -83,6 +83,7 @@ export default function GovernView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useOnReturn(() => void load());
 
   async function resolve(id: string, decision: "confirmed" | "rejected") {
     if (!selectedEnv) return;

@@ -46,6 +46,7 @@ import {
 } from "../connectivity-api";
 import { createDataset, getDataset, listDatasets, type Dataset } from "../datasets-api";
 import { useStudio } from "../StudioShell";
+import { useOnReturn } from "../tab-page";
 
 const COL_X = { source: 40, dataset: 330, object_type: 620 } as const;
 const NODE_W = 210;
@@ -123,6 +124,7 @@ export default function LineageView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useOnReturn(() => void load());
 
   // Column layout by role, so the chain reads left to right.
   const placed = useMemo<Placed[]>(() => {

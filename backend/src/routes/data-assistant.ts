@@ -146,7 +146,7 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "Ask the data agent how a connected source enters the ontology",
         description:
-          "Streams one JSON line per event: `status`, `step` (what the software read or tested), `plan` (a proposal with its test on every row), " +
+          "Streams one JSON line per event: `status`, `step` (what the software read or tested), `plan` (a proposal with its test on every row), `open` (a page to show in a tab, from a closed list), " +
           "then `done`, or `failed`. The model is shown counts, how values are written, and codes shared by at least five rows; a column that " +
           "identifies a person reaches it by name alone. Nothing is written but the audit line: a plan enters only through `/data-agent/connect`.",
         tags: ["datasets"],

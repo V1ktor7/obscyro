@@ -24,6 +24,21 @@ vi.mock("../AlertBanner", () => ({ AlertPill: () => null }));
 const studio = vi.hoisted(() => ({ hasKey: true, selectedEnv: "mtl" as string | null, health: "ok", signOut: vi.fn(), environments: [{ slug: "mtl", name: "Montreal", type: "operations" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }));
 vi.mock("../StudioShell", () => ({ useStudio: () => studio }));
 
+/** A page with a form, that says its address and whether it is looked at. */
+const alive = vi.hoisted(() => ({ mounts: 0 }));
+vi.mock("../pages", async () => {
+  const { useEffect } = await import("react");
+  const { useArrivals, useOnScreen, usePageParams } = await import("../tab-page");
+  return {
+    PageOf: ({ id }: { id: string }) => {
+      const params = usePageParams().toString();
+      const said = `${useOnScreen() ? "shown" : "hidden"} ${params} ${useArrivals()}`;
+      useEffect(() => { alive.mounts += 1; }, []);
+      return <div data-testid={id} data-said={said}>The page itself<input aria-label={`Name in ${id}`} /></div>;
+    },
+  };
+});
+
 import Workspace from "./Workspace";
 import { forgetTalks } from "./use-talks";
 
@@ -276,11 +291,10 @@ describe("the model", () => {
 describe("the pages, in tabs", () => {
   const menu = () => within(screen.getByRole("navigation", { name: "Studio" }));
   const at = () => tabs().getByRole("button", { current: "page" }).textContent;
-  const Page = () => <p>The page itself</p>;
   const follow = (name: string) => act(() => go(menu().getByRole("link", { name }).getAttribute("href")!));
 
   it("lists every page of the Studio, one section unfolded at a time", async () => {
-    render(<Workspace><Page /></Workspace>);
+    render(<Workspace />);
     await screen.findAllByText("Wastewater");
     const links = () => within(screen.getByRole("region", { name: "Pages" })).getAllByRole("link").map((a) => a.textContent);
     expect(links()).toEqual(["Ontology", "Twin", "Models", "Data tools", "Govern"]);
@@ -293,10 +307,10 @@ describe("the pages, in tabs", () => {
   });
 
   it("opens a page in a tab, once, and closing it goes back to the one beside", async () => {
-    render(<Workspace><Page /></Workspace>);
+    render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
     follow("Twin");
-    expect(screen.getByText("The page itself")).toBeTruthy();
+    expect(screen.getByTestId("/studio/command")).toBeTruthy();
     expect(at()).toBe("Network");
     act(() => go("/studio/analysis?env=mtl"));
     act(() => go("/studio/command?env=mtl"));
@@ -309,8 +323,55 @@ describe("the pages, in tabs", () => {
     expect(screen.queryByText("The page itself")).toBeNull();
   });
 
+  it("keeps what was typed in a page while another one is read, and lets go of it when its tab closes", async () => {
+    nav.url = "/studio/manager?view=objectTypes&env=mtl";
+    render(<Workspace />);
+    await act(async () => undefined);
+    const id = "/studio/manager?view=objectTypes";
+    const field = () => screen.getByLabelText(`Name in ${id}`) as HTMLInputElement;
+    fireEvent.input(field(), { target: { value: "Ward" } });
+    act(() => go("/studio/live?env=mtl&unit=u1"));
+    // Hidden, it keeps its own address and knows that nobody looks at it.
+    expect(field().value).toBe("Ward");
+    expect(screen.getByTestId(id).dataset.said).toBe("hidden view=objectTypes&env=mtl 0");
+    expect(screen.getByTestId(id).parentElement!.className).toBe("hidden");
+    const mounted = alive.mounts;
+    fireEvent.click(tabs().getByRole("button", { name: "Object types" }));
+    expect(field().value).toBe("Ward");
+    expect(screen.getByTestId(id).dataset.said).toMatch(/^shown/);
+    expect(alive.mounts).toBe(mounted);
+    press("Close Object types");
+    expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it("opens again what a link names, but not when a tab is only looked at again", async () => {
+    nav.url = "/studio/live?env=mtl&unit=u1";
+    render(<Workspace />);
+    await act(async () => undefined);
+    const arrivals = () => screen.getByTestId("/studio/live").dataset.said!.split(" ")[2];
+    const first = arrivals();
+    act(() => go("/studio/command?env=mtl"));
+    fireEvent.click(tabs().getByRole("button", { name: "Units" }));
+    expect(arrivals()).toBe(first);
+    act(() => go("/studio/command?env=mtl"));
+    act(() => go("/studio/live?env=mtl&unit=u1"));
+    expect(Number(arrivals())).toBe(Number(first) + 1);
+  });
+
+  it("does not close, to make room, a page in which something was typed", async () => {
+    nav.url = "/studio/manager?view=discover";
+    render(<Workspace />);
+    await act(async () => undefined);
+    fireEvent.input(screen.getByLabelText("Name in /studio/manager?view=discover"), { target: { value: "x" } });
+    for (const v of ["objectTypes", "linkTypes", "properties", "schema", "instances", "actionTypes", "functions", "rules"]) act(() => go(`/studio/manager?view=${v}`));
+    const open = tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
+    expect(open).toHaveLength(8);
+    expect(open).toContain("Close Discover");
+    expect(open).not.toContain("Close Object types");
+  });
+
   it("keeps the row of tabs short: past eight pages the oldest closes, never a source", async () => {
-    render(<Workspace><Page /></Workspace>);
+    render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
     for (const v of ["discover", "objectTypes", "linkTypes", "properties", "schema", "instances", "actionTypes", "functions", "rules"]) act(() => go(`/studio/manager?view=${v}`));
     const open = tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
@@ -322,12 +383,12 @@ describe("the pages, in tabs", () => {
 
   it("finds a page where it was left, and after a reload too", async () => {
     nav.url = "/studio/live?env=mtl&unit=u7";
-    const { unmount } = render(<Workspace><Page /></Workspace>);
+    const { unmount } = render(<Workspace />);
     expect(at()).toBe("Units");
     fireEvent.click(menu().getByRole("button", { name: "New mapping" }));
     expect(await screen.findByText("What do you want to connect?")).toBeTruthy();
     unmount();
-    render(<Workspace><Page /></Workspace>);
+    render(<Workspace />);
     fireEvent.click(tabs().getByRole("button", { name: "Units" }));
     expect(nav.url).toBe("/studio/live?env=mtl&unit=u7");
   });
@@ -341,7 +402,7 @@ describe("the pages, in tabs", () => {
 
   it("leaves the map its width, and folds the panel beside any page on one click", async () => {
     nav.url = "/studio/command?env=mtl";
-    render(<Workspace><Page /></Workspace>);
+    render(<Workspace />);
     await act(async () => undefined);
     const panelClass = () => screen.getByRole("navigation", { name: "Studio", hidden: true }).className;
     expect(panelClass()).not.toContain("lg:flex");
@@ -367,9 +428,9 @@ describe("the pages, in tabs", () => {
   it("starts no page before the project is known, and still has its menu without one", () => {
     studio.selectedEnv = null;
     nav.url = "/studio/command";
-    const { rerender } = render(<Workspace finding><Page /></Workspace>);
+    const { rerender } = render(<Workspace finding />);
     expect(screen.queryByText("The page itself")).toBeNull();
-    rerender(<Workspace><Page /></Workspace>);
+    rerender(<Workspace />);
     expect(screen.getByText("The page itself")).toBeTruthy();
     expect(menu().getByRole("link", { name: "Govern" })).toBeTruthy();
   });

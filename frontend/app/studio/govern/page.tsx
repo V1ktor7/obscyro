@@ -1,11 +1,4 @@
-import { Suspense } from "react";
-
-import GovernView from "./GovernView";
-
-export default function GovernPage() {
-  return (
-    <Suspense fallback={<div className="flex-1" />}>
-      <GovernView />
-    </Suspense>
-  );
+/** The address only: the frame around every page draws it in its tab (`studio/pages.tsx`). */
+export default function Page() {
+  return null;
 }

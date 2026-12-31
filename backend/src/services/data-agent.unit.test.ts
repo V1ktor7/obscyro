@@ -177,3 +177,31 @@ test("a request carries the plan on the table and what was asked before", async 
   assert.equal(r.last.say, "This source has no price.");
   assert.equal(r.use.proposed, false);
 });
+
+test("a page is opened from a closed list, on a type that exists, and nothing is written", async () => {
+  const { db, asked } = fake();
+  const run = async (turns: unknown[]) => {
+    const events: AgentEvent[] = [];
+    const sent: string[] = [];
+    await runAgent(db, env, source, { model: "m", request: "show me", before: [], plan: null }, (e) => events.push(e), undefined, async (a) => {
+      sent.push(a.user);
+      return { data: turns[Math.min(sent.length - 1, turns.length - 1)], model: "m", inputTokens: 1, outputTokens: 1 };
+    });
+    return { sent, opened: events.filter((e) => e.type === "open"), last: events.at(-1)! };
+  };
+  const open = (page: string, type: string | null) => ({ say: "Here.", action: { do: "open", page, type } });
+
+  const shown = await run([open("objects", "Installation")]);
+  assert.deepEqual(shown.opened, [{ type: "open", page: "objects", object: "Installation" }]);
+  assert.equal(shown.last.type === "done" && shown.last.say, "Here.");
+
+  // A type a page has no use for is dropped, not refused.
+  assert.deepEqual((await run([open("network", "Installation")])).opened, [{ type: "open", page: "network", object: null }]);
+
+  const refused = await run([open("api_keys", null), open("toString", null), open("objects", "Ghost"), open("objects", null), open("network", null)]);
+  assert.equal(refused.sent.length, 5);
+  assert.match(refused.sent[2]!, /cannot be opened from here/);
+  assert.match(refused.sent[4]!, /Name an object type/);
+  assert.equal(refused.opened.length, 1);
+  assert.ok(asked.every((q) => !/INSERT|UPDATE|DELETE/.test(q)));
+});

@@ -12,7 +12,6 @@
  * here it is looked at.
  */
 
-import { useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -26,6 +25,7 @@ import { AnalysisPlot, changeSaid, fmtOf, hoursSaid, linesOf, titleOf } from "./
 import { HowToRead } from "../command/HowToRead";
 import { SavedViews } from "./SavedViews";
 import { useAnalysis, useRule } from "./use-analysis";
+import { useOnScreen, usePageParams } from "../tab-page";
 
 const FIELD = "h-9 rounded-full border border-line bg-surface/85 px-3 text-[14px] text-ink focus:border-brand focus:outline-none";
 const pill = (on: boolean) => cn("h-7 rounded-full px-3 text-[13px]", on ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink");
@@ -51,7 +51,8 @@ const firstOf = (list: readonly SeriesLine[]): string | null => {
 
 export default function AnalysisView() {
   const { hasKey, selectedEnv: env } = useStudio();
-  const params = useSearchParams();
+  const params = usePageParams();
+  const onScreen = useOnScreen();
   // Read once: from then on the address follows the page, and not the page the address.
   const [opened] = useState(() => questionFrom(params));
   const [q, setQ] = useState<Question>(opened.q);
@@ -88,8 +89,9 @@ export default function AnalysisView() {
     setQ((was) => (was.sites.length > 0 ? was : first.reduce((x, r) => addSite(x, r.id), was)));
   }, [answer, rule]);
   useEffect(() => {
-    if (series) window.history.replaceState(window.history.state, "", hrefOf(series, q));
-  }, [series, q]);
+    // Hidden, the address in the bar is another page's.
+    if (series && onScreen) window.history.replaceState(window.history.state, "", hrefOf(series, q));
+  }, [series, q, onScreen]);
 
   const lines = answer ? linesOf(answer, q) : [];
   const fmt = fmtOf(answer?.unit ?? null);

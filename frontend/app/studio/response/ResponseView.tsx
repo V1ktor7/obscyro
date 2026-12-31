@@ -3,7 +3,6 @@
 import { askText } from "../ask-text";
 import { Loader2, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
@@ -30,6 +29,7 @@ import { useAlertFeed } from "../AlertFeed";
 import { SIGNAL_PARAM, situationHref, unitHref } from "../alert-feed-state";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
+import { useOnReturn, usePageParams } from "../tab-page";
 
 // ---------------------------------------------------------------------------
 // The response board.
@@ -129,7 +129,7 @@ export default function ResponseView() {
   // An alert links here with its signal in the address. The board is asked
   // for that signal by name: the list stops at the most recent ones, and an
   // alert open for weeks links to a signal far older than that.
-  const linkedSignal = useSearchParams().get(SIGNAL_PARAM);
+  const linkedSignal = usePageParams().get(SIGNAL_PARAM);
   const linkedId = linkedSignal && UUID.test(linkedSignal) ? linkedSignal : null;
 
   // Two readings can be in flight (a view just changed, the feed just moved):
@@ -156,6 +156,7 @@ export default function ResponseView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useOnReturn(() => void load());
 
   // The board follows the signals on its own. The shell's alert feed says how
   // many signals are open and when one last changed; when either moves, the

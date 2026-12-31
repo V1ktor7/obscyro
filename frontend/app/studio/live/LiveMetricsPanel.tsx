@@ -15,6 +15,7 @@ import {
   type MetricsSnapshot,
 } from "../live-api";
 import { formatFreshness } from "../twin-ui";
+import { useOnScreen } from "../tab-page";
 
 type LiveMetricsPanelProps = {
   env: string;
@@ -33,12 +34,15 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
 
   const where = whereInput.trim() || undefined;
 
+  const onScreen = useOnScreen();
   useEffect(() => {
     if (!env || !hasKey) {
       setMetrics(null);
       setMode("idle");
       return;
     }
+    // Nobody looks: the last figures stay, and no stream is held open for them.
+    if (!onScreen) return;
 
     let pollId: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
@@ -75,7 +79,7 @@ export default function LiveMetricsPanel({ env, hasKey }: LiveMetricsPanelProps)
       stopStream();
       if (pollId) clearInterval(pollId);
     };
-  }, [env, hasKey, where]);
+  }, [env, hasKey, where, onScreen]);
 
   const handleScore = useCallback(async () => {
     if (!env || !scoreInstanceId.trim()) return;

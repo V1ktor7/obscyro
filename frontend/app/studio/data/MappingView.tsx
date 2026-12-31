@@ -8,11 +8,11 @@
  * proposal on every row, and nothing enters before a person connects it.
  */
 
-import { ArrowUp, Plus, Square } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Plus, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { getDataset, type Dataset } from "../datasets-api";
-import type { Step } from "./data-agent-api";
+import type { Opening, Step } from "./data-agent-api";
 import type { Models } from "./data-assistant-api";
 import { RoundButton, since } from "./data-ui";
 import { ModelPicker } from "./ModelPicker";
@@ -67,9 +67,12 @@ export interface MappingViewProps {
   onText: (t: string) => void;
   onSource: () => void;
   onAdd: () => void;
+  /** The name of a page the agent opened; undefined when this role does not have it. */
+  pageOf: (what: Opening) => string | undefined;
+  onOpen: (what: Opening) => void;
 }
 
-export function MappingView({ dataset, now, talks, models, model, onModel, text, onText, onSource, onAdd }: MappingViewProps) {
+export function MappingView({ dataset, now, talks, models, model, onModel, text, onText, onSource, onAdd, pageOf, onOpen }: MappingViewProps) {
   const id = dataset.id;
   const talk = talks.of(id);
   const { plan, report } = talk;
@@ -102,6 +105,15 @@ export function MappingView({ dataset, now, talks, models, model, onModel, text,
             if (e.k === "me") return <p key={i} className="max-w-[86%] self-end whitespace-pre-wrap break-words rounded-2xl bg-surface-hover px-4 py-3 text-[17px] text-ink">{e.text}</p>;
             if (e.k === "say") return <p key={i} className="px-1 text-[17px] text-ink">{e.text}</p>;
             if (e.k === "step") { const g = groups.find((x) => x.at === i); return g ? <Steps key={i} steps={g.steps} /> : null; }
+            if (e.k === "open") {
+              const name = pageOf(e.open);
+              return name ? (
+                <button key={i} type="button" onClick={() => onOpen(e.open)} className="flex min-h-12 w-fit max-w-full items-center gap-3 rounded-2xl bg-canvas-raised px-4 text-left text-[16px] text-ink hover:bg-surface-hover">
+                  <span className="min-w-0 truncate">{name}{e.open.object ? <span className="text-ink-muted"> · {e.open.object}</span> : null}</span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                </button>
+              ) : <p key={i} className="px-1 text-[15px] text-ink-muted">Your role does not open this page.</p>;
+            }
             if (i !== last || !plan || !report) return null;
             return (
               <div key={i} className="flex flex-col gap-4">
@@ -114,8 +126,8 @@ export function MappingView({ dataset, now, talks, models, model, onModel, text,
           })}
 
           {talk.busy ? <p role="status" className="flex items-center gap-2.5 px-1 text-[15px] text-ink-muted"><Rings />{talk.busy}</p> : null}
-          {talk.connected || (last >= 0 && (idle || !talks.canStop(id))) ? <Changes talk={talk} idle={idle} onPlan={(p) => void talks.apply(id, p)} onConnect={() => void talks.connect(id)} onTakeBack={() => void talks.takeBack(id)} onRestore={() => talks.undo(id)} /> : null}
-          {!plan && talk.past.length && idle && !talk.connected ? <button type="button" onClick={() => talks.undo(id)} className="min-h-10 w-fit rounded-full bg-surface-hover px-4 text-[15px] text-ink hover:bg-line-strong">Restore</button> : null}
+          {talk.connected || (last >= 0 && (idle || !talks.canStop(id))) ? <Changes talk={talk} idle={idle} onSee={(type) => onOpen({ page: "objects", object: type })} onPlan={(p) => void talks.apply(id, p)} onConnect={() => void talks.connect(id)} onTakeBack={() => void talks.takeBack(id)} onRestore={() => talks.undo(id)} /> : null}
+          {!plan && talk.past.some((p) => p.plan) && idle && !talk.connected ? <button type="button" onClick={() => talks.undo(id)} className="min-h-10 w-fit rounded-full bg-surface-hover px-4 text-[15px] text-ink hover:bg-line-strong">Restore</button> : null}
           {!talk.log.length && idle && !talk.connected ? (
             model ? (
               <button type="button" onClick={() => void talks.ask(id, model, null)} className="min-h-12 w-fit rounded-2xl bg-surface-hover px-4 text-left text-[16px] text-ink hover:bg-line-strong">Find what this source is, and connect it</button>

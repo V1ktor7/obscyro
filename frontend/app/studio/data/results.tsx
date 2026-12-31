@@ -199,7 +199,7 @@ function Detail({ id, plan, report, canEdit, onPlan }: { id: string; plan: Plan;
  * The changes to the ontology, like the files an editor says were changed:
  * a line each, undone alone, and one button that makes them real.
  */
-export function Changes({ talk, idle, onPlan, onConnect, onTakeBack, onRestore }: { talk: Talk; idle: boolean; onPlan: (p: Plan | null) => void; onConnect: () => void; onTakeBack: () => void; onRestore: () => void }) {
+export function Changes({ talk, idle, onPlan, onConnect, onTakeBack, onRestore, onSee }: { talk: Talk; idle: boolean; onPlan: (p: Plan | null) => void; onConnect: () => void; onTakeBack: () => void; onRestore: () => void; onSee: (type: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const { plan, report, connected } = talk;
@@ -215,7 +215,12 @@ export function Changes({ talk, idle, onPlan, onConnect, onTakeBack, onRestore }
         {connected ? (
           sure ? (
             <><Pill disabled={!idle} onClick={() => { setSure(false); onTakeBack(); }}>Remove</Pill><Pill main onClick={() => setSure(false)}>Keep</Pill></>
-          ) : connected.undoable ? <Pill disabled={!idle} onClick={() => setSure(true)}>Take back</Pill> : null
+          ) : (
+            <>
+              {connected.type ? <Pill onClick={() => onSee(connected.type!)}>See the objects</Pill> : null}
+              {connected.undoable ? <Pill disabled={!idle} onClick={() => setSure(true)}>Take back</Pill> : null}
+            </>
+          )
         ) : (
           <>
             {talk.past.length ? <button type="button" disabled={!idle} title="Back to before the last change" onClick={onRestore} className="min-h-10 rounded-full px-3 text-[15px] text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50">Restore</button> : null}

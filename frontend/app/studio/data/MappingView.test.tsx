@@ -13,7 +13,8 @@ const ai = vi.hoisted(() => ({ fetchModels: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
 const agent = vi.hoisted(() => ({ askAgent: vi.fn(), testPlan: vi.fn(), connectPlan: vi.fn(), disconnectPlan: vi.fn() }));
 vi.mock("./data-agent-api", async (orig) => ({ ...(await orig<typeof import("./data-agent-api")>()), ...agent }));
-vi.mock("next/navigation", () => { const router = { push: vi.fn() }; const params = new URLSearchParams(); return { useRouter: () => router, usePathname: () => "/studio/data", useSearchParams: () => params }; });
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => { const router = { push }; const params = new URLSearchParams(); return { useRouter: () => router, usePathname: () => "/studio/data", useSearchParams: () => params }; });
 vi.mock("../AlertBanner", () => ({ AlertPill: () => null }));
 vi.mock("../StudioShell", () => ({ useStudio: () => ({ hasKey: true, selectedEnv: "mtl", environments: [{ slug: "mtl", name: "Montreal" }], fullScreen: false, setFullScreen: vi.fn(), bumpOntology: vi.fn(), setSelectedEnv: vi.fn(), refreshEnvironments: vi.fn() }) }));
 
@@ -146,11 +147,37 @@ describe("a source and its agent", () => {
   });
 
   it("knows a source it connected before", async () => {
-    pipes.listPipelines.mockResolvedValue({ pipelines: [{ id: "p", slug: "link-d1234567-capacity", status: "live", lastRunAt: "x", lastStatus: "succeeded", edges: [], nodes: [{ id: "o", kind: "object_output", config: { madeType: true } }] }] });
+    pipes.listPipelines.mockResolvedValue({ pipelines: [{ id: "p", slug: "link-d1234567-capacity", status: "live", lastRunAt: "x", lastStatus: "succeeded", edges: [], nodes: [{ id: "o", kind: "object_output", config: { madeType: true, objectTypeName: "Capacity" } }] }] });
     render(<Workspace />);
     fireEvent.click(within(await screen.findByRole("region", { name: "Mappings" })).getByRole("button", { name: "Permits, connected" }));
     expect(await screen.findByText("Connected to your ontology")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Take back" })).toBeTruthy();
+    press("See the objects");
+    expect(push).toHaveBeenLastCalledWith("/studio/manager?view=instances&env=mtl&type=Capacity");
+  });
+
+  it("shows the page the agent opens, and leaves a line to open it again", async () => {
+    answers({ type: "open", page: "objects", object: "Installation" }, { type: "done", say: null, plan: null, report: null, model: "h" });
+    await open();
+    press("Find what this source is, and connect it");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/studio/manager?view=instances&env=mtl&type=Installation"));
+    expect(screen.queryByText("I found nothing to propose.")).toBeNull();
+    push.mockClear();
+    press(/^Instances ?· Installation$/);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds a tab without taking the screen from somebody who went elsewhere, and opens no page it was not given", async () => {
+    let on: (e: AgentEvent) => void = () => undefined;
+    agent.askAgent.mockImplementation((_e: string, _b: unknown, f: (e: AgentEvent) => void) => { on = f; return new Promise<void>(() => undefined); });
+    await open();
+    press("Find what this source is, and connect it");
+    fireEvent.click(screen.getByRole("button", { name: "Live sources" }));
+    push.mockClear();
+    act(() => { on({ type: "open", page: "network", object: null }); on({ type: "open", page: "toString", object: null }); });
+    expect(push).not.toHaveBeenCalled();
+    const tabs = within(screen.getByRole("group", { name: "Tabs" }));
+    expect(tabs.getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Close Permits", "Close Network"]);
   });
 });
 

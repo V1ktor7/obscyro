@@ -12,7 +12,6 @@
 
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/auth";
@@ -23,6 +22,7 @@ import { useStudio } from "../StudioShell";
 import { ALERT_PARAM, SIGNAL_PARAM, UNIT_PARAM, signalHref, unitHref } from "../alert-feed-state";
 import { getSituation, printed, type AlertReading, type SignalFollowUp, type SituationCard, type ValueAge } from "../situation-api";
 import PreparedResponses from "./PreparedResponses";
+import { useEvery, usePageParams } from "../tab-page";
 
 /** The card reads itself again this often: a figure left on screen grows old without saying so. */
 export const REREAD_MS = 30_000;
@@ -144,7 +144,7 @@ function FollowUp({ f }: { f: SignalFollowUp }) {
 
 export default function SituationView() {
   const { selectedEnv } = useStudio();
-  const params = useSearchParams();
+  const params = usePageParams();
   const unit = params.get(UNIT_PARAM);
   const alert = params.get(ALERT_PARAM);
   const signal = params.get(SIGNAL_PARAM);
@@ -186,11 +186,11 @@ export default function SituationView() {
   }, [read]);
 
   const testing = card?.responses?.some((r) => r.live.state === "testing") ?? false;
+  const again = useEvery();
   const every = testing ? REREAD_TESTING_MS : REREAD_MS;
   useEffect(() => {
-    const timer = setInterval(() => void read(), every);
-    return () => clearInterval(timer);
-  }, [read, every]);
+    return again(() => void read(), every);
+  }, [read, every, again]);
 
   if (!selectedEnv) {
     return <p className="p-6 text-[14px] text-ink-muted">Choose a project to read a situation.</p>;

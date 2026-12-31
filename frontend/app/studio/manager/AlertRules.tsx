@@ -43,6 +43,7 @@ import {
 } from "./alert-rules";
 import { RuleTrialBox } from "./RuleTrial";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 // ---------------------------------------------------------------------------
 // Ontology › Rules: when the twin raises an alert.
@@ -125,7 +126,11 @@ export function AlertRulesPage({ env }: { env: string | null }) {
         if (!stale) setRead({ state: "read", rules: r.rules ?? [], metrics: m.metrics ?? [], formulas: r.formulas ?? [], signalTypes: board.signalTypes ?? [], actionTypes: types });
       },
       (e: unknown) => {
-        if (!stale) setRead({ state: "failed", why: why(e, "Check the connection and read again.") });
+        if (stale) return;
+        const said = why(e, "Check the connection and read again.");
+        // A list already on screen stays there, with the form open on it.
+        setRead((cur) => (cur.state === "read" ? cur : { state: "failed", why: said }));
+        setProblem(`The list could not be read again: ${said}`);
       },
     );
     return () => {
@@ -133,6 +138,7 @@ export function AlertRulesPage({ env }: { env: string | null }) {
     };
   }, [env]);
   useEffect(() => load(), [load]);
+  useOnReturn(() => void load());
 
   if (!env) return <p className="text-xs text-ink-muted">Open an environment to read its rules.</p>;
   if (read.state === "loading") return <p className="text-xs text-ink-muted">Reading the rules…</p>;

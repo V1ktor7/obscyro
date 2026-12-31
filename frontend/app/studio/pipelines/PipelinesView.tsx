@@ -43,6 +43,7 @@ import {
 } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
+import { useOnReturn } from "../tab-page";
 
 // ---------------------------------------------------------------------------
 // Pipeline Builder.
@@ -128,6 +129,10 @@ export default function PipelinesView() {
   useEffect(() => {
     void load();
   }, [load]);
+  // The draft on screen is left alone: only what it can read from is read again.
+  useOnReturn(() => {
+    if (selectedEnv) listDatasets(selectedEnv).then((d) => setDatasets(d.datasets)).catch(() => undefined);
+  });
 
   function open(p: Pipeline) {
     setCurrent(p);

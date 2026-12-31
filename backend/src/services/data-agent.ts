@@ -24,6 +24,25 @@ import type { EnvironmentRow } from "./ontology.js";
 
 export const MAX_TURNS = 8;
 
+/**
+ * What the agent may put in front of the person, and nothing else. Opening a
+ * page shows it: it changes nothing in it. The pages of accounts, rights and
+ * keys are not on the list.
+ */
+export const OPENS = {
+  network: "the map of the network",
+  units: "the units of the network and their live figures",
+  analysis: "the past of a measure, as a curve",
+  object_types: "the object types and what each one carries",
+  objects: "the objects of one type, as rows",
+  schema: "the graph of the types and their links",
+  action_types: "what the organisation declared it can do",
+  rules: "the alert rules",
+} as const;
+export type Opens = keyof typeof OPENS;
+/** The pages that open on one type. */
+const ON_A_TYPE: ReadonlySet<string> = new Set<Opens>(["object_types", "objects"]);
+
 const str = { type: "string" };
 const orNull = { anyOf: [{ type: "string" }, { type: "null" }] };
 const obj = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
@@ -45,6 +64,7 @@ const SCHEMA: JsonAsk["schema"] = {
         act("count_unique", { columns: { type: "array", items: str }, newest: orNull }),
         act("read_column", { column: str }),
         act("propose", { plan: PLAN }),
+        act("open", { page: { type: "string", enum: Object.keys(OPENS) }, type: orNull }),
         act("answer", {}),
       ],
     },
@@ -57,6 +77,7 @@ How you work
 - The software has already counted the columns and compared their codes with every object in the ontology. "matches" lists where a column and a property name the same things. Trust it; never guess a match.
 - When you are unsure, ask the software: count_unique says whether some columns tell the rows apart, read_column shows more of a column's codes. Do not ask for what you were already given.
 - propose sends a plan. The software tries it on every row and answers with the result. Correct what fails and propose again.
+- open puts a page of the software in a tab beside the talk, and ends your turn. Use it only when the person asks to see something, not to announce a plan. It changes nothing. Pages: ${Object.entries(OPENS).map(([k, v]) => `${k}, ${v}`).join("; ")}. type: the exact name of an object type of the ontology, for objects and object_types; null for the others. A plan that is not connected yet has no objects to show.
 - answer is for a question that calls for no change, or a request that cannot be done here. Say it in "say".
 
 A good plan
@@ -78,6 +99,7 @@ export type AgentEvent =
   | { type: "status"; message: string }
   | { type: "step"; step: Step }
   | { type: "plan"; plan: Plan; report: Report }
+  | { type: "open"; page: Opens; object: string | null }
   | { type: "done"; say: string | null; plan: Plan | null; report: Report | null; model: string; turns: number }
   | { type: "failed"; message: string };
 
@@ -188,6 +210,21 @@ export async function runAgent(
     const column = (name: unknown) => source.columns.find((c) => c.name === name && !c.locked);
 
     if (action.do === "answer") return done(traced(say, given()));
+
+    if (action.do === "open") {
+      const { page, type } = action;
+      if (typeof page !== "string" || !Object.hasOwn(OPENS, page)) {
+        tell({ error: "This page cannot be opened from here." });
+        continue;
+      }
+      const object = ON_A_TYPE.has(page) && typeof type === "string" ? type : null;
+      if ((page === "objects" && !object) || (object && !types.some((t) => t.name === object))) {
+        tell({ error: "Name an object type that is in the ontology." });
+        continue;
+      }
+      onEvent({ type: "open", page: page as Opens, object });
+      return done(traced(say, given()));
+    }
 
     if (action.do === "count_unique") {
       const asked = Array.isArray(action.columns) ? action.columns : [];

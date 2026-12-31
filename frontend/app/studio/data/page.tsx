@@ -1,11 +1,4 @@
-import { Suspense } from "react";
-
-import DataSection from "./DataSection";
-
-export default function DataPage() {
-  return (
-    <Suspense fallback={<div className="flex-1" />}>
-      <DataSection />
-    </Suspense>
-  );
+/** The address only: the frame around every page draws it in its tab (`studio/pages.tsx`). */
+export default function Page() {
+  return null;
 }

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getStoredKey } from "@/lib/auth";
 
-import { askAgent, connectPlan, disconnectPlan, heard, NEW_TALK, remember, restore, testPlan, type Connected, type Plan, type Talk } from "./data-agent-api";
+import { askAgent, connectPlan, disconnectPlan, heard, NEW_TALK, remember, restore, testPlan, type Connected, type Opening, type Plan, type Talk } from "./data-agent-api";
 
 type Talks = Record<string, Talk>;
 
@@ -32,13 +32,15 @@ const WRITING = ["Connecting", "Taking it back"];
 const num = (n: number) => n.toLocaleString("en-CA");
 const say = (t: Talk, text: string): Talk => ({ ...t, busy: null, log: [...t.log, { k: "say", text }] });
 
-export function useTalks(env: string, known: (id: string) => Connected | null, onChanged: () => void) {
+export function useTalks(env: string, known: (id: string) => Connected | null, onChanged: () => void, onOpen: (id: string, what: Opening) => void) {
   const [talks, setTalks] = useState<Talks>(() => recall(env));
   /** What is running for each source, and which question is the last: the answer to an older one is let go. */
   const running = useRef(new Map<string, AbortController>());
   const turns = useRef(new Map<string, number>());
   const knownRef = useRef(known);
   knownRef.current = known;
+  const openRef = useRef(onOpen);
+  openRef.current = onOpen;
 
   useEffect(() => {
     // Nobody is left to see what was running end: it is said to have stopped, not left turning.
@@ -73,6 +75,7 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
         if (!mine()) return;
         if (e.type === "done" || e.type === "failed") ended = true;
         change(id, (t) => heard(t, e));
+        if (e.type === "open") openRef.current(id, e);
       }, control.signal);
       if (!ended && mine()) change(id, (t) => say(t, "The answer was cut before its end. Ask again."));
     } catch (e) {
@@ -102,7 +105,7 @@ export function useTalks(env: string, known: (id: string) => Connected | null, o
     change(id, (t) => ({ ...t, busy: "Connecting" }));
     try {
       const made = await connectPlan(env, id, plan);
-      change(id, (t) => ({ ...say(t, `Connected. ${num(made.objects)} objects written${made.linked ? `, ${num(made.linked)} links` : ""}.`), connected: made, past: [] }));
+      change(id, (t) => ({ ...say(t, `Connected. ${num(made.objects)} objects written${made.linked ? `, ${num(made.linked)} links` : ""}.`), connected: { ...made, type: plan.type }, past: [] }));
       onChanged();
     } catch (e) {
       change(id, (t) => say(t, (e as Error).message));

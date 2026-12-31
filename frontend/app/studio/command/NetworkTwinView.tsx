@@ -16,7 +16,6 @@
 import { askText } from "../ask-text";
 import "mapbox-gl/dist/mapbox-gl.css";
 
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 
@@ -188,6 +187,7 @@ import {
   ringBounds,
 } from "./polygon-draw";
 import { Hint } from "../Hint";
+import { useArrivals, useEvery, useOnScreen, usePageParams } from "../tab-page";
 
 // The token and basemaps are shared with the Scenarios globe: ../map-style.
 const MONTREAL: [number, number] = [-73.5673, 45.5017];
@@ -414,8 +414,14 @@ export default function NetworkTwinView() {
   // What a shown model forecasts past a rule's threshold: listed beside the open alerts, never among them.
   const aheadAlerts: FeedAhead[] = useMemo(() => alertFeed.feed?.ahead ?? [], [alertFeed.feed]);
   // An alert raised ahead named in the address: the link the alert list of the Studio gives it.
-  const linkedAhead = useSearchParams().get(AHEAD_PARAM);
+  const linkedAhead = usePageParams().get(AHEAD_PARAM);
+  // Hidden behind another tab, the map keeps its state and asks nothing of the server.
+  const arrivals = useArrivals();
+  const onScreen = useOnScreen();
+  const every = useEvery();
   const linkedAheadOpened = useRef<string | null>(null);
+  // A link leads here again: the alert it names is opened again.
+  useEffect(() => { linkedAheadOpened.current = null; }, [arrivals]);
   const [feedEvents, setFeedEvents] = useState<{ id: string; receivedAt: string }[]>([]);
   // Always a site, never a unit: the two do not share identifiers. A line of the
   // explorer is a unit, and what its click selected is kept beside it in `picked`.
@@ -483,7 +489,7 @@ export default function NetworkTwinView() {
   const [windowHours, setWindowHours] = useState(72);
   const [inspectorFolded, setInspectorFolded] = useState(false);
   // The timeline under the map.
-  const [timelineOpen, setTimelineOpen] = useState(() => typeof window !== "undefined" && window.innerHeight >= 700);
+  const [timelineOpen, setTimelineOpen] = useState(() => typeof window !== "undefined" && window.innerHeight >= 700 && window.innerWidth >= 640);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -679,7 +685,7 @@ export default function NetworkTwinView() {
   // Enter finishes the ring, Escape abandons it. A drawing tool that can only
   // be left with the mouse is a trap once the pointer is out over the map.
   useEffect(() => {
-    if (!drawArea) return;
+    if (!drawArea || !onScreen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDrawArea(null);
@@ -694,7 +700,7 @@ export default function NetworkTwinView() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawArea, env, savingShape]);
+  }, [drawArea, env, savingShape, onScreen]);
 
   async function createSite() {
     if (!env || !pendingPos || savingSite) return;
@@ -782,9 +788,8 @@ export default function NetworkTwinView() {
   useEffect(() => {
     fittedRef.current = false;
     void load();
-    const handle = setInterval(() => void load(), 30_000);
-    return () => clearInterval(handle);
-  }, [load]);
+    return every(() => void load(), 30_000);
+  }, [load, every]);
 
   const loadShapes = useCallback(async () => {
     if (!env) {
@@ -1227,12 +1232,12 @@ export default function NetworkTwinView() {
         .catch(() => !cancelled && setMapForecastsHeld((held) => (held && held.key === key ? held : { key, forecasts: [] })));
     };
     read();
-    const again = setInterval(read, FORECASTS_EVERY_MS);
+    const again = every(read, FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, badgeMetric]);
+  }, [every, env, badgeMetric]);
   // Kept with the measure they were read for: one measure's forecast never paints another.
   const liveForecasts = useMemo(
     () => forecastBySite(network?.sites ?? [], mapForecastsHeld && mapForecastsHeld.key === mapForecastsKey ? mapForecastsHeld.forecasts : []),
@@ -1317,16 +1322,17 @@ export default function NetworkTwinView() {
     return m;
   }, [network]);
 
-  // Saved shapes onto the map.
   // The map follows its tab: the panel beside it opens and folds without the window changing size.
   useEffect(() => {
     const box = containerRef.current;
     if (!box || !mapReady || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => mapRef.current?.resize());
+    // Hidden it measures nothing, and must not shrink to it.
+    const watch = new ResizeObserver(() => { if (box.clientWidth) mapRef.current?.resize(); });
     watch.observe(box);
     return () => watch.disconnect();
   }, [mapReady]);
 
+  // Saved shapes onto the map.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -1828,12 +1834,12 @@ export default function NetworkTwinView() {
       });
     };
     void read();
-    const again = setInterval(() => void read(), INSPECTOR_EVERY_MS);
+    const again = every(() => void read(), INSPECTOR_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, readUnitId, badgeMetric, keptOverTime]);
+  }, [every, env, readUnitId, badgeMetric, keptOverTime]);
 
   const [laneHeld, setLaneHeld] = useState<{ key: string; history: TwinUnitHistory | null } | null>(null);
   const laneKey = readUnitId && keptOverTime ? `${readUnitId}|${badgeMetric}|${windowHours}` : null;
@@ -1845,12 +1851,12 @@ export default function NetworkTwinView() {
         .then((history) => !cancelled && setLaneHeld({ key: laneKey, history }))
         .catch(() => !cancelled && setLaneHeld({ key: laneKey, history: null }));
     void read();
-    const again = setInterval(() => void read(), INSPECTOR_EVERY_MS);
+    const again = every(() => void read(), INSPECTOR_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, readUnitId, badgeMetric, windowHours, laneKey, timelineOpen]);
+  }, [every, env, readUnitId, badgeMetric, windowHours, laneKey, timelineOpen]);
 
   // What an imported model forecasts for that unit, when the display rule lets
   // one through (C6). Forecasts are frozen by unit, like what was kept: a site
@@ -1868,12 +1874,12 @@ export default function NetworkTwinView() {
         // A read that fails keeps what was last read for this unit, and shows nothing for another.
         .catch(() => !cancelled && setForecastsHeld((held) => (held && held.unitId === readUnitId ? held : { unitId: readUnitId, forecasts: [] })));
     void read();
-    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    const again = every(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, readUnitId, forecastsAsked]);
+  }, [every, env, readUnitId, forecastsAsked]);
   // Kept with the unit they were read for: one unit's forecast never shows under another's name.
   const unitForecasts = useMemo(() => (forecastsHeld && forecastsHeld.unitId === readUnitId ? forecastsHeld.forecasts : []), [forecastsHeld, readUnitId]);
 
@@ -1961,12 +1967,12 @@ export default function NetworkTwinView() {
         // A read that fails keeps what was last read for this project, and says so when there is nothing.
         .catch(() => !cancelled && setLeversHeld((held) => (held && held.env === env && held.types ? held : { env, types: null })));
     void read();
-    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    const again = every(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, leversWanted]);
+  }, [every, env, leversWanted]);
   const siteLevers: SiteLevers | undefined = useMemo(() => {
     if (!env || !selected || !readUnitId || !forecastOnScreen) return undefined;
     // A type bounded to some sites is listed where one of them is this unit, or stands above or under it.
@@ -1992,12 +1998,12 @@ export default function NetworkTwinView() {
         // A read that fails keeps what was last read for this unit, and lists nothing for another.
         .catch(() => !cancelled && setDecisionsHeld((held) => (held && held.unitId === readUnitId ? held : null)));
     void read();
-    const again = setInterval(() => void read(), FORECASTS_EVERY_MS);
+    const again = every(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      again();
     };
-  }, [env, readUnitId, decisionsAsked]);
+  }, [every, env, readUnitId, decisionsAsked]);
   const unitDecisions = decisionsHeld && decisionsHeld.unitId === readUnitId ? decisionsHeld.list : null;
   // What the forecast on screen will ask for at that unit, held against the staff and the stocks it has.
   const suppliesStamp = unitForecasts.find((f) => f.metric === badgeMetric)?.issuedAt ?? null;
@@ -2161,12 +2167,12 @@ export default function NetworkTwinView() {
         .catch(() => !cancelled && setScenarioHeld((held) => (held && held.key === key && held.counted ? held : { key, counted: null, at: Date.now() })));
     void read();
     // What was measured does not change: it is counted once.
-    const again = scenarioPast ? null : setInterval(() => void read(), FORECASTS_EVERY_MS);
+    const again = scenarioPast ? null : every(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
-      if (again) clearInterval(again);
+      again?.();
     };
-  }, [inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, scenarioPast, scrubbing, whatIfKey, eventsAsked, struckExact, setsKey, selectedSiteId]);
+  }, [every, inScenario, env, readUnitId, badgeMetric, scenarioAt, scenarioIssued, scenarioPast, scrubbing, whatIfKey, eventsAsked, struckExact, setsKey, selectedSiteId]);
   useEffect(() => {
     if (!scrubbing) setAnchor(scenarioPast ? pastShown : null);
   }, [scrubbing, scenarioPast, pastShown]);
@@ -2211,13 +2217,13 @@ export default function NetworkTwinView() {
         .catch(() => !cancelled && setSeveralHeld((held) => (held && held.of === severalOf && held.text === severalText && held.read ? held : { of: severalOf, text: severalText, read: null })));
     // Several presses in a row are one question.
     const first = setTimeout(() => void read(), 350);
-    const again = severalAsOf ? null : setInterval(() => void read(), FORECASTS_EVERY_MS);
+    const again = severalAsOf ? null : every(() => void read(), FORECASTS_EVERY_MS);
     return () => {
       cancelled = true;
       clearTimeout(first);
-      if (again) clearInterval(again);
+      again?.();
     };
-  }, [severalText, env, badgeMetric, severalAsOf, severalOf]);
+  }, [every, severalText, env, badgeMetric, severalAsOf, severalOf]);
   const severalRead = severalHere && severalHeld?.of === severalOf ? severalHeld : null;
   const hitRows = useMemo(() => (severalRead?.read ? struckRows(severalRead.read.units, hits, reachable, badgeRule) : null), [severalRead, hits, reachable, badgeRule]);
   // The list takes the timeline once an event hits a second site. A site opened from it is drawn alone, until the list is asked for again.
@@ -2231,13 +2237,13 @@ export default function NetworkTwinView() {
     setTimelineOpen(true);
   }, []);
   useEffect(() => {
-    if (!pickingHere) return;
+    if (!pickingHere || !onScreen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") stopPicking();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pickingHere, stopPicking]);
+  }, [pickingHere, stopPicking, onScreen]);
   // Every site an event hits is ringed on the map, and says what it comes to.
   useEffect(() => {
     const tags = !inScenario ? NO_TAGS : hitTags(hits, hitRows ?? [], reachable, (v) => formatMetricValue(v, badgeUnit ?? "number"));
@@ -2451,6 +2457,17 @@ export default function NetworkTwinView() {
       : undefined;
   // Which side of the map holds an open panel: the timeline runs between them.
   const leftOpen = inScenario ? whatIfOpen : railOpen;
+  // One panel fills a phone: the one just opened takes the place of the other.
+  const siteOpen = inScenario ? !scenarioBlocked && resultOpen : !!selected && !inspectorFolded;
+  const wasOpen = useRef({ left: leftOpen, right: siteOpen });
+  useEffect(() => {
+    const was = wasOpen.current;
+    wasOpen.current = { left: leftOpen, right: siteOpen };
+    if (!leftOpen || !siteOpen || window.innerWidth >= 768) return;
+    if (!was.right) (inScenario ? setWhatIfOpen : setRailOpen)(false);
+    else if (inScenario) setResultOpen(false);
+    else setInspectorFolded(true);
+  }, [leftOpen, siteOpen, inScenario]);
   const rightOpen = inScenario ? !scenarioBlocked && resultOpen : !!selected && !inspectorFolded;
   const pickWorld = (next: World) => {
     setWorld(next);
@@ -2570,7 +2587,7 @@ export default function NetworkTwinView() {
     setRailOpen(true);
     // `pickSite` is rebuilt at every render and reads nothing this effect waits for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkedAhead, aheadAlerts, siteOfUnit]);
+  }, [linkedAhead, aheadAlerts, siteOfUnit, arrivals]);
   const alertMeasure = useMemo(() => {
     if (!alertShown) return null;
     const def = twinMetrics.find((m) => m.key === alertShown.metric);
@@ -2697,7 +2714,7 @@ export default function NetworkTwinView() {
         ) : null}
       </div>
 
-      <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-5 pb-3 pt-2">
+      <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-3 pt-2 sm:px-5">
         {error ? (
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-[13px] text-danger-ink shadow-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
@@ -2710,14 +2727,14 @@ export default function NetworkTwinView() {
         {/* Three columns over the map, and the timeline in the last row. An open panel runs the whole height and the
             timeline between the open ones; folded, they leave it the width. Opening the timeline never takes height
             from a panel being read. On a narrow screen the timeline keeps a row of its own. */}
-        <div className="relative grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3">
-        <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-2 xl:col-start-2">
-        <h1 className="pointer-events-none w-full truncate text-[46px] font-light leading-[1.05] tracking-[-0.02em] text-ink">
+        <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3">
+        <div className="col-start-1 row-start-1 flex md:col-span-3 min-w-0 flex-wrap items-center gap-2 xl:col-span-1 xl:col-start-2">
+        <h1 className="pointer-events-none w-full truncate text-[30px] font-light sm:text-[46px] leading-[1.05] tracking-[-0.02em] text-ink">
           {inScenario ? "Scenario" : "Network"}
           {inScenario ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-teal">a copy of the network</span> : null}
           {pastShown !== null ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-ink-body">as it was, {pastSaid(pastShown)}</span> : null}
         </h1>
-        <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 max-sm:overflow-x-auto max-sm:![scrollbar-width:none] max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap sm:flex-wrap">
         <WorldSwitch world={world} onPick={pickWorld} />
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. */}
@@ -2983,7 +3000,7 @@ export default function NetworkTwinView() {
 
           <div className={cn("col-start-1 row-start-2 flex min-h-0 items-start gap-2 xl:row-start-1", leftOpen ? cn("xl:row-span-3", MARKS_ROOM_WIDE) : "xl:row-span-2")}>
           {inScenario ? (
-            <div className="pointer-events-auto flex max-h-full min-h-0 w-[344px] shrink-0 flex-col gap-2 overflow-y-auto">
+            <div className="pointer-events-auto flex max-h-full min-h-0 w-[344px] max-w-full shrink-0 flex-col gap-2 overflow-y-auto">
             <WhatIfPanel
               className="max-h-none shrink-0"
               open={whatIfOpen}
@@ -3078,7 +3095,7 @@ export default function NetworkTwinView() {
           {/* Layers rail */}
         <aside
           className={cn(
-            "pointer-events-auto max-h-full min-h-0 w-[344px] shrink-0 flex-col gap-2 overflow-hidden",
+            "pointer-events-auto max-h-full min-h-0 w-[344px] max-w-full shrink-0 flex-col gap-2 overflow-hidden",
             railOpen && !inScenario ? "flex" : "hidden",
           )}
         >
@@ -3586,9 +3603,9 @@ export default function NetworkTwinView() {
               has something to be a fraction of. Left to the height of its
               content, a long inspector ran past the bottom of the map with its
               buttons out of reach, and nothing scrolled. */}
-          <div className={cn("col-start-3 row-start-2 flex min-h-0 items-start gap-2 xl:row-start-1", rightOpen ? cn("xl:row-span-3", MARKS_ROOM_WIDE) : "xl:row-span-2")}>
+          <div className={cn("col-start-1 row-start-2 flex min-h-0 max-w-full items-start gap-2 justify-self-end md:col-start-3 xl:row-start-1", !siteOpen && (leftOpen ? "max-md:hidden" : "max-md:mb-14 max-md:items-end"), rightOpen ? cn("xl:row-span-3", MARKS_ROOM_WIDE) : "xl:row-span-2")}>
           {/* The right column: the inspector of what is selected. It folds, and scrolls inside itself when the map is short. */}
-          <div className="flex max-h-full min-h-0 w-[344px] shrink-0 flex-col gap-3">
+          <div className="flex max-h-full min-h-0 w-[344px] max-w-full shrink-0 flex-col gap-3">
         {inScenario && !scenarioBlocked && selected && scenarioPeak ? (
           <ScenarioResult
             className={resultOpen ? "max-h-none min-h-[6rem] shrink" : "max-h-none shrink-0"}
@@ -3702,7 +3719,7 @@ export default function NetworkTwinView() {
           </div>
           </div>
 
-                <div className="pointer-events-auto col-start-2 row-start-2 flex items-end gap-1.5 self-end">
+                <div className={cn("pointer-events-auto col-start-1 row-start-2 flex items-end gap-1.5 self-end justify-self-end md:col-start-2 md:justify-self-auto", (leftOpen || siteOpen) && "max-md:hidden")}>
                 <button type="button" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in" className={ROUND}>
                   <Plus className="h-4 w-4" />
                 </button>
@@ -3757,7 +3774,7 @@ export default function NetworkTwinView() {
             at the top of the Layers tab (MapKey); the row stops short of the bottom edge, so that the map's own
             wordmark and attribution stay readable under it, where no panel reaches. */}
         <TimelineRow
-          className={cn("col-span-3 col-start-1 row-start-3", leftOpen && "xl:col-start-2", leftOpen && rightOpen ? "xl:col-span-1" : leftOpen || rightOpen ? "xl:col-span-2" : "")}
+          className={cn("col-start-1 row-start-3 md:col-span-3", leftOpen && "xl:col-start-2", leftOpen && rightOpen ? "xl:col-span-1" : leftOpen || rightOpen ? "xl:col-span-2" : "")}
           alerts={alerts}
           feedEvents={feedEvents}
           windowHours={windowHours}

@@ -175,7 +175,8 @@ export default function StudioShell({ children }: { children: ReactNode }) {
   // Command palette: Cmd/Ctrl+K anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // The page in front may have taken it for its own search.
+      if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
@@ -339,9 +340,9 @@ export default function StudioShell({ children }: { children: ReactNode }) {
             email={identity?.email || null}
             role={identity?.roles[0] ?? null}
             onSearch={() => setPaletteOpen(true)}
-          >
-            {children}
-          </Workspace>
+          />
+          {/* Empty: a route only makes its address exist. */}
+          {children}
         </Suspense>
       </div>
 

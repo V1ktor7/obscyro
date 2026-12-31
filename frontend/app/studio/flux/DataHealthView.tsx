@@ -46,6 +46,7 @@ import {
   type QualityFlag,
 } from "../quality-api";
 import { useStudio } from "../StudioShell";
+import { useEvery } from "../tab-page";
 
 type FindingFilter = "all" | "quality" | "flux" | "errors";
 
@@ -105,12 +106,12 @@ export default function DataHealthView() {
     }
   }, [env]);
 
+  const every = useEvery();
   useEffect(() => {
     setError(null);
     void load();
-    const handle = setInterval(() => void load(), 30_000);
-    return () => clearInterval(handle);
-  }, [load]);
+    return every(() => void load(), 30_000);
+  }, [load, every]);
 
   const feeds = useMemo<Feed[]>(() => {
     const out: Feed[] = [];

@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -32,6 +31,7 @@ import type { HistoryState } from "./unit-history";
 import { reportLines, sourceNotes } from "./unit-trends";
 import UnitsBoard, { type StreamMode } from "./UnitsBoard";
 import { type Measure } from "./units-list";
+import { useArrivals, useEvery, useOnScreen, usePageParams } from "../tab-page";
 
 // ---------------------------------------------------------------------------
 // Units: every unit of the twin, live, ranked on one measure.
@@ -83,10 +83,13 @@ export default function UnitsView() {
   const { refresh: refreshAlerts } = useAlertFeed();
 
   // An alert, or a signal, links here with its unit in the address: that unit is selected on arrival.
-  const linkedUnit = useSearchParams().get(UNIT_PARAM);
+  const arrivals = useArrivals();
+  const onScreen = useOnScreen();
+  const every = useEvery();
+  const linkedUnit = usePageParams().get(UNIT_PARAM);
   useEffect(() => {
     if (linkedUnit) setSelectedUnitId(linkedUnit);
-  }, [linkedUnit]);
+  }, [linkedUnit, arrivals]);
 
   useEffect(() => {
     if (!env) return;
@@ -141,6 +144,8 @@ export default function UnitsView() {
       setStreamMode("idle");
       return;
     }
+    // Nobody looks: the last reading stays, and no stream is held open for it.
+    if (!onScreen) return;
 
     let pollId: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
@@ -177,7 +182,7 @@ export default function UnitsView() {
       stop();
       if (pollId) clearInterval(pollId);
     };
-  }, [env, hasKey, isOperations]);
+  }, [env, hasKey, isOperations, onScreen]);
 
   // Read again at each new reading of the tree, without emptying the sheet in between.
   const computedAt = snapshot?.computedAt;
@@ -206,12 +211,12 @@ export default function UnitsView() {
         .then((history) => { if (!cancelled) setHistoryHeld({ key: historyKey, state: { state: "read", history } }); })
         .catch(() => { if (!cancelled) setHistoryHeld({ key: historyKey, state: { state: "failed" } }); });
     void read();
-    const again = setInterval(() => void read(), HISTORY_EVERY_MS);
+    const stop = every(() => void read(), HISTORY_EVERY_MS);
     return () => {
       cancelled = true;
-      clearInterval(again);
+      stop();
     };
-  }, [env, selectedUnitId, historyKey, measure.key, isOperations]);
+  }, [env, selectedUnitId, historyKey, measure.key, isOperations, every]);
 
   const history: HistoryState | null = !selectedUnitId || metricDefs === null
     ? null
