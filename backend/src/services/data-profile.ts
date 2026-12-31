@@ -259,7 +259,7 @@ export async function newestRows(db: DbClient, datasetId: string, column: string
   const last = now && (await newestIn(db, dataset, column));
   if (!now || !last) return [];
   const { rows } = await db.query<{ data: Record<string, unknown> }>(
-    `SELECT r.data FROM app.dataset_row r WHERE ${now.where} AND r.data->>$2 = $3 ORDER BY r.id LIMIT $4`,
+    `SELECT r.data FROM app.dataset_row r WHERE ${now.where} AND r.data->>$2 = $3 ORDER BY r.id + 0 LIMIT $4`,
     [now.id, column, last.value, limit],
   );
   return rows.map((r) => r.data);

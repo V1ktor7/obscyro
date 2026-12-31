@@ -283,13 +283,13 @@ export async function previewRows(
     );
     return rows.map((r) => r.data);
   }
+  // "+ 0" keeps the planner off the primary key: walking it in order reads the
+  // rows of every dataset before the first one of a recent version.
   const { rows } = await db.query<{ data: Record<string, unknown> }>(
     `SELECT r.data
        FROM app.dataset_row r
-       JOIN app.dataset_version v ON v.id = r.version_id
-      WHERE r.dataset_id = $1
-        AND v.version = (SELECT MAX(version) FROM app.dataset_version WHERE dataset_id = $1)
-      ORDER BY r.id ASC
+      WHERE r.version_id = (SELECT id FROM app.dataset_version WHERE dataset_id = $1 ORDER BY version DESC LIMIT 1)
+      ORDER BY r.id + 0
       LIMIT $2`,
     [datasetId, limit],
   );
