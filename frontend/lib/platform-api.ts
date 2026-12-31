@@ -71,6 +71,11 @@ export async function revokeKey(id: string): Promise<{ ok: true }> {
   return apiFetch(`/v1/keys/${id}`, { method: "DELETE" });
 }
 
+/** Replaces the access code of the account signed in here. */
+export async function changeCode(current: string, next: string): Promise<{ ok: true }> {
+  return apiFetch("/v1/account/code", { method: "POST", body: { current, next } });
+}
+
 /** If localStorage key prefix matches a server key, reuse it; else null. */
 export function matchingStoredKey(keys: ApiKeySummary[]): ApiKeySummary | null {
   const stored = getStoredKey();

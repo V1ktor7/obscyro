@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { DbClient } from "../lib/db.js";
 import { AppError, NotFound } from "../lib/errors.js";
 import { generateApiKey } from "../services/auth.js";
-import { listUserKeys, resolveUserIdForApiKey, verifyUserLogin } from "../services/login.js";
+import { recordAudit } from "../services/audit.js";
+import { changeCode, listUserKeys, resolveUserIdForApiKey, verifyUserLogin } from "../services/login.js";
 
 const FREE_QUOTA = 1000;
 
@@ -114,11 +115,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         summary: "Platform login (email + access code)",
         description:
-          "Verifies credentials and returns the user profile plus active API key metadata (prefix only, never full secrets).",
+          "Verifies credentials and returns the user profile plus active API key metadata (prefix only, never full secrets). Ten tries per email in fifteen minutes, right or wrong, shared with `/keys/mint` and `/account/code`; then 429 until the fifteen minutes are over. A right code starts the count again.",
         tags: ["auth"],
         security: [],
         body: loginBody,
-        response: { 200: loginResponse, 401: errorEnvelope },
+        response: { 200: loginResponse, 401: errorEnvelope, 429: errorEnvelope },
       },
     },
     async (req) => {
@@ -170,7 +171,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
           code: z.string().min(1),
           name: z.string().trim().min(1).max(80),
         }),
-        response: { 201: createKeyResponse, 401: errorEnvelope },
+        response: { 201: createKeyResponse, 401: errorEnvelope, 429: errorEnvelope },
       },
     },
     async (req, reply) => {
@@ -183,6 +184,27 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         req.body.name,
       );
       return reply.code(201).send({ key });
+    },
+  );
+
+  app.post(
+    "/account/code",
+    {
+      schema: {
+        summary: "Change one's own access code",
+        description:
+          "Asks for the present code as well as the bearer key, and counts it as a sign-in try. The new one has 12 characters or more. Keys already issued keep working: revoke them one by one with `DELETE /keys/:id`.",
+        tags: ["auth"],
+        body: z.object({ current: z.string().min(1).max(500), next: z.string().min(1).max(500) }),
+        response: { 200: z.object({ ok: z.literal(true) }), 400: errorEnvelope, 401: errorEnvelope, 403: errorEnvelope, 429: errorEnvelope },
+      },
+    },
+    async (req) => {
+      const userId = req.apiKey ? await resolveUserIdForApiKey(req.db, req.apiKey.id) : null;
+      if (!userId) throw new AppError("INVALID_API_KEY", "API key required.", 401);
+      await changeCode(req.db, userId, req.body.current, req.body.next);
+      await recordAudit(req.db, { actorUserId: userId, action: "account.code.change", resourceType: "user", resourceId: userId });
+      return { ok: true as const };
     },
   );
 

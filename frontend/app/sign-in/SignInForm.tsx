@@ -57,6 +57,8 @@ export default function SignInForm() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError(t("signin.invalid"));
+      } else if (err instanceof ApiError && err.code === "TOO_MANY_TRIES") {
+        setError(t("signin.tooMany"));
       } else {
         setError((err as Error).message);
       }

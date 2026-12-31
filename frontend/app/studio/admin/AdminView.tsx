@@ -15,6 +15,7 @@ import { AlertTriangle, KeyRound, Loader2, Settings, Users } from "lucide-react"
 import { apiFetch } from "@/lib/auth";
 
 import { useStudio } from "../StudioShell";
+import AccessCodeCard from "./AccessCodeCard";
 import ApiKeysPanel from "./ApiKeysPanel";
 
 type View = "members" | "environments" | "keys";
@@ -176,7 +177,10 @@ export default function AdminView() {
             </table>
           </div>
         ) : view === "keys" ? (
-          <ApiKeysPanel />
+          <div className="flex flex-col gap-5">
+            <AccessCodeCard />
+            <ApiKeysPanel />
+          </div>
         ) : (
           <div className="space-y-1.5">
             {environments.map((e) => (
