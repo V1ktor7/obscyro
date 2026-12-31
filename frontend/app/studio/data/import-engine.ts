@@ -89,22 +89,37 @@ const words = (name: string) => flat(name.replace(/([a-z])([A-Z])/g, "$1 $2")).s
 const PLACE = /^(install|hopita|hospita|etabliss|site|facilit|centre|center|clini|unit|service|ville|city|region|station|muni)/;
 const ID_WORD: [RegExp, string][] = [
   [/^(nom|noms|prenom|prenoms|name|names|firstname|lastname|surname|fullname)$/, "A name"],
-  [/^(ramq|nam|nas|sin|ssn|medicare|assurance)$/, "A health or social number"],
+  [/^(ramq|nam|nas|nss|sin|ssn|medicare|assurance)$/, "A health or social number"],
   [/^(tel|telephone|phone|cell|mobile|courriel|email|mail)$/, "A way to reach someone"],
-  [/^(adresse|address|rue|street|postal|postaux|zip)$/, "Where someone lives"],
+  [/^(adresse|address|rue|street|postal|postaux|zip|zipcode|postcode|codepostal|cp)$/, "Where someone lives"],
   [/^(mrn|dossier|patient|patientid|usager|chart)$/, "A record number"],
 ];
+const SOCIAL = /(^| )(social (security|insurance)|(securite|assurance) sociale)( |$)/;
+/** One caregiver. The plural is left alone: "medecins" counts them. */
+const CAREGIVER = /^(medecin|docteur|chirurgien|chirurgienne|praticien|praticienne|infirmier|infirmiere|doctor|physician|surgeon|provider|practitioner|clinician|nurse)$/;
+/** What makes such a column about caregivers in general: how many, how long, of what kind. */
+const ABOUT_MANY = /^(nb|nbre|nombre|count|total|heure|heures|hour|hours|etp|fte|ratio|taux|rate|type|specialite|specialty|cout|cost)$/;
+const YES_NO = /^(0|1|o|n|y|oui|non|yes|no|true|false|vrai|faux)$/i;
 const ID_VALUE: [RegExp, string][] = [
   [/[a-z]{4}[ -]?\d{4}[ -]?\d{4}\b/i, "Looks like a health number"],
+  [/(^|\D)(\d{3}-\d{2}-\d{4}|\d{3}-\d{3}-\d{3})(\D|$)/, "Looks like a social number"],
   [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, "Looks like an e-mail address"],
   [/(^|\D)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(\D|$)/, "Looks like a phone number"],
   [/\b[a-z]\d[a-z] ?\d[a-z]\d\b/i, "Looks like a postal code"],
 ];
 
+/** "medecin", "provider_id", "med_resp": a column that names one caregiver. The product follows the network, never a person. */
+function namesCaregiver(w: string[], values: string[]): boolean {
+  const one = w.some((x) => CAREGIVER.test(x)) || (w.some((x) => /^(med|dr)$/.test(x)) && w.some((x) => /^(resp|responsable|traitant|trait|famille)$/.test(x)));
+  return one && !w.some((x) => ABOUT_MANY.test(x)) && !(values.length > 0 && values.every((v) => YES_NO.test(v)));
+}
+
 function identityOf(name: string, values: string[]): string | null {
   const w = words(name);
   if (!w.some((x) => PLACE.test(x))) {
     for (const [re, why] of ID_WORD) if (w.some((x) => re.test(x))) return why;
+    if (SOCIAL.test(w.join(" "))) return "A health or social number";
+    if (namesCaregiver(w, values)) return "Follows one caregiver";
   }
   // One value in twenty is enough: a free text that carries a few health numbers is a file of health numbers.
   for (const [re, why] of ID_VALUE) if (values.filter((v) => re.test(v)).length * 20 >= Math.max(values.length, 1)) return why;

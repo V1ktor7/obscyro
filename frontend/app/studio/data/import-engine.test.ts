@@ -38,6 +38,26 @@ describe("reading a file", () => {
     expect(measure("c1", [{ c1: "TREM 1234 5678" }, ...Array.from({ length: 19 }, () => ({ c1: "ok" }))]).column.identity).not.toBeNull();
   });
 
+  it("locks social numbers, postal codes and caregivers, whatever the column is called", () => {
+    const why = (name: string, ...v: string[]) => measure(name, Array.from({ length: 20 }, (_, i) => ({ [name]: v[i % v.length]! }))).column.identity;
+    for (const n of ["nss", "social_security_number", "SocialInsuranceNumber", "no_securite_sociale"]) expect(why(n, "12345")).toMatch(/social number/);
+    expect(why("c1", "999-49-3944")).toMatch(/social number/);
+    expect(why("c1", "046-454-286")).toMatch(/social number/);
+    for (const n of ["cp", "CodePostal", "zipcode"]) expect(why(n, "02368")).toMatch(/lives/);
+    for (const n of ["med_resp", "provider_id", "medecin", "Médecin traitant"]) expect(why(n, "P001", "P002")).toMatch(/caregiver/);
+    // A count, a kind, a yes or no: nobody is followed.
+    for (const n of ["nb_medecin", "nurse_hours", "medecins", "provider_type", "lits_med"]) expect(why(n, "12", "14")).toBeNull();
+    expect(why("medecin_famille", "O", "N")).toBeNull();
+    // Dates, amounts and codes are not social numbers.
+    for (const v of ["2026-12-31", "31-12-2026", "123 456 789", "162673000"]) expect(why("c1", v)).toBeNull();
+  });
+
+  it("neither lets a social number out nor shows it to the assistant", () => {
+    const d = newDraft("a.csv", Array.from({ length: 40 }, (_, i) => ({ nss: `999-49-394${i % 4}`, quart: i % 2 ? "Jour" : "Nuit" })));
+    expect(JSON.stringify([entry(d, TODAY), describeColumns(d)])).not.toContain("999-49");
+    expect(stuck(d, "nss")).toMatch(/identifies a person/);
+  });
+
   it("gives each column its role, and asks only about what it cannot tell", () => {
     const { fields: f, people } = draft();
     expect([f.date_naiss!.role, f.arrivee!.role, f.duree!.role, f.quart!.role, f.prio!.role]).toEqual(["age", "when", "number", "category", "category"]);
