@@ -234,41 +234,6 @@ export const dict = {
     "footer.tagline":
       "Data interoperability and operational decision support for health networks. Connect published sources, model them once, compare the responses.",
 
-    "signup.title": "Create your Obscyro account",
-    "signup.subtitle":
-      "Three quick steps. We'll mint a free API key and drop you into the console.",
-    "signup.stepLabel": "Step",
-    "signup.of": "of",
-    "signup.account": "Account",
-    "signup.useCase": "Use case",
-    "signup.review": "Review",
-    "signup.email": "Work email",
-    "signup.emailPlaceholder": "you@hospital.com",
-    "signup.name": "Full name",
-    "signup.namePlaceholder": "Jane Doe",
-    "signup.company": "Company (optional)",
-    "signup.companyPlaceholder": "Acme Health",
-    "signup.useCaseQuestion": "Which best describes you?",
-    "signup.useCase.developer": "Developer / engineer",
-    "signup.useCase.research": "Researcher / data scientist",
-    "signup.useCase.clinical": "Clinician / health system",
-    "signup.useCase.other": "Other",
-    "signup.terms":
-      "I have read the terms of use and agree to them.",
-    "signup.next": "Continue",
-    "signup.back": "Back",
-    "signup.submit": "Generate my API key",
-    "signup.submitting": "Generating…",
-    "signup.alreadyHaveKey": "Already have a key?",
-    "signup.signinHere": "Sign in here",
-    "signup.summaryEmail": "Email",
-    "signup.summaryName": "Name",
-    "signup.summaryCompany": "Company",
-    "signup.summaryUseCase": "Use case",
-    "signup.summaryPlan": "Plan",
-    "signup.planFree": "Free · 1,000 calls / month",
-    "signup.errorEmailExists":
-      "An account with this email already has an active key. Sign in by pasting that key.",
 
     "signin.title": "Sign in to Obscyro",
     "signin.subtitle":
@@ -663,41 +628,6 @@ export const dict = {
     "footer.tagline":
       "Interopérabilité des données et aide à la décision opérationnelle pour les réseaux de santé. Relier les sources publiées, les modéliser une fois, comparer les réponses.",
 
-    "signup.title": "Créez votre compte Obscyro",
-    "signup.subtitle":
-      "Trois étapes rapides. On génère une clé API gratuite et on vous emmène dans la console.",
-    "signup.stepLabel": "Étape",
-    "signup.of": "sur",
-    "signup.account": "Compte",
-    "signup.useCase": "Cas d'usage",
-    "signup.review": "Récap",
-    "signup.email": "Email professionnel",
-    "signup.emailPlaceholder": "vous@hopital.fr",
-    "signup.name": "Nom complet",
-    "signup.namePlaceholder": "Jeanne Dupont",
-    "signup.company": "Entreprise (optionnel)",
-    "signup.companyPlaceholder": "Acme Santé",
-    "signup.useCaseQuestion": "Qu'est-ce qui vous décrit le mieux ?",
-    "signup.useCase.developer": "Développeur / ingénieur",
-    "signup.useCase.research": "Chercheur / data scientist",
-    "signup.useCase.clinical": "Clinicien / établissement de santé",
-    "signup.useCase.other": "Autre",
-    "signup.terms":
-      "J’ai lu les conditions d’utilisation et je les accepte.",
-    "signup.next": "Continuer",
-    "signup.back": "Retour",
-    "signup.submit": "Générer ma clé API",
-    "signup.submitting": "Génération…",
-    "signup.alreadyHaveKey": "Déjà une clé ?",
-    "signup.signinHere": "Connectez-vous ici",
-    "signup.summaryEmail": "Email",
-    "signup.summaryName": "Nom",
-    "signup.summaryCompany": "Entreprise",
-    "signup.summaryUseCase": "Cas d'usage",
-    "signup.summaryPlan": "Plan",
-    "signup.planFree": "Free · 1 000 appels / mois",
-    "signup.errorEmailExists":
-      "Un compte avec cet email a déjà une clé active. Connectez-vous en collant cette clé.",
 
     "signin.title": "Connexion à Obscyro",
     "signin.subtitle":

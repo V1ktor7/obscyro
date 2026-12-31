@@ -2,7 +2,6 @@
 export const PUBLIC_PATH_PATTERNS: RegExp[] = [
   /^\/health\/?$/,
   /^\/v1\/health\/?$/,
-  /^\/v1\/onboard\/?$/,
   /^\/v1\/login\/?$/,
   /^\/v1\/keys\/mint\/?$/,
   /^\/v1\/webhooks\/[^/]+\/?$/,

@@ -9,7 +9,10 @@
 import { Download, MonitorDown, Upload, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { download, listPeople, putInstaller, readDesktopApp, share, takeBack, type DesktopApp, type Person } from "./desktop-app-api";
+import { ApiError } from "@/lib/auth";
+
+import { askText } from "../ask-text";
+import { createAccount, download, listPeople, putInstaller, readDesktopApp, share, takeBack, type DesktopApp, type Person } from "./desktop-app-api";
 
 const quiet = "flex min-h-10 items-center gap-2 rounded-full bg-surface-hover px-4 text-[14px] text-ink hover:text-ink-muted disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4";
 
@@ -19,6 +22,9 @@ export function DesktopAppCard() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** An account just made, with its code: gone once closed, the server only has its hash. */
+  const [made, setMade] = useState<{ email: string; code: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   // Not read: nothing is shown, as for someone it was not shared with.
@@ -37,6 +43,22 @@ export function DesktopAppCard() {
       setBusy(null);
     }
   };
+  /** Shared with the account, which is made first when there is none and the person gives a name for it. */
+  const give = async (to: string) => {
+    try {
+      await share(to);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== "USER_NOT_FOUND") throw e;
+      const name = await askText(`${to} has no account.\nName of the person, to create one:`);
+      if (!name?.trim()) return;
+      const { code } = await createAccount(to, name.trim());
+      setCopied(false);
+      setMade({ email: to, code });
+      await share(to);
+    }
+    setEmail("");
+    await reload();
+  };
   const reload = async () => setPeople(await listPeople());
   const percent = (what: string) => (done: number) => setBusy(`${what} ${Math.floor(done * 100)}%`);
 
@@ -51,7 +73,7 @@ export function DesktopAppCard() {
           <span className="block text-[13px] text-ink-muted">{got ? `${got.version} · ${Math.round(got.size / 1e6)} MB` : "No version here yet"}</span>
         </span>
         {app.mayGrant ? (
-          <button type="button" aria-expanded={people !== null} disabled={busy !== null} onClick={() => (people ? setPeople(null) : void run("Reading", reload))} className={quiet}><Users aria-hidden="true" />Who has access</button>
+          <button type="button" aria-expanded={people !== null} disabled={busy !== null} onClick={() => (people ? (setPeople(null), setMade(null)) : void run("Reading", reload))} className={quiet}><Users aria-hidden="true" />Who has access</button>
         ) : null}
         {got ? (
           <button type="button" disabled={busy !== null} onClick={() => void run("Downloading", () => download(got, percent("Downloading")))} className="flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] text-inverse hover:bg-ink-muted disabled:opacity-50">
@@ -74,11 +96,19 @@ export function DesktopAppCard() {
               </li>
             ))}
           </ul>
-          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void run("Saving", async () => { await share(email.trim()); setEmail(""); await reload(); }); }}>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email of an Obscyro account" placeholder="Email of an Obscyro account" className="min-h-10 min-w-0 flex-1 rounded-full bg-surface px-4 text-[14px] text-ink outline-none ring-1 ring-line placeholder:text-ink-faint focus:ring-brand-edge" />
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void run("Saving", () => give(email.trim())); }}>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email of the person" placeholder="Email of the person" className="min-h-10 min-w-0 flex-1 rounded-full bg-surface px-4 text-[14px] text-ink outline-none ring-1 ring-line placeholder:text-ink-faint focus:ring-brand-edge" />
             <button type="submit" disabled={busy !== null} className={quiet}>Give access</button>
             <button type="button" disabled={busy !== null} onClick={() => file.current?.click()} className={quiet}><Upload aria-hidden="true" />New version</button>
           </form>
+          {made ? (
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3 text-[14px] text-ink">
+              <span className="w-full text-ink-muted">Access code of {made.email}, shown only now</span>
+              <code className="mr-auto select-all font-mono text-[16px]">{made.code}</code>
+              <button type="button" className={quiet} onClick={() => void navigator.clipboard.writeText(made.code).then(() => setCopied(true), () => setError("Not copied. Select the code and copy it."))}>{copied ? "Copied" : "Copy"}</button>
+              <button type="button" className={quiet} onClick={() => setMade(null)}>Done</button>
+            </div>
+          ) : null}
           <input ref={file} type="file" accept=".exe" aria-label="Choose the installer" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void run("Sending", async () => { await putInstaller(f, percent("Sending")); await read(); }); }} />
         </div>
       ) : null}

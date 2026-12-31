@@ -3,37 +3,12 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import { AppError } from "../lib/errors.js";
-import { generateApiKey } from "../services/auth.js";
+import { createAccount } from "../services/accounts.js";
+import { recordAudit } from "../services/audit.js";
+import { accessOf } from "../services/desktop-app.js";
+import { resolveUserIdForApiKey } from "../services/login.js";
 
 const useCaseValues = ["developer", "research", "clinical", "other"] as const;
-
-const onboardBody = z.object({
-  email: z.string().trim().email().toLowerCase(),
-  name: z.string().trim().min(1).max(120),
-  company: z.string().trim().max(160).optional().nullable(),
-  useCase: z.enum(useCaseValues),
-  agreedToTerms: z
-    .literal(true)
-    .or(z.boolean().refine((v) => v === true, "You must agree to the beta terms")),
-});
-
-const onboardResponse = z.object({
-  user: z.object({
-    id: z.string().uuid(),
-    email: z.string().email(),
-    name: z.string(),
-    company: z.string().nullable(),
-    useCase: z.enum(useCaseValues),
-    createdAt: z.string(),
-  }),
-  apiKey: z.object({
-    id: z.string().uuid(),
-    rawKey: z.string(),
-    prefix: z.string(),
-    plan: z.literal("free"),
-    monthlyQuota: z.number().int().positive(),
-  }),
-});
 
 const meResponse = z.object({
   user: z.object({
@@ -73,83 +48,28 @@ interface UserRow {
   created_at: Date;
 }
 
-interface ApiKeyInsertRow {
-  id: string;
-}
-
-const FREE_QUOTA = 1000;
-
 const onboardRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
   app.post(
-    "/onboard",
+    "/accounts",
     {
       schema: {
-        summary: "Self-serve onboarding",
+        summary: "Create an account for someone",
         description:
-          "Creates a user record and mints a free-plan API key in one call. The raw key is returned exactly once and never stored in plaintext server-side. An email that already has an account is refused with 409, whatever its keys: this route never touches an existing account.",
+          "There is no public sign-up. Only an account that may share the desktop application (`may_grant`, migration 091) creates others. Answers with the access code, once: only its hash is kept. The new account sees none of the caller's projects. An email that already has an account is refused with 409 and that account is left as it is.",
         tags: ["onboard"],
-        security: [],
-        body: onboardBody,
-        response: {
-          201: onboardResponse,
-          400: errorEnvelope,
-          409: errorEnvelope,
-          default: errorEnvelope,
-        },
+        body: z.object({ email: z.string().trim().email().toLowerCase(), name: z.string().trim().min(1).max(120) }),
+        response: { 201: z.object({ userId: z.string(), code: z.string() }), 400: errorEnvelope, 403: errorEnvelope, 409: errorEnvelope },
       },
     },
     async (req, reply) => {
-      const body = req.body;
-      const useCase = body.useCase;
-      const company = body.company?.trim() || null;
-
-      const client = req.db;
-
-      const userInsert = await client.query<UserRow>(
-        `INSERT INTO app.users (email, name, company, use_case)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (email) DO NOTHING
-         RETURNING id, email, name, company, use_case, created_at`,
-        [body.email, body.name, company, useCase],
-      );
-      const user = userInsert.rows[0];
-      if (!user) {
-        // Nothing here proves who is asking. A key minted for an address that
-        // already has an account would hand that account to whoever types it.
-        throw new AppError("EMAIL_ALREADY_HAS_KEY", "An account already uses this email. Sign in instead.", 409);
-      }
-
-      const { rawKey, hash, prefix } = generateApiKey();
-      const inserted = await client.query<ApiKeyInsertRow>(
-        `INSERT INTO app.api_keys (key_hash, key_prefix, name, owner_email, plan, monthly_quota, user_id)
-         VALUES ($1, $2, $3, $4, 'free', $5, $6)
-         RETURNING id`,
-        [hash, prefix, `${user.name}'s default key`, user.email, FREE_QUOTA, user.id],
-      );
-      const apiKeyId = inserted.rows[0]?.id;
-      if (!apiKeyId) {
-        throw new Error("Failed to insert api_key");
-      }
-
-      return reply.code(201).send({
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          company: user.company,
-          useCase: useCase,
-          createdAt: user.created_at.toISOString(),
-        },
-        apiKey: {
-          id: apiKeyId,
-          rawKey,
-          prefix,
-          plan: "free" as const,
-          monthlyQuota: FREE_QUOTA,
-        },
-      });
+      const by = req.apiKey ? await resolveUserIdForApiKey(req.db, req.apiKey.id) : null;
+      if (!by) throw new AppError("INVALID_API_KEY", "API key required.", 401);
+      if (!(await accessOf(req.db, by)).mayGrant) throw new AppError("FORBIDDEN", "This account cannot create others.", 403);
+      const made = await createAccount(req.db, req.body.email, req.body.name);
+      await recordAudit(req.db, { actorUserId: by, action: "admin.account.create", resourceType: "user", resourceId: made.userId });
+      return reply.code(201).send(made);
     },
   );
 

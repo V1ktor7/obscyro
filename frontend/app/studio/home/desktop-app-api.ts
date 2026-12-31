@@ -13,6 +13,8 @@ const AT = "/v1/desktop-app";
 export const readDesktopApp = () => apiFetch<DesktopApp>(AT);
 export const listPeople = async () => (await apiFetch<{ people: Person[] }>(`${AT}/access`)).people;
 export const share = (email: string) => apiFetch(`${AT}/access`, { method: "POST", body: { email } });
+/** For whoever may share only. The code is shown once: the server keeps its hash. */
+export const createAccount = (email: string, name: string) => apiFetch<{ code: string }>("/v1/accounts", { method: "POST", body: { email, name } });
 export const takeBack = (userId: string) => apiFetch(`${AT}/access/${userId}`, { method: "DELETE" });
 
 const key = (): Record<string, string> => ({ Authorization: `Bearer ${getStoredKey() ?? ""}` });

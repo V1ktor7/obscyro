@@ -157,7 +157,7 @@ await app.register(swagger, {
       { name: "ingest", description: "REST and webhook data intake" },
       { name: "source", description: "Configurable HTTP request (server-side egress)" },
       { name: "ontology", description: "Object types and instances" },
-      { name: "onboard", description: "Self-serve onboarding and account context" },
+      { name: "onboard", description: "Accounts, created by whoever may, and account context" },
       { name: "twin", description: "Live digital twin OrgUnit tree, rollups, and alerts" },
       { name: "twin-simulation", description: "Twin-clone scenario simulation (isolated copies)" },
       { name: "live-analysis", description: "Live metrics and instance scoring" },

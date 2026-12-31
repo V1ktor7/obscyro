@@ -31,39 +31,13 @@ export function clearSession(): void {
   }
 }
 
-export interface OnboardPayload {
-  email: string;
-  name: string;
-  company?: string | null;
-  useCase: "developer" | "research" | "clinical" | "other";
-  agreedToTerms: true;
-}
-
-export interface OnboardResult {
-  user: {
-    id: string;
-    email: string;
-    name: string;
-    company: string | null;
-    useCase: OnboardPayload["useCase"];
-    createdAt: string;
-  };
-  apiKey: {
-    id: string;
-    rawKey: string;
-    prefix: string;
-    plan: "free";
-    monthlyQuota: number;
-  };
-}
-
 export interface MeResult {
   user: {
     id: string;
     email: string;
     name: string;
     company: string | null;
-    useCase: OnboardPayload["useCase"] | null;
+    useCase: "developer" | "research" | "clinical" | "other" | null;
     createdAt: string;
   };
   apiKey: {
@@ -160,13 +134,6 @@ export async function apiFetch<T = unknown>(
   }
 
   return data as T;
-}
-
-export async function onboard(payload: OnboardPayload): Promise<OnboardResult> {
-  return apiFetch<OnboardResult>("/v1/onboard", {
-    method: "POST",
-    body: payload,
-  });
 }
 
 export async function fetchMe(bearer?: string): Promise<MeResult> {
