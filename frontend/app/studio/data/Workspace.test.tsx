@@ -560,6 +560,21 @@ describe("the pages, in tabs", () => {
     expect(open).not.toContain("Close Instances");
   });
 
+  it("brings the whole tab into the row, its cross included", async () => {
+    const brought: Element[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { brought.push(this); };
+    try {
+      render(<Workspace />);
+      await act(async () => undefined);
+      act(() => go("/studio/live?env=mtl"));
+      const last = brought[brought.length - 1] as HTMLElement;
+      expect(within(last).getByRole("button", { name: "Close Units" })).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
+  });
+
   it("keeps the row of tabs short: past eight pages the oldest closes, never a source", async () => {
     render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));

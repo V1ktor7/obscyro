@@ -441,7 +441,7 @@ export default function ManagerView() {
           <select aria-label="Type" value={selectedType ?? ""} onChange={(e) => openType(e.target.value)} className="mr-auto min-h-10 max-w-full rounded-full bg-surface px-4 text-[15px] text-ink">
             {types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
           </select>
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <input
                 value={whereInput}
                 onChange={(e) => setWhereInput(e.target.value)}
@@ -656,6 +656,8 @@ export default function ManagerView() {
           onError={setError}
         />
       ) : selectedTypeDef && (view === "instances" || (view === "objectTypes" && panel === "editType")) ? (
+        // Beside the objects where there is room; on a narrow screen it would stand over them on arrival.
+        <div className={cn("contents", view === "instances" && "max-md:hidden")}>
         <TypeEditorPanel
           key={selectedTypeDef.id}
           mode="edit"
@@ -687,6 +689,7 @@ export default function ManagerView() {
           }}
           onError={setError}
         />
+        </div>
       ) : null}
       </div>
     </div>

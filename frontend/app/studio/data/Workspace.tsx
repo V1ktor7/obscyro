@@ -232,7 +232,23 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   useEffect(() => keep(local, `obscyro.data.folders.${env}`, made), [env, made]);
   // On a narrow screen the row of tabs is longer than what shows: the one that is read stays in sight.
   const row = useRef<HTMLDivElement>(null);
-  useEffect(() => { row.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [at, tabs, datasets]);
+  // The tab on screen stands whole in the row, its cross included, also when the row gets narrower.
+  const [hidden, setHidden] = useState({ before: false, after: false });
+  const measureRow = useCallback(() => {
+    const r = row.current;
+    if (!r) return;
+    const before = r.scrollLeft > 1;
+    const after = r.scrollLeft + r.clientWidth < r.scrollWidth - 1;
+    setHidden((h) => (h.before === before && h.after === after ? h : { before, after }));
+  }, []);
+  useEffect(() => {
+    const bring = () => { row.current?.querySelector("[data-on]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); measureRow(); };
+    bring();
+    if (!row.current || typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(bring);
+    o.observe(row.current);
+    return () => o.disconnect();
+  }, [at, tabs, datasets, measureRow]);
   useEffect(() => keep(local, "obscyro.panel", folded), [folded]);
   const search = params?.toString() ?? "";
   /** Pages opened since the Studio was: each stays as it was left. Those only remembered from before open when looked at. */
@@ -556,9 +572,9 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
       <section aria-label="Open tab" className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl", !page && "bg-surface", over && "ring-2 ring-ink")}>
         <div className={cn("relative z-30 flex shrink-0 items-center gap-1.5 px-2.5 py-2", onMap && "night")}>
           <RoundButton label="Menu" aria-expanded={side || !(fullScreen || away)} onClick={callPanel}><Menu /></RoundButton>
-          <div ref={row} role="group" aria-label="Tabs" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto ![scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div ref={row} role="group" aria-label="Tabs" onScroll={measureRow} style={hidden.before || hidden.after ? { maskImage: `linear-gradient(to right, ${hidden.before ? "transparent, black 24px" : "black"}, ${hidden.after ? "black calc(100% - 24px), transparent" : "black"})` } : undefined} className="flex min-w-0 flex-1 scroll-px-7 items-center gap-1.5 overflow-x-auto ![scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {shown.map((t) => (
-              <div key={t} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? cn("text-ink", page && !onMap ? "bg-surface" : "bg-surface-hover") : "text-ink-muted hover:text-ink")}>
+              <div key={t} data-on={t === at || undefined} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? cn("text-ink", page && !onMap ? "bg-surface" : "bg-surface-hover") : "text-ink-muted hover:text-ink")}>
                 <button type="button" aria-current={t === at ? "page" : undefined} title={nameOf(t)} onClick={() => show(t)} className="flex min-h-[38px] max-w-[220px] items-center gap-2 pl-3.5 pr-1 text-[15px]">
                   {t.startsWith("p:") ? null : t.startsWith("s:") ? <TableIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> : t.startsWith("m:") && talks.of(t.slice(2)).connected ? <Dot is="green" /> : <Dot is="white" />}
                   <span className="min-w-0 truncate">{nameOf(t) ?? "…"}</span>
@@ -566,7 +582,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
                 <button type="button" aria-label={`Close ${nameOf(t) ?? "this tab"}`} onClick={() => close(t)} className="mr-0.5 flex h-[34px] w-[30px] items-center justify-center rounded-lg hover:bg-line-strong"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
               </div>
             ))}
-            {at === "new" || at === "live" ? <span className="flex min-h-[38px] shrink-0 items-center rounded-[10px] bg-surface-hover px-3.5 text-[15px] text-ink">{nameOf(at)}</span> : canData ? <RoundButton label="New mapping" onClick={() => show("new")} className="h-9 w-9"><Plus /></RoundButton> : null}
+            {at === "new" || at === "live" ? <span data-on className="flex min-h-[38px] shrink-0 items-center rounded-[10px] bg-surface-hover px-3.5 text-[15px] text-ink">{nameOf(at)}</span> : canData ? <RoundButton label="New mapping" onClick={() => show("new")} className="h-9 w-9"><Plus /></RoundButton> : null}
           </div>
           {kind ? <span className="hidden shrink-0 px-1.5 text-[14px] text-ink-muted sm:inline" title="What this project is">{KIND[kind] ?? kind}</span> : null}
           {onSearch ? <RoundButton label="Search or run a command (Ctrl K)" onClick={onSearch}><Search /></RoundButton> : null}
