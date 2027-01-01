@@ -104,7 +104,8 @@ const OPENS: Record<string, string> = {
   analysis: "/studio/analysis",
   object_types: "/studio/manager?view=objectTypes",
   objects: "/studio/manager?view=instances",
-  schema: "/studio/manager?view=schema",
+  /** The same page, drawn. */
+  schema: "/studio/manager?view=objectTypes",
   action_types: "/studio/manager?view=actionTypes",
   rules: "/studio/manager?view=rules",
 };
@@ -301,7 +302,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   const openPage = (what: Opening, from?: string) => {
     const id = opens(what);
     if (!id) return;
-    const href = withEnv(id, env) + (what.object ? `&type=${encodeURIComponent(what.object)}` : "");
+    const href = withEnv(id, env) + (what.object ? `&type=${encodeURIComponent(what.object)}` : "") + (what.page === "schema" ? "&as=graph" : "");
     if (!from || latest.current.at === `m:${from}`) return router.push(href);
     if (latest.current.at === `p:${id}`) return;
     setTabs((l) => withPage(l, id));

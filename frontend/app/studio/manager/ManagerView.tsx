@@ -2,10 +2,8 @@
 
 /**
  * Ontology Manager — construct and edit an ontology from A-Z:
- *  - create/edit/delete object types and their property schema
- *  - define relationships (link types) between object types
+ *  - the object types, their properties and their links, as a list or a graph
  *  - browse, create, edit, link, and delete instances of each type
- *  - a visual schema graph (object types as boxes, link types as edges)
  *
  * Every mutation calls `bumpOntology()` (and `refreshEnvironments()` for env
  * changes) on the shared StudioContext so the Parser "Save to ontology" node
@@ -16,27 +14,11 @@ import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import {
-  Activity,
-  ArrowRight,
-  BedDouble,
-  Box,
-  ChevronDown,
-  FlaskConical,
-  GitFork,
-  Pill,
-  Plus,
-  Search,
-  Star,
-  Stethoscope,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronDown, GitFork, Plus } from "lucide-react";
 
 import { StatusChip } from "../StatusChip";
 import { cn } from "@/lib/cn";
 import {
-  createEnvironment,
   createEnvLink,
   createEnvLinkType,
   createEnvObject,
@@ -47,7 +29,6 @@ import {
   deleteEnvType,
   getEnvObject,
   getOntologySummary,
-  importEnvironment,
   listEnvObjects,
   listEnvTypes,
   updateEnvObject,
@@ -56,8 +37,6 @@ import {
   type EnvLinkEdge,
   type EnvLinkType,
   type EnvObjectType,
-  type EnvironmentType,
-  type EnvTypeSummary,
   type LinkCardinality,
   type SimRole,
   type ObjectNature,
@@ -68,8 +47,6 @@ import {
 import type { ValuePeriod } from "@/lib/property-schema";
 import {
   loadFavorites,
-  loadRecents,
-  pushRecent,
   toggleFavorite,
 } from "./manager-prefs";
 import {
@@ -98,7 +75,6 @@ import {
   type PropertyBehaviour,
 } from "@/lib/property-schema";
 import { listQualityFlags } from "../quality-api";
-import LinkBehaviourDialog from "./LinkBehaviourDialog";
 import { ActionTypesPage } from "./ActionTypes";
 import { AlertRulesPage } from "./AlertRules";
 import { FunctionTypesPage } from "./FunctionTypes";
@@ -107,72 +83,15 @@ import { EventCapabilityEditor, fromLocalInput, toLocalInput } from "./EventCapa
 import { setTypeEvent, type EventCapability } from "../events-api";
 import { forgetPriceLists } from "./price-list";
 import SchemaGraphCanvas from "./SchemaGraphCanvas";
-import { TypeCarries } from "./TypeCarries";
+import { ImportForm, ObjectTypes } from "./ObjectTypes";
+import { DeleteControl } from "../DeleteControl";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
 import { useArrivals, useEvery, useOnReturn, useOnScreen, usePageParams } from "../tab-page";
 
-const VIEW_NAMES = ["discover","schema","instances","objectTypes","properties","linkTypes","actionTypes","functions","rules","config"] as const;
-
-type View =
-  | "discover"
-  | "schema"
-  | "instances"
-  | "objectTypes"
-  | "properties"
-  | "linkTypes"
-  | "actionTypes"
-  | "functions"
-  | "rules"
-  | "config";
-
-// Foundry-style visual identity per object type: icon by clinical keyword,
-// tint deterministic on the type name so it is stable across sessions.
-const TYPE_ICONS: [RegExp, LucideIcon][] = [
-  [/patient|person|subject/i, User],
-  [/practitioner|clinician|doctor|provider|nurse|staff/i, Stethoscope],
-  [/medication|drug|substance|prescription|dose/i, Pill],
-  [/lab|specimen|sample|observation|result|test/i, FlaskConical],
-  [/ward|bed|room|unit|site|location|facility/i, BedDouble],
-  [/finding|diagnosis|condition|disease|symptom|encounter|visit/i, Activity],
-];
-
-/**
- * Categorical tints, picked by hashing a type name so a type keeps the same
- * colour everywhere.
- *
- * Deliberately literals rather than palette tokens. These carry no meaning —
- * the fifth tint is pink because it is the fifth, not because anything is
- * wrong — and naming them `danger` or `ok` would make a reader infer a severity
- * that is not there.
- */
-const TYPE_TINTS = [
-  { bg: "bg-surface-hover", text: "text-tint-1" },
-  { bg: "bg-surface-hover", text: "text-tint-2" },
-  { bg: "bg-surface-hover", text: "text-tint-3" },
-  { bg: "bg-surface-hover", text: "text-tint-4" },
-  { bg: "bg-surface-hover", text: "text-tint-5" },
-  { bg: "bg-surface-hover", text: "text-tint-6" },
-];
-
-function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)[number] } {
-  const Icon = TYPE_ICONS.find(([re]) => re.test(name))?.[1] ?? Box;
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
-  return { Icon, tint: TYPE_TINTS[Math.abs(hash) % TYPE_TINTS.length] };
-}
-
-/**
- * A relationship's behaviour, in four words for a table cell.
- *
- * Most relationships do nothing to the numbers, and the cell should say so
- * plainly rather than leave a blank that reads as "not configured yet".
- */
-function describeBehaviour(lt: EnvLinkType): string {
-  if (!lt.aggregates) return "nothing";
-  const receiver = lt.aggregateToward === "source" ? lt.fromType : lt.toType;
-  return `metrics → ${receiver}${lt.transitive ? " (chains)" : ""}`;
-}
+const VIEW_NAMES = ["objectTypes", "instances", "actionTypes", "functions", "rules"] as const;
+/** The pages that are one now still answer at their addresses: `discover`, `linkTypes`, `properties`, `schema`, `config`. */
+type View = (typeof VIEW_NAMES)[number];
 
 const CARDINALITIES: LinkCardinality[] = [
   "one_to_one",
@@ -193,19 +112,11 @@ function instanceLabel(inst: EnvInstance): string {
   );
 }
 
-const ENV_TYPE_HELP: Record<EnvironmentType, string> = {
-  reference: "Shared catalogs (substances, codes) — starts empty.",
-  entity: "Clinical sites — seeds Patient, ClinicalFinding, has_finding.",
-  operations: "Supply chain / logistics — starts empty.",
-};
-
 export default function ManagerView() {
   const {
     hasKey,
     selectedEnv,
-    setSelectedEnv,
     environments,
-    refreshEnvironments,
     ontologyVersion,
     bumpOntology,
   } = useStudio();
@@ -214,7 +125,8 @@ export default function ManagerView() {
   const router = useRouter();
   const params = usePageParams();
   const urlView = params?.get("view") ?? null;
-  const view: View = urlView && (VIEW_NAMES as readonly string[]).includes(urlView) ? (urlView as View) : "discover";
+  const view: View = urlView && (VIEW_NAMES as readonly string[]).includes(urlView) ? (urlView as View) : "objectTypes";
+  const graph = view === "objectTypes" && (params?.get("as") === "graph" || urlView === "schema");
   /** The type a link asks for, opened again each time a link leads here. */
   const askedType = params?.get("type") ?? null;
   const arrivals = useArrivals();
@@ -226,10 +138,8 @@ export default function ManagerView() {
   const [linkTypes, setLinkTypes] = useState<EnvLinkType[]>([]);
   const [summary, setSummary] = useState<OntologySummary | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [recents, setRecents] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
+  const [typesRead, setTypesRead] = useState(false);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
-  const searchRef = useRef<HTMLInputElement | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(askedType);
   const [objects, setObjects] = useState<EnvInstance[]>([]);
   const [flagCounts, setFlagCounts] = useState<Map<string, number>>(new Map());
@@ -240,7 +150,6 @@ export default function ManagerView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedLayout, setSavedLayout] = useState<SchemaLayout>({});
-  const [placementMode, setPlacementMode] = useState(false);
   const [pendingTypePos, setPendingTypePos] = useState<{ x: number; y: number } | null>(
     null,
   );
@@ -251,13 +160,13 @@ export default function ManagerView() {
   const saveLayoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const env = selectedEnv;
-  const goTo = useCallback((to: View, type?: string) => {
-    const q = new URLSearchParams({ view: to, ...(env ? { env } : {}), ...(type ? { type } : {}) });
+  const goTo = useCallback((to: View, type?: string, as?: "graph") => {
+    const q = new URLSearchParams({ view: to, ...(env ? { env } : {}), ...(type ? { type } : {}), ...(as ? { as } : {}) });
     router.push(`/studio/manager?${q.toString()}`);
   }, [env, router]);
 
   // Editor panels
-  const [panel, setPanel] = useState<"none" | "newType" | "newLinkType" | "newInstance">(
+  const [panel, setPanel] = useState<"none" | "newType" | "editType" | "newLinkType" | "newInstance" | "import">(
     "none",
   );
 
@@ -299,7 +208,6 @@ export default function ManagerView() {
 
   function openCreateTypeAt(pos: { x: number; y: number }) {
     setPendingTypePos(pos);
-    setPlacementMode(false);
     setDetail(null);
     setPanel("newType");
   }
@@ -325,6 +233,7 @@ export default function ManagerView() {
         const { types: t, linkTypes: lt } = await listEnvTypes(env);
         setTypes(t);
         setLinkTypes(lt);
+        setTypesRead(true);
         setSelectedType((cur) => cur ?? t[0]?.name ?? null);
         setSummary(await getOntologySummary(env).catch(() => null));
       } catch (err) {
@@ -354,31 +263,16 @@ export default function ManagerView() {
 
   useEffect(() => {
     setFavorites(env ? loadFavorites(env) : []);
-    setRecents(env ? loadRecents(env) : []);
   }, [env]);
-
-  // Cmd/Ctrl+K focuses the search of the types, where there is one. Elsewhere it opens the Studio's own.
-  useEffect(() => {
-    if (!onScreen || view !== "discover") return;
-    function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        requestAnimationFrame(() => searchRef.current?.focus());
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onScreen, view]);
 
   const openType = useCallback(
     (name: string, target: View = "instances") => {
-      if (env) setRecents(pushRecent(env, name));
       if (target !== view) return goTo(target, name);
       setSelectedType(name);
       setDetail(null);
       setPanel("none");
     },
-    [env, goTo, view],
+    [goTo, view],
   );
 
   const handleToggleFavorite = useCallback(
@@ -386,11 +280,6 @@ export default function ManagerView() {
       if (env) setFavorites(toggleFavorite(env, name));
     },
     [env],
-  );
-
-  const envInfo = useMemo(
-    () => environments.find((e) => e.slug === env) ?? null,
-    [environments, env],
   );
 
   const loadObjects = useCallback(async (opts?: { silent?: boolean }) => {
@@ -441,11 +330,10 @@ export default function ManagerView() {
     if (view === "instances") void loadObjects({ silent: true });
   });
 
-  // Same for the Discover landing: the type cards + counts are what a user
-  // watches while a feed runs, so poll the type list and summary too.
+  // Same for the types: their counts are what a person watches while a feed runs.
   useEffect(() => {
-    if (view !== "discover" || !env) return;
-    return every(() => void loadTypes({ silent: true }), 10_000);
+    if (view !== "objectTypes" || !env) return;
+    return every(() => void loadTypes({ silent: true }), 30_000);
   }, [view, env, loadTypes, every]);
 
   async function openInstance(id: string) {
@@ -468,6 +356,13 @@ export default function ManagerView() {
     [types, selectedType],
   );
 
+  /** The type whose page is open: the address names it, so Back leaves it. */
+  const opened = useMemo(() => (view === "objectTypes" && !graph ? (types.find((t) => t.name === askedType) ?? null) : null), [view, graph, types, askedType]);
+  const openLink = (from?: string) => {
+    setLinkPrefill(from ? { fromType: from, toType: types.find((t) => t.name !== from)?.name ?? from } : null);
+    setPanel("newLinkType");
+  };
+
   const positions = useMemo(
     () => mergeLayoutPositions(types.map((t) => t.name), linkTypes, savedLayout),
     [types, linkTypes, savedLayout],
@@ -486,23 +381,9 @@ export default function ManagerView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      {/* Search, the project, the primary action. The page's own title stands under them. */}
-      <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 pb-1">
-        <div className="flex flex-1">
-          {view === "discover" ? <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface px-4 focus-within:ring-1 focus-within:ring-brand-edge">
-            <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search object types by name or description…"
-              className="w-full bg-transparent text-[14px] text-ink placeholder:text-ink-faint focus:outline-none"
-            />
-            <kbd className="shrink-0 rounded border border-line bg-surface px-1 text-[12px] text-ink-muted">
-              ⌘K
-            </kbd>
-          </div> : null}
-        </div>
+      {/* The project and the primary action. The page's own title stands under them. */}
+      {view === "objectTypes" ? null : <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 pb-1">
+        <div className="flex flex-1" />
         <span className="hidden h-9 items-center gap-2 rounded-full bg-surface px-4 text-[14px] text-ink-body md:flex">
           <GitFork className="h-3 w-3 text-ink-muted" />
           {env ?? "no environment"}
@@ -531,7 +412,6 @@ export default function ManagerView() {
                     ["Object type", () => setPanel("newType"), true],
                     ["Link type", () => setPanel("newLinkType"), types.length >= 1],
                     ["Instance", () => setPanel("newInstance"), Boolean(selectedTypeDef)],
-                    ["Environment", () => goTo("config"), true],
                   ] as const
                 ).map(([label, action, enabled]) => (
                   <button
@@ -551,31 +431,16 @@ export default function ManagerView() {
             </>
           ) : null}
         </div>
-      </div>
+      </div>}
 
-      <div className="flex min-h-0 flex-1">
-
-        {/* Center — discover / schema / instances */}
+      <div className="relative flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        {view === "schema" || view === "instances" ? (
+        {view === "instances" ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-3 pt-2">
-          <h2 className={TITLE}>{view === "schema" ? "Schema graph" : "Instances"}</h2>
-          <div className="mr-auto flex rounded-full bg-surface p-1">
-            {(["schema", "instances"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => (v === view ? undefined : goTo(v, selectedType ?? undefined))}
-                className={cn(
-                  "rounded-full px-4 py-1 text-[14px] capitalize transition-colors",
-                  view === v ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink",
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-          {view === "instances" ? (
+          <h2 className={TITLE}>Instances</h2>
+          <select aria-label="Type" value={selectedType ?? ""} onChange={(e) => openType(e.target.value)} className="mr-auto min-h-10 max-w-full rounded-full bg-surface px-4 text-[15px] text-ink">
+            {types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+          </select>
             <div className="flex items-center gap-1.5">
               <input
                 value={whereInput}
@@ -602,34 +467,6 @@ export default function ManagerView() {
                 + Instance
               </button>
             </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="hidden text-[12px] text-ink-faint lg:inline">
-                Drag boxes · drag ports to link · double-click to add type
-              </span>
-              <button
-                type="button"
-                disabled={!env}
-                onClick={() => setPlacementMode((v) => !v)}
-                className={cn(
-                  "rounded-md border px-3 py-1.5 text-xs transition-colors",
-                  placementMode
-                    ? "border-brand bg-brand-soft text-brand-deep"
-                    : "border-line bg-surface text-ink-body hover:bg-surface-hover",
-                )}
-              >
-                + Type
-              </button>
-              <button
-                type="button"
-                disabled={!env || types.length === 0}
-                onClick={resetLayout}
-                className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs text-ink-body hover:bg-surface-hover disabled:text-ink-ghost"
-              >
-                Reset layout
-              </button>
-            </div>
-          )}
         </div>
         ) : null}
 
@@ -639,34 +476,41 @@ export default function ManagerView() {
           </div>
         ) : null}
 
-        {view === "discover" ? (
-          <DiscoverView
-            summary={summary}
-            favorites={favorites}
-            recents={recents}
-            search={search}
-            hasEnv={Boolean(env)}
-            onOpenType={openType}
-            onToggleFavorite={handleToggleFavorite}
+        {view === "objectTypes" ? (
+          <ObjectTypes
+            env={env} types={types} linkTypes={linkTypes} summary={summary} read={typesRead} opened={opened}
+            favorites={favorites} onToggleFavorite={handleToggleFavorite}
+            onOpen={(name) => { setPanel("none"); goTo("objectTypes", name ?? undefined); }}
+            onObjects={(name) => goTo("instances", name)}
+            onEdit={() => setPanel("editType")}
             onNewType={() => setPanel("newType")}
-            onNavigate={goTo}
-          />
-        ) : view === "schema" ? (
-          <SchemaGraphCanvas
-            types={types}
-            linkTypes={linkTypes}
-            positions={positions}
-            selectedType={selectedType}
-            placementMode={placementMode}
-            onSelectType={(name) => {
-              setSelectedType(name);
-              setDetail(null);
-              setPanel("none");
+            onNewLink={openLink}
+            onImport={() => setPanel("import")}
+            onDeleteLink={async (name) => { await deleteEnvLinkType(env!, name); await loadTypes(); notifyChanged(); }}
+            onLinkChanged={(updated) => {
+              // Replaced in place: the twin's figures move when this changes, and a full read would make the list blink.
+              setLinkTypes((cur) => cur.map((l) => (l.id === updated.id ? updated : l)));
+              notifyChanged();
             }}
-            onPositionChange={handlePositionChange}
-            onConnect={handleCanvasConnect}
-            onCanvasDoubleClick={openCreateTypeAt}
-            onCanvasClickPlace={openCreateTypeAt}
+            onGraph={(on) => { setPanel("none"); goTo("objectTypes", undefined, on ? "graph" : undefined); }}
+            graph={graph ? (
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <SchemaGraphCanvas
+                  types={types}
+                  linkTypes={linkTypes}
+                  positions={positions}
+                  selectedType={panel === "editType" ? selectedType : null}
+                  onSelectType={(name) => {
+                    setSelectedType(name);
+                    setPanel("editType");
+                  }}
+                  onPositionChange={handlePositionChange}
+                  onConnect={handleCanvasConnect}
+                  onCanvasDoubleClick={openCreateTypeAt}
+                />
+                {Object.keys(savedLayout).length ? <button type="button" onClick={resetLayout} className="absolute bottom-4 left-4 min-h-10 rounded-full bg-surface px-4 text-[15px] text-ink-muted shadow-lg hover:text-ink">Put the boxes back in order</button> : null}
+              </div>
+            ) : null}
           />
         ) : view === "instances" ? (
           <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -719,47 +563,17 @@ export default function ManagerView() {
             )}
           </div>
         ) : (
-          <ResourcePages
-            view={view}
-            env={env}
-            openType={selectedTypeDef}
-            envInfo={envInfo}
-            environments={environments}
-            summary={summary}
-            types={types}
-            linkTypes={linkTypes}
-            onOpenType={openType}
-            onNewLinkType={() => setPanel("newLinkType")}
-            onDeleteLinkType={async (name) => {
-              if (!env) return;
-              try {
-                await deleteEnvLinkType(env, name);
-                await loadTypes();
-                notifyChanged();
-              } catch (err) {
-                setError((err as Error).message);
-              }
-            }}
-            onLinkTypeChanged={(updated) => {
-              // Replace in place rather than refetch: the twin's numbers move
-              // when this changes, and a full reload would make the table blink
-              // for a one-row edit.
-              setLinkTypes((cur) => cur.map((l) => (l.id === updated.id ? updated : l)));
-              notifyChanged();
-            }}
-            onEnvCreated={async (slug) => {
-              await refreshEnvironments();
-              setSelectedEnv(slug);
-              bumpOntology();
-            }}
-            onImported={() => bumpOntology()}
-            onError={setError}
-          />
+          <ResourcePages view={view} env={env} />
         )}
       </div>
 
       {/* Right inspector — context-dependent editor */}
-      {panel === "newType" ? (
+      {panel === "import" && env ? (
+        <aside aria-label="Import" className={SIDE}>
+          <PanelHeader title="From another project" onClose={() => setPanel("none")} />
+          <ImportForm env={env} projects={environments} onImported={() => { void loadTypes(); notifyChanged(); }} />
+        </aside>
+      ) : panel === "newType" ? (
         <TypeEditorPanel
           mode="create"
           env={env}
@@ -841,14 +655,14 @@ export default function ManagerView() {
           }}
           onError={setError}
         />
-      ) : selectedTypeDef &&
-        (view === "schema" || view === "instances" || view === "objectTypes") ? (
+      ) : selectedTypeDef && (view === "instances" || (view === "objectTypes" && panel === "editType")) ? (
         <TypeEditorPanel
           key={selectedTypeDef.id}
           mode="edit"
           env={env}
           initial={selectedTypeDef}
-          onClose={() => setSelectedType(null)}
+          objects={summary?.types.find((t) => t.id === selectedTypeDef.id)?.instanceCount ?? null}
+          onClose={() => (panel === "editType" ? setPanel("none") : setSelectedType(null))}
           onSubmit={async (_name, description, schema, nature, simRole, event) => {
             if (!env) return;
             await updateEnvType(env, selectedTypeDef.name, {
@@ -865,6 +679,9 @@ export default function ManagerView() {
             if (!env) return;
             await deleteEnvType(env, selectedTypeDef.name);
             setSelectedType(null);
+            setPanel("none");
+            // The page of a type that is gone gives way to the list.
+            if (opened) goTo("objectTypes");
             await loadTypes();
             notifyChanged();
           }}
@@ -876,258 +693,14 @@ export default function ManagerView() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Left rail item
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Discover — Foundry-style landing page of object type cards
-// ---------------------------------------------------------------------------
+/** The panel on the right; over the page where there is no room beside it. */
+const SIDE = "mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface max-md:absolute max-md:inset-x-3 max-md:inset-y-0 max-md:z-20 max-md:m-0 max-md:w-auto max-md:shadow-2xl";
 
 /** The title of a page of the ontology, as large as the Network page's. */
 const TITLE = "text-[40px] font-light leading-[1.05] tracking-[-0.02em] text-ink";
 
-/** What the project holds, and the page that lists it. */
-const TOTALS = [
-  { key: "objectTypes", label: "Object types", view: "objectTypes" },
-  { key: "instances", label: "Objects", view: "instances" },
-  { key: "properties", label: "Properties", view: "properties" },
-  { key: "linkTypes", label: "Link types", view: "linkTypes" },
-] as const;
-
-function TypeCard({
-  stat,
-  favorite,
-  onOpen,
-  onToggleFavorite,
-}: {
-  stat: EnvTypeSummary;
-  favorite: boolean;
-  onOpen: () => void;
-  onToggleFavorite: () => void;
-}) {
-  const { Icon, tint } = typeVisual(stat.name);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl bg-surface p-4 text-left transition-colors hover:bg-surface-hover"
-    >
-      <div className="flex items-start gap-2.5">
-        <span
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-            tint.bg,
-            tint.text,
-          )}
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 self-center truncate text-[16px] text-ink">{stat.name}</span>
-        <span
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFavorite();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleFavorite();
-            }
-          }}
-          aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
-          className="ml-auto shrink-0 p-0.5"
-        >
-          <Star
-            className={cn(
-              "h-3.5 w-3.5",
-              favorite ? "fill-warn text-warn" : "text-ink-ghost hover:text-ink-faint",
-            )}
-          />
-        </span>
-      </div>
-      <div className="text-[13px] text-ink-muted">
-        <span className="mb-1 flex items-baseline gap-1.5 text-[14px]">
-          <span className="text-[30px] font-light leading-none tabular-nums text-ink">{stat.instanceCount.toLocaleString()}</span> object{stat.instanceCount === 1 ? "" : "s"}
-        </span>
-        {stat.dependents} dependent{stat.dependents === 1 ? "" : "s"} · {stat.propertyCount}{" "}
-        propert{stat.propertyCount === 1 ? "y" : "ies"}
-      </div>
-      {stat.description ? (
-        <p className="line-clamp-2 text-[13px] leading-relaxed text-ink-body">
-          {stat.description}
-        </p>
-      ) : null}
-    </button>
-  );
-}
-
-function DiscoverSection({
-  title,
-  count,
-  onSeeAll,
-  children,
-}: {
-  title: string;
-  count: number;
-  onSeeAll?: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <section>
-      <div className="mb-2 flex items-center gap-2">
-        <h3 className="text-[18px] font-normal text-ink">{title}</h3>
-        <span className="text-[16px] font-light tabular-nums text-ink-muted">{count}</span>
-        {onSeeAll ? (
-          <button
-            type="button"
-            onClick={onSeeAll}
-            className="ml-auto flex items-center gap-1 text-[13px] text-brand hover:underline"
-          >
-            See all
-            <ArrowRight className="h-3 w-3" />
-          </button>
-        ) : null}
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{children}</div>
-    </section>
-  );
-}
-
-function DiscoverView({
-  summary,
-  favorites,
-  recents,
-  search,
-  hasEnv,
-  onOpenType,
-  onToggleFavorite,
-  onNewType,
-  onNavigate,
-}: {
-  summary: OntologySummary | null;
-  favorites: string[];
-  recents: string[];
-  search: string;
-  hasEnv: boolean;
-  onOpenType: (name: string, target?: View) => void;
-  onToggleFavorite: (name: string) => void;
-  onNewType: () => void;
-  onNavigate: (view: View) => void;
-}) {
-  const allTypes = summary?.types ?? [];
-  const q = search.trim().toLowerCase();
-  const filtered = q
-    ? allTypes.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          (t.description ?? "").toLowerCase().includes(q),
-      )
-    : allTypes;
-
-  const byName = new Map(allTypes.map((t) => [t.name, t]));
-  const favoriteStats = favorites
-    .map((n) => byName.get(n))
-    .filter((t): t is EnvTypeSummary => Boolean(t));
-  const recentStats = recents
-    .map((n) => byName.get(n))
-    .filter((t): t is EnvTypeSummary => Boolean(t));
-
-  if (!hasEnv) {
-    return (
-      <div className="flex flex-1 items-center justify-center bg-canvas">
-        <p className="max-w-sm text-center text-sm text-ink-muted">
-          Select or create an environment in the left rail to start modeling.
-        </p>
-      </div>
-    );
-  }
-
-  const card = (stat: EnvTypeSummary) => (
-    <TypeCard
-      key={stat.id}
-      stat={stat}
-      favorite={favorites.includes(stat.name)}
-      onOpen={() => onOpenType(stat.name)}
-      onToggleFavorite={() => onToggleFavorite(stat.name)}
-    />
-  );
-
-  return (
-    <div className="min-h-0 flex-1 overflow-auto bg-canvas px-5 pb-6 pt-2">
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4">
-          <h2 className={TITLE}>Discover</h2>
-          {summary && !q ? (
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-              {TOTALS.map((t) => (
-                <button key={t.key} type="button" onClick={() => onNavigate(t.view)} className="flex flex-col gap-2 rounded-xl bg-surface px-5 py-3.5 text-left transition-colors hover:bg-surface-hover">
-                  <span className="text-[14px] text-ink-muted">{t.label}</span>
-                  <span className="text-[34px] font-light leading-none tabular-nums text-ink">{summary.totals[t.key].toLocaleString()}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        {q ? (
-          <DiscoverSection title="Search results" count={filtered.length}>
-            {filtered.map(card)}
-          </DiscoverSection>
-        ) : (
-          <>
-            {recentStats.length > 0 ? (
-              <DiscoverSection
-                title="Recently viewed object types"
-                count={recentStats.length}
-                onSeeAll={() => onNavigate("objectTypes")}
-              >
-                {recentStats.slice(0, 3).map(card)}
-              </DiscoverSection>
-            ) : null}
-            {favoriteStats.length > 0 ? (
-              <DiscoverSection
-                title="Favorite object types"
-                count={favoriteStats.length}
-                onSeeAll={() => onNavigate("objectTypes")}
-              >
-                {favoriteStats.slice(0, 3).map(card)}
-              </DiscoverSection>
-            ) : null}
-            <DiscoverSection
-              title="All object types"
-              count={allTypes.length}
-              onSeeAll={() => onNavigate("objectTypes")}
-            >
-              {allTypes.map(card)}
-            </DiscoverSection>
-          </>
-        )}
-        {allTypes.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-ghost bg-surface p-6">
-            <p className="text-sm font-medium text-ink">Start your ontology</p>
-            <p className="text-xs text-ink-muted">Define your first object types, then link them in the graph.</p>
-            <button
-              type="button"
-              onClick={onNewType}
-              className="mt-1 flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New object type
-            </button>
-          </div>
-        ) : q && filtered.length === 0 ? (
-          <p className="text-xs text-ink-muted">No object types match “{search.trim()}”.</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------------------
-// Resource pages — sidebar destinations other than discover/schema/instances
+// The pages that have a file of their own
 // ---------------------------------------------------------------------------
 
 function PageShell({
@@ -1154,366 +727,7 @@ function PageShell({
   );
 }
 
-const RESOURCE_TABLE = "w-full border-collapse rounded-md text-left text-[14px]";
-const RESOURCE_TH =
-  "border-b border-line px-5 py-3 text-[13px] font-normal text-ink-faint";
-const RESOURCE_TD = "border-b border-line-faint px-5 py-2.5";
-
-export function ResourcePages({
-  view,
-  env,
-  openType,
-  envInfo,
-  environments,
-  summary,
-  types,
-  linkTypes,
-  onOpenType,
-  onNewLinkType,
-  onDeleteLinkType,
-  onLinkTypeChanged,
-  onEnvCreated,
-  onImported,
-  onError,
-}: {
-  view: View;
-  env: string | null;
-  /** The type that is open: the Object types page says what it carries. */
-  openType: EnvObjectType | null;
-  envInfo: { name: string; slug: string; type: string; organizationName: string } | null;
-  environments: { id: string; name: string; slug: string; organizationName: string }[];
-  summary: OntologySummary | null;
-  types: EnvObjectType[];
-  linkTypes: EnvLinkType[];
-  onOpenType: (name: string, target?: View) => void;
-  onNewLinkType: () => void;
-  onDeleteLinkType: (name: string) => Promise<void>;
-  onLinkTypeChanged: (updated: EnvLinkType) => void;
-  onEnvCreated: (slug: string) => Promise<void>;
-  onImported: () => void;
-  onError: (msg: string) => void;
-}) {
-  const [importFrom, setImportFrom] = useState("");
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<string | null>(null);
-  const [behaviourOf, setBehaviourOf] = useState<EnvLinkType | null>(null);
-
-  async function handleImport() {
-    if (!env || !importFrom || importing) return;
-    setImporting(true);
-    setImportResult(null);
-    try {
-      const res = await importEnvironment(env, importFrom);
-      setImportResult(
-        `Imported ${res.types} types, ${res.instances.toLocaleString()} instances, ${res.linkTypes} link types, ${res.links.toLocaleString()} links.`,
-      );
-      onImported();
-    } catch (err) {
-      onError((err as Error).message);
-    } finally {
-      setImporting(false);
-    }
-  }
-  if (view === "objectTypes") {
-    const stats = summary?.types ?? [];
-    return (
-      <PageShell title="Object types" count={stats.length}>
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <table className={RESOURCE_TABLE}>
-            <thead>
-              <tr>
-                <th className={RESOURCE_TH}>Name</th>
-                <th className={RESOURCE_TH}>Description</th>
-                <th className={RESOURCE_TH}>Properties</th>
-                <th className={RESOURCE_TH}>Objects</th>
-                <th className={RESOURCE_TH}>Dependents</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.map((s) => {
-                const { Icon, tint } = typeVisual(s.name);
-                return (
-                  <tr
-                    key={s.id}
-                    // A row opens the type here, under the list; its objects
-                    // are one click further, on the count.
-                    onClick={() => onOpenType(s.name, "objectTypes")}
-                    aria-selected={openType?.name === s.name}
-                    className={cn(
-                      "cursor-pointer text-ink-body hover:bg-surface-hover",
-                      openType?.name === s.name && "bg-surface-hover",
-                    )}
-                  >
-                    <td className={cn(RESOURCE_TD, "font-medium text-ink")}>
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded",
-                            tint.bg,
-                            tint.text,
-                          )}
-                        >
-                          <Icon className="h-3 w-3" />
-                        </span>
-                        {s.name}
-                      </span>
-                    </td>
-                    <td className={cn(RESOURCE_TD, "max-w-xs truncate text-ink-muted")}>
-                      {s.description ?? "—"}
-                    </td>
-                    <td className={RESOURCE_TD}>{s.propertyCount}</td>
-                    <td className={RESOURCE_TD}>
-                      <button
-                        type="button"
-                        title={`See the objects of ${s.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenType(s.name);
-                        }}
-                        className="rounded underline decoration-line-strong underline-offset-2 hover:text-ink"
-                      >
-                        {s.instanceCount.toLocaleString()}
-                      </button>
-                    </td>
-                    <td className={RESOURCE_TD}>{s.dependents}</td>
-                  </tr>
-                );
-              })}
-              {stats.length === 0 ? (
-                <tr>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")} colSpan={5}>
-                    No object types yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-        {env && openType ? <TypeCarries env={env} type={openType} /> : null}
-      </PageShell>
-    );
-  }
-
-  if (view === "properties") {
-    const rows = types.flatMap((t) =>
-      t.propertySchema.map((p) => ({ type: t.name, def: p })),
-    );
-    // What a property means to the simulation is now the reason to open this
-    // page, so it is a column rather than something you find by editing a type.
-    const undeclared = rows.filter((r) => propertyBehaviourOf(r.def) === null).length;
-    return (
-      <PageShell title="Properties" count={rows.length}>
-        {undeclared > 0 ? (
-          <><p className="mb-2 text-[13px] leading-snug text-ink-faint">
-            {undeclared} numeric {undeclared === 1 ? "property has" : "properties have"} no declared
-            behaviour.</p><Hint label="What is missing"> Values are stored and read as usual, but no event effect can be composed on
-            them until something says whether they rebuild each step or accumulate.
-          </Hint></>
-        ) : null}
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <table className={RESOURCE_TABLE}>
-            <thead>
-              <tr>
-                <th className={RESOURCE_TH}>Property</th>
-                <th className={RESOURCE_TH}>Type</th>
-                <th className={RESOURCE_TH}>Behaviour</th>
-                <th className={RESOURCE_TH}>Object type</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr
-                  key={`${r.type}.${r.def.key}.${i}`}
-                  onClick={() => onOpenType(r.type)}
-                  className="cursor-pointer text-ink-body hover:bg-surface-hover"
-                >
-                  <td className={cn(RESOURCE_TD, "font-medium text-ink")}>
-                    {r.def.label ?? r.def.key}
-                    {r.def.label ? (
-                      <span className="ml-1.5 font-normal text-ink-faint">({r.def.key})</span>
-                    ) : null}
-                  </td>
-                  <td className={cn(RESOURCE_TD, "text-[13px]")}>{r.def.type}</td>
-                  <td
-                    className={cn(
-                      RESOURCE_TD,
-                      "text-[13px]",
-                      propertyBehaviourOf(r.def) === null ? "text-warn-ink" : "text-ink-muted",
-                    )}
-                  >
-                    {describeProperty(r.def) || "—"}
-                  </td>
-                  <td className={RESOURCE_TD}>{r.type}</td>
-                </tr>
-              ))}
-              {rows.length === 0 ? (
-                <tr>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")} colSpan={4}>
-                    No properties defined yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </PageShell>
-    );
-  }
-
-  if (view === "linkTypes") {
-    return (
-      <PageShell title="Link types" count={linkTypes.length}>
-        <div className="mb-2">
-          <button
-            type="button"
-            onClick={onNewLinkType}
-            className="flex items-center gap-1 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New link type
-          </button>
-        </div>
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <table className={RESOURCE_TABLE}>
-            <thead>
-              <tr>
-                <th className={RESOURCE_TH}>Name</th>
-                <th className={RESOURCE_TH}>From</th>
-                <th className={RESOURCE_TH}>To</th>
-                <th className={RESOURCE_TH}>Cardinality</th>
-                <th className={RESOURCE_TH}>Does</th>
-                <th className={RESOURCE_TH}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {linkTypes.map((lt) => (
-                <tr key={lt.id} className="text-ink-body hover:bg-surface-hover">
-                  <td className={cn(RESOURCE_TD, "font-medium text-ink")}>{lt.name}</td>
-                  <td className={RESOURCE_TD}>{lt.fromType}</td>
-                  <td className={RESOURCE_TD}>{lt.toType}</td>
-                  <td className={cn(RESOURCE_TD, "text-[13px]")}>{lt.cardinality}</td>
-                  <td className={cn(RESOURCE_TD, "text-[13px]")}>
-                    <button
-                      type="button"
-                      onClick={() => setBehaviourOf(lt)}
-                      className={cn(
-                        "rounded px-1.5 py-0.5 text-left hover:underline",
-                        lt.aggregates
-                          ? "bg-brand-soft text-brand-deep"
-                          : "text-ink-faint hover:text-brand",
-                      )}
-                      title="What this relationship does to the numbers"
-                    >
-                      {describeBehaviour(lt)}
-                    </button>
-                  </td>
-                  <td className={cn(RESOURCE_TD, "text-right")}>
-                    <button
-                      type="button"
-                      onClick={() => void onDeleteLinkType(lt.name)}
-                      className="text-[12px] text-ink-faint hover:text-danger"
-                    >
-                      delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {linkTypes.length === 0 ? (
-                <tr>
-                  <td className={cn(RESOURCE_TD, "text-ink-faint")} colSpan={6}>
-                    No link types yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-        {behaviourOf && env ? (
-          <LinkBehaviourDialog
-            env={env}
-            linkType={behaviourOf}
-            onSaved={onLinkTypeChanged}
-            onClose={() => setBehaviourOf(null)}
-          />
-        ) : null}
-      </PageShell>
-    );
-  }
-
-  if (view === "config") {
-    return (
-      <PageShell title="Ontology configuration">
-        <div className="flex max-w-md flex-col gap-4">
-          {envInfo ? (
-            <div className="rounded-md border border-line bg-surface p-3">
-              <p className="mb-2 text-xs font-semibold text-ink">Current environment</p>
-              <table className="w-full text-xs text-ink-body">
-                <tbody>
-                  <tr>
-                    <td className="py-0.5 text-ink-faint">Name</td>
-                    <td className="py-0.5 text-right font-medium">{envInfo.name}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-0.5 text-ink-faint">Slug</td>
-                    <td className="py-0.5 text-right text-[13px]">{envInfo.slug}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-0.5 text-ink-faint">Type</td>
-                    <td className="py-0.5 text-right">{envInfo.type}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-0.5 text-ink-faint">Organization</td>
-                    <td className="py-0.5 text-right">{envInfo.organizationName}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-          <div className="rounded-md border border-line bg-surface p-3">
-            <p className="mb-1 text-xs font-semibold text-ink">
-              Import from another environment
-            </p>
-            <Hint label="What merging does" className="mb-2">
-              Copies types, instances, and links into this environment — use it to
-              consolidate domain-split environments into one world environment. The source
-              is left untouched.
-            </Hint>
-            <div className="flex items-center gap-2">
-              <select
-                value={importFrom}
-                onChange={(e) => setImportFrom(e.target.value)}
-                className="min-w-0 flex-1 rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
-              >
-                <option value="">choose a source environment…</option>
-                {environments
-                  .filter((e) => e.slug !== env)
-                  .map((e) => (
-                    <option key={e.id} value={e.slug}>
-                      {e.name} ({e.organizationName})
-                    </option>
-                  ))}
-              </select>
-              <button
-                type="button"
-                disabled={!importFrom || importing}
-                onClick={() => void handleImport()}
-                className="shrink-0 rounded bg-brand px-2.5 py-1.5 text-xs font-medium text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
-              >
-                {importing ? "Importing…" : "Import"}
-              </button>
-            </div>
-            {importResult ? (
-              <p className="mt-2 text-[13px] text-ok-ink">{importResult}</p>
-            ) : null}
-          </div>
-          <div className="rounded-md border border-line bg-surface">
-            <EnvironmentCreator onCreated={onEnvCreated} onError={onError} />
-          </div>
-        </div>
-      </PageShell>
-    );
-  }
-
+function ResourcePages({ view, env }: { view: View; env: string | null }) {
   // What may be done in this project.
   if (view === "actionTypes") {
     return (
@@ -1557,73 +771,6 @@ function FunctionsView({ env }: { env: string | null }) {
       </section>
       {part === "costs" ? <PriceListPage env={env} /> : null}
     </PageShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Environment creator
-// ---------------------------------------------------------------------------
-
-function EnvironmentCreator({
-  onCreated,
-  onError,
-}: {
-  onCreated: (slug: string) => Promise<void>;
-  onError: (msg: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const [type, setType] = useState<EnvironmentType>("entity");
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    if (!name.trim() || busy) return;
-    setBusy(true);
-    try {
-      const env = await createEnvironment({ name: name.trim(), type });
-      setName("");
-      await onCreated(env.slug);
-    } catch (err) {
-      onError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="border-b border-line-faint p-3">
-      <div className="mb-1.5 text-[12px] uppercase tracking-wide text-ink-faint">
-        New environment
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submit();
-          }}
-          placeholder="e.g. Site A Clinical"
-          className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
-        />
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as EnvironmentType)}
-          className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
-        >
-          <option value="reference">Reference</option>
-          <option value="entity">Entity</option>
-          <option value="operations">Operations</option>
-        </select>
-        <p className="text-[12px] leading-relaxed text-ink-faint">{ENV_TYPE_HELP[type]}</p>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={busy || !name.trim()}
-          className="w-full rounded-md bg-brand px-2.5 py-1.5 text-xs text-inverse hover:bg-brand-deep disabled:bg-ink-ghost"
-        >
-          Add environment
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -1924,6 +1071,7 @@ function TypeEditorPanel({
   mode,
   env,
   initial,
+  objects = null,
   onClose,
   onSubmit,
   onDelete,
@@ -1933,6 +1081,8 @@ function TypeEditorPanel({
   /** The environment the type is read in: what its prices are read from. */
   env?: string | null;
   initial?: EnvObjectType;
+  /** How many objects go with the type when it is deleted; null when not known. */
+  objects?: number | null;
   onClose: () => void;
   onSubmit: (
     name: string,
@@ -1993,7 +1143,7 @@ function TypeEditorPanel({
   }
 
   return (
-    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
+    <aside className={SIDE}>
       <PanelHeader
         title={mode === "create" ? "New object type" : `Edit ${initial?.name}`}
         onClose={onClose}
@@ -2063,7 +1213,7 @@ function TypeEditorPanel({
           </div>
         ) : null}
       </div>
-      <div className="flex items-center gap-2 border-t border-line p-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line p-3">
         <button
           type="button"
           onClick={save}
@@ -2072,24 +1222,8 @@ function TypeEditorPanel({
         >
           {mode === "create" ? "Create type" : "Save changes"}
         </button>
-        {onDelete ? (
-          <button
-            type="button"
-            onClick={async () => {
-              if (busy) return;
-              setBusy(true);
-              try {
-                await onDelete();
-              } catch (err) {
-                onError((err as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-ink hover:bg-danger-soft"
-          >
-            Delete
-          </button>
+        {onDelete && initial ? (
+          <DeleteControl what="object type" name={initial.name} goes={`${objects === null ? "Its objects" : `Its ${objects.toLocaleString("en-CA")} objects`} and their links go with it, in every project of the organisation.`} onDelete={onDelete} onDeleted={() => undefined} />
         ) : null}
       </div>
     </aside>
@@ -2148,7 +1282,7 @@ function LinkTypeEditorPanel({
   }
 
   return (
-    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
+    <aside className={SIDE}>
       <PanelHeader title="New relationship" onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <Labelled label="Name">
@@ -2278,7 +1412,7 @@ function InstanceEditorPanel({
   }
 
   return (
-    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
+    <aside className={SIDE}>
       <PanelHeader
         title={initial ? `Edit ${typeDef.name}` : `New ${typeDef.name}`}
         onClose={onClose}
@@ -2397,7 +1531,7 @@ function InstanceDetailPanel({
   }
 
   return (
-    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
+    <aside className={SIDE}>
       <PanelHeader title={instanceLabel(object)} onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <SectionLabel>Properties</SectionLabel>
@@ -2550,7 +1684,7 @@ function LinkInstancePanel({
   }
 
   return (
-    <aside className="mb-3 mr-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl bg-surface">
+    <aside className={SIDE}>
       <PanelHeader title="Create link" onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-4">
         <Labelled label="Relationship">

@@ -130,14 +130,11 @@ export const NAV_SECTIONS: NavSection[] = [
     href: "/studio/manager",
     groups: [
       {
-        // What exists: the types, what they carry, how they are linked, and the objects themselves.
+        // What exists: the types, with what they carry and how they are linked, and the objects themselves.
+        // The pages that said a part of it (discover, link types, properties, schema, configuration) open on Object types.
         title: "Objects",
         items: [
-          { label: "Discover", href: "/studio/manager?view=discover", view: "discover" },
           { label: "Object types", href: "/studio/manager?view=objectTypes", view: "objectTypes" },
-          { label: "Link types", href: "/studio/manager?view=linkTypes", view: "linkTypes" },
-          { label: "Properties", href: "/studio/manager?view=properties", view: "properties" },
-          { label: "Schema graph", href: "/studio/manager?view=schema", view: "schema" },
           { label: "Instances", href: "/studio/manager?view=instances", view: "instances" },
         ],
       },
@@ -150,11 +147,6 @@ export const NAV_SECTIONS: NavSection[] = [
           // The alert rules: they were set from a dialog of the Units page.
           { label: "Rules", href: "/studio/manager?view=rules", view: "rules" },
         ],
-      },
-      {
-        // What one opens to look after the ontology, not to describe the network.
-        title: "More",
-        items: [{ label: "Configuration", href: "/studio/manager?view=config", view: "config" }],
       },
     ],
   },

@@ -3,7 +3,6 @@
 import { Box } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { cn } from "@/lib/cn";
 import type { EnvLinkType, EnvObjectType } from "@/lib/platform-api";
 import {
   GRAPH_EDGE,
@@ -20,12 +19,10 @@ type SchemaGraphCanvasProps = {
   linkTypes: EnvLinkType[];
   positions: Map<string, { x: number; y: number }>;
   selectedType: string | null;
-  placementMode: boolean;
   onSelectType: (name: string) => void;
   onPositionChange: (typeName: string, pos: { x: number; y: number }) => void;
   onConnect: (fromType: string, toType: string) => void;
   onCanvasDoubleClick: (pos: { x: number; y: number }) => void;
-  onCanvasClickPlace: (pos: { x: number; y: number }) => void;
 };
 
 export default function SchemaGraphCanvas({
@@ -33,12 +30,10 @@ export default function SchemaGraphCanvas({
   linkTypes,
   positions,
   selectedType,
-  placementMode,
   onSelectType,
   onPositionChange,
   onConnect,
   onCanvasDoubleClick,
-  onCanvasClickPlace,
 }: SchemaGraphCanvasProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
@@ -137,15 +132,6 @@ export default function SchemaGraphCanvas({
     });
   }
 
-  function handleCanvasClick(e: React.MouseEvent) {
-    if (e.target !== e.currentTarget) return;
-    const pt = getCanvasPoint(e.clientX, e.clientY);
-    if (!pt) return;
-    if (placementMode) {
-      onCanvasClickPlace(pt);
-    }
-  }
-
   function handleCanvasDoubleClick(e: React.MouseEvent) {
     if (e.target !== e.currentTarget) return;
     const pt = getCanvasPoint(e.clientX, e.clientY);
@@ -155,16 +141,12 @@ export default function SchemaGraphCanvas({
   return (
     <div
       ref={canvasRef}
-      className={cn(
-        "relative min-h-0 flex-1 overflow-auto",
-        placementMode && "cursor-crosshair",
-      )}
+      className="relative min-h-0 flex-1 overflow-auto"
       style={{
         backgroundImage:
-          "radial-gradient(circle, rgba(0,0,0,0.06) 1px, transparent 1px)",
+          "radial-gradient(circle, rgb(var(--s-line-strong)) 1px, transparent 1px)",
         backgroundSize: "22px 22px",
       }}
-      onClick={handleCanvasClick}
       onDoubleClick={handleCanvasDoubleClick}
     >
       {types.length === 0 ? (
@@ -176,15 +158,14 @@ export default function SchemaGraphCanvas({
           }}
         >
           <p className="text-sm text-ink-faint">
-            No schema yet. Double-click to add a type, or use + New in the sidebar.
+            No schema yet. Double-click to add a type, or use New.
           </p>
         </div>
       ) : (
         <div
           className="relative"
           style={{ width: 5000, height: 3000 }}
-          onClick={handleCanvasClick}
-          onDoubleClick={handleCanvasDoubleClick}
+              onDoubleClick={handleCanvasDoubleClick}
         >
           <svg
             className="pointer-events-none absolute left-0 top-0"

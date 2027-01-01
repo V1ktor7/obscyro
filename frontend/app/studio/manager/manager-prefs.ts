@@ -1,11 +1,8 @@
 /**
- * Frontend-only per-environment prefs for the Ontology Manager landing page:
- * favorite object types and a recently-viewed list (most recent first).
+ * The object types a person starred, per project, kept in this browser.
  */
 
 const FAV_PREFIX = "obs_ontology_favorites_v1:";
-const RECENT_PREFIX = "obs_ontology_recents_v1:";
-const RECENT_MAX = 6;
 
 function readList(key: string): string[] {
   if (typeof window === "undefined") return [];
@@ -36,19 +33,5 @@ export function toggleFavorite(envSlug: string, typeName: string): string[] {
     ? cur.filter((n) => n !== typeName)
     : [...cur, typeName];
   writeList(`${FAV_PREFIX}${envSlug}`, next);
-  return next;
-}
-
-export function loadRecents(envSlug: string): string[] {
-  return envSlug ? readList(`${RECENT_PREFIX}${envSlug}`) : [];
-}
-
-export function pushRecent(envSlug: string, typeName: string): string[] {
-  if (!envSlug) return [];
-  const next = [typeName, ...loadRecents(envSlug).filter((n) => n !== typeName)].slice(
-    0,
-    RECENT_MAX,
-  );
-  writeList(`${RECENT_PREFIX}${envSlug}`, next);
   return next;
 }

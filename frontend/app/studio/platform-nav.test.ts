@@ -187,6 +187,8 @@ describe("five sections instead of ten", () => {
       "/studio/parser",
       // What a source's own tab says now. Their addresses still open.
       ...UNLISTED.map((i) => i.href),
+      // One page now: Object types, where their addresses lead.
+      ...["discover", "linkTypes", "properties", "schema", "config"].map((v) => `/studio/manager?view=${v}`),
       ...["proposals", "history", "typeGroups", "valueSets", "health", "cleanup"].map((v) => `/studio/manager?view=${v}`),
       ...["imported", "live", "models", "forecast", "notebook"].map((t) => `/studio/lab?tab=${t}`),
     ];
@@ -206,12 +208,11 @@ describe("five sections instead of ten", () => {
     expect(of("/studio/nowhere")).toBeNull();
   });
 
-  it("range the ontology by what a page is about: the objects, what may be done, the upkeep", () => {
+  it("range the ontology by what a page is about: the objects, and what may be done", () => {
     const ontology = NAV_SECTIONS.find((s) => s.id === "ontology")!;
     expect(ontology.groups.map((g) => [g.title, g.items.map((i) => i.label)])).toEqual([
-      ["Objects", ["Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances"]],
+      ["Objects", ["Object types", "Instances"]],
       ["Actions, functions and rules", ["Action types", "Functions", "Rules"]],
-      ["More", ["Configuration"]],
     ]);
   });
 });
@@ -259,9 +260,8 @@ describe("what one person sees of a section", () => {
       [
         "Ontology",
         [
-          "Discover", "Object types", "Link types", "Properties", "Schema graph", "Instances",
+          "Object types", "Instances",
           "Action types", "Functions", "Rules",
-          "Configuration",
         ],
       ],
       ["Twin", ["Analysis"]],
@@ -306,8 +306,8 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(23);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(23);
+    expect(destinationsFor(OWNER)).toHaveLength(18);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(18);
     expect(labels(["health"])).toEqual(["Data · Workspace", "Govern · Desktop app"]);
   });
 });
@@ -321,7 +321,7 @@ describe("the tab an address belongs to", () => {
   });
 
   it("is the first page of a list when the address names none of them", () => {
-    expect(pageAt("/studio/manager", q(""))).toBe("/studio/manager?view=discover");
+    for (const v of ["", "view=discover", "view=linkTypes", "view=properties", "view=schema", "view=config"]) expect(pageAt("/studio/manager", q(v))).toBe("/studio/manager?view=objectTypes");
     expect(pageAt("/studio/admin", q(""))).toBe("/studio/admin?view=members");
   });
 
