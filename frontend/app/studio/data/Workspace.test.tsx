@@ -13,9 +13,9 @@ vi.mock("@/lib/platform-api", () => api);
 const asks = vi.hoisted(() => ({ askText: vi.fn() }));
 vi.mock("../ask-text", () => asks);
 vi.mock("../pipelines-api", () => pipes);
-const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
+const ai = vi.hoisted(() => ({ fetchModels: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
-const agent = vi.hoisted(() => ({ findSources: vi.fn(), askAgent: vi.fn() }));
+const agent = vi.hoisted(() => ({ findSources: vi.fn(), askAgent: vi.fn(), fileTurn: vi.fn() }));
 vi.mock("./data-agent-api", async (orig) => ({ ...(await orig<typeof import("./data-agent-api")>()), ...agent }));
 const nav = vi.hoisted(() => ({ url: "/studio/data", push: vi.fn(), again: new Set<() => void>() }));
 /** An address that really changes, as the browser's does. */
@@ -80,14 +80,29 @@ beforeEach(() => {
   api.deleteIngestSource.mockResolvedValue({});
   ds.getDataset.mockResolvedValue({ preview: [{ Nb_civieres: 13 }, { Nb_civieres: 9 }], references: { upstream: [], downstream: [] } });
   ai.fetchModels.mockResolvedValue(MODELS);
-  ai.propose.mockResolvedValue({ changes: [], cannot: null, model: "h" });
+  agent.fileTurn.mockResolvedValue({ say: "Visits at one hospital.", untraced: false, action: { do: "show", tables: [BY_DX] } });
 });
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
+const count = { of: "count", column: "", until: "", label: "Visits" };
+const BY_DX = { name: "Visits by reason", by: [{ column: "dx", label: "Reason", group: "value", width: 0, names: [{ code: "IRA", means: "Respiratory infection" }] }], measures: [count], only: [] };
+/** A file the agent has read. */
+const read = async () => {
+  render(<Workspace />);
+  await screen.findAllByText("Wastewater");
+  await waitFor(() => expect(ai.fetchModels).toHaveBeenCalled());
+  await act(async () => undefined);
+  drop();
+  await screen.findByText("Visits at one hospital.");
+};
+const tell = (text: string) => { fireEvent.change(screen.getByLabelText("Ask the agent"), { target: { value: text } }); press("Ask"); };
+
+/** The same file, by hand. */
 const opened = async () => {
+  window.localStorage.setItem("obscyro.data.model", "none");
   render(<Workspace />);
   await screen.findAllByText("Wastewater");
   drop();
@@ -389,32 +404,100 @@ describe("an address", () => {
 });
 
 describe("a file", () => {
-  it("is read by the software, then by the model, which is sent no value of a person", async () => {
-    await opened();
-    expect(ai.propose).toHaveBeenCalledTimes(1);
-    const [env, body] = ai.propose.mock.calls[0]!;
-    expect([env, body.model, body.request]).toEqual(["mtl", "anthropic/h", null]);
+  it("is worked on by the agent, which is sent no row and no value of a person", async () => {
+    await read();
+    const [env, body] = agent.fileTurn.mock.calls[0]!;
+    expect([env, body.model, body.people, body.talk]).toEqual(["mtl", "anthropic/h", true, []]);
     expect(JSON.stringify(body)).not.toMatch(/Exemple|1940/);
-    expect(within(screen.getByRole("region", { name: "Kept out" })).getByText("nom")).toBeTruthy();
+    const table = within(screen.getByRole("region", { name: "Visits by reason" }));
+    expect(table.getByText("Respiratory infection")).toBeTruthy();
+    expect(table.getAllByText("15")).toHaveLength(2);
+    expect(ds.createDataset).not.toHaveBeenCalled();
   });
 
-  it("hides from the person's eyes what the AI does not see", async () => {
-    await opened();
+  it("hides from the person's eyes what the agent does not see", async () => {
+    await read();
     expect(screen.getAllByText("Exemple 0").length).toBeGreaterThan(0);
-    press("The AI sees");
+    press("What the agent sees");
     expect(screen.queryByText("Exemple 0")).toBeNull();
     expect(screen.getAllByText("0000-00-00").length).toBeGreaterThan(0);
   });
 
-  it("applies what was asked in words only once confirmed, and undoes it", async () => {
+  it("answers any question, showing what it checked as it goes, and can be stopped or undone", async () => {
+    await read();
+    let answer: (v: unknown) => void = () => undefined;
+    agent.fileTurn
+      .mockResolvedValueOnce({ say: "Counting by year of birth.", untraced: false, action: { do: "look", table: { ...BY_DX, name: "x", by: [{ column: "naissance", label: "Age", group: "age", width: 0, names: [] }] } } })
+      .mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    tell("quel âge ont-ils ?");
+    // The step is there before the answer is.
+    expect(await screen.findByText("Counting by year of birth.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Thinking");
+    expect(agent.fileTurn.mock.calls.at(-1)![1].talk.at(-1).result.look.columns).toEqual(["Age", "Visits"]);
+    await act(async () => answer({ say: "Surtout des aînés.", untraced: false, action: { do: "answer" } }));
+    expect(screen.getByText("Surtout des aînés.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Visits by reason" })).toBeTruthy();
+    press("Undo");
+    expect(screen.queryByText("quel âge ont-ils ?")).toBeNull();
+    agent.fileTurn.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    tell("again");
+    press("Stop");
+    await act(async () => answer({ say: "Too late.", untraced: false, action: { do: "answer" } }));
+    expect(screen.queryByText("Too late.")).toBeNull();
+  });
+
+  it("enters as the tables on screen, a source for each, under free names", async () => {
+    agent.fileTurn.mockResolvedValue({ say: "Visits at one hospital.", untraced: false, action: { do: "show", tables: [BY_DX, { ...BY_DX, name: "By site", by: [{ ...BY_DX.by[0], column: "site", label: "Site", names: [] }] }, { ...BY_DX, name: "Extra" }] } });
+    ds.listDatasets.mockResolvedValue({ datasets: [dataset({ name: "visites, By site" }), dataset({ id: "n1", name: "a" }), dataset({ id: "n2", name: "b" })] });
+    render(<Workspace />);
+    await waitFor(() => expect(panel().getByText("visites, By site")).toBeTruthy());
+    drop();
+    await screen.findByText("Visits at one hospital.");
+    press("Leave out Extra");
+    ds.createDataset.mockResolvedValueOnce(dataset({ id: "n1", name: "a" })).mockResolvedValueOnce(dataset({ id: "n2", name: "b" }));
+    ds.loadRows.mockResolvedValue({});
+    press("Keep these 2 tables");
+    await waitFor(() => expect(ds.loadRows).toHaveBeenCalledTimes(2));
+    expect(ds.createDataset.mock.calls.map((c) => c[1].name)).toEqual(["visites, Visits by reason", "visites, By site 2"]);
+    expect(ds.loadRows.mock.calls[0]![1]).toContainEqual({ Reason: "Respiratory infection", Visits: 15 });
+    expect(await screen.findByRole("button", { name: "Find how these 2 sources fit together" })).toBeTruthy();
+  });
+
+  it("asks first whether rows are people, when no column says so", async () => {
+    render(<Workspace />);
+    await screen.findAllByText("Wastewater");
+    await act(async () => undefined);
+    drop(file("site,lits\nA,3\nB,4", "lits.csv"));
+    expect(await screen.findByText("Is each row about a person?")).toBeTruthy();
+    expect(agent.fileTurn).not.toHaveBeenCalled();
+    agent.fileTurn.mockResolvedValue({ say: "Two sites.", untraced: false, action: { do: "answer" } });
+    press("No");
+    expect(await screen.findByText("Two sites.")).toBeTruthy();
+    expect(agent.fileTurn.mock.calls[0]![1].people).toBe(false);
+  });
+
+  it("still stands when the model fails, and can be done by hand", async () => {
+    agent.fileTurn.mockRejectedValue(new Error("Anthropic could not be reached."));
+    render(<Workspace />);
+    await screen.findAllByText("Wastewater");
+    await act(async () => undefined);
+    drop();
+    expect(await screen.findByText("Anthropic could not be reached.")).toBeTruthy();
+    press("By hand");
+    expect(await screen.findByText(/columns passed every check/, undefined, { timeout: 3000 })).toBeTruthy();
+    press("Ask the agent");
+    expect(screen.getByText("Anthropic could not be reached.")).toBeTruthy();
+  });
+});
+
+describe("a file, by hand", () => {
+  it("is changed, undone and done again, without a model", async () => {
     await opened();
-    ai.propose.mockResolvedValue({ changes: [{ column: "dx", action: "leave_out", label: null, role: null, group: null, means: [] }], cannot: null, model: "h" });
-    fireEvent.change(screen.getByLabelText("Ask for a change"), { target: { value: "enlève le diagnostic" } });
-    press("Ask");
-    expect(await screen.findByText("1 column changes, once you confirm")).toBeTruthy();
+    expect(agent.fileTurn).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("region", { name: "Kept out" })).getByText("nom")).toBeTruthy();
     const out = () => within(screen.getByRole("region", { name: "Kept out" })).queryByText("dx");
-    expect(out()).toBeNull();
-    press("Confirm");
+    fireEvent.click(document.querySelector('[data-column="dx"]')!);
+    press("Leave out");
     expect(out()).toBeTruthy();
     press("Undo");
     expect(out()).toBeNull();
@@ -463,36 +546,18 @@ describe("a file", () => {
     press("Put back");
     expect(screen.getByRole("button", { name: "Close visites.csv" })).toBeTruthy();
   });
-
-  it("still stands when the model fails", async () => {
-    ai.propose.mockRejectedValue(new Error("Anthropic could not be reached."));
-    render(<Workspace />);
-    await screen.findAllByText("Wastewater");
-    drop();
-    expect(await screen.findByText(/could not be reached.*own reading stands/)).toBeTruthy();
-    press("OK");
-    expect(screen.getByText(/columns passed every check/)).toBeTruthy();
-  });
 });
 
 describe("the model", () => {
   it("is chosen in place, is the one asked, and is kept; one without a key says what is missing", async () => {
-    await opened();
+    await read();
     press("Model");
     expect(screen.getByText(/OPENAI_API_KEY/)).toBeTruthy();
     press("m");
-    fireEvent.change(screen.getByLabelText("Ask for a change"), { target: { value: "by month" } });
-    press("Ask");
-    await waitFor(() => expect(ai.propose).toHaveBeenCalledTimes(2));
-    expect(ai.propose.mock.calls[1]![1]).toMatchObject({ model: "own/m", request: "by month" });
+    tell("by month");
+    await waitFor(() => expect(agent.fileTurn).toHaveBeenCalledTimes(2));
+    expect(agent.fileTurn.mock.calls[1]![1]).toMatchObject({ model: "own/m", talk: [{ who: "agent" }, { who: "software" }, { who: "person", text: "by month" }] });
     expect(window.localStorage.getItem("obscyro.data.model")).toBe("own/m");
-  });
-
-  it("can be none: nothing is sent, and the page works by hand", async () => {
-    window.localStorage.setItem("obscyro.data.model", "none");
-    await opened();
-    expect(ai.propose).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Confirm all" })).toBeTruthy();
   });
 });
 

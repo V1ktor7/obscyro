@@ -14,7 +14,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 import { askText } from "../ask-text";
-import { bringIn, changesOf, leaveOut, rename, without, type Kind, type Part, type Plan, type Report, type Talk } from "./data-agent-api";
+import { bringIn, changesOf, leaveOut, rename, without, type Kind, type Part, type Plan, type Report, type Step, type Talk } from "./data-agent-api";
 import { Pill } from "./data-ui";
 
 export const num = (n: number) => n.toLocaleString("en-CA");
@@ -77,6 +77,65 @@ export function Rows({ rows, columns, plan = null, newest = null, failed = false
       </div>
       {rows.every(old) ? <p className="pt-2 text-[14px] text-ink-faint">All older: only {newest} enters.</p> : null}
     </>
+  );
+}
+
+type Computed = NonNullable<Step["table"]>;
+const SOME = 8;
+/** A table that was computed. The first measure is also drawn, as a bar behind its figure. */
+export function Result({ table, all: most = SOME }: { table: Computed; all?: number }) {
+  const [all, setAll] = useState(false);
+  const { columns, lines, total, hidden } = table;
+  const at = columns.findIndex((_, i) => lines.length > 1 && lines.some((l) => typeof l[i] === "number") && lines.every((l) => typeof l[i] !== "string" || l[i] === ""));
+  const top = Math.max(0, ...lines.map((l) => Number(l[at]) || 0));
+  const shown = all ? lines.slice(0, 500) : lines.slice(0, most);
+  return (
+    <div>
+      <div className="max-h-[60vh] overflow-auto" tabIndex={0} role="group" aria-label="Result">
+        <table className="w-full text-left text-[15px]">
+          <thead><tr>{columns.map((c, i) => <th key={i} scope="col" className="sticky top-0 bg-canvas-raised pb-1.5 pr-5 text-[14px] font-normal text-ink-faint">{c}</th>)}</tr></thead>
+          <tbody className="tabular-nums text-ink">
+            {shown.map((l, i) => (
+              <tr key={i}>
+                {l.map((v, k) => (
+                  <td key={k} className={cn("py-1 pr-5", typeof v === "string" ? "break-words" : "whitespace-nowrap")}>
+                    {k === at && top > 0 ? <span className="flex items-center gap-2.5"><span className="min-w-[3.5rem]">{typeof v === "number" ? num(v) : "–"}</span><i aria-hidden="true" className="h-1.5 rounded-full bg-ink-ghost" style={{ width: `${Math.max(0, (Number(v) || 0) / top) * 120}px` }} /></span> : typeof v === "number" ? num(v) : cell(v)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {lines.length > most || hidden || !lines.length ? (
+        <p className="flex flex-wrap items-center gap-x-4 pt-2 text-[14px] text-ink-faint">
+          {!lines.length ? <span>{hidden ? "Every group is under five people" : "No row matches"}</span> : null}
+          {lines.length > most ? <button type="button" aria-expanded={all} onClick={() => setAll((x) => !x)} className="min-h-8 text-ink-muted hover:text-ink">{all ? "Show fewer" : `Show all ${num(total)}`}</button> : null}
+          {hidden && lines.length ? <span>{num(hidden)} {hidden === 1 ? "group" : "groups"} under five, folded or hidden</span> : null}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** A result of one line is read without opening anything. */
+const oneLine = ({ table: t }: Step) => (t?.lines.length === 1 ? t.columns.map((c, i) => { const v = t.lines[0]![i]; return `${c} ${typeof v === "number" ? num(v) : cell(v)}`; }).join(", ") : null);
+
+/** What was done, a line each: what the agent was checking, then what the software found. `open`: the last one stays unfolded, being what is read. */
+export function Steps({ steps, open = false }: { steps: Step[]; open?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 px-1">
+      {steps.map((s, i) => (
+        <details key={`${i} ${open && i === steps.length - 1}`} open={!s.ok || (open && i === steps.length - 1)}>
+          <summary className="flex min-h-7 cursor-pointer list-none items-baseline gap-2.5 text-[16px] text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+            <Dot is={s.ok ? "green" : "red"} />
+            <span className="min-w-0 break-words">{s.why ?? s.title}{s.why || oneLine(s) ? <span className="block text-[14px] text-ink-faint">{oneLine(s) ?? s.title}</span> : null}</span>
+          </summary>
+          {s.detail.length ? <ul className="ml-[18px] mt-1 space-y-0.5 rounded-xl bg-canvas-raised px-3.5 py-2.5 font-mono text-[13px] text-ink-muted">{s.detail.map((d) => <li key={d} className="break-words">{d}</li>)}</ul> : null}
+          {s.table ? <div className="ml-[18px] mt-1.5 rounded-2xl bg-canvas-raised px-4 py-3"><Result table={s.table} /></div> : null}
+        </details>
+      ))}
+    </div>
   );
 }
 

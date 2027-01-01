@@ -17,7 +17,7 @@ import { isNew, tagsOf, type Opening, type Part, type Step } from "./data-agent-
 import type { Models } from "./data-assistant-api";
 import { Composer } from "./Composer";
 import { since } from "./data-ui";
-import { Changes, Checks, Dot, Mapping, Merged, num, Rings, Rows, Tile } from "./results";
+import { Changes, Checks, Dot, Mapping, Merged, num, Rings, Rows, Steps, Tile } from "./results";
 import type { TalksApi } from "./use-talks";
 
 interface Read {
@@ -55,20 +55,6 @@ export const sizeOf = (d: Dataset, now: number) => {
   const age = since(d.lastWrittenAt, now);
   return `${num(d.rowCount)} rows${age ? `, ${age} ago` : ""}`;
 };
-
-/** What the software did, a line each. What failed is open: it is what was corrected next. */
-function Steps({ steps }: { steps: Step[] }) {
-  return (
-    <div className="flex flex-col gap-1.5 px-1">
-      {steps.map((s, i) => (
-        <details key={i} open={!s.ok}>
-          <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2.5 text-[15px] text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden"><Dot is={s.ok ? "green" : "red"} /><span className="min-w-0 break-words">{s.title}</span></summary>
-          {s.detail.length ? <ul className="ml-[18px] mt-1 space-y-0.5 rounded-xl bg-canvas-raised px-3.5 py-2.5 font-mono text-[13px] text-ink-muted">{s.detail.map((d) => <li key={d} className="break-words">{d}</li>)}</ul> : null}
-        </details>
-      ))}
-    </div>
-  );
-}
 
 export interface MappingViewProps {
   dataset: Dataset;
@@ -154,7 +140,7 @@ export function MappingView({ dataset, sources, now, talks, models, model, onMod
             if (e.k === "source") { const d = find(e.id); return d ? <div key={i} className="contents">{tileOf(d)}</div> : null; }
             if (e.k === "me") return <p key={i} className="max-w-[86%] self-end whitespace-pre-wrap break-words rounded-2xl bg-surface-hover px-4 py-3 text-[17px] text-ink">{e.text}</p>;
             if (e.k === "say") return <p key={i} className="px-1 text-[17px] text-ink">{e.text}</p>;
-            if (e.k === "step") { const g = groups.find((x) => x.at === i); return g ? <Steps key={i} steps={g.steps} /> : null; }
+            if (e.k === "step") { const g = groups.find((x) => x.at === i); return g ? <Steps key={i} steps={g.steps} open={g === groups.at(-1) && !parts.length} /> : null; }
             if (e.k === "open") {
               const name = pageOf(e.open);
               return name ? (
@@ -200,7 +186,7 @@ export function MappingView({ dataset, sources, now, talks, models, model, onMod
 
       <div className="shrink-0 px-3 pb-3 sm:px-5">
         <Composer
-          sources={sources.filter((d) => d.id !== id)} held={held} added={added} text={text} onText={onText} idle={idle} placeholder={parts.length ? "Correct it, or ask for more" : "Describe the data you want"}
+          sources={sources.filter((d) => d.id !== id)} held={held} added={added} text={text} onText={onText} idle={idle} placeholder={parts.length ? "Correct it, or ask anything" : "Ask anything about this data, or say what to do with it"}
           models={models} model={model} onModel={onModel} onTag={(ids) => talks.tag(id, ids)} onRemove={remove} onAdd={onAdd} onStop={talks.canStop(id) ? () => talks.stop(id) : undefined}
           onSend={(t, adding) => { onText(""); void talks.ask(id, model!, t, adding); }}
         />

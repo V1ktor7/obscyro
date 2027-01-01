@@ -317,6 +317,69 @@ export async function newestRows(db: DbClient, datasetId: string, column: string
   return rows.map((r) => r.data);
 }
 
+export const LOOK_GROUPS = ["value", "hour", "day", "month", "year"] as const;
+export const LOOK_MEASURES = ["count", "distinct", "average", "sum", "smallest", "largest"] as const;
+export interface Look {
+  by: { column: string; group: (typeof LOOK_GROUPS)[number] }[];
+  measures: { of: (typeof LOOK_MEASURES)[number]; column: string }[];
+  only: { column: string; op: "is" | "is_not" | "from" | "to"; values: string[] }[];
+  /** Largest first measure first, or in the order of the groups. */
+  order: "largest" | "smallest" | "group";
+}
+export interface Looked {
+  columns: string[];
+  lines: (string | number | null)[][];
+  /** Lines there are in all, and those left out for holding too few rows. */
+  total: number;
+  hidden: number;
+}
+const LOOK_LINES = 40;
+/** What is counted may be people: where a column identifies one, or says an age, a line needs five rows. */
+export const leastRows = (s: Source) => (s.columns.some((c) => c.locked || /(^|[^a-z])(age|dob|ddn|naiss|birth)/i.test(c.name)) ? MIN_ROWS : 1);
+
+/** One table computed on every row a source holds now. Every name and value travels as a parameter. */
+export async function lookAt(db: DbClient, source: Source, look: Look): Promise<Looked> {
+  const columns = [...look.by.map((b) => (b.group === "value" ? b.column : `${b.column} by ${b.group}`)), ...look.measures.map((m) => (m.of === "count" ? "count" : `${m.of} ${m.column}`))];
+  const now = await currentRows(db, source.dataset);
+  if (!now) return { columns, lines: [], total: 0, hidden: 0 };
+  const params: unknown[] = [now.id];
+  const put = (v: unknown) => `$${params.push(v)}`;
+  const text = (c: string) => `btrim(coalesce(r.data->>${put(c)}::text, ''))`;
+  const num = (c: string) => { const t = text(c); return `CASE WHEN ${t} ~ ${put(NUMBER)} THEN replace(${t}, ',', '.')::float8 END`; };
+  const cut = { value: null, hour: [12, 2], day: [1, 10], month: [1, 7], year: [1, 4] } as const;
+  const by = look.by.map((b) => { const part = cut[b.group]; return part ? `CASE WHEN ${text(b.column)} ~ ${put(DATE)} THEN substr(${text(b.column)}, ${part[0]}, ${part[1]}) ELSE '' END` : `left(${text(b.column)}, 200)`; });
+  const as = { average: "avg", sum: "sum", smallest: "min", largest: "max" } as const;
+  const measures = look.measures.map((m) => (m.of === "count" ? "count(*)::float8" : m.of === "distinct" ? `count(DISTINCT nullif(lower(${text(m.column)}), ''))::float8` : `round(${as[m.of]}(${num(m.column)})::numeric, 2)::float8`));
+  const only = look.only.map((f) => {
+    if (f.op === "is" || f.op === "is_not") return `${f.op === "is" ? "" : "NOT "}lower(${text(f.column)}) = ANY(${put(f.values.map((v) => v.trim().toLowerCase()))}::text[])`;
+    const v = f.values[0] ?? "";
+    const sign = f.op === "from" ? ">=" : "<=";
+    const dated = source.columns.some((c) => c.name === f.column && isDate(c));
+    return !dated && new RegExp(NUMBER).test(v) ? `${num(f.column)} ${sign} ${put(Number(v.trim().replace(",", ".")))}::float8` : `left(${text(f.column)}, ${put(v.length)}::int) ${sign} ${put(v)}::text`;
+  });
+  const least = put(leastRows(source));
+  const first = look.order === "group" ? `g` : `(m->>0)::float8 ${look.order === "largest" ? "DESC" : "ASC"} NULLS LAST, g`;
+  const { rows } = await db.query<{ lines: { g: string[]; m: (number | null)[] }[] | null; total: number; hidden: number }>(
+    `WITH c AS (
+       SELECT jsonb_build_array(${by.join(", ")}) AS g, jsonb_build_array(${measures.join(", ")}) AS m, count(*) AS n
+         FROM app.dataset_row r
+        WHERE ${[now.where, ...only].join(" AND ")}
+        GROUP BY 1),
+     kept AS (SELECT g, m, row_number() OVER (ORDER BY ${first}) AS at FROM c WHERE n >= ${least}::int)
+     SELECT (SELECT jsonb_agg(jsonb_build_object('g', g, 'm', m) ORDER BY at) FROM kept WHERE at <= ${LOOK_LINES}) AS lines,
+            (SELECT count(*)::int FROM kept) AS total, (SELECT count(*)::int FROM c WHERE n < ${least}::int) AS hidden`,
+    params,
+  );
+  // Few people behind many rows is something said of them.
+  const few = look.measures.map((m) => m.of === "distinct" && source.columns.some((c) => c.name === m.column && c.locked));
+  return {
+    columns,
+    lines: (rows[0]?.lines ?? []).map((r) => [...r.g.map((v) => v || "not given"), ...r.m.map((v, i) => (few[i] && v !== null && v < MIN_ROWS ? null : v))]),
+    total: rows[0]?.total ?? 0,
+    hidden: rows[0]?.hidden ?? 0,
+  };
+}
+
 /** How many rows, and how many different ones by these columns. A blank counts as a value of its own. */
 export async function countUnique(db: DbClient, dataset: DatasetRow, columns: string[], newest: string | null): Promise<{ rows: number; distinct: number }> {
   const now = await currentRows(db, dataset);

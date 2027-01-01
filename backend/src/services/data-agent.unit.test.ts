@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runAgent, traced, type AgentEvent } from "./data-agent.js";
+import { MAX_TURNS, runAgent, traced, type AgentEvent } from "./data-agent.js";
 import { compile, connect, disconnect, inOrder, originOf, planProblems, testPlan, testPlans, NOT_STATED, type Plan } from "./data-plan.js";
-import { columnShown, identityOf, newestOf, type OntologyType, type Source, type SourceColumn } from "./data-profile.js";
+import { columnShown, identityOf, leastRows, newestOf, type OntologyType, type Source, type SourceColumn } from "./data-profile.js";
 
 const col = (name: string, over: Partial<SourceColumn> = {}): SourceColumn => ({ name, filled: 6, distinct: 3, numbers: 0, dates: 0, top: [], locked: null, ...over });
 const source: Source = {
@@ -41,6 +41,7 @@ function fake(rows: (string | null)[][] = ROWS) {
     [/FROM app\.ontology_object_types t\s+WHERE t\.organization_id = \$1 ORDER/, types.map((t) => ({ name: t.name, n: t.instances, identity_properties: t.identity, property_schema: t.properties }))],
     [/FROM app\.ontology_link_types/, []],
     [/FROM app\.pipeline p, jsonb_array_elements\(p\.nodes\) i/, [{ dataset: "22222222-2222-4222-8222-222222222222", types: ["Ward"] }]],
+    [/AS hidden/, [{ lines: [{ g: ["Bed"], m: [41.5] }], total: 1, hidden: 2 }]],
     [/UNION ALL/, [{ sa: 0, ca: "site", na: 60, sb: 1, cb: "code", nb: 40, matched: 38 }]],
     [/WITH src AS/, [{ column: "site", type: "Installation", property: "code", distinct: 2, matched: 1 }]],
     [/AS v, count\(\*\)/, [{ v: "2026-11-01", n: 1 }, { v: "2026-12-01", n: rows.length }]],
@@ -167,9 +168,27 @@ test("the agent corrects what the test refuses, and stops when it holds", async 
 
 test("a locked or invented column is refused, and a model that goes nowhere is stopped", async () => {
   const r = await play([{ say: "", action: { do: "read_column", source: "S1", column: "phone" } }, { say: "", action: { do: "drop_table" } }, { say: "", action: { do: "propose", plans: [{ source: "S1", plan: { type: "X" } }] } }, null]);
-  assert.equal(r.use.turns, 8);
+  assert.equal(r.use.turns, MAX_TURNS);
   assert.deepEqual(r.last.parts, []);
   assert.match(r.sent[1]!, /not a column of the source that can be read/);
+});
+
+test("a question is answered from what was computed, each step saying why, without a plan", async () => {
+  const look = (over: object = {}) => ({ say: "Comparing the units.", action: { do: "look", source: "S1", by: [{ column: "unit", group: "value" }], measures: [{ of: "average", column: "beds" }], only: [], order: "largest", ...over } });
+  const r = await play([look({ by: [{ column: "phone", group: "value" }] }), look(), { say: "Bed has 99 on average.", action: { do: "answer" } }, { say: "Bed has 41.5 on average.", action: { do: "answer" } }], { request: "which unit is the largest?" });
+  assert.match(r.sent[1]!, /can only be counted with distinct/);
+  const step = r.steps.at(-1)!;
+  assert.deepEqual([step.title, step.why, step.table?.lines], ["average beds by unit", "Comparing the units.", [["Bed", 41.5]]]);
+  assert.match(r.sent[3]!, /carries a figure that no result gave/, "an invented figure is sent back once");
+  assert.equal(r.last.say, "Bed has 41.5 on average.");
+  assert.deepEqual(r.last.parts, []);
+  assert.ok(r.asked.every((q) => !/INSERT|UPDATE|DELETE/.test(q)));
+});
+
+test("a line needs five rows where the source may be about people", () => {
+  assert.equal(leastRows(source), 5, "a column is locked");
+  assert.equal(leastRows({ ...source, columns: [col("site"), col("beds")] }), 1);
+  assert.equal(leastRows({ ...source, columns: [col("age_patient")] }), 5);
 });
 
 test("a request carries the plan on the table and what was asked before", async () => {

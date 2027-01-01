@@ -7,6 +7,7 @@
  * them is refused or corrected by hand.
  */
 
+import type { FileAsk, FileTurn } from "./file-agent";
 import { API_BASE, apiFetch, getStoredKey } from "@/lib/auth";
 
 export type Kind = "text" | "number" | "date";
@@ -46,6 +47,10 @@ export interface Step {
   title: string;
   ok: boolean;
   detail: string[];
+  /** What the agent was checking, in its words. */
+  why?: string;
+  /** What was computed. */
+  table?: { columns: string[]; lines: (string | number | null)[][]; total: number; hidden: number };
 }
 export interface Connected {
   pipelineId: string;
@@ -110,6 +115,10 @@ async function stream<E>(path: string, body: unknown, onLine: (line: E) => void,
 
 export function askAgent(env: string, body: { datasetIds: string[]; model: string; request: string | null; before: string[]; parts: Pick<Part, "datasetId" | "plan">[] }, onLine: (e: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
   return stream(at(env, "ask"), body, onLine, signal);
+}
+/** What the agent does next on a file whose rows stay here. */
+export function fileTurn(env: string, body: FileAsk): Promise<FileTurn> {
+  return apiFetch(at(env, "file-turn"), { method: "POST", body });
 }
 /** Which sources a sentence that names none is about, or the page it asks to see. */
 export function findSources(env: string, body: { model: string; request: string }): Promise<{ datasetIds: string[]; open: Opening | null; say: string | null }> {

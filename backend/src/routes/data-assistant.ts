@@ -8,17 +8,17 @@ import { streamLines } from "../lib/ndjson.js";
 import { defaultModel, providers } from "../services/ai-models.js";
 import { recordAudit } from "../services/audit.js";
 import { runAgent, type AgentEvent } from "../services/data-agent.js";
-import { changeOut, columnIn, propose } from "../services/data-assistant.js";
 import { connect, disconnect, MAX_SOURCES, planSchema, testPlans, type Connected, type Part, type Plan } from "../services/data-plan.js";
 import { findSources } from "../services/data-find.js";
+import { fileTurn, turnIn } from "../services/file-agent.js";
 import { readSourceOnce, type Source } from "../services/data-profile.js";
 import { getDataset } from "../services/datasets.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
 
 // ---------------------------------------------------------------------------
-// The assistant of the Data page: which models can be chosen, and one question
-// about a file's columns. Nothing is written here but the audit line.
+// The assistant of the Data page: which models can be chosen, and the agent
+// that works on a file or on connected sources.
 // ---------------------------------------------------------------------------
 
 const errorEnvelope = z.object({
@@ -101,24 +101,21 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   app.post(
-    "/ontology/:env/data-assistant/propose",
+    "/ontology/:env/data-agent/file-turn",
     {
       schema: {
-        summary: "Ask a model how a file's columns should enter",
+        summary: "One turn of the data agent on a file that has not entered",
         description:
-          "Takes a description of the columns, never the rows: name, kind, counts, the shape of a few values, and codes. A code " +
-          "shared by fewer than five rows is not passed on, and a locked column is passed on by its name alone. `request` is what " +
-          "the person asked for; null asks for a first reading. Returns proposed changes: nothing is applied or stored. The audit " +
-          "log keeps who asked, which model, and how many columns and tokens, without the request or a column's name.",
+          "The rows stay in the browser, which counts; this asks the model what to do next. Takes the description of the columns, the tables on " +
+          "screen and the conversation so far, with the totals the browser computed. Returns what the agent says and one action: `look` or " +
+          "`read_column` (the browser computes and calls again), `show` (tables to put in front of the person), `open`, `answer`, or `unclear`. " +
+          "A line of fewer than five people and anything of a column that identifies a person are not passed on. `say` is null when it carried a figure " +
+          "no result gave. Writes nothing but the audit line, which keeps neither the request nor a column's name.",
         tags: ["datasets"],
         params: z.object({ env: z.string().min(1) }),
-        body: z.object({
-          model: z.string().min(1).max(200),
-          columns: z.array(columnIn).min(1).max(150),
-          request: z.string().trim().min(1).max(500).nullable(),
-        }),
+        body: turnIn,
         response: {
-          200: z.object({ changes: z.array(changeOut), cannot: z.string().nullable(), model: z.string() }),
+          200: z.object({ say: z.string().nullable(), untraced: z.boolean(), action: z.object({ do: z.string() }).passthrough(), model: z.string() }),
           400: errorEnvelope,
           404: errorEnvelope,
           429: errorEnvelope,
@@ -130,22 +127,15 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      const res = await propose(req.body);
+      const { inputTokens, outputTokens, ...turn } = await fileTurn(req.db, env.organizationId, req.body);
       await recordAudit(req.db, {
         projectId: env.id,
         actorUserId: userId,
-        action: "data_assistant.propose",
+        action: "data_agent.file_turn",
         resourceType: "model",
-        metadata: {
-          asked: req.body.model,
-          model: res.model,
-          columns: req.body.columns.length,
-          changes: res.changes.length,
-          inputTokens: res.inputTokens,
-          outputTokens: res.outputTokens,
-        },
+        metadata: { asked: req.body.model, model: turn.model, columns: req.body.columns.length, did: turn.action.do, inputTokens, outputTokens },
       });
-      return { changes: res.changes, cannot: res.cannot, model: res.model };
+      return turn;
     },
   );
 

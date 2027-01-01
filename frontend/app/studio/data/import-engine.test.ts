@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerPeople, asSeen, correct, describe as describeColumns, differ, edit, entry, freeName, goTo, measure, newDraft, next, putBack, step, stuck, toDay, toNumber, withChanges, type Change, type Row } from "./import-engine";
+import { answerPeople, asSeen, correct, describe as describeColumns, edit, entry, freeName, goTo, measure, newDraft, next, putBack, step, stuck, toDay, toNumber, type Row } from "./import-engine";
 
 const DX = ["IRA", "IRA", "IRA", "CHUTE", "SCA"];
 /** Fifty made-up visits at two hospitals. */
@@ -20,7 +20,6 @@ const visits = (): Row[] =>
   }));
 const TODAY = "2026-12-30";
 const draft = () => newDraft("visites.csv", visits());
-const change = (over: Partial<Change> & { column: string }): Change => ({ action: "set", label: null, role: null, group: null, means: [], ...over });
 
 describe("reading a file", () => {
   it("locks what identifies a person, by the column's name or by its values", () => {
@@ -117,20 +116,9 @@ describe("the assistant", () => {
     expect([asSeen(col("nom"), "Exemple 1"), asSeen(col("date_naiss"), "1930-03-03"), asSeen(col("dx"), "IRA")]).toEqual(["·····", "0000-00-00", "IRA"]);
   });
 
-  it("cannot unlock an identity, by any action", () => {
-    const d = draft();
-    for (const action of ["set", "put_back", "leave_out"] as const) {
-      expect(withChanges(d, [change({ column: "nom", action, label: "Name", role: "category" })], true).nom).toEqual(d.fields.nom);
-    }
-  });
-
-  it("proposes: a meaning it gave waits for a person, and a label does not confirm anything", () => {
-    const d = draft();
-    const f = withChanges(d, [change({ column: "dx", label: "Diagnosis", means: [{ code: "IRA", means: "Respiratory infection" }, { code: "NO", means: "x" }] }), change({ column: "quart", label: "Shift" })], false);
-    expect(f.dx).toMatchObject({ state: "ask", label: "Diagnosis", means: { IRA: "Respiratory infection" } });
-    expect(f.quart).toMatchObject({ state: "passed", label: "Shift" });
-    expect(differ(d.fields, f)).toEqual(["quart", "dx"]);
-    expect(withChanges(d, [change({ column: "dx", action: "leave_out" })], true).dx!.state).toBe("out");
+  it("counts five visits of one person as one person", () => {
+    const d = newDraft("a.csv", Array.from({ length: 40 }, (_, i) => ({ patient: i < 10 ? "same" : `p${i}`, motif: i < 10 ? "Rare thing" : "Fall" })));
+    expect(describeColumns(d).find((c) => c.name === "motif")!.codes).toEqual([{ code: "Fall", rows: 30 }]);
   });
 });
 
@@ -178,6 +166,12 @@ it("lets free text in only when rows are not people, and never averages a row nu
   expect([d.fields.lieu!.state, d.fields.id!.state]).toEqual(["out", "out"]);
   expect(answerPeople(d, false).fields.lieu!.state).toBe("passed");
   expect(answerPeople(d, true).fields.lieu!.state).toBe("out");
+});
+
+it("never takes a code made of digits for a quantity", () => {
+  const d = newDraft("a.csv", Array.from({ length: 40 }, (_, i) => ({ procedure_code: String(702927000 + (i % 20)), duree: String(i), patient: `p${i}` })));
+  expect([d.fields.procedure_code!.state, d.fields.duree!.role]).toEqual(["out", "number"]);
+  expect(JSON.stringify(entry(d, TODAY).rows)).not.toContain("Procedure");
 });
 
 it("never takes the name of a dataset already there", () => {

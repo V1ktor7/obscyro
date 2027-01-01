@@ -40,11 +40,13 @@ import { NewSourceDialog, type Schedule } from "../sources/SourcesView";
 import UnattachedSources from "../sources/UnattachedSources";
 import { useStudio } from "../StudioShell";
 import { TabPage } from "../tab-page";
-import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
+import { fetchModels, keepModel, keptModel, modelToAsk, type Models } from "./data-assistant-api";
 import { Composer } from "./Composer";
-import { findSources, type Connected, type Opening } from "./data-agent-api";
+import { fileTurn, findSources, type Connected, type Opening } from "./data-agent-api";
 import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
-import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
+import { NEW_FILE_TALK, work } from "./file-agent";
+import { FileView } from "./FileView";
+import { freeName, newDraft, type Draft } from "./import-engine";
 import { feedsOf, feedsText } from "./feeds";
 import { ImportView, type Import } from "./ImportView";
 import { MappingView } from "./MappingView";
@@ -227,7 +229,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   useEffect(() => { if (!page && canData && read.current && Date.now() - read.current > 20_000) void load(); }, [page, canData, load]);
 
   const known = useCallback((id: string) => connectionOf(pipelines, datasets ?? [], id), [pipelines, datasets]);
-  const talks = useTalks(env, known, () => { void load(); bumpOntology(); }, (id, what) => openPage(what, id));
+  const talks = useTalks(env, known, () => { void load(); bumpOntology(); }, (id, what) => openPage(what, `m:${id}`));
 
   useEffect(() => { keep(session, `obscyro.data.tabs.${env}`, tabs.filter(isKept)); keep(session, `obscyro.data.at.${env}`, within.startsWith("i:") ? "new" : within); keep(session, `obscyro.data.places.${env}`, places); }, [env, tabs, within, places]);
   useEffect(() => keep(local, `obscyro.data.folders.${env}`, made), [env, made]);
@@ -320,7 +322,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
     const id = opens(what);
     if (!id) return;
     const href = withEnv(id, env) + (what.object ? `&type=${encodeURIComponent(what.object)}` : "") + (what.page === "schema" ? "&as=graph" : "");
-    if (!from || latest.current.at === `m:${from}`) return router.push(href);
+    if (!from || latest.current.at === from) return router.push(href);
     if (latest.current.at === `p:${id}`) return;
     setTabs((l) => withPage(l, id));
     setPlaces((p) => ({ ...p, [id]: href }));
@@ -344,28 +346,22 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   const onModel = (id: string) => { keepModel(id); setKept(id); };
   const change = useCallback((id: string, fn: (i: Import) => Import) => setImports((l) => l.map((i) => (i.id === id ? fn(i) : i))), []);
 
-  /** One question to the assistant: the first reading when `request` is null, else what the person asked for. */
-  const question = async (imp: Import, request: string | null) => {
-    if (!model) return;
+  /** The agent on a file: a first reading when `request` is null, else what the person asked. It goes on while another tab is read. */
+  const question = async (imp: Import, request: string | null, draft: Draft = imp.draft) => {
+    if (!model || imp.talk.busy) return;
     const turn = (asked.current.get(imp.id) ?? 0) + 1;
     asked.current.set(imp.id, turn);
-    const live = () => asked.current.get(imp.id) === turn;
-    change(imp.id, (i) => ({ ...i, busy: request ? "Working on your request" : "Finding what the columns mean", note: null, proposal: null }));
-    try {
-      const res = await propose(env, { model, columns: describeColumns(imp.draft), request });
-      if (!live()) return;
-      change(imp.id, (i) => {
-        const fields = withChanges(i.draft, res.changes, request !== null);
-        const moved = differ(i.draft.fields, fields);
-        if (!request) return { ...i, busy: null, draft: moved.length ? step(i.draft, "As the AI read it", labelOf(models, model) ?? "AI", { fields }) : i.draft };
-        if (!moved.length) return { ...i, busy: null, note: res.cannot ?? "Nothing to change." };
-        const say = request.replace(/^About the column "[^"]*": /, "");
-        return { ...i, busy: null, proposal: { fields, say: say.length > 90 ? `${say.slice(0, 89)}…` : say }, note: null };
-      });
-    } catch (e) {
-      if (live()) change(imp.id, (i) => ({ ...i, busy: null, note: `${(e as Error).message}${request ? "" : " The software's own reading stands."}` }));
-    }
+    change(imp.id, (i) => ({ ...i, note: null }));
+    const open = await work({
+      ask: (body) => fileTurn(env, body), draft, talk: imp.talk, model, request, today,
+      live: () => asked.current.get(imp.id) === turn,
+      put: (talk) => change(imp.id, (i) => ({ ...i, talk })),
+      pause: () => new Promise((done) => { window.setTimeout(done, 0); }),
+    });
+    if (open) openPage(open, `i:${imp.id}`);
   };
+  /** What was found stays; only the work ends. */
+  const stop = (id: string) => { asked.current.set(id, (asked.current.get(id) ?? 0) + 1); change(id, (i) => ({ ...i, talk: { ...i.talk, busy: null } })); };
 
   const take = async (file: File | undefined) => {
     if (!file) return;
@@ -375,10 +371,11 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
       const rows = parseCsvRows(await file.text());
       if (!rows.length) throw new Error("No rows found in that file.");
       if (Object.keys(rows[0]!).length > 150) throw new Error("This file has more than 150 columns.");
-      const imp: Import = { id: `${Date.now()}`, draft: newDraft(file.name, rows), busy: null, proposal: null, note: null, fresh: true };
+      const imp: Import = { id: `${Date.now()}`, draft: newDraft(file.name, rows), busy: null, talk: NEW_FILE_TALK, byHand: false, note: null, fresh: true };
       setImports((l) => [imp, ...l]);
       show(`i:${imp.id}`);
-      void question(imp, null);
+      // Whether rows are people is asked first when the columns do not say: it decides what may be shown.
+      if (imp.draft.people !== null) void question(imp, null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -387,30 +384,36 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   const discard = (imp: Import) => {
     asked.current.delete(imp.id);
     setImports((l) => l.filter((i) => i.id !== imp.id));
-    setRemoved((l) => [{ ...imp, busy: null, proposal: null, fresh: false }, ...l]);
+    setRemoved((l) => [{ ...imp, busy: null, talk: { ...imp.talk, busy: null }, fresh: false }, ...l]);
     setTabs((l) => l.filter((t) => t !== `i:${imp.id}`));
     setWithin("new");
   };
 
-  const connect = async (imp: Import, rows: Record<string, string | number>[]) => {
-    if (rows.length > MAX_ROWS) return change(imp.id, (i) => ({ ...i, note: `More than ${MAX_ROWS.toLocaleString("en-CA")} lines would enter. Split the file.` }));
-    change(imp.id, (i) => ({ ...i, busy: "Connecting" }));
-    let made: Dataset | null = null;
+  /** What enters, a source for each table: named after the file, and after the table when there are several. */
+  const connect = async (imp: Import, entering: { name: string | null; rows: Record<string, string | number>[] }[]) => {
+    if (entering.some((t) => t.rows.length > MAX_ROWS)) return change(imp.id, (i) => ({ ...i, note: `More than ${MAX_ROWS.toLocaleString("en-CA")} lines would enter. Split the file.` }));
+    change(imp.id, (i) => ({ ...i, busy: "Saving", note: null }));
+    const made: Dataset[] = [];
     try {
       // Read again just before: a colleague may have taken the name, and the server would write over their data.
-      const { datasets: there } = await listDatasets(env);
+      const taken = (await listDatasets(env)).datasets.map((d) => d.name);
       const people = imp.draft.people !== false;
-      const name = freeName(imp.draft.file, there.map((d) => d.name));
-      made = await createDataset(env, { name, kind: "table", description: people ? `Totals of ${imp.draft.rows.length.toLocaleString("en-CA")} rows. No person` : "From a file" });
-      await loadRows(made.id, rows, people ? "Totals of a file" : "File");
-      const id = made.id;
+      const base = imp.draft.file.replace(/\.[^.]+$/, "").slice(0, 50);
+      for (const t of entering) {
+        const name = freeName(t.name ? `${base}, ${t.name.replace(/\./g, " ")}` : imp.draft.file, taken);
+        taken.push(name);
+        made.push(await createDataset(env, { name, kind: "table", description: people ? `Totals of ${imp.draft.rows.length.toLocaleString("en-CA")} rows. No person` : "From a file" }));
+        await loadRows(made.at(-1)!.id, t.rows, people ? "Totals of a file" : "File");
+      }
+      const [main, ...others] = made.map((d) => d.id) as [string, ...string[]];
       await load();
+      if (others.length) talks.tag(main, others);
       // The conversation about it takes the place of the file it came from.
-      close(`i:${imp.id}`, `m:${id}`);
+      close(`i:${imp.id}`, `m:${main}`);
       setImports((l) => l.filter((i) => i.id !== imp.id));
     } catch (e) {
-      // A dataset with nothing in it is not left behind.
-      if (made) await deleteDataset(made.id).catch(() => undefined);
+      // Nothing is left half entered.
+      for (const d of made) await deleteDataset(d.id).catch(() => undefined);
       change(imp.id, (i) => ({ ...i, busy: null, note: (e as Error).message }));
     }
   };
@@ -543,7 +546,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   const nameOf = (t: At) => (t === "new" ? "New mapping" : t === "live" ? "Live sources" : t.startsWith("p:") ? pageName(t.slice(2)) : t.startsWith("i:") ? imports.find((i) => i.id === t.slice(2))?.draft.file : of(t.slice(2))?.name);
 
   const mappings: MappingLine[] = [
-    ...imports.map((i) => ({ at: `i:${i.id}` as const, name: i.draft.file, state: i.busy ? ("working" as const) : ("waiting" as const) })),
+    ...imports.map((i) => ({ at: `i:${i.id}` as const, name: i.draft.file, state: i.busy || i.talk.busy ? ("working" as const) : ("waiting" as const) })),
     ...(datasets ?? []).flatMap((d) => {
       const t = talks.talks[d.id];
       const connected = t ? t.connected : known(d.id);
@@ -615,7 +618,11 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         {page ? null : !canData ? (
           <p className="m-auto p-8 text-[16px] text-ink-muted">Your role does not open the sources. Choose a page on the left.</p>
         ) : imp ? (
-          <ImportView key={imp.id} imp={imp} models={models} model={model} onModel={onModel} onChange={changeOpen} onAsk={(t) => void question(imp, t)} onStop={() => { asked.current.delete(imp.id); changeOpen((i) => ({ ...i, busy: null })); }} onBack={() => show("new")} onDiscard={() => discard(imp)} onConnect={(rows) => void connect(imp, rows)} today={today} />
+          model && !imp.byHand ? (
+            <FileView key={imp.id} imp={imp} models={models} model={model} onModel={onModel} text={drafts[`i:${imp.id}`] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [`i:${imp.id}`]: t }))} onChange={changeOpen} onAsk={(t, draft) => void question(imp, t, draft)} onStop={() => stop(imp.id)} onByHand={() => changeOpen((i) => ({ ...i, byHand: true, note: null }))} onDiscard={() => discard(imp)} onConnect={() => void connect(imp, imp.talk.tables.map((t, _, all) => ({ name: all.length > 1 ? t.table.name : null, rows: t.result.lines.map((l) => Object.fromEntries(t.result.columns.map((c, k) => [c, l.cells[k]!]))) })))} onAdd={() => picker.current?.click()} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
+          ) : (
+            <ImportView key={imp.id} imp={imp} onChange={changeOpen} onAgent={model ? () => changeOpen((i) => ({ ...i, byHand: false, note: null })) : undefined} onBack={() => show("new")} onDiscard={() => discard(imp)} onConnect={(rows) => void connect(imp, [{ name: null, rows }])} today={today} />
+          )
         ) : dataset && at.startsWith("m:") ? (
           <MappingView key={dataset.id} dataset={dataset} sources={datasets ?? []} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={(id) => show(`s:${id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
         ) : dataset ? (
@@ -676,7 +683,7 @@ function Start({ write, says, sources, now, removed, onFile, onLive, onMap, onPu
       {removed.length ? (
         <Cards title="Removed" count={removed.length}>
           {removed.map((i) => (
-            <Card key={i.id} icon={<Trash2 />} title={i.draft.file} says={sure === i.id ? "Erase for good? There is no way back." : `${i.draft.columns.filter((c) => isIn(i.draft.fields[c.name]!)).length} columns, set aside`}>
+            <Card key={i.id} icon={<Trash2 />} title={i.draft.file} says={sure === i.id ? "Erase for good? There is no way back." : `${num(i.draft.rows.length)} rows, set aside`}>
               <span className="mt-auto flex gap-2 pt-1">
                 {sure === i.id ? (
                   <><Pill main onClick={() => setSure(null)}>Keep</Pill><Pill onClick={() => { onErase(i); setSure(null); }}>Erase</Pill></>

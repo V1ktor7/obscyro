@@ -1,37 +1,37 @@
 "use client";
 
 /**
- * A file being connected.
+ * A file being connected by hand, without a model.
  *
- * The first rows stay on screen. What the software and the assistant
+ * The first rows stay on screen. What the software
  * understood is data, not a text: boxes that fill, with the original value
- * under each. One question at a time sits at the bottom, above the box where
- * a person asks for a change in words. Everything can be undone.
+ * under each. One question at a time sits at the bottom. Everything can be undone.
  *
  * Three states, three colours: white is to decide, green is confirmed, red
  * stays outside.
  */
 
-import { ArrowUp, Box, Building2, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, History, Lock, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Box, Building2, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, History, Lock, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-import type { Models } from "./data-assistant-api";
 import { Disc, Pill, RoundButton } from "./data-ui";
 import {
-  answerPeople, asSeen, correct, differ, edit, entry, goTo, GROUPS, isIn, next, putBack, ROLE_LABEL, rolesOf, step, stuck,
-  type Column, type Draft, type Field, type Fields, type Role,
+  answerPeople, asSeen, correct, edit, entry, goTo, GROUPS, isIn, next, putBack, ROLE_LABEL, rolesOf, step, stuck,
+  type Column, type Draft, type Field, type Role,
 } from "./import-engine";
-import { ModelPicker } from "./ModelPicker";
+import type { FileTalk } from "./file-agent";
 
 export interface Import {
   id: string;
   draft: Draft;
   /** What is being done, in a few words; null when a person can act. */
   busy: string | null;
-  /** The assistant's changes, waiting for a person. */
-  proposal: { fields: Fields; say: string } | null;
+  /** The conversation with the agent about it. */
+  talk: FileTalk;
+  /** Whether a person chose to do it by hand. */
+  byHand: boolean;
   /** The last refusal or failure. */
   note: string | null;
   /** Shown once, column by column. */
@@ -67,20 +67,17 @@ function gives(c: Column, f: Field, people: boolean | null): string {
   return `${c.distinct} ${c.distinct === 1 ? "group" : "groups"}`;
 }
 
-export function ImportView({ imp, models, model, onModel, onChange, onAsk, onStop, onBack, onDiscard, onConnect, today }: {
+export function ImportView({ imp, onChange, onAgent, onBack, onDiscard, onConnect, today }: {
   imp: Import;
-  models: Models | null;
-  model: string | null;
-  onModel: (id: string) => void;
   onChange: (fn: (i: Import) => Import) => void;
-  onAsk: (request: string) => void;
-  onStop: () => void;
+  /** Absent when there is no model to ask. */
+  onAgent?: () => void;
   onBack: () => void;
   onDiscard: () => void;
   onConnect: (rows: Record<string, string | number>[]) => void;
   today: string;
 }) {
-  const { draft: d, proposal } = imp;
+  const { draft: d } = imp;
   const [shown, setShown] = useState(imp.fresh ? 0 : d.columns.length);
   const [focus, setFocus] = useState<string | null>(null);
   const [fixing, setFixing] = useState(false);
@@ -88,7 +85,6 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
   const [ai, setAi] = useState(false);
   const [table, setTable] = useState(true);
   const [hist, setHist] = useState(false);
-  const [text, setText] = useState("");
 
   // The columns appear one after the other, once.
   useEffect(() => {
@@ -107,16 +103,15 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
   const cols = d.columns.slice(0, reading ? shown : undefined);
   const col = (n: string) => d.columns.find((c) => c.name === n)!;
   const ask = next(d, one);
-  const changed = proposal ? differ(d.fields, proposal.fields) : [];
-  const current = busy || proposal ? null : (focus ?? (ask.k === "one" ? ask.name : null));
-  const lit = reading ? d.columns[shown]?.name : (changed[0] ?? current);
-  const atEnd = !busy && !proposal && !focus && ask.k === "end";
+  const current = busy ? null : (focus ?? (ask.k === "one" ? ask.name : null));
+  const lit = reading ? d.columns[shown]?.name : current;
+  const atEnd = !busy && !focus && ask.k === "end";
   const enters = useMemo(() => (atEnd ? entry(d, today) : null), [atEnd, d, today]);
 
   const apply = (draft: Draft) => {
     setFocus(null);
     setFixing(false);
-    onChange((i) => ({ ...i, draft, note: null, proposal: null }));
+    onChange((i) => ({ ...i, draft, note: null }));
   };
   const go = (at: number) => apply(goTo(d, at));
 
@@ -153,9 +148,6 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
 
   const property = (c: Column) => {
     const f = d.fields[c.name]!;
-    const to = proposal && changed.includes(c.name) ? proposal.fields[c.name]! : null;
-    const was = gives(c, f, d.people);
-    const will = to ? gives(c, to, d.people) : was;
     const sample = d.rows.find((r) => r[c.name])?.[c.name] ?? "";
     const raw = <code className="font-mono text-[13px] text-ink-faint">{c.name}</code>;
     return (
@@ -164,20 +156,19 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
           type="button"
           ref={lit === c.name ? litRef : undefined}
           data-column={c.name}
-          disabled={busy || proposal !== null}
+          disabled={busy}
           onClick={() => {
             setFixing(false);
             setFocus((n) => (n === c.name ? null : c.name));
           }}
-          className={cn("grid w-full grid-cols-[8px_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-3 rounded-xl px-2.5 py-1.5 text-left motion-safe:animate-fade-in enabled:hover:bg-surface-hover", (to || current === c.name) && "bg-surface-hover")}
+          className={cn("grid w-full grid-cols-[8px_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-3 rounded-xl px-2.5 py-1.5 text-left motion-safe:animate-fade-in enabled:hover:bg-surface-hover", current === c.name && "bg-surface-hover")}
         >
           <Dot state={f.state} />
           <span className="truncate text-[15px] text-ink-muted">
-            {!isIn(f) ? raw : to && to.label !== f.label ? <><s className="mr-2 text-ink-faint">{f.label}</s>{to.label}</> : f.label}
+            {isIn(f) ? f.label : raw}
           </span>
           <span className="break-words text-right text-[16px] text-ink">
-            {will !== was ? <s className="mr-2 text-ink-faint">{was}</s> : null}
-            {will}
+            {gives(c, f, d.people)}
           </span>
           <span className="col-span-2 col-start-2 flex flex-wrap gap-x-3">
             {isIn(f) ? raw : null}
@@ -207,16 +198,9 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
         {below}
       </div>
     );
-    if (imp.busy !== null && !reading) return say(imp.busy, null, <Pill onClick={onStop}>Stop</Pill>);
+    if (imp.busy !== null && !reading) return say(imp.busy, null, null);
     if (reading) return null;
     if (imp.note) return say(imp.note, null, <Pill main onClick={() => onChange((i) => ({ ...i, note: null }))}>OK</Pill>);
-    if (proposal)
-      return say(proposal.say, `${changed.length} ${changed.length === 1 ? "column changes" : "columns change"}, once you confirm`, (
-        <>
-          <Pill main onClick={() => apply(step(d, proposal.say, "AI, you confirmed", { fields: proposal.fields }))}>Confirm</Pill>
-          <Pill onClick={() => onChange((i) => ({ ...i, proposal: null }))}>Deny</Pill>
-        </>
-      ));
     if (current) {
       const c = col(current);
       const f = d.fields[current]!;
@@ -252,7 +236,7 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
         </>
       ));
     if (ask.k === "all")
-      return say(`${ask.names.length} columns passed every check`, "Checked on every row by the software, not by the AI", (
+      return say(`${ask.names.length} columns passed every check`, "Checked on every row", (
         <>
           <Pill main onClick={() => apply(step(d, `${ask.names.length} columns confirmed`, "You", { fields: edit(d.fields, ask.names, () => ({ state: "ok" })) }))}>Confirm all</Pill>
           <Pill onClick={() => setOne(true)}>One by one</Pill>
@@ -293,6 +277,7 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
               <span className="truncate">{d.file}</span>
               <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 transition-transform", table && "rotate-90")} aria-hidden="true" />
             </button>
+            {onAgent ? <Pill onClick={onAgent}>Ask the agent</Pill> : null}
             <div role="group" aria-label="View" className="ml-auto flex rounded-full bg-surface p-1 text-[14px]">
               {[false, true].map((v) => (
                 <button key={String(v)} type="button" aria-pressed={ai === v} onClick={() => setAi(v)} className={cn("min-h-8 rounded-full px-3", ai === v ? "bg-ink text-inverse" : "text-ink-muted hover:text-ink")}>
@@ -363,7 +348,7 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
                       <div className="flex items-center gap-3 px-2.5 pb-1.5 text-[17px] text-ink">
                         <Disc>{b.icon}</Disc>
                         <h3 className="font-normal">{b.title}</h3>
-                        {live.length && !busy && !proposal ? (
+                        {live.length && !busy ? (
                           <RoundButton label={`Leave out ${b.title}`} className="ml-auto h-9 w-9" onClick={() => apply(step(d, `${b.title} left out`, "You", { fields: edit(d.fields, live, () => ({ state: "out", note: "You left it out" })) }))}><Trash2 /></RoundButton>
                         ) : null}
                       </div>
@@ -380,24 +365,6 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
       <div className="shrink-0 px-4 pb-3">
         <div className="mx-auto max-w-[1000px] rounded-xl bg-canvas-raised p-1.5">
           {dock}
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const t = text.trim();
-              if (!t || busy || !model) return;
-              setText("");
-              setFocus(null);
-              setFixing(false);
-              onAsk(focus ? `About the column "${focus}": ${t}` : t);
-            }}
-          >
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} disabled={!model} aria-label="Ask for a change" placeholder={model ? "Ask for any change" : "Choose a model to ask in words"} className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-[17px] text-ink outline-none placeholder:text-ink-faint" />
-            <ModelPicker models={models} chosen={model} onChoose={onModel} disabled={imp.busy !== null} />
-            <button type="submit" aria-label="Ask" disabled={!text.trim() || busy || !model} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-inverse hover:bg-ink-muted disabled:opacity-40">
-              <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />
-            </button>
-          </form>
         </div>
       </div>
     </div>

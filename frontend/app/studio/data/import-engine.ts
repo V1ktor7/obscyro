@@ -6,9 +6,8 @@
  * counted here: what leaves is totals. The server and the model are sent a
  * description of the columns (`describe`), never a row.
  *
- * Rules, not a model, decide what is locked and what enters. A model can only
- * propose a label, a role, a group or a meaning, and what it proposes goes
- * through the same functions as a click.
+ * Rules, not a model, decide what is locked. The agent works from the same rows
+ * through `file-agent.ts`; this file is also the way by hand, without a model.
  */
 
 export type Row = Record<string, string>;
@@ -30,7 +29,7 @@ export interface Column {
   identity: string | null;
 }
 
-/** How a column enters. This is what a person or the assistant changes. */
+/** How a column enters. This is what a person changes by hand. */
 export interface Field {
   state: State;
   label: string;
@@ -155,6 +154,14 @@ export function toDay(v: string, order: Column["order"]): string | null {
   return date.toISOString().slice(0, 10);
 }
 
+/** The moment a value names, in minutes; null without an hour when `hour` is asked for. */
+export function toMinutes(v: string, order: Column["order"], hour = false): number | null {
+  const day = toDay(v, order);
+  const m = ISO.exec(v.trim()) ?? SLASH.exec(v.trim());
+  if (!day || (hour && m?.[4] === undefined)) return null;
+  return Date.parse(`${day}T00:00:00Z`) / 60_000 + Number(m?.[4] ?? 0) * 60 + Number(m?.[5] ?? 0);
+}
+
 function dateOrder(values: string[]): { order: Column["order"]; unclear: boolean } {
   const near = (n: number) => n >= values.length * 0.95;
   if (near(values.filter((v) => ISO.test(v.trim())).length)) return { order: "ymd", unclear: false };
@@ -195,6 +202,11 @@ const SITE = /^(install|hopita|hospita|etabliss|site|facilit|inst$)/;
 const NAMES_A_ROW = /^(id|no|num|numero|number|ident|identifiant|key|cle|code)$/;
 const RANK = /^(prio|triage|niveau|level|code|statut|status|type|cat|echelle|scale|sexe|sex|genre|gender)/;
 
+/** A number that names something, a procedure or a diagnosis: its average means nothing. */
+const NAMES = /^(code|cd|id|ident|identifiant|numero|no|cle|key|cim|cim10|icd|icd10|snomed|cpt|loinc)$/;
+export const isCode = (c: Column) => c.kind === "number" && words(c.name).some((w) => NAMES.test(w));
+export const isBirth = (c: Column) => c.kind === "date" && words(c.name).some((w) => BIRTH.test(w));
+
 const human = (name: string) => {
   const s = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.]+/g, " ").trim().toLowerCase();
   return s ? s[0]!.toUpperCase() + s.slice(1) : name;
@@ -230,7 +242,8 @@ export function newDraft(file: string, rows: Row[]): Draft {
       : c.kind === "date" ? f("out", null, "Rows are already dated by another column")
       : c.kind === "text" ? f("out", null, "Free text: it may say who the person is")
       : c.kind === "number" && c.distinct === c.filled && c.filled > 1 && words(c.name).some((w) => NAMES_A_ROW.test(w)) ? f("out", null, "It numbers the rows, it measures nothing")
-      : c.kind === "number" && !(c.codes.length && words(c.name).some((w) => RANK.test(w))) ? f("passed", "number", `${all} with a number`)
+      : isCode(c) && !c.codes.length ? f("out", null, "Its digits name something, they measure nothing")
+      : c.kind === "number" && !isCode(c) && !(c.codes.length && words(c.name).some((w) => RANK.test(w))) ? f("passed", "number", `${all} with a number`)
       : c.codes.some((x) => cryptic(x.code)) ? f("ask", "category", "Some codes do not say what they mean")
       : f("passed", "category", `${plural(c.distinct, "different value")}`);
   });
@@ -349,7 +362,7 @@ export function answerPeople(d: Draft, people: boolean): Draft {
 }
 
 // ---------------------------------------------------------------------------
-// The assistant: what it is told, and what it proposes.
+// What the agent is told of the columns.
 // ---------------------------------------------------------------------------
 
 /** Letters to X or x, digits to 0. */
@@ -366,59 +379,32 @@ export function asSeen(c: Column, value: string): string {
   return (c.codes.find((x) => x.code === v)?.rows ?? 0) >= MIN_CELL ? v : shape(v);
 }
 
+// ---------------------------------------------------------------------------
+// People behind rows.
+// ---------------------------------------------------------------------------
+
+/** The column that says which rows are the same person. It is locked, and only ever counted. */
+function personOf(d: Draft): string | null {
+  const best = (why: RegExp) => d.columns.filter((c) => c.identity !== null && why.test(c.identity) && c.filled >= d.rows.length / 2).sort((a, b) => b.distinct - a.distinct)[0];
+  return (best(/record number|health|social/) ?? best(/^A name/))?.name ?? null;
+}
+/** How many people these rows are. Five visits of one person are one person. */
+export function peopleIn(d: Draft): (rows: readonly Row[]) => number {
+  const key = d.people === false ? null : personOf(d);
+  return key ? (rows) => new Set(rows.map((r) => (r[key] ?? "").trim())).size : (rows) => rows.length;
+}
+
 export function describe(d: Draft) {
+  const people = peopleIn(d);
   return d.columns.map((c) => {
-    const f = d.fields[c.name]!;
     const locked = c.identity !== null;
-    const codes = locked ? [] : c.codes.filter((x) => x.rows >= MIN_CELL).slice(0, 50).map((x) => ({ code: x.code.slice(0, 80), rows: x.rows }));
+    const behind = new Map<string, Row[]>();
+    if (!locked && c.codes.length) for (const r of d.rows) { const v = (r[c.name] ?? "").trim(); const of = behind.get(v); if (of) of.push(r); else behind.set(v, [r]); }
+    const codes = locked ? [] : c.codes.filter((x) => x.rows >= MIN_CELL && people(behind.get(x.code) ?? []) >= MIN_CELL).slice(0, 50).map((x) => ({ code: x.code.slice(0, 80), rows: x.rows }));
     const shapes = locked ? [] : Array.from(new Set(d.rows.slice(0, 200).map((r) => shape((r[c.name] ?? "").slice(0, 60))).filter(Boolean))).slice(0, 3);
-    return {
-      name: c.name.slice(0, 200), kind: c.kind, rows: d.rows.length, filled: c.filled, distinct: c.distinct, shapes, codes, locked,
-      state: inside(f) ? ("in" as const) : ("out" as const),
-      label: f.label.slice(0, 80), role: f.role, group: f.group,
-      means: Object.entries(f.means).filter(([k]) => codes.some((x) => x.code === k)).map(([code, means]) => ({ code, means })),
-    };
+    return { name: c.name.slice(0, 200), kind: c.kind, rows: d.rows.length, filled: c.filled, distinct: c.distinct, shapes, codes, locked };
   });
 }
-
-export interface Change {
-  column: string;
-  action: "set" | "leave_out" | "put_back";
-  label: string | null;
-  role: Role | null;
-  group: string | null;
-  means: { code: string; means: string }[];
-}
-
-/**
- * What the fields would be with the assistant's changes. Nothing is applied:
- * the screen draws before and after, and a person confirms.
- *
- * On the first reading a label is taken as a proposal and the state is kept,
- * except where the assistant gave a code a meaning: that always waits for a
- * person. When a person asked for the change, their confirmation is the answer.
- */
-export function withChanges(d: Draft, changes: Change[], asked: boolean): Fields {
-  let next = d.fields;
-  for (const c of changes) {
-    const f = next[c.column];
-    if (!f || f.state === "locked") continue;
-    if (c.action === "leave_out") next = edit(next, [c.column], () => ({ state: "out", note: "Left out" }));
-    else if (c.action === "put_back") {
-      if (!inside(f) && !stuck(d, c.column)) next = { ...next, ...pick(putBack({ ...d, fields: next }, c.column), next) };
-    } else {
-      const guessed = c.means.length > 0 || (c.role !== null && c.role !== f.role);
-      const state: State = asked ? "ok" : guessed ? "ask" : f.state;
-      const note = asked ? "You asked for it" : guessed ? "The assistant's reading. Check it" : undefined;
-      next = correct(d, next, c.column, { ...c, means: Object.fromEntries(c.means.map((m) => [m.code, m.means])) }, state, note);
-    }
-  }
-  return next;
-}
-const pick = (a: Fields, b: Fields): Fields => Object.fromEntries(Object.entries(a).filter(([k, v]) => b[k] !== v));
-
-/** The columns two readings differ on. */
-export const differ = (a: Fields, b: Fields) => Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 
 // ---------------------------------------------------------------------------
 // What enters.
@@ -431,7 +417,7 @@ export interface Entry {
 }
 
 /** Whole years between two days. */
-function yearsBetween(birth: string, day: string): number {
+export function yearsBetween(birth: string, day: string): number {
   return Number(day.slice(0, 4)) - Number(birth.slice(0, 4)) - (day.slice(5) < birth.slice(5) ? 1 : 0);
 }
 export function ageGroup(age: number, group: string | null): string {

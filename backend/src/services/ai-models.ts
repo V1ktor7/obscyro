@@ -101,6 +101,10 @@ export function defaultModel(env: Env = withClaudeKey()): string | null {
 export interface JsonAsk {
   system: string;
   user: string;
+  /** What changes from one turn of a conversation to the next. Apart from `user`, which stays the same and is then billed once. */
+  talk?: string;
+  /** How long it may think; only Anthropic's models take it. */
+  effort?: "low" | "medium";
   /** A strict JSON schema: every property required, nothing additional. */
   schema: { name: string; schema: Record<string, unknown> };
 }
@@ -145,14 +149,14 @@ export async function askForJson(id: string, ask: JsonAsk, env: Env = withClaude
       const res = await client.messages.create({
         model,
         max_tokens: 8000,
-        output_config: { effort: "low", format: { type: "json_schema", schema: ask.schema.schema } },
+        output_config: { effort: ask.effort ?? "low", format: { type: "json_schema", schema: ask.schema.schema } },
         system: ask.system,
-        messages: [{ role: "user", content: ask.user }],
+        messages: [{ role: "user", content: ask.talk === undefined ? ask.user : [{ type: "text", text: ask.user, cache_control: { type: "ephemeral" } }, { type: "text", text: ask.talk }] }],
       });
       if (res.stop_reason === "refusal") throw failed("The model declined this request. Nothing changed.");
-      if (res.stop_reason === "max_tokens") throw failed("The file has too many columns for one reading. Nothing changed.");
+      if (res.stop_reason === "max_tokens") throw failed("The answer was too long for one reading. Nothing changed.");
       const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-      return { data: parse(text, provider.label), model: res.model, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
+      return { data: parse(text, provider.label), model: res.model, inputTokens: res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0), outputTokens: res.usage.output_tokens };
     } catch (err) {
       if (err instanceof Anthropic.APIError) throw refusal(provider.label, /credit balance/i.test(err.message) ? 402 : err.status);
       throw err;
@@ -171,7 +175,7 @@ export async function askForJson(id: string, ask: JsonAsk, env: Env = withClaude
         model,
         messages: [
           { role: "system", content: ask.system },
-          { role: "user", content: ask.user },
+          { role: "user", content: ask.talk === undefined ? ask.user : `${ask.user}\n${ask.talk}` },
         ],
         response_format: { type: "json_schema", json_schema: { name: ask.schema.name, strict: true, schema: ask.schema.schema } },
       }),

@@ -6,10 +6,10 @@ import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fas
 
 import dataAssistantRoutes from "../routes/data-assistant.js";
 import { askForJson, defaultModel, providers, type JsonAsk } from "./ai-models.js";
-import { hold, propose, shown, type ColumnIn } from "./data-assistant.js";
+import { shown, type ColumnIn } from "./data-assistant.js";
 
 const col = (over: Partial<ColumnIn> & { name: string }): ColumnIn => ({
-  kind: "code", rows: 50, filled: 50, distinct: 3, shapes: [], codes: [], locked: false, state: "in", label: over.name, role: "category", group: null, means: [], ...over,
+  kind: "code", rows: 50, filled: 50, distinct: 3, shapes: [], codes: [], locked: false, ...over,
 });
 const ask: JsonAsk = { system: "s", user: "u", schema: { name: "mapping", schema: { type: "object" } } };
 
@@ -71,50 +71,11 @@ test("Anthropic is asked for the same JSON", async () => {
 });
 
 test("what a model is shown: shapes, shared codes, and a locked column by its name alone", () => {
-  const s = JSON.stringify(shown(col({ name: "motif", shapes: ["Tremblay 514"], codes: [{ code: "CH", rows: 9 }, { code: "Gagnon", rows: 1 }], means: [{ code: "Gagnon", means: "x" }] })));
+  const s = JSON.stringify(shown(col({ name: "motif", shapes: ["Tremblay 514"], codes: [{ code: "CH", rows: 9 }, { code: "Gagnon", rows: 1 }] })));
   assert.match(s, /Xxxxxxxx 000/);
   assert.match(s, /"CH"/);
   assert.equal(/Tremblay|514|Gagnon/.test(s), false);
   assert.deepEqual(shown(col({ name: "nom", locked: true, shapes: ["Marie"], codes: [{ code: "Marie", rows: 9 }] })), { column: "nom", locked: true });
-});
-
-test("an answer is held against the columns: invented, locked, impossible or unknown is dropped", () => {
-  const columns = [
-    col({ name: "dx", codes: [{ code: "IRA", rows: 9 }, { code: "ZZ", rows: 2 }] }),
-    col({ name: "nom", locked: true }),
-    col({ name: "arrivee", kind: "date", role: "when", group: "day" }),
-    col({ name: "statut", state: "out" }),
-  ];
-  const set = { action: "set", label: null, role: null, group: null, means: [] };
-  const got = hold(
-    {
-      cannot: null,
-      changes: [
-        { ...set, column: "dx", label: " Diagnosis ", role: "number", group: "day", means: [{ code: "IRA", means: "Respiratory infection" }, { code: "ZZ", means: "x" }, { code: "nope", means: "x" }] },
-        { ...set, column: "nom", action: "put_back" },
-        { ...set, column: "ghost", label: "Ghost" },
-        { ...set, column: "arrivee", group: "month" },
-        { ...set, column: "statut", action: "leave_out" },
-        { column: "statut" },
-      ],
-    },
-    columns,
-  );
-  assert.deepEqual(got.changes, [
-    { column: "dx", action: "set", label: "Diagnosis", role: null, group: null, means: [{ code: "IRA", means: "Respiratory infection" }] },
-    { column: "arrivee", action: "set", label: null, role: null, group: "month", means: [] },
-  ]);
-  assert.match(hold("nonsense", columns).cannot!, /could not be read/);
-});
-
-test("the person's request reaches the model, and its usage comes back", async () => {
-  const res = await propose({ model: "own/a", columns: [col({ name: "dx" })], request: "leave out dx" }, async (model, a) => {
-    assert.equal(model, "own/a");
-    assert.equal(JSON.parse(a.user).request, "leave out dx");
-    return { data: { cannot: null, changes: [{ column: "dx", action: "leave_out", label: null, role: null, group: null, means: [] }] }, model: "a", inputTokens: 1, outputTokens: 2 };
-  });
-  assert.equal(res.changes[0]!.action, "leave_out");
-  assert.equal(res.outputTokens, 2);
 });
 
 test("the routes compile, refuse a bad body, and stop at the door without a key", async () => {
@@ -126,9 +87,10 @@ test("the routes compile, refuse a bad body, and stop at the door without a key"
   app.setErrorHandler((err: { statusCode?: number; message: string }, _req, reply) => reply.code(err.statusCode ?? 500).send({ error: { code: "E", message: err.message } }));
   await app.register(dataAssistantRoutes, { prefix: "/v1" });
   await app.ready();
-  const post = (payload: object) => app.inject({ method: "POST", url: "/v1/ontology/mtl/data-assistant/propose", payload });
-  assert.equal((await post({ model: "a", columns: [], request: null })).statusCode, 400);
-  assert.equal((await post({ model: "a", columns: [col({ name: "dx" })], request: null })).statusCode, 401);
+  const turn = { model: "a", file: "a.csv", columns: [col({ name: "dx" })], people: true, tables: [], talk: [] };
+  const post = (payload: object) => app.inject({ method: "POST", url: "/v1/ontology/mtl/data-agent/file-turn", payload });
+  assert.equal((await post({ ...turn, columns: [] })).statusCode, 400);
+  assert.equal((await post(turn)).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/v1/ontology/mtl/data-assistant" })).statusCode, 401);
   await app.close();
 });

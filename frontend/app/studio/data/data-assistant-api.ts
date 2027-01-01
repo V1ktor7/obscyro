@@ -1,12 +1,6 @@
-/**
- * The assistant of the Data page: which models can be chosen, and what one of
- * them proposes for a file's columns. A request carries a description of the
- * columns, never a row (`describe`, in `import-engine.ts`).
- */
+/** Which models can be chosen on the Data page, and the one this person keeps. */
 
 import { apiFetch } from "@/lib/auth";
-
-import type { Change, describe } from "./import-engine";
 
 export interface ModelProvider {
   id: string;
@@ -23,13 +17,6 @@ export interface Models {
 
 export async function fetchModels(env: string): Promise<Models> {
   return apiFetch(`/v1/ontology/${encodeURIComponent(env)}/data-assistant`);
-}
-
-export async function propose(
-  env: string,
-  body: { model: string; columns: ReturnType<typeof describe>; request: string | null },
-): Promise<{ changes: Change[]; cannot: string | null; model: string }> {
-  return apiFetch(`/v1/ontology/${encodeURIComponent(env)}/data-assistant/propose`, { method: "POST", body });
 }
 
 // The choice is one person's, on one computer, as in a code editor.
