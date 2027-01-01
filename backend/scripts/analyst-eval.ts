@@ -145,7 +145,7 @@ async function main(): Promise<number> {
   }
   const status = await api<{ configured: boolean; model: string }>(`/v1/ontology/${encodeURIComponent(ENV)}/analyst`);
   if (!status.configured) {
-    console.error(`The analyst is switched off on ${API}: ANTHROPIC_API_KEY is not set on the API service. Nothing to replay.`);
+    console.error(`The analyst is switched off on ${API}: it has no Claude key. Nothing to replay.`);
     return 2;
   }
   const { scenarios } = await api<{ scenarios: { id: string; name: string }[] }>(`/v1/ontology/${encodeURIComponent(ENV)}/overlay-scenarios`);

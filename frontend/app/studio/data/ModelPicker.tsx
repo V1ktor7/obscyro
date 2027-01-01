@@ -49,7 +49,7 @@ export function ModelPicker({ models, chosen, onChoose, disabled, side = "right"
                   </button>
                 ))
               ) : (
-                <p className="px-3 pb-1 text-[13px] leading-snug text-ink-muted">{p.why} An administrator adds it.</p>
+                <p className="px-3 pb-1 text-[13px] leading-snug text-ink-muted">{p.why}</p>
               )}
             </div>
           ))}

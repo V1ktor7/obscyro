@@ -19,6 +19,7 @@ import rateLimitPlugin from "./plugins/rate-limit.js";
 import requestLog from "./plugins/request-log.js";
 import usagePlugin from "./plugins/usage.js";
 import { pool } from "./db/pool.js";
+import { startClaudeKey } from "./services/claude-key.js";
 import { startChannelJobWorker } from "./services/channel-jobs.js";
 import { startSyncScheduler } from "./services/connectivity.js";
 import { runAlertBridge, startAlertBridge } from "./services/alert-bridge.js";
@@ -34,6 +35,7 @@ import batchRoutes from "./routes/batch.js";
 import channelsRoutes, { reviewRoutes } from "./routes/channels.js";
 import conceptsRoutes from "./routes/concepts.js";
 import adminRoutes from "./routes/admin.js";
+import claudeKeyRoutes from "./routes/claude-key.js";
 import desktopAppRoutes from "./routes/desktop-app.js";
 import datasetRoutes from "./routes/datasets.js";
 import connectivityRoutes from "./routes/connectivity.js";
@@ -187,6 +189,7 @@ await app.register(ontologyRoutes, { prefix: "/v1" });
 await app.register(channelsRoutes, { prefix: "/v1" });
 await app.register(reviewRoutes, { prefix: "/v1" });
 await app.register(adminRoutes, { prefix: "/v1" });
+await app.register(claudeKeyRoutes, { prefix: "/v1" });
 await app.register(desktopAppRoutes, { prefix: "/v1" });
 await app.register(labModelRoutes, { prefix: "/v1" });
 await app.register(forecastLoopRoutes, { prefix: "/v1" });
@@ -225,6 +228,8 @@ await app.register(twinSimRoutes, { prefix: "/v1" });
 await app.register(twinLayerRoutes, { prefix: "/v1" });
 await app.register(liveRoutes, { prefix: "/v1" });
 await app.register(dataQualityRoutes, { prefix: "/v1" });
+
+await startClaudeKey(pool, app.log);
 
 try {
   await app.listen({ port, host });

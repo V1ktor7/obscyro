@@ -2,11 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
-import { analystOffBecause, config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { listDecisionsForSignal, listDecisionsForSignalType } from "../services/decisions.js";
 import { readLive, signalsById } from "../services/live-reading.js";
+import { analystOffNow } from "../services/claude-key.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment } from "../services/ontology.js";
 import { listPreparedResponses, onCard, scenarioOf, scenariosNow } from "../services/prepared-responses.js";
@@ -113,7 +113,7 @@ const situationRoutes: FastifyPluginAsync = async (fastify) => {
         ...situationOf(live, { unitId: unit ?? null, alertId: alert ?? null, signalId: signal ?? null }, found, stages, prepared),
         followUp,
         // Whether the question can be asked at all: the card is whole either way.
-        analyst: { configured: analystOffBecause(config) === null },
+        analyst: { configured: analystOffNow() === null },
       };
     },
   );

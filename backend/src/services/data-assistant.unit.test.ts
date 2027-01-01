@@ -21,7 +21,7 @@ test("a provider is ready with its key and its models, and says what is missing 
   assert.equal(of("own").ready, true, "a model inside the hospital may need no key");
   assert.match(of("mistral").why!, /MISTRAL_MODELS/);
   assert.match(of("google").why!, /GEMINI_API_KEY and GEMINI_MODELS/);
-  assert.match(of("anthropic").why!, /ANTHROPIC_API_KEY/);
+  assert.match(of("anthropic").why!, /Needs a Claude key/);
   assert.equal(JSON.stringify(list).includes('"k"'), false, "no key in what the screen reads");
 });
 
@@ -35,7 +35,7 @@ test("the default is the analyst's model, never the dearest one behind a slip", 
 test("only a listed model of a ready provider is asked", async () => {
   const never = (async () => assert.fail("no call")) as unknown as typeof fetch;
   await assert.rejects(askForJson("openai/other", ask, { OPENAI_API_KEY: "k", OPENAI_MODELS: "a" }, never), /not one this server may use/);
-  await assert.rejects(askForJson("anthropic/claude-haiku-5-5", ask, {}, never), /ANTHROPIC_API_KEY/);
+  await assert.rejects(askForJson("anthropic/claude-haiku-5-5", ask, {}, never), /Needs a Claude key/);
 });
 
 test("the chat completions format: address, key, schema, and what comes back", async () => {

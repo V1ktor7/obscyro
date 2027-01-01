@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/auth";
 import { useStudio } from "../StudioShell";
 import AccessCodeCard from "./AccessCodeCard";
 import ApiKeysPanel from "./ApiKeysPanel";
+import ClaudeKeyCard from "./ClaudeKeyCard";
 import { DesktopAppCard } from "./DesktopAppCard";
 import { useOnReturn, usePageParams } from "../tab-page";
 
@@ -180,6 +181,7 @@ export default function AdminView() {
           </div>
         ) : view === "keys" ? (
           <div className="flex flex-col gap-5">
+            <ClaudeKeyCard />
             <AccessCodeCard />
             <ApiKeysPanel />
           </div>

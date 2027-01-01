@@ -64,7 +64,7 @@ export interface AnalystOff {
 /** Why the analyst cannot be asked on a server set up this way; null when it can. */
 export function analystOffBecause(settings: { anthropicApiKey: string; analystModel: { refused: string | null } }): AnalystOff | null {
   if (!settings.anthropicApiKey) {
-    return { reason: "no_key", says: "The analyst is not switched on for this server: it needs a Claude API key (ANTHROPIC_API_KEY)." };
+    return { reason: "no_key", says: "The analyst is not switched on for this server: it needs a Claude API key. An administrator pastes it in Admin, under API keys." };
   }
   if (settings.analystModel.refused !== null) {
     return {
@@ -122,11 +122,6 @@ export const config = {
   /** Optional JSON graph spec (model DAG) used when a request omits one. */
   simDefaultGraph: (process.env.SIM_DEFAULT_GRAPH ?? "").trim(),
 
-  /**
-   * Key for the Claude API, which the analyst reads the twin with. Empty =>
-   * the analyst is off and says so; nothing else depends on it.
-   */
-  anthropicApiKey: (process.env.ANTHROPIC_API_KEY ?? "").trim(),
   /**
    * The Claude model the analyst runs on (`ANALYST_MODEL`), one of
    * `ANALYST_MODELS`. Unset => the default. Anything else => the analyst is

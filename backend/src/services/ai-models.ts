@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { ANALYST_MODELS, analystModelFrom } from "../lib/config.js";
 import { AppError, BadRequest } from "../lib/errors.js";
+import { withClaudeKey } from "./claude-key.js";
 
 // ---------------------------------------------------------------------------
 // The models a person may choose from, whoever makes them.
@@ -12,8 +13,9 @@ import { AppError, BadRequest } from "../lib/errors.js";
 // than this file is read, and which model may see a hospital's columns is the
 // institution's choice, not ours.
 //
-// A key never reaches the browser and is never written by the Studio. The
-// screen only learns whether a provider is ready.
+// A key never comes back to the browser: the screen only learns whether a
+// provider is ready. The Claude key can be pasted in Admin (`claude-key.ts`);
+// the others are variables of the server.
 //
 // Two ways of asking cover every provider here: Anthropic's own, and the chat
 // completions format the others all answer to, a model run inside the
@@ -55,14 +57,14 @@ const names = (raw: string) => [...new Set(raw.split(",").map((s) => s.trim()).f
 const claudeLabel = (id: string) =>
   id.replace(/-(\d+)-(\d+)$/, " $1.$2").split(/[- ]/).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
 
-export function providers(env: Env = process.env): Provider[] {
+export function providers(env: Env = withClaudeKey()): Provider[] {
   const key = read(env, "ANTHROPIC_API_KEY");
   return [
     {
       id: "anthropic",
       label: "Anthropic",
       ready: key !== "",
-      why: key ? null : "Needs ANTHROPIC_API_KEY on the server.",
+      why: key ? null : "Needs a Claude key, pasted in Admin, under API keys.",
       models: ANALYST_MODELS.map((m) => ({ id: `anthropic/${m}`, label: claudeLabel(m) })),
     },
     ...COMPATIBLE.map((p): Provider => {
@@ -89,7 +91,7 @@ export function providers(env: Env = process.env): Provider[] {
  * A mistyped `ANALYST_MODEL` is not replaced by the dearest model behind an
  * administrator's back: Anthropic is then left for a person to choose.
  */
-export function defaultModel(env: Env = process.env): string | null {
+export function defaultModel(env: Env = withClaudeKey()): string | null {
   const ready = providers(env).filter((p) => p.ready);
   const asked = analystModelFrom(env.ANALYST_MODEL);
   if (ready.some((p) => p.id === "anthropic") && asked.refused === null) return `anthropic/${asked.model}`;
@@ -131,7 +133,7 @@ function refusal(label: string, status: number | undefined): AppError {
 }
 
 /** Ask one model for JSON. Only a model of the list can be asked, and only when its provider is ready. */
-export async function askForJson(id: string, ask: JsonAsk, env: Env = process.env, http: typeof fetch = fetch): Promise<JsonAnswer> {
+export async function askForJson(id: string, ask: JsonAsk, env: Env = withClaudeKey(), http: typeof fetch = fetch): Promise<JsonAnswer> {
   const provider = providers(env).find((p) => p.models.some((m) => m.id === id));
   if (!provider) throw BadRequest("MODEL_UNKNOWN", "This model is not one this server may use.");
   if (!provider.ready) throw new AppError("MODEL_NOT_READY", provider.why ?? "This model is not ready.", 503);

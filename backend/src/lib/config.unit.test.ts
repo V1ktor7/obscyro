@@ -38,7 +38,7 @@ test("the analyst is off without a key, or with a model it cannot run on, and sa
 
   assert.deepEqual(analystOffBecause({ ...on, anthropicApiKey: "" }), {
     reason: "no_key",
-    says: "The analyst is not switched on for this server: it needs a Claude API key (ANTHROPIC_API_KEY).",
+    says: "The analyst is not switched on for this server: it needs a Claude API key. An administrator pastes it in Admin, under API keys.",
   });
 
   const slip = analystOffBecause({ anthropicApiKey: "key", analystModel: analystModelFrom("claude-sonet-5-5") });

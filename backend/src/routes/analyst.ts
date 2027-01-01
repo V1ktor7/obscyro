@@ -5,7 +5,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 
-import { ANALYST_MODELS, analystOffBecause, config } from "../lib/config.js";
+import { ANALYST_MODELS, config } from "../lib/config.js";
 import type { DbClient } from "../lib/db.js";
 import { AppError, BadRequest, NotFound } from "../lib/errors.js";
 import { clockNamed } from "../lib/zone.js";
@@ -31,6 +31,7 @@ import { SPAN_MAX_DAYS, investigate, type InvestigationEvent, type Investigation
 import { investigationLine, listInvestigations, readInvestigation } from "../services/investigation-journal.js";
 import { listSimPolicies } from "../services/sim-policies.js";
 import { readLive, signalsById, type LiveReading } from "../services/live-reading.js";
+import { analystOffNow, claudeKey } from "../services/claude-key.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
 import { resolveEnvironment, type EnvironmentRow } from "../services/ontology.js";
 import { getOverlayScenario, listOverrides } from "../services/scenario-overrides.js";
@@ -169,7 +170,7 @@ async function record(
 /** What went wrong with the model, in words a planner can act on. */
 export function failureMessage(err: unknown): string {
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-    return "The analyst's API key was refused. An administrator has to check ANTHROPIC_API_KEY on the server.";
+    return "The analyst's API key was refused. An administrator has to replace it in Admin, under API keys.";
   }
   // An account with no credit left is answered as a bad request (400), or as a
   // billing error (402). Either way "try again" is the one thing that cannot
@@ -200,11 +201,17 @@ const withExchange =
 const analystRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
   // Why the analyst cannot be asked on this server, if it cannot: no key, or a model it cannot run on.
-  const off = analystOffBecause(config);
-  // One client for the process: it holds the connection pool and the retries.
-  const client = off === null ? new Anthropic({ apiKey: config.anthropicApiKey }) : null;
-  if (off?.reason === "unknown_model") fastify.log.warn({ asked: config.analystModel.refused }, off.says);
-  const notConfigured = () => new AppError("ANALYST_NOT_CONFIGURED", off?.says ?? "The analyst is not switched on for this server.", 503);
+  // One client for as long as the key is the same: it holds the connection pool and the retries.
+  // The key can be replaced while the server runs, so both are worked out at each request.
+  let held: { key: string; client: Anthropic } | null = null;
+  const clientNow = (): Anthropic => {
+    const off = analystOffNow();
+    if (off) throw new AppError("ANALYST_NOT_CONFIGURED", off.says, 503);
+    const key = claudeKey();
+    if (held?.key !== key) held = { key, client: new Anthropic({ apiKey: key }) };
+    return held.client;
+  };
+  if (config.analystModel.refused !== null) fastify.log.warn({ asked: config.analystModel.refused }, "ANALYST_MODEL is not a model the analyst can run on");
   const webSearchOff = () =>
     BadRequest("WEB_SEARCH_OFF", "The web search is switched off for this project, so there is nothing to search with. It is switched on again in the Studio, under Ontology, Action types.");
 
@@ -217,8 +224,8 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
           "`configured` says whether a question can be asked on this server. `model` is the Claude model every " +
           "exchange is asked of: the one the `ANALYST_MODEL` variable of the API service names, among `models`, " +
           "and the first of them when the variable is unset. When the analyst is off, `reason` names the setting " +
-          "at fault and `why` says it in words an administrator can act on: `no_key` (`ANTHROPIC_API_KEY` is " +
-          "missing), or `unknown_model` (`ANALYST_MODEL` is set to a value that is not one of `models`). In that " +
+          "at fault and `why` says it in words an administrator can act on: `no_key` (no Claude key was " +
+          "given), or `unknown_model` (`ANALYST_MODEL` is set to a value that is not one of `models`). In that " +
           "second case the analyst does not fall back on another model: it stays off.",
         tags: ["analyst"],
         params: z.object({ env: z.string().min(1) }),
@@ -237,7 +244,8 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     async (req) => {
       const userId = await requireUserId(req);
       await resolveEnvironment(req.db, userId, req.params.env);
-      return { configured: client !== null, model: ANALYST_MODEL, models: [...ANALYST_MODELS], reason: off?.reason ?? null, why: off?.says ?? null };
+      const off = analystOffNow();
+      return { configured: off === null, model: ANALYST_MODEL, models: [...ANALYST_MODELS], reason: off?.reason ?? null, why: off?.says ?? null };
     },
   );
 
@@ -284,7 +292,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      if (!client) throw notConfigured();
+      const client = clientNow();
 
       let scenario: AnalystContext["scenario"] = null;
       if (req.body.scenarioId) {
@@ -403,7 +411,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      if (!client) throw notConfigured();
+      const client = clientNow();
       if (!config.simServiceUrl) {
         throw BadRequest("SIM_UNAVAILABLE", "Options are tested by the simulation service, and this server is not connected to one (SIM_SERVICE_URL).");
       }
@@ -554,7 +562,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      if (!client) throw notConfigured();
+      const client = clientNow();
       const { domains } = await getWebSources(req.db, env.id);
       if (domains.length === 0) {
         throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources searched, in the Investigate tab.");
@@ -642,7 +650,7 @@ const analystRoutes: FastifyPluginAsync = async (fastify) => {
     async (req, reply) => {
       const userId = await requireUserId(req);
       const env = await resolveEnvironment(req.db, userId, req.params.env);
-      if (!client) throw notConfigured();
+      const client = clientNow();
       const { domains } = await getWebSources(req.db, env.id);
       if (domains.length === 0) {
         throw BadRequest("NO_WEB_SOURCES", "This project allows no web source, so there is nowhere to search. Add at least one under Sources searched, in the Investigate tab.");
