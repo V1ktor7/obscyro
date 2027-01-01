@@ -104,14 +104,14 @@ export default function AdminView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <header className="border-b border-line bg-surface px-5 py-3">
+      <header className="px-5 pb-1 pt-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand-deep">
             {view === "members" ? <Users className="h-4 w-4" /> : view === "keys" ? <KeyRound className="h-4 w-4" /> : view === "app" ? <MonitorDown className="h-4 w-4" /> : <Settings className="h-4 w-4" />}
           </span>
           <h1 className="text-[15px] font-medium">{TITLE[view]}</h1>
           {orgName && view === "members" ? (
-            <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
+            <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-[12px] text-ink-muted">
               {orgName}
             </span>
           ) : null}
@@ -120,13 +120,13 @@ export default function AdminView() {
       </header>
 
       {error ? (
-        <p className="mx-5 mt-3 rounded border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-ink">
+        <p className="mx-5 mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-[13px] text-danger-ink">
           {error}
         </p>
       ) : null}
 
       {conflicts.length > 0 ? (
-        <p className="mx-5 mt-3 flex items-start gap-2 rounded border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn-ink">
+        <p className="mx-5 mt-3 flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-[13px] text-warn-ink">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Separation of duties: {conflicts.map(([a, b]) => `${a} + ${b}`).join(", ")} are held by
@@ -136,9 +136,9 @@ export default function AdminView() {
 
       <div className="px-5 py-3">
         {view === "members" ? (
-          <div className="overflow-hidden rounded-md border border-line">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
+          <div className="overflow-x-auto rounded-2xl bg-surface p-2">
+            <table className="w-full text-left text-[13px]">
+              <thead className="text-[13px] text-ink-muted">
                 <tr>
                   <th className="px-3 py-1.5 font-medium">Name</th>
                   <th className="px-3 py-1.5 font-medium">Email</th>
@@ -148,7 +148,7 @@ export default function AdminView() {
               </thead>
               <tbody>
                 {members.map((m) => (
-                  <tr key={m.userId} className="border-t border-line-soft">
+                  <tr key={m.userId}>
                     <td className="px-3 py-1.5">
                       <span className="font-medium text-ink">{m.name}</span>
                       {m.jobTitle ? (
@@ -160,7 +160,7 @@ export default function AdminView() {
                       <select
                         value={m.role}
                         onChange={(e) => void changeRole(m.userId, e.target.value)}
-                        className="rounded border border-line bg-surface px-1.5 py-0.5 text-[13px] focus:border-brand focus:outline-none"
+                        className="h-8 rounded-full bg-surface-hover px-3 text-[13px] text-ink"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -192,13 +192,13 @@ export default function AdminView() {
             {environments.map((e) => (
               <div
                 key={e.id}
-                className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2"
+                className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-ink">{e.name}</p>
+                  <p className="truncate text-[14px] font-medium text-ink">{e.name}</p>
                   <p className="truncate text-[13px] text-ink-faint">{e.slug}</p>
                 </div>
-                <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
+                <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-[12px] text-ink-muted">
                   {e.type}
                 </span>
               </div>

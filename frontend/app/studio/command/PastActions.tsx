@@ -312,7 +312,7 @@ function EffectDrawing({ estimate: e, startedAt, label }: { estimate: PastEstima
         viewBox={`0 0 ${EFFECT.width} ${EFFECT.height}`}
         role="img"
         aria-label={`${label} from the day before: measured ${f(e.measured)} on average after the action, ${f(e.forecast + e.moved)} expected without it.`}
-        className="mt-1.5 block h-auto w-full border border-line bg-canvas"
+        className="mt-1.5 block h-auto w-full rounded-xl bg-canvas"
       >
         {c.between.map((p) => (
           <polygon key={p} points={p} className="fill-scenario" opacity="0.25" />

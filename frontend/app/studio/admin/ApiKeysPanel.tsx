@@ -17,7 +17,7 @@
  * browser. Creating and revoking are the two things that reach the server.
  */
 
-import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, Plus } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Loader2, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { getStoredKey, setStoredKey } from "@/lib/auth";
@@ -25,11 +25,12 @@ import { cn } from "@/lib/cn";
 import { createKey, listKeys, revokeKey, type ApiKeySummary } from "@/lib/platform-api";
 import { Hint } from "../Hint";
 
-const LABEL = "text-[12px] font-semibold uppercase tracking-wide text-ink-faint";
+const LABEL = "px-1 text-[13px] text-ink-muted";
+const CARD = "flex flex-col gap-3 rounded-2xl bg-surface p-4";
 const BTN =
-  "flex h-7 items-center gap-1.5 border border-line-strong bg-surface px-2.5 text-[13px] font-semibold text-ink hover:bg-surface-hover disabled:opacity-60";
+  "flex h-9 items-center gap-1.5 rounded-full bg-surface-hover px-4 text-[13px] font-semibold text-ink hover:bg-canvas disabled:opacity-60";
 const BTN_PRIMARY =
-  "flex h-7 items-center gap-1.5 bg-brand px-2.5 text-[13px] font-semibold text-inverse hover:bg-brand-deep disabled:opacity-60";
+  "flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-inverse hover:bg-brand-deep disabled:opacity-60";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
@@ -143,14 +144,13 @@ export default function ApiKeysPanel() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       {error ? (
-        <p role="alert" className="border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-ink">
+        <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-[13px] text-danger-ink">
           {error}
         </p>
       ) : null}
 
-      <section aria-label="The key this browser uses" className="flex flex-col gap-2.5 border border-line bg-surface p-4">
+      <section aria-label="The key this browser uses" className={CARD}>
         <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-brand" aria-hidden="true" />
           <h2 className="text-[14px] font-semibold text-ink">The key this browser uses</h2>
           {mine ? <span className="text-[13px] text-ink-muted">· {mine.name}</span> : null}
         </div>
@@ -158,7 +158,7 @@ export default function ApiKeysPanel() {
           <>
             <code
               aria-label={shown ? "The key, in full" : "The key, masked"}
-              className="block select-all break-all border border-line bg-canvas px-3 py-2 font-mono text-[14px] text-ink"
+              className="block select-all break-all rounded-xl bg-canvas px-3 py-2.5 font-mono text-[14px] text-ink"
             >
               {shown ? stored : maskKey(stored)}
             </code>
@@ -183,9 +183,9 @@ export default function ApiKeysPanel() {
       </section>
 
       {created ? (
-        <section aria-label="The key just created" className="flex flex-col gap-2.5 border border-warn-line bg-warn-soft p-4">
+        <section aria-label="The key just created" className="flex flex-col gap-3 rounded-2xl bg-warn-soft p-4">
           <h2 className="text-[14px] font-semibold text-warn-ink">“{created.name}” was created. This is the only time it is shown.</h2>
-          <code className="block select-all break-all border border-warn-line bg-canvas px-3 py-2 font-mono text-[14px] text-ink">{created.rawKey}</code>
+          <code className="block select-all break-all rounded-xl bg-canvas px-3 py-2.5 font-mono text-[14px] text-ink">{created.rawKey}</code>
           <div className="flex flex-wrap items-center gap-2">
             <CopyKey value={created.rawKey} label="Copy the new key" />
             {stored === created.rawKey ? (
@@ -197,7 +197,7 @@ export default function ApiKeysPanel() {
                 Use in this browser
               </button>
             )}
-            <button type="button" onClick={() => setCreated(null)} className="h-7 px-2 text-[13px] text-warn-ink hover:underline">
+            <button type="button" onClick={() => setCreated(null)} className="h-9 rounded-full px-3 text-[13px] text-warn-ink hover:underline">
               I have copied it
             </button>
           </div>
@@ -214,20 +214,20 @@ export default function ApiKeysPanel() {
         ) : null}
         {keys && keys.length === 0 ? <p className="text-[13px] text-ink-body">No key yet.</p> : null}
         {keys && keys.length > 0 ? (
-          <ul className="flex flex-col border border-line">
+          <ul className="flex flex-col rounded-2xl bg-surface p-1.5">
             {keys.map((k) => {
               const here = isBrowserKey(k, stored);
               return (
-                <li key={k.id} className="flex flex-col gap-1.5 border-b border-line-soft bg-surface px-3 py-2 last:border-b-0">
+                <li key={k.id} className="flex flex-col gap-2 rounded-xl px-2.5 py-1.5 hover:bg-surface-hover">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-[14px] font-semibold text-ink">{k.name}</span>
                     <code className="font-mono text-[13px] text-ink-muted">{k.prefix}…</code>
-                    {here ? <span className="bg-brand-soft px-1.5 py-px text-[12px] font-semibold text-brand-deep">used by this browser</span> : null}
+                    {here ? <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[12px] text-ink-muted">used by this browser</span> : null}
                     <span className="ml-auto text-[13px] text-ink-faint">
                       created {day(k.createdAt)} · {k.lastUsedAt ? `last used ${day(k.lastUsedAt)}` : "never used"}
                     </span>
                     {asking === k.id ? null : (
-                      <button type="button" onClick={() => setAsking(k.id)} className="h-6 px-1.5 text-[13px] text-danger hover:underline">
+                      <button type="button" onClick={() => setAsking(k.id)} className="h-8 rounded-full px-3 text-[13px] text-danger-ink hover:bg-danger-soft">
                         Revoke
                       </button>
                     )}
@@ -242,7 +242,7 @@ export default function ApiKeysPanel() {
                         type="button"
                         disabled={revoking !== null}
                         onClick={() => void revoke(k.id)}
-                        className={cn(BTN, "border-danger-line text-danger-ink")}
+                        className={cn(BTN, "bg-danger-soft text-danger-ink")}
                       >
                         {revoking === k.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
                         Revoke the key
@@ -273,7 +273,7 @@ export default function ApiKeysPanel() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="What it is for: “notebook”, “nightly import”…"
-            className="h-7 min-w-0 flex-1 border border-line-strong bg-surface px-2 text-[14px] text-ink focus:border-brand focus:outline-none"
+            className="h-10 min-w-0 flex-1 rounded-full bg-surface px-4 text-[14px] text-ink placeholder:text-ink-faint"
           />
           <button type="submit" disabled={!name.trim() || creating} className={BTN_PRIMARY}>
             {creating ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}

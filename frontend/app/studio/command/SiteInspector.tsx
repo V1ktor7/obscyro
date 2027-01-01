@@ -1543,7 +1543,7 @@ function Kept({ state, format, label }: { state: HistoryState; format: (v: numbe
             preserveAspectRatio="none"
             role="img"
             aria-label={`${label} over the last ${windowLabel(h.hours)}: ${view.lines[0] ?? ""}`}
-            className="h-12 min-w-0 flex-1 border border-line bg-surface text-brand"
+            className="h-12 min-w-0 flex-1 rounded-xl bg-surface text-brand"
           >
             {view.segments.map((points, i) => (
               <polyline key={i} points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />

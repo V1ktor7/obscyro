@@ -289,14 +289,14 @@ function LookPanel({ env, line }: { env: string; line: SeriesLine }) {
     <div aria-label={`Look at ${line.label}`} role="region" className="mt-2 flex flex-col gap-2 rounded border border-line-soft bg-canvas p-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className={LABEL}>What a model would be shown</span>
-        <div role="group" aria-label="Step" className="flex">
+        <div role="group" aria-label="Step" className="flex gap-1">
           {(["hour", "day"] as const).map((s) => (
             <button
               key={s}
               type="button"
               aria-pressed={step === s}
               onClick={() => setStep(s)}
-              className={cn("border px-2 py-0.5 text-[13px]", step === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body")}
+              className={cn("rounded-full border px-2.5 py-0.5 text-[13px]", step === s ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-surface text-ink-body")}
             >
               {s === "hour" ? "Last 48 hours, by the hour" : "Last 30 days, by the day"}
             </button>

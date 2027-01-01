@@ -114,7 +114,7 @@ export default function GovernView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <header className="border-b border-line bg-surface px-5 py-3">
+      <header className="px-5 pb-1 pt-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand-deep">
             <ShieldCheck className="h-4 w-4" />
@@ -123,12 +123,12 @@ export default function GovernView() {
             {view === "audit" ? "Audit log" : "Review queue"}
           </h1>
           {view === "audit" ? (
-            <span className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-hover px-2.5 py-0.5 text-[12px] text-ink-muted">
               <Lock className="h-3 w-3" />
               append-only
             </span>
           ) : (
-            <span className="rounded border border-line px-2 py-0.5 text-[12px] text-ink-muted">
+            <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-[12px] text-ink-muted">
               {pendingCount} pending
             </span>
           )}
@@ -142,7 +142,7 @@ export default function GovernView() {
       </header>
 
       {error ? (
-        <p className="mx-5 mt-3 rounded border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-ink">
+        <p className="mx-5 mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-[13px] text-danger-ink">
           {error}
         </p>
       ) : null}
@@ -154,14 +154,14 @@ export default function GovernView() {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter by action prefix, e.g. admin."
-              className="w-64 rounded border border-line px-2.5 py-1.5 text-xs focus:border-brand focus:outline-none"
+              className="h-10 w-64 rounded-full bg-surface px-4 text-[14px] text-ink placeholder:text-ink-faint"
             />
             {grouped.map(([head, n]) => (
               <button
                 key={head}
                 type="button"
                 onClick={() => setFilter(head)}
-                className="rounded border border-line px-2 py-1 text-[12px] text-ink-muted hover:border-brand hover:text-brand-deep"
+                className="h-9 rounded-full bg-surface-hover px-3 text-[13px] text-ink-muted hover:text-ink"
               >
                 {head} · {n}
               </button>
@@ -174,9 +174,9 @@ export default function GovernView() {
               body="Actions appear here as soon as anyone creates a type, runs a channel, or changes a role."
             />
           ) : (
-            <div className="overflow-hidden rounded-md border border-line">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-canvas text-[12px] uppercase tracking-wide text-ink-faint">
+            <div className="overflow-x-auto rounded-2xl bg-surface p-2">
+              <table className="w-full text-left text-[13px]">
+                <thead className="text-[13px] text-ink-muted">
                   <tr>
                     <th className="px-3 py-1.5 font-medium">When</th>
                     <th className="px-3 py-1.5 font-medium">Actor</th>
@@ -187,7 +187,7 @@ export default function GovernView() {
                 </thead>
                 <tbody>
                   {events.map((e) => (
-                    <tr key={e.id} className="border-t border-line-soft">
+                    <tr key={e.id}>
                       <td className="whitespace-nowrap px-3 py-1.5 text-[13px] text-ink-muted">
                         {new Date(e.createdAt).toLocaleString("en-CA", { hour12: false })}
                       </td>
@@ -199,7 +199,7 @@ export default function GovernView() {
                       <td className="px-3 py-1.5">
                         <span
                           className={cn(
-                            "rounded px-1.5 py-0.5 text-[12px] font-medium",
+                            "rounded-full px-2.5 py-0.5 text-[12px] font-medium",
                             OUTCOME_TONE[e.outcome] ?? "bg-canvas text-ink-muted",
                           )}
                         >
@@ -225,29 +225,29 @@ export default function GovernView() {
               {items.map((i) => (
                 <div
                   key={i.id}
-                  className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2"
+                  className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-ink">{i.span}</p>
+                    <p className="truncate text-[14px] font-medium text-ink">{i.span}</p>
                     <p className="truncate text-[13px] text-ink-faint">
                       {i.channelName} · {i.objectType}
                       {i.code ? ` · ${i.code}` : ""}
                     </p>
                   </div>
-                  <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[12px] font-medium text-warn-ink">
+                  <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-[12px] font-medium text-warn-ink">
                     {i.decision}
                   </span>
                   <button
                     type="button"
                     onClick={() => void resolve(i.id, "confirmed")}
-                    className="rounded border border-ok-line bg-ok-soft px-2 py-1 text-[13px] font-medium text-ok-ink"
+                    className="h-9 rounded-full bg-ok-soft px-4 text-[13px] font-medium text-ok-ink"
                   >
                     Confirm
                   </button>
                   <button
                     type="button"
                     onClick={() => void resolve(i.id, "rejected")}
-                    className="rounded border border-line px-2 py-1 text-[13px] text-ink-muted"
+                    className="h-9 rounded-full bg-surface-hover px-4 text-[13px] text-ink-muted"
                   >
                     Reject
                   </button>
@@ -263,7 +263,7 @@ export default function GovernView() {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-md border border-dashed border-line bg-canvas px-6 py-10 text-center">
+    <div className="rounded-2xl bg-surface px-6 py-10 text-center">
       <p className="text-sm font-medium text-ink">{title}</p>
       <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ink-muted">{body}</p>
     </div>
