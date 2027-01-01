@@ -51,16 +51,19 @@ export interface SourceTabProps {
   onNewSteps?: () => void;
   onMove: (folder: string | null) => void;
   onMap: () => void;
+  /** The line one writes to the agent in, and what stands over it. */
+  write: ReactNode;
   onDeleted: () => void;
 }
 
-export function SourceTab({ dataset, now, feeds, linked, trouble, folders, syncs, sources, pipelines, nameOf, runs, onSteps, onNewSteps, onMove, onMap, onDeleted }: SourceTabProps) {
+export function SourceTab({ dataset, now, feeds, linked, trouble, folders, syncs, sources, pipelines, nameOf, runs, onSteps, onNewSteps, onMove, onMap, write, onDeleted }: SourceTabProps) {
   const { rows, columns, readBy, error } = useRows(dataset, 50);
   const note: ReactNode = [sizeOf(dataset, now), readBy.length ? `also read by ${Array.from(new Set(readBy)).join(", ")}` : null].filter(Boolean).join(", ");
   const arrives = syncs?.filter((s) => s.datasetId === dataset.id) ?? [];
   const filledBy = pipelinesOf(pipelines, dataset.id, "dataset_output");
   const becomes = pipelinesOf(pipelines, dataset.id, "dataset_input");
   return (
+    <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-6 sm:px-5 [&>*]:shrink-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto flex min-w-0 items-center gap-2.5 text-[16px] text-ink-muted"><Dot is={trouble ? "red" : linked ? "green" : "hollow"} />{feeds}</span>
@@ -108,6 +111,8 @@ export function SourceTab({ dataset, now, feeds, linked, trouble, folders, syncs
       </Part>
 
       <Tile name={rows?.length ? `First ${rows.length} rows` : dataset.name} note={note}><Rows rows={rows} columns={columns} failed={!!error} /></Tile>
+    </div>
+    <div className="shrink-0 px-3 pb-3 pt-2 sm:px-5">{write}</div>
     </div>
   );
 }

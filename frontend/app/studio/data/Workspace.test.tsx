@@ -261,6 +261,22 @@ describe("the tab of a source", () => {
   const open = async () => { render(<Workspace />); fireEvent.click(await panel().findByRole("button", { name: /^Emergency rooms/ })); };
   const line = (name: string) => within(screen.getByRole("group", { name }));
 
+  it("is written to from its own tab, which becomes the conversation", async () => {
+    agent.askAgent.mockResolvedValue(undefined);
+    ds.getDataset.mockResolvedValue({ preview: [], references: { upstream: [], downstream: [] } });
+    await open();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Model" }).textContent).toBe("Haiku"));
+    const box = screen.getByRole<HTMLTextAreaElement>("combobox", { name: "Ask the agent" });
+    const text = "link it to @Wastewater";
+    fireEvent.change(box, { target: { value: text, selectionStart: text.length } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    press("Ask");
+    await waitFor(() => expect(agent.askAgent).toHaveBeenCalled());
+    expect(agent.askAgent.mock.calls[0]![1]).toMatchObject({ datasetIds: ["d1", "d2"], request: text });
+    expect(tabs().getAllByRole("button", { name: /^Close/ })).toHaveLength(1);
+    expect(screen.getByRole<HTMLTextAreaElement>("combobox", { name: "Ask the agent" }).value).toBe("");
+  });
+
   it("says how it arrives, reads it again on a click, and shows its past", async () => {
     con.listSyncs.mockResolvedValue({ syncs: [sync()] });
     con.listSources.mockResolvedValue({ sources: [address()] });

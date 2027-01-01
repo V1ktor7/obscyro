@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { cn } from "@/lib/cn";
 
 import { AlertPill } from "../AlertBanner";
+import { NewVersion } from "../NewVersion";
 import { askText } from "../ask-text";
 import { deleteIngestSource } from "@/lib/platform-api";
 
@@ -519,6 +520,18 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
     if (latest.current.at === "new") show(`m:${main}`);
     if (!busy) void talks.ask(main, model, request, others);
   };
+  /** The sources named beside the one whose tab is open, by its id. */
+  const [beside, setBeside] = useState<Record<string, string[]>>({});
+  /** A sentence typed under a source: its conversation takes the place of its tab. */
+  const askAbout = (id: string, request: string, adding: string[]) => {
+    if (!model || talks.of(id).busy) return;
+    const others = [...(beside[id] ?? []), ...adding];
+    setBeside((b) => ({ ...b, [id]: [] }));
+    setDrafts((d) => ({ ...d, [id]: "" }));
+    show(`m:${id}`);
+    close(`s:${id}`, `m:${id}`);
+    void talks.ask(id, model, request, others);
+  };
   const stopFinding = () => { seeking.current += 1; setFinding(false); };
 
   const today = useMemo(() => new Date(now).toISOString().slice(0, 10), [now]);
@@ -584,6 +597,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
             ))}
             {at === "new" || at === "live" ? <span data-on className="flex min-h-[38px] shrink-0 items-center rounded-[10px] bg-surface-hover px-3.5 text-[15px] text-ink">{nameOf(at)}</span> : canData ? <RoundButton label="New mapping" onClick={() => show("new")} className="h-9 w-9"><Plus /></RoundButton> : null}
           </div>
+          <NewVersion />
           {kind ? <span className="hidden shrink-0 px-1.5 text-[14px] text-ink-muted sm:inline" title="What this project is">{KIND[kind] ?? kind}</span> : null}
           {onSearch ? <RoundButton label="Search or run a command (Ctrl K)" onClick={onSearch}><Search /></RoundButton> : null}
           <AlertPill env={env} />
@@ -605,7 +619,12 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         ) : dataset && at.startsWith("m:") ? (
           <MappingView key={dataset.id} dataset={dataset} sources={datasets ?? []} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={(id) => show(`s:${id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
         ) : dataset ? (
-          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} trouble={trouble(dataset.id)} syncs={syncs} sources={addresses} pipelines={pipelines} nameOf={(id) => of(id)?.name} runs={{ busy, said, run: (what, id) => void run(what, id) }} onSteps={canSteps ? openSteps : undefined} onNewSteps={canSteps ? () => void newSteps(dataset) : undefined} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
+          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} trouble={trouble(dataset.id)} syncs={syncs} sources={addresses} pipelines={pipelines} nameOf={(id) => of(id)?.name} runs={{ busy, said, run: (what, id) => void run(what, id) }} onSteps={canSteps ? openSteps : undefined} onNewSteps={canSteps ? () => void newSteps(dataset) : undefined} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} write={
+            <>
+              {models && !model ? <p className="mx-auto max-w-[820px] px-4 pb-2 text-[15px] text-ink-muted">Choose a model to write to the agent.</p> : null}
+              <Composer sources={datasets ?? []} held={[dataset.id, ...(beside[dataset.id] ?? [])]} added={(beside[dataset.id] ?? []).flatMap((id) => of(id) ?? [])} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} idle={!talks.of(dataset.id).busy} placeholder="Ask about this source, or say what to do with it" models={models} model={model} onModel={onModel} onTag={(ids) => setBeside((b) => ({ ...b, [dataset.id]: Array.from(new Set([...(b[dataset.id] ?? []), ...ids])) }))} onRemove={(d) => { setBeside((b) => ({ ...b, [dataset.id]: (b[dataset.id] ?? []).filter((x) => x !== d.id) })); setDrafts((l) => ({ ...l, [dataset.id]: (l[dataset.id] ?? "").split(`@${d.name}`).join(d.name) })); }} onAdd={() => show("new")} onSend={(t, adding) => askAbout(dataset.id, t, adding)} />
+            </>
+          } onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:px-5">
             {lost ? <p className="mx-auto max-w-[820px] text-[16px] text-ink-muted">This source is no longer there.</p>

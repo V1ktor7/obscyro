@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The commit this was built from: a page left open learns from it that a newer one is online.
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
   async redirects() {
     // The console had three pages with nothing behind them but a "coming soon"
     // panel. Access and invoicing are arranged with each organisation, so these
