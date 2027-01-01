@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn() }));
 vi.mock("../datasets-api", async (orig) => ({ ...(await orig<typeof import("../datasets-api")>()), ...ds }));
-const con = vi.hoisted(() => ({ listDatasources: vi.fn() }));
+const con = vi.hoisted(() => ({ listDatasources: vi.fn(), listSyncs: vi.fn(async () => ({ syncs: [] })), listSources: vi.fn(async () => ({ sources: [] })) }));
 vi.mock("../connectivity-api", () => con);
 const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
 vi.mock("../pipelines-api", () => pipes);
@@ -46,6 +46,8 @@ beforeEach(() => {
   forgetTalks();
   ds.listDatasets.mockResolvedValue({ datasets: [{ id: "d1234567-x", name: "Permits", kind: "table", columnSchema: ["month", "code_site", "unit", "beds", "owner"].map((name) => ({ name, type: name === "beds" ? "number" : "string", nullable: false })), rowCount: 200, retentionDays: 30, description: null, lastWrittenAt: new Date().toISOString() }] });
   con.listDatasources.mockResolvedValue({ datasources: [] });
+  con.listSyncs.mockResolvedValue({ syncs: [] });
+  con.listSources.mockResolvedValue({ sources: [] });
   pipes.listPipelines.mockResolvedValue({ pipelines: [] });
   ds.getDataset.mockResolvedValue({ preview: [{ month: "2026-11", code_site: "s-old" }, { month: "2026-12", code_site: "s-new" }], references: { upstream: [], downstream: [] } });
   ai.fetchModels.mockResolvedValue({ model: "anthropic/h", providers: [{ id: "anthropic", label: "Anthropic", ready: true, why: null, models: [{ id: "anthropic/h", label: "Haiku" }] }] });

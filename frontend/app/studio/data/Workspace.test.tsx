@@ -5,9 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ds = vi.hoisted(() => ({ listDatasets: vi.fn(), createDataset: vi.fn(), loadRows: vi.fn(), getDataset: vi.fn(), deleteDataset: vi.fn(), moveDataset: vi.fn() }));
 vi.mock("../datasets-api", async (orig) => ({ ...(await orig<typeof import("../datasets-api")>()), ...ds }));
-const con = vi.hoisted(() => ({ listDatasources: vi.fn() }));
+const con = vi.hoisted(() => ({ listDatasources: vi.fn(), listSyncs: vi.fn(), listSources: vi.fn(), listConnectors: vi.fn(), createSource: vi.fn(), createSync: vi.fn(), runSync: vi.fn(), listSyncRuns: vi.fn(), testRestConnector: vi.fn() }));
 vi.mock("../connectivity-api", () => con);
-const pipes = vi.hoisted(() => ({ listPipelines: vi.fn() }));
+const pipes = vi.hoisted(() => ({ listPipelines: vi.fn(), createPipeline: vi.fn(), savePipeline: vi.fn(), runPipeline: vi.fn(), listPipelineRuns: vi.fn() }));
+const api = vi.hoisted(() => ({ deleteIngestSource: vi.fn(), listUnattachedSources: vi.fn() }));
+vi.mock("@/lib/platform-api", () => api);
+const asks = vi.hoisted(() => ({ askText: vi.fn() }));
+vi.mock("../ask-text", () => asks);
 vi.mock("../pipelines-api", () => pipes);
 const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
@@ -68,6 +72,10 @@ beforeEach(() => {
   ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), dataset({ id: "d2", name: "Wastewater", columnSchema: [] })] });
   con.listDatasources.mockResolvedValue({ datasources: [{ datasetId: "d1", objectTypeName: "Emergency room" }] });
   pipes.listPipelines.mockResolvedValue({ pipelines: [] });
+  con.listSyncs.mockResolvedValue({ syncs: [] });
+  con.listSources.mockResolvedValue({ sources: [] });
+  api.listUnattachedSources.mockResolvedValue({ sources: [] });
+  api.deleteIngestSource.mockResolvedValue({});
   ds.getDataset.mockResolvedValue({ preview: [{ Nb_civieres: 13 }, { Nb_civieres: 9 }], references: { upstream: [], downstream: [] } });
   ai.fetchModels.mockResolvedValue(MODELS);
   ai.propose.mockResolvedValue({ changes: [], cannot: null, model: "h" });
@@ -177,6 +185,129 @@ describe("the workspace", () => {
     expect(within(screen.getByRole("region", { name: "Open tab" })).queryByText("Wastewater")).toBeNull();
     fireEvent.click(within(screen.getByRole("region", { name: "Open tab" })).getByRole("button", { name: /^Emergency rooms/ }));
     expect(await screen.findByText("Feeds Emergency room")).toBeTruthy();
+  });
+});
+
+const sync = (over: object = {}) => ({ id: "y1", sourceId: "a1", datasetId: "d1", name: "Hourly", mode: "snapshot", intervalSeconds: 3600, status: "active", lastRunAt: new Date().toISOString(), lastError: null, consecutiveFailures: 0, ...over });
+const address = (over: object = {}) => ({ id: "a1", name: "Ministry", connector: "rest", status: "active", webhookUrl: null, lastError: null, syncCount: 1, config: { url: "https://data.example.org/er.csv?key=abc" }, ...over });
+const pipeline = (over: object = {}) => ({
+  id: "p1", name: "Rooms", slug: "rooms", status: "live", lastRunAt: new Date().toISOString(), lastStatus: "succeeded", lastError: null,
+  nodes: [{ id: "c", kind: "object_output", name: "Room", config: { objectTypeName: "Emergency room" } }, { id: "b", kind: "filter", name: "Open only", config: {} }, { id: "a", kind: "dataset_input", name: "Emergency rooms", config: { datasetId: "d1" } }],
+  edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }], ...over,
+});
+
+describe("the tab of a source", () => {
+  const open = async () => { render(<Workspace />); fireEvent.click(await panel().findByRole("button", { name: /^Emergency rooms/ })); };
+  const line = (name: string) => within(screen.getByRole("group", { name }));
+
+  it("says how it arrives, reads it again on a click, and shows its past", async () => {
+    con.listSyncs.mockResolvedValue({ syncs: [sync()] });
+    con.listSources.mockResolvedValue({ sources: [address()] });
+    con.runSync.mockResolvedValue({ rowsRead: 137, rowsWritten: 137, error: null });
+    con.listSyncRuns.mockResolvedValue({ runs: [{ id: "r1", status: "failed", rowsRead: 0, rowsWritten: 0, error: "502 from the server", startedAt: new Date().toISOString(), finishedAt: null }] });
+    await open();
+    expect(line("Hourly").getByText("Every hour")).toBeTruthy();
+    // The host only: an address can carry a key.
+    expect(line("Hourly").getByText(/^data\.example\.org, last read/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("key=abc");
+    fireEvent.click(line("Hourly").getByRole("button", { name: "Run now" }));
+    expect(await screen.findByText("137 rows read, 137 written.")).toBeTruthy();
+    expect(con.runSync).toHaveBeenCalledWith("y1");
+    fireEvent.click(line("Hourly").getByRole("button", { name: "History" }));
+    expect(await screen.findByText("502 from the server")).toBeTruthy();
+  });
+
+  it("shows the steps in the order a row takes them, runs them, and opens the editor on them", async () => {
+    pipes.listPipelines.mockResolvedValue({ pipelines: [pipeline(), pipeline({ id: "p2", name: "Elsewhere", nodes: [], edges: [] })] });
+    pipes.runPipeline.mockResolvedValue({ status: "failed", rowsIn: 0, rowsOut: 0, error: null, issues: [{ nodeId: "b", message: "The filter has no column." }] });
+    await open();
+    expect(screen.queryByRole("group", { name: "Elsewhere" })).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Steps of Rooms" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Emergency rooms", "Open only", "Room"]);
+    fireEvent.click(line("Rooms").getByRole("button", { name: "Run now" }));
+    expect(await screen.findByText("The filter has no column.")).toBeTruthy();
+    fireEvent.click(line("Rooms").getByRole("button", { name: "Edit steps" }));
+    expect(nav.url).toBe("/studio/pipelines?env=mtl&pipeline=p1");
+    expect(tabs().getByRole("button", { current: "page" }).textContent).toBe("Steps");
+  });
+
+  it("marks in the list the source whose last run failed, and says why in its tab", async () => {
+    con.listSyncs.mockResolvedValue({ syncs: [sync({ consecutiveFailures: 2, lastError: "No answer" })] });
+    render(<Workspace />);
+    fireEvent.click(await panel().findByRole("button", { name: /^Emergency rooms.*the last run failed/ }));
+    expect(screen.getByText("No answer")).toBeTruthy();
+  });
+
+  it("does not take what could not be read for nothing", async () => {
+    con.listSyncs.mockRejectedValue(new Error("down"));
+    await open();
+    expect(screen.getByText("This could not be read.")).toBeTruthy();
+    expect(screen.queryByText(/From a file/)).toBeNull();
+  });
+
+  it("starts steps by hand, without the agent", async () => {
+    asks.askText.mockResolvedValue("My steps");
+    pipes.createPipeline.mockResolvedValue({ id: "p9" });
+    pipes.savePipeline.mockResolvedValue({});
+    await open();
+    press("Add steps by hand");
+    await waitFor(() => expect(nav.url).toBe("/studio/pipelines?env=mtl&pipeline=p9"));
+    expect(pipes.savePipeline.mock.calls[0]![1].nodes).toMatchObject([{ kind: "dataset_input", config: { datasetId: "d1" } }]);
+  });
+
+  it("opens no editor for a role that has none", async () => {
+    pipes.listPipelines.mockResolvedValue({ pipelines: [pipeline()] });
+    render(<Workspace capabilities={["data"]} />);
+    fireEvent.click(await panel().findByRole("button", { name: /^Emergency rooms/ }));
+    expect(screen.queryByRole("button", { name: "Edit steps" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add steps by hand" })).toBeNull();
+  });
+});
+
+describe("an address", () => {
+  const add = async () => {
+    con.listConnectors.mockResolvedValue({ connectors: [{ kind: "rest", label: "REST / HTTP API", direction: "pull", modes: [], description: "", implemented: true }, { kind: "webhook", label: "Webhook", direction: "push", modes: [], description: "", implemented: true }] });
+    ds.createDataset.mockResolvedValue(dataset({ id: "new", name: "Weather" }));
+    ds.deleteDataset.mockResolvedValue({});
+    con.createSource.mockResolvedValue(address({ id: "a9" }));
+    render(<Workspace />);
+    await screen.findAllByText("Wastewater");
+    press("Live sources");
+    press("Add an address or API");
+    fireEvent.click(await screen.findByRole("button", { name: /^REST/ }));
+    fireEvent.change(screen.getByPlaceholderText("ADT feed"), { target: { value: "Weather" } });
+    fireEvent.change(screen.getByPlaceholderText("https://example.org/api/records"), { target: { value: "https://w.example.org" } });
+    fireEvent.change(screen.getByLabelText("Read it"), { target: { value: "86400" } });
+  };
+
+  it("is added with the source it fills, and read at once", async () => {
+    await add();
+    con.createSync.mockResolvedValue(sync({ id: "y9" }));
+    con.runSync.mockResolvedValue({ rowsRead: 3, rowsWritten: 3, error: null });
+    ds.listDatasets.mockResolvedValue({ datasets: [dataset({}), dataset({ id: "new", name: "Weather" })] });
+    press("Create source");
+    await waitFor(() => expect(con.runSync).toHaveBeenCalledWith("y9"));
+    expect(con.createSync.mock.calls[0]![1]).toMatchObject({ sourceId: "a9", datasetId: "new", mode: "snapshot", intervalSeconds: 86400 });
+    expect(tabs().getByRole("button", { current: "page" }).textContent).toBe("Weather");
+  });
+
+  it("leaves nothing half made when one part is refused", async () => {
+    await add();
+    con.createSync.mockRejectedValue(new Error("Not allowed"));
+    press("Create source");
+    expect(await screen.findByText("Not allowed")).toBeTruthy();
+    expect(ds.deleteDataset).toHaveBeenCalledWith("new");
+    expect(api.deleteIngestSource).toHaveBeenCalledWith("a9");
+  });
+
+  it("that fills nothing is listed, to be used or deleted", async () => {
+    con.listSources.mockResolvedValue({ sources: [address({ syncCount: 0 }), address({ id: "a2", name: "In use" })] });
+    render(<Workspace />);
+    await screen.findAllByText("Wastewater");
+    press("Live sources");
+    const list = within(screen.getByRole("region", { name: "Addresses that fill nothing" }));
+    expect(list.getByText("Ministry")).toBeTruthy();
+    expect(list.queryByText("In use")).toBeNull();
+    expect(list.getByRole("button", { name: "Delete source Ministry" })).toBeTruthy();
   });
 });
 
@@ -297,11 +428,9 @@ describe("the pages, in tabs", () => {
     render(<Workspace />);
     await screen.findAllByText("Wastewater");
     const links = () => within(screen.getByRole("region", { name: "Pages" })).getAllByRole("link").map((a) => a.textContent);
-    expect(links()).toEqual(["Ontology", "Twin", "Models", "Data tools", "Govern"]);
+    expect(links()).toEqual(["Ontology", "Twin", "Models", "Kept series", "Govern"]);
     press("Pages of Twin");
-    expect(links()).toEqual(["Ontology", "Twin", "Network", "Analysis", "Response", "Units", "Models", "Data tools", "Govern"]);
-    press("Pages of Data tools");
-    expect(links()).toEqual(["Ontology", "Twin", "Models", "Data tools", "Kept series", "Connections", "Syncs", "Lineage", "Pipelines", "Data health", "Govern"]);
+    expect(links()).toEqual(["Ontology", "Twin", "Network", "Analysis", "Response", "Units", "Models", "Kept series", "Govern"]);
     // The workspace is this very panel: it is not listed in itself.
     expect(menu().queryByRole("link", { name: "Workspace" })).toBeNull();
   });

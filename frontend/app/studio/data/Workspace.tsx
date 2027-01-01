@@ -20,19 +20,23 @@
 
 import { Database, FileText, Link2, Maximize2, Menu, Minimize2, Plus, Radio, Search, Table as TableIcon, Trash2, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
 import { AlertPill } from "../AlertBanner";
 import { askText } from "../ask-text";
-import { listDatasources } from "../connectivity-api";
+import { deleteIngestSource } from "@/lib/platform-api";
+
+import { createSource, createSync, listConnectors, listDatasources, listSources, listSyncs, runSync, type Connector, type ConnectorKind, type Source, type Sync } from "../connectivity-api";
 import { parseCsvRows } from "../csv-parse";
 import { createDataset, deleteDataset, folderOf, listDatasets, loadRows, moveDataset, type Dataset } from "../datasets-api";
 import { DeleteControl } from "../DeleteControl";
 import { PageOf } from "../pages";
 import { pageAt, pageName, sectionsFor } from "../platform-nav";
-import { listPipelines, type Pipeline } from "../pipelines-api";
+import { createPipeline, listPipelines, runPipeline, savePipeline, type Pipeline } from "../pipelines-api";
+import { NewSourceDialog, type Schedule } from "../sources/SourcesView";
+import UnattachedSources from "../sources/UnattachedSources";
 import { useStudio } from "../StudioShell";
 import { TabPage } from "../tab-page";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
@@ -41,10 +45,12 @@ import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
 import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
 import { feedsOf, feedsText } from "./feeds";
 import { ImportView, type Import } from "./ImportView";
-import { MappingView, sizeOf, useRows } from "./MappingView";
+import { MappingView } from "./MappingView";
 import { ProjectMenu } from "./ProjectMenu";
-import { Dot, num, Rows, Tile } from "./results";
+import { Dot, num } from "./results";
 import { Account, isLive, Pages, SidePanel, type At, type MappingLine } from "./SidePanel";
+import { firstStep, hostOf, troubleOf } from "./source-state";
+import { SourceTab } from "./SourceTab";
 import { useTalks } from "./use-talks";
 
 /** What the API takes in one version. */
@@ -151,6 +157,12 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
   const [feeds, setFeeds] = useState<Map<string, string[]> | null>(null);
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
+  /** What fills the sources; null when it could not be read. */
+  const [syncs, setSyncs] = useState<Sync[] | null>([]);
+  const [addresses, setAddresses] = useState<Source[]>([]);
+  /** Runs asked from a source's tab: they go on while another tab is read. */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const [said, setSaid] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [models, setModels] = useState<Models | null>(null);
   const [kept, setKept] = useState<string | null>(null);
   const [imports, setImports] = useState<Import[]>([]);
@@ -191,6 +203,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         listDatasets(env),
         // Half an answer would say "not linked" of a source that is.
         Promise.all([listDatasources(env), listPipelines(env)]).then(([m, p]) => { setPipelines(p.pipelines); return feedsOf(m.datasources, p.pipelines); }).catch(() => null),
+        Promise.all([listSyncs(env), listSources(env)]).then(([y, s]) => { setSyncs(y.syncs); setAddresses(s.sources); }).catch(() => setSyncs(null)),
       ]);
       setFeeds(by);
       setDatasets(list.datasets);
@@ -378,17 +391,63 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
     }
   };
 
-  const newStream = async () => {
-    const name = await askText("Name of the live source");
-    if (!name?.trim()) return;
+  const run = async (what: "sync" | "pipeline", id: string) => {
+    if (busy.has(id)) return;
+    setBusy((b) => new Set(b).add(id));
+    const tell = (ok: boolean, text: string) => setSaid((l) => ({ ...l, [id]: { ok, text } }));
     try {
-      const ds = await createDataset(env, { name: freeName(name.trim(), (datasets ?? []).map((d) => d.name)), kind: "stream" });
+      if (what === "sync") {
+        const r = await runSync(id);
+        tell(!r.error, r.error ?? `${num(r.rowsRead)} rows read, ${num(r.rowsWritten)} written.`);
+      } else {
+        const r = await runPipeline(id);
+        const why = r.error ?? (r.status === "failed" ? (r.issues[0]?.message ?? "The run failed.") : null);
+        tell(!why, why ?? `${num(r.rowsIn)} rows in, ${num(r.rowsOut)} out.`);
+        bumpOntology();
+      }
+    } catch (e) {
+      tell(false, (e as Error).message);
+    }
+    await load();
+    setBusy((b) => { const left = new Set(b); left.delete(id); return left; });
+  };
+
+  /** An address, the source it fills and what reads one into the other, made together or not at all. */
+  const addAddress = async (name: string, connector: ConnectorKind, config: Record<string, unknown>, when: Schedule, existing?: Source) => {
+    const receives = connector === "webhook";
+    let filled: Dataset | null = null;
+    let address = existing ?? null;
+    try {
+      filled = await createDataset(env, { name: freeName(name, (await listDatasets(env)).datasets.map((d) => d.name)), kind: receives ? "stream" : "table" });
+      address ??= await createSource(env, { name, connector, config });
+      const sync = await createSync(env, { name: filled.name, sourceId: address.id, datasetId: filled.id, ...(receives ? { mode: "stream" } : { mode: when.newBy ? "incremental" : "snapshot", intervalSeconds: when.everySeconds, incrementalColumn: when.newBy }) });
       await load();
-      show(`s:${ds.id}`);
+      show(`s:${filled.id}`);
+      if (!receives) void run("sync", sync.id);
+    } catch (e) {
+      if (filled) await deleteDataset(filled.id).catch(() => undefined);
+      if (address && !existing) await deleteIngestSource(address.id).catch(() => undefined);
+      throw e;
+    }
+  };
+  const newFeed = async () => {
+    const name = (await askText("Name of the feed"))?.trim();
+    if (name) await addAddress(name, "webhook", {}, { everySeconds: 0, newBy: null }).catch((e: Error) => setError(e.message));
+  };
+  /** The steps of a source, for whoever builds them without the agent. */
+  const newSteps = async (d: Dataset) => {
+    const name = (await askText("Name of these steps", `${d.name}, steps`))?.trim();
+    if (!name) return;
+    try {
+      const p = await createPipeline(env, { name });
+      await savePipeline(p.id, { nodes: [firstStep(d)] });
+      void load();
+      openSteps(p.id);
     } catch (e) {
       setError((e as Error).message);
     }
   };
+  const openSteps = (id: string) => router.push(`${withEnv("/studio/pipelines", env)}&pipeline=${encodeURIComponent(id)}`);
 
   /** Shown moved at once, and put back where the server says when it refuses. */
   const move = async (ids: string[], folder: string | null) => {
@@ -405,6 +464,9 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
 
   const today = useMemo(() => new Date(now).toISOString().slice(0, 10), [now]);
   const linked = feeds ? (id: string) => feeds.has(id) : null;
+  const trouble = (id: string) => troubleOf(id, syncs, pipelines);
+  const live = (d: Dataset) => isLive(d) || !!syncs?.some((y) => y.datasetId === d.id);
+  const canSteps = capabilities === null || capabilities.includes("pipelines");
   const of = (id: string) => datasets?.find((d) => d.id === id);
   const nameOf = (t: At) => (t === "new" ? "New mapping" : t === "live" ? "Live sources" : t.startsWith("p:") ? pageName(t.slice(2)) : t.startsWith("i:") ? imports.find((i) => i.id === t.slice(2))?.draft.file : of(t.slice(2))?.name);
 
@@ -443,7 +505,7 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
       {side ? <div aria-hidden="true" className="absolute inset-0 z-[35] bg-canvas/70" onClick={() => setSide(false)} /> : null}
       <nav aria-label="Studio" onKeyDown={(e) => { if (e.key === "Escape" && side) { e.stopPropagation(); setSide(false); } }} className={cn("min-h-0 flex-col rounded-2xl bg-surface p-2.5", side ? "absolute inset-y-2.5 left-2.5 z-40 flex w-[290px] shadow-2xl" : fullScreen || away ? "hidden" : "hidden lg:flex")}>
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-          <SidePanel at={at} pages={<Pages at={at} capabilities={capabilities} hrefOf={hrefOf} onGo={(id) => { again.current = id !== page && alive.includes(id); }} />} canData={canData} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
+          <SidePanel at={at} pages={<Pages at={at} capabilities={capabilities} hrefOf={hrefOf} onGo={(id) => { again.current = id !== page && alive.includes(id); }} />} canData={canData} onOpen={show} mappings={mappings} datasets={datasets} linked={linked} trouble={trouble} live={live} now={now} made={made} onMade={setMade} onMove={(ids, f) => void move(ids, f)} />
         </div>
         <Account email={email} role={role} health={health} onSignOut={signOut} />
       </nav>
@@ -484,12 +546,12 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         ) : dataset && at.startsWith("m:") ? (
           <MappingView key={dataset.id} dataset={dataset} sources={datasets ?? []} now={now} talks={talks} models={models} model={model} onModel={onModel} text={drafts[dataset.id] ?? ""} onText={(t) => setDrafts((d) => ({ ...d, [dataset.id]: t }))} onSource={(id) => show(`s:${id}`)} onAdd={() => show("new")} pageOf={(what) => { const id = opens(what); return id ? pageName(id) : undefined; }} onOpen={(what) => openPage(what)} />
         ) : dataset ? (
-          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
+          <SourceTab key={dataset.id} dataset={dataset} now={now} feeds={feedsText(feeds, dataset.id)} linked={!!feeds?.has(dataset.id)} trouble={trouble(dataset.id)} syncs={syncs} sources={addresses} pipelines={pipelines} nameOf={(id) => of(id)?.name} runs={{ busy, said, run: (what, id) => void run(what, id) }} onSteps={canSteps ? openSteps : undefined} onNewSteps={canSteps ? () => void newSteps(dataset) : undefined} folders={Array.from(new Set([...(datasets ?? []).flatMap((d) => folderOf(d) ?? []), ...made])).sort()} onMove={(f) => void move([dataset.id], f)} onMap={() => { show(`m:${dataset.id}`); close(`s:${dataset.id}`, `m:${dataset.id}`); }} onDeleted={() => { talks.forget(dataset.id); setTabs((l) => l.filter((t) => t.slice(2) !== dataset.id)); setWithin("new"); void load(); }} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:px-5">
             {lost ? <p className="mx-auto max-w-[820px] text-[16px] text-ink-muted">This source is no longer there.</p>
             : at === "new" ? <Start sources={(datasets ?? []).filter((d) => linked && !linked(d.id))} now={now} removed={removed} onFile={() => picker.current?.click()} onLive={() => show("live")} onMap={(id) => show(`m:${id}`)} onPutBack={(i) => { setRemoved((l) => l.filter((x) => x.id !== i.id)); setImports((l) => [i, ...l]); show(`i:${i.id}`); }} onErase={(i) => setRemoved((l) => l.filter((x) => x.id !== i.id))} />
-            : at === "live" ? <Live sources={datasets?.filter(isLive) ?? null} now={now} linked={linked} onOpen={(id) => show(`s:${id}`)} onNew={() => void newStream()} onAddress={() => router.push(`/studio/sources?view=sources&env=${encodeURIComponent(env)}`)} />
+            : at === "live" ? <Live sources={datasets?.filter(live) ?? null} now={now} linked={linked} trouble={trouble} unused={addresses.filter((a) => a.syncCount === 0)} onOpen={(id) => show(`s:${id}`)} onNew={() => void newFeed()} onAdd={addAddress} onDeleted={() => void load()} onError={setError} />
             : <p role="status" className="text-[15px] text-ink-faint">Reading…</p>}
           </div>
         )}
@@ -545,48 +607,47 @@ function Start({ sources, now, removed, onFile, onLive, onMap, onPutBack, onEras
   );
 }
 
-function Live({ sources, now, linked, onOpen, onNew, onAddress }: { sources: Dataset[] | null; now: number; linked: ((id: string) => boolean) | null; onOpen: (id: string) => void; onNew: () => void; onAddress: () => void }) {
+function Live({ sources, now, linked, trouble, unused, onOpen, onNew, onAdd, onDeleted, onError }: { sources: Dataset[] | null; now: number; linked: ((id: string) => boolean) | null; trouble: (id: string) => string | null; unused: Source[]; onOpen: (id: string) => void; onNew: () => void; onAdd: (name: string, connector: ConnectorKind, config: Record<string, unknown>, when: Schedule, existing?: Source) => Promise<void>; onDeleted: () => void; onError: (why: string) => void }) {
+  const [connectors, setConnectors] = useState<Connector[] | null>(null);
+  const add = () => listConnectors().then((c) => setConnectors(c.connectors)).catch((e: Error) => onError(e.message));
   return (
     <div className="mx-auto flex max-w-[820px] flex-col gap-1.5">
       <div className="flex flex-wrap gap-2 pb-3">
-        <Pill onClick={onAddress} className="flex items-center gap-2"><Link2 className="h-4 w-4" aria-hidden="true" />Add an address or API</Pill>
+        <Pill onClick={() => void add()} className="flex items-center gap-2"><Link2 className="h-4 w-4" aria-hidden="true" />Add an address or API</Pill>
         <Pill onClick={onNew} className="flex items-center gap-2"><Radio className="h-4 w-4" aria-hidden="true" />Receive a feed</Pill>
       </div>
+      {connectors ? <NewSourceDialog connectors={connectors} scheduled onClose={() => setConnectors(null)} onCreate={onAdd} /> : null}
       {sources === null ? <p role="status" className="text-[15px] text-ink-faint">Reading…</p> : !sources.length ? <p className="text-[16px] text-ink-muted">Nothing arrives by itself yet.</p> : null}
       {[...(sources ?? [])].sort((a, b) => (b.lastWrittenAt ?? "").localeCompare(a.lastWrittenAt ?? "")).map((d) => {
         const age = since(d.lastWrittenAt, now);
+        const wrong = trouble(d.id);
         return (
           <button key={d.id} type="button" onClick={() => onOpen(d.id)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-canvas-raised px-[18px] text-left text-[16px] text-ink hover:bg-surface-hover">
-            {linked ? <Dot is={linked(d.id) ? "green" : "hollow"} /> : null}
+            {wrong ? <Dot is="red" /> : linked ? <Dot is={linked(d.id) ? "green" : "hollow"} /> : null}
             <span className="min-w-0 truncate">{d.name}</span>
             {linked && !linked(d.id) ? <span className="sr-only">, not connected</span> : null}
-            <span className="ml-auto shrink-0 text-[14px] text-ink-faint">{age ? `${age} ago` : "nothing received"}</span>
+            <span className={cn("ml-auto shrink-0 text-[14px]", wrong ? "text-danger-ink" : "text-ink-faint")}>{wrong ? "last run failed" : age ? `${age} ago` : "nothing received"}</span>
           </button>
         );
       })}
-    </div>
-  );
-}
-
-const NEW_FOLDER = "\u0000new";
-
-function SourceTab({ dataset, now, feeds, linked, folders, onMove, onMap, onDeleted }: { dataset: Dataset; now: number; feeds: string; linked: boolean; folders: string[]; onMove: (folder: string | null) => void; onMap: () => void; onDeleted: () => void }) {
-  const { rows, columns, readBy, error } = useRows(dataset, 50);
-  const note: ReactNode = [sizeOf(dataset, now), readBy.length ? `also read by ${Array.from(new Set(readBy)).join(", ")}` : null].filter(Boolean).join(", ");
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-6 sm:px-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto flex min-w-0 items-center gap-2.5 text-[16px] text-ink-muted"><Dot is={linked ? "green" : "hollow"} />{feeds}</span>
-        <select aria-label="Folder" value={folderOf(dataset) ?? ""} onChange={async (e) => { const v = e.target.value; if (v !== NEW_FOLDER) return onMove(v || null); const n = (await askText("Name of the folder"))?.trim(); if (n) onMove(n.replace(/[/\s]+/g, " ").slice(0, 80)); }} className="min-h-10 max-w-[200px] rounded-full bg-surface-hover px-3 text-[15px] text-ink">
-          <option value="">No folder</option>
-          {folders.map((f) => <option key={f} value={f}>{f}</option>)}
-          <option value={NEW_FOLDER}>New folder…</option>
-        </select>
-        <DeleteControl what="dataset" name={dataset.name} goes={`Its ${num(dataset.rowCount)} rows go with it.`} onDelete={() => deleteDataset(dataset.id)} onDeleted={onDeleted} />
-        <Pill main onClick={onMap}>Map it</Pill>
-      </div>
-      {error ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[15px] text-danger-ink">{error}</p> : null}
-      <Tile name={rows?.length ? `First ${rows.length} rows` : dataset.name} note={note}><Rows rows={rows} columns={columns} failed={!!error} /></Tile>
+      {unused.length ? (
+        <section aria-label="Addresses that fill nothing" className="pt-5">
+          <h3 className="pb-2 text-[15px] font-normal text-ink-faint">Addresses that fill nothing</h3>
+          <ul className="flex flex-col gap-1.5">
+            {unused.map((a) => (
+              <li key={a.id} className="flex min-h-14 flex-wrap items-center gap-3 rounded-2xl bg-canvas-raised px-[18px] py-2 text-[16px] text-ink">
+                <span className="min-w-0 truncate">{a.name}</span>
+                <span className="text-[14px] text-ink-faint">{hostOf(a) ?? a.connector}</span>
+                <span className="ml-auto flex items-center gap-2">
+                  <DeleteControl what="source" name={a.name} goes="The events it received are kept." onDelete={() => deleteIngestSource(a.id)} onDeleted={onDeleted} />
+                  {a.connector === "file_upload" ? null : <Pill onClick={() => void onAdd(a.name, a.connector as ConnectorKind, {}, { everySeconds: 3600, newBy: null }, a).catch((e: Error) => onError(e.message))}>Use it</Pill>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <UnattachedSources />
     </div>
   );
 }

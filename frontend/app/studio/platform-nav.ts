@@ -120,26 +120,6 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "Kept series", href: "/studio/data?view=series", view: "series" },
         ],
       },
-      {
-        title: "Connect",
-        items: [
-          { label: "Connections", href: "/studio/sources?view=sources", view: "sources" },
-          { label: "Syncs", href: "/studio/sources?view=syncs", view: "syncs" },
-        ],
-      },
-      {
-        // Where a dataset comes from and what is built on it. It was a section of its own.
-        capability: "pipelines",
-        items: [
-          { label: "Lineage", href: "/studio/lineage" },
-          { label: "Pipelines", href: "/studio/pipelines" },
-        ],
-      },
-      {
-        // Whether the data still arrives. It was a section of its own, "Health".
-        capability: "health",
-        items: [{ label: "Data health", href: "/studio/flux" }],
-      },
     ],
   },
   {
@@ -257,6 +237,19 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+/**
+ * Pages no menu lists. The tab of a source says what they said of it: how it
+ * arrives, what it becomes, whether its last run held. Their addresses still
+ * open, and the steps of a pipeline are still changed on theirs.
+ */
+export const UNLISTED: NavItem[] = [
+  { label: "Steps", href: "/studio/pipelines" },
+  { label: "Connections", href: "/studio/sources?view=sources", view: "sources" },
+  { label: "Syncs", href: "/studio/sources?view=syncs", view: "syncs" },
+  { label: "Lineage", href: "/studio/lineage" },
+  { label: "Data health", href: "/studio/flux" },
+];
+
 /** `null` is "not known yet": everything is shown until identity resolves, and the server rejects what the role cannot reach. */
 function allowed(capability: string, capabilities: string[] | null): boolean {
   return capabilities === null || capability === "*" || capabilities.includes(capability);
@@ -327,7 +320,7 @@ export function sectionForPath(pathname: string): NavSection | null {
   return hit ? (NAV_SECTIONS.find((s) => s.id === byPrefix[hit]) ?? null) : null;
 }
 
-const PAGES = NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items));
+const PAGES = [...NAV_SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.items)), ...UNLISTED];
 /** Reached from an alert or a signal, never from the panel. */
 const SITUATION = "/studio/situation";
 

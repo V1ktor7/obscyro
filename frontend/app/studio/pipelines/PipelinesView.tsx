@@ -43,7 +43,7 @@ import {
 } from "../pipelines-api";
 import { useStudio } from "../StudioShell";
 import { Hint } from "../Hint";
-import { useOnReturn } from "../tab-page";
+import { useArrivals, useOnReturn, usePageParams } from "../tab-page";
 
 // ---------------------------------------------------------------------------
 // Pipeline Builder.
@@ -108,6 +108,10 @@ export default function PipelinesView() {
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<{ from: string } | null>(null);
 
+  /** The pipeline a source asked to open. */
+  const wanted = usePageParams().get("pipeline");
+  const arrivals = useArrivals();
+
   const load = useCallback(async () => {
     if (!selectedEnv) return;
     try {
@@ -119,7 +123,7 @@ export default function PipelinesView() {
       setCatalogue(cat.nodes);
       setPipelines(ps.pipelines);
       setDatasets(ds.datasets);
-      if (!current && ps.pipelines[0]) open(ps.pipelines[0]);
+      if (!current && !wanted && ps.pipelines[0]) open(ps.pipelines[0]);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -129,6 +133,23 @@ export default function PipelinesView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!wanted) return;
+    // What was changed and not saved is never let go of by a link.
+    if (dirty && current && current.id !== wanted) return setError(`“${current.name}” has unsaved steps. Save them, then open the other one again.`);
+    if (dirty) return;
+    let live = true;
+    getPipeline(wanted)
+      .then((p) => {
+        if (!live) return;
+        setPipelines((l) => (l.some((x) => x.id === p.id) ? l : [...l, p]));
+        setError(null);
+        open(p);
+      })
+      .catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Opened when a link asks, not when the draft changes.
+  }, [wanted, arrivals]);
   // The draft on screen is left alone: only what it can read from is read again.
   useOnReturn(() => {
     if (selectedEnv) listDatasets(selectedEnv).then((d) => setDatasets(d.datasets)).catch(() => undefined);

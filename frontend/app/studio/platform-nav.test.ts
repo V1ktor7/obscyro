@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   NAV_SECTIONS,
+  UNLISTED,
   destinationsFor,
   navItemActive,
   pageAt,
@@ -184,6 +185,8 @@ describe("five sections instead of ten", () => {
       "/studio/profiles",
       "/studio/dashboards",
       "/studio/parser",
+      // What a source's own tab says now. Their addresses still open.
+      ...UNLISTED.map((i) => i.href),
       ...["proposals", "history", "typeGroups", "valueSets", "health", "cleanup"].map((v) => `/studio/manager?view=${v}`),
       ...["imported", "live", "models", "forecast", "notebook"].map((t) => `/studio/lab?tab=${t}`),
     ];
@@ -219,6 +222,17 @@ const DATA_ENGINEER = ["dashboards", "data", "health", "pipelines"];
 const ANALYST = ["dashboards", "health", "ontology"];
 const AUDITOR = ["govern"];
 
+describe("the pages no menu lists", () => {
+  it("still open at their address, each in its own tab", () => {
+    for (const i of UNLISTED) {
+      const [pathname, query] = i.href.split("?");
+      expect(pageAt(pathname!, new URLSearchParams(query))).toBe(i.href);
+      expect(pageName(i.href)).toBe(i.label);
+    }
+    expect(pageAt("/studio/pipelines", new URLSearchParams("env=mtl&pipeline=p1"))).toBe("/studio/pipelines");
+  });
+});
+
 describe("what one person sees of a section", () => {
   const seen = (capabilities: string[] | null) =>
     sectionsFor(capabilities).map((s) => [s.label, s.groups.flatMap((g) => g.items.map((i) => i.label))]);
@@ -233,16 +247,15 @@ describe("what one person sees of a section", () => {
 
   it("is what the three sections Data, Lineage and Health showed a data engineer, and Analysis", () => {
     expect(seen(DATA_ENGINEER)).toEqual([
-      ["Data", ["Workspace", "Kept series", "Connections", "Syncs", "Lineage", "Pipelines", "Data health"]],
+      ["Data", ["Workspace", "Kept series"]],
       ["Twin", ["Analysis"]],
       ["Govern", ["Desktop app"]],
     ]);
   });
 
   it("leaves out the groups a person cannot reach, and hides a section nothing is left of", () => {
-    // An analyst reads the health of the data without owning the datasets.
     expect(seen(ANALYST)).toEqual([
-      ["Data", ["Workspace", "Data health"]],
+      ["Data", ["Workspace"]],
       [
         "Ontology",
         [
@@ -272,9 +285,8 @@ describe("what one person sees of a section", () => {
   it("keeps the titles of the groups it keeps", () => {
     const titles = (capabilities: string[]) =>
       sectionFor(NAV_SECTIONS.find((s) => s.id === "data")!, capabilities)!.groups.map((g) => g.title ?? null);
-    // The workspace, the kept series and Health have no title.
-    expect(titles(["data"])).toEqual([null, null, "Connect"]);
-    expect(titles(["health", "pipelines"])).toEqual([null, null, null]);
+    expect(titles(["data"])).toEqual([null, null]);
+    expect(titles(["health", "pipelines"])).toEqual([null]);
     expect(sectionFor(NAV_SECTIONS.find((s) => s.id === "models")!, AUDITOR)).toBeNull();
   });
 });
@@ -285,8 +297,7 @@ describe("where the command palette can take one person", () => {
   it("names a page with its section and its group, so the word one knew still finds it", () => {
     const all = destinationsFor(OWNER);
     const labelOf = (href: string) => all.find((d) => d.href === href)?.label;
-    expect(labelOf("/studio/lineage")).toBe("Data · Lineage");
-    expect(labelOf("/studio/flux")).toBe("Data · Data health");
+    expect(labelOf("/studio/lineage")).toBeUndefined();
     expect(labelOf("/studio/analysis")).toBe("Twin · Analysis");
     expect(labelOf("/studio/admin?view=keys")).toBe("Govern · Admin · API keys");
     expect(labelOf("/studio/manager?view=rules")).toBe("Ontology · Actions, functions and rules · Rules");
@@ -295,9 +306,9 @@ describe("where the command palette can take one person", () => {
   });
 
   it("offers every page once, and only the pages the person may reach", () => {
-    expect(destinationsFor(OWNER)).toHaveLength(28);
-    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(28);
-    expect(labels(["health"])).toEqual(["Data · Workspace", "Data · Data health", "Govern · Desktop app"]);
+    expect(destinationsFor(OWNER)).toHaveLength(23);
+    expect(new Set(destinationsFor(OWNER).map((d) => d.href)).size).toBe(23);
+    expect(labels(["health"])).toEqual(["Data · Workspace", "Govern · Desktop app"]);
   });
 });
 

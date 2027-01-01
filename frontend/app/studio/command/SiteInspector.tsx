@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, HeartPulse, MapPin, X } from "lucide-react";
+import { Building2, ChevronDown, MapPin, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import type { TwinAlert, TwinMetric, TwinNetworkSite, TwinUnitDetail, TwinUnitHistory } from "@/lib/platform-api";
@@ -607,10 +607,6 @@ export default function SiteInspector({
             >
               <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
               Open in Units
-            </Link>
-            <Link href="/studio/flux" className={ACTION}>
-              <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
-              Data health
             </Link>
             </div>
             </div>

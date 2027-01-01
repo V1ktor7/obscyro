@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 
 import { folderOf, type Dataset } from "../datasets-api";
 import { sectionForPath, sectionsFor } from "../platform-nav";
+import { since } from "./data-ui";
 import { ProjectMenu } from "./ProjectMenu";
 import { Dot } from "./results";
 
@@ -54,7 +55,11 @@ export function Pages({ at, capabilities, hrefOf, onGo }: { at: At; capabilities
   const [open, setOpen] = useState<string | null>(here);
   useEffect(() => { if (here) setOpen(here); }, [here]);
   const sections = sectionsFor(capabilities)
-    .map((s) => ({ id: s.id, label: s.id === "data" ? "Data tools" : s.label, icon: ICONS[s.icon] ?? Box, items: s.groups.flatMap((g) => g.items).filter((i) => i.href !== "/studio/data"), first: s.href }))
+    .map((s) => {
+      const items = s.groups.flatMap((g) => g.items).filter((i) => i.href !== "/studio/data");
+      // What is left of Data beside the sources goes by its own name.
+      return { id: s.id, label: s.id === "data" && items[0] ? items[0].label : s.label, icon: ICONS[s.icon] ?? Box, items, first: s.href };
+    })
     .filter((s) => s.items.length)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   return (
@@ -68,7 +73,7 @@ export function Pages({ at, capabilities, hrefOf, onGo }: { at: At; capabilities
         return (
           <div key={s.id} className="flex flex-col gap-0.5">
             <div className="relative">
-              <Link href={hrefOf(first)} onClick={go(first)} aria-current={one && page === first ? "page" : undefined} className={cn(LINE, "pr-10", one && page === first ? lit(true) : here === s.id ? "text-ink hover:bg-canvas-raised" : lit(false))}>{lead}</Link>
+              <Link href={hrefOf(first)} onClick={go(first)} aria-current={one && page === first ? "page" : undefined} className={cn(LINE, "pr-10", one && page === first ? lit(true) : !one && here === s.id ? "text-ink hover:bg-canvas-raised" : lit(false))}>{lead}</Link>
               {one ? null : (
                 <button type="button" aria-expanded={unfolded} aria-label={`Pages of ${s.label}`} onClick={() => setOpen(unfolded ? null : s.id)} className="absolute right-1 top-[3px] flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-hover hover:text-ink">
                   <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", unfolded && "rotate-90")} aria-hidden="true" />
@@ -106,12 +111,17 @@ export interface SidePanelProps {
   datasets: Dataset[] | null;
   /** Whether a source feeds the ontology; null when that could not be read. */
   linked: ((id: string) => boolean) | null;
+  /** What went wrong the last time a source was read or written; null when nothing did. */
+  trouble: (id: string) => string | null;
+  /** Whether a source fills by itself. */
+  live: (d: Dataset) => boolean;
+  now: number;
   made: string[];
   onMade: (names: string[]) => void;
   onMove: (ids: string[], folder: string | null) => void;
 }
 
-export function SidePanel({ at, pages, canData, onOpen, mappings, datasets, linked, made, onMade, onMove }: SidePanelProps) {
+export function SidePanel({ at, pages, canData, onOpen, mappings, datasets, linked, trouble, live, now, made, onMade, onMove }: SidePanelProps) {
   const [q, setQ] = useState("");
   const [shut, setShut] = useState<string[]>([]);
   /** The folder being named: a new one when `was` is null. */
@@ -155,14 +165,16 @@ export function SidePanel({ at, pages, canData, onOpen, mappings, datasets, link
     onDrop: (e: DragEvent) => { const id = e.dataTransfer.getData(TYPE); if (!id) return; e.preventDefault(); e.stopPropagation(); setOver(null); onMove([id], folder); },
   });
 
-  const source = (d: Dataset, deep = false, by: string | null = null) => (
-    <button key={d.id} type="button" title={d.name} draggable onDragStart={(e) => { e.dataTransfer.setData(TYPE, d.id); e.dataTransfer.effectAllowed = "move"; }} aria-current={at === `s:${d.id}` ? "page" : undefined} onClick={() => onOpen(`s:${d.id}`)} className={cn(LINE, lit(at === `s:${d.id}`), deep && "pl-7")}>
-      {linked ? <Dot is={linked(d.id) ? "green" : "hollow"} /> : null}
+  const source = (d: Dataset, deep = false, by: string | null = null) => {
+    const wrong = trouble(d.id);
+    return <button key={d.id} type="button" title={wrong ? `${d.name}: ${wrong}` : d.name} draggable onDragStart={(e) => { e.dataTransfer.setData(TYPE, d.id); e.dataTransfer.effectAllowed = "move"; }} aria-current={at === `s:${d.id}` ? "page" : undefined} onClick={() => onOpen(`s:${d.id}`)} className={cn(LINE, lit(at === `s:${d.id}`), deep && "pl-7")}>
+      {wrong ? <Dot is="red" /> : linked ? <Dot is={linked(d.id) ? "green" : "hollow"} /> : null}
       <span className="min-w-0 truncate">{d.name}{by ? <span className="block truncate text-[13px] text-ink-faint">{by}</span> : null}</span>
       {linked && !linked(d.id) ? <span className="sr-only">, not connected</span> : null}
-      {isLive(d) ? <span className="ml-auto shrink-0 text-[13px] text-ink-faint">live</span> : null}
-    </button>
-  );
+      {wrong ? <span className="sr-only">, the last run failed</span> : null}
+      {live(d) ? <span title="Last received" className="ml-auto shrink-0 text-[13px] tabular-nums text-ink-faint">{since(d.lastWrittenAt, now) ?? "empty"}</span> : null}
+    </button>;
+  };
   const entry = (to: At, label: string, icon: ReactNode) => <button type="button" aria-current={at === to ? "page" : undefined} onClick={() => onOpen(to)} className={cn(LINE, lit(at === to), "[&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:text-ink-faint")}>{icon}{label}</button>;
   const head = "flex min-h-8 items-center pl-2.5 pt-4 text-[14px] font-normal text-ink-faint";
 

@@ -546,19 +546,32 @@ function pairsToRecord(pairs: [string, string][]): Record<string, string> | unde
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function NewSourceDialog({
+/** How often an address is read, and what becomes of the rows already there. */
+export interface Schedule {
+  everySeconds: number;
+  /** Only the rows past the last value of this column are added; every read replaces the table when null. */
+  newBy: string | null;
+}
+
+export function NewSourceDialog({
   connectors,
+  scheduled = false,
   onClose,
   onCreate,
 }: {
   connectors: Connector[];
+  /** Ask how often too: the address is then read into a source of its own. */
+  scheduled?: boolean;
   onClose: () => void;
   onCreate: (
     name: string,
     connector: ConnectorKind,
     config: Record<string, unknown>,
+    schedule: Schedule,
   ) => Promise<void>;
 }) {
+  const [every, setEvery] = useState(3600);
+  const [newBy, setNewBy] = useState("");
   const [name, setName] = useState("");
   const [kind, setKind] = useState<ConnectorKind>("webhook");
   const [url, setUrl] = useState("");
@@ -613,7 +626,7 @@ function NewSourceDialog({
   }
 
   return (
-    <Dialog title="New source" onClose={onClose}>
+    <Dialog title={scheduled ? "Add an address or API" : "New source"} onClose={onClose}>
       {err ? <p className="mb-2 text-xs text-danger-ink">{err}</p> : null}
 
       <label className="block text-[13px] font-medium text-ink-muted">Connector</label>
@@ -621,7 +634,7 @@ function NewSourceDialog({
         {/* Deprecated connectors keep working for existing sources but are not
             offered again — two entries that both GET a URL is a worse catalogue. */}
         {connectors
-          .filter((c) => !c.deprecated)
+          .filter((c) => !c.deprecated && !(scheduled && c.kind === "file_upload"))
           .map((c) => (
           <button
             key={c.kind}
@@ -882,10 +895,24 @@ function NewSourceDialog({
         </>
       ) : (
         <Hint label="What the URL does" className="mt-3">
-          A URL is generated on save. Anything POSTed to it lands in the datasets its syncs
-          point at.
+          {scheduled
+            ? "An address is made on save. What another system sends to it fills a source of its own."
+            : "A URL is generated on save. Anything POSTed to it lands in the datasets its syncs point at."}
         </Hint>
       )}
+
+      {scheduled && chosen?.direction === "pull" ? (
+        <>
+          <label htmlFor="address-every" className={LBL}>Read it</label>
+          <select id="address-every" value={every} onChange={(e) => setEvery(Number(e.target.value))} className={FIELD}>
+            <option value={300}>Every 5 minutes</option>
+            <option value={3600}>Every hour</option>
+            <option value={86400}>Every day</option>
+          </select>
+          <label htmlFor="address-new" className={LBL}>Only add rows newer by this column (optional)</label>
+          <input id="address-new" value={newBy} onChange={(e) => setNewBy(e.target.value)} placeholder="updated_at" className={FIELD} />
+        </>
+      ) : null}
 
       <div className="mt-4 flex justify-end gap-2">
         <button
@@ -910,6 +937,7 @@ function NewSourceDialog({
                   : url.trim()
                     ? { url: url.trim() }
                     : {},
+                { everySeconds: every, newBy: newBy.trim() || null },
               );
             } catch (e) {
               setErr((e as Error).message);

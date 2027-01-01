@@ -151,6 +151,18 @@ export async function validatePipeline(id: string): Promise<{ issues: Validation
   return apiFetch(`/v1/pipelines/${id}/validate`, { method: "POST", body: {} });
 }
 
+export interface PipelineRun {
+  id: string;
+  status: string;
+  rowsIn: number;
+  rowsOut: number;
+  error: string | null;
+  startedAt: string;
+}
+export async function listPipelineRuns(id: string, limit = 20): Promise<{ runs: PipelineRun[] }> {
+  return apiFetch(`/v1/pipelines/${id}/runs?limit=${limit}`);
+}
+
 /** Compute everything, write nothing, keep a sample per node. */
 export async function previewPipeline(id: string, limit = 25): Promise<RunResult> {
   return apiFetch(`/v1/pipelines/${id}/preview`, { method: "POST", body: { limit } });
