@@ -15,6 +15,8 @@ vi.mock("../ask-text", () => asks);
 vi.mock("../pipelines-api", () => pipes);
 const ai = vi.hoisted(() => ({ fetchModels: vi.fn(), propose: vi.fn() }));
 vi.mock("./data-assistant-api", async (orig) => ({ ...(await orig<typeof import("./data-assistant-api")>()), ...ai }));
+const agent = vi.hoisted(() => ({ findSources: vi.fn(), askAgent: vi.fn() }));
+vi.mock("./data-agent-api", async (orig) => ({ ...(await orig<typeof import("./data-agent-api")>()), ...agent }));
 const nav = vi.hoisted(() => ({ url: "/studio/data", push: vi.fn(), again: new Set<() => void>() }));
 /** An address that really changes, as the browser's does. */
 const go = (url: string) => { nav.url = url; nav.again.forEach((f) => f()); };
@@ -194,6 +196,65 @@ const pipeline = (over: object = {}) => ({
   id: "p1", name: "Rooms", slug: "rooms", status: "live", lastRunAt: new Date().toISOString(), lastStatus: "succeeded", lastError: null,
   nodes: [{ id: "c", kind: "object_output", name: "Room", config: { objectTypeName: "Emergency room" } }, { id: "b", kind: "filter", name: "Open only", config: {} }, { id: "a", kind: "dataset_input", name: "Emergency rooms", config: { datasetId: "d1" } }],
   edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }], ...over,
+});
+
+describe("the first line", () => {
+  const box = () => screen.getByRole<HTMLTextAreaElement>("combobox", { name: "Ask the agent" });
+  const write = async (text: string) => {
+    render(<Workspace />);
+    await screen.findByText("Not connected yet");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Model" }).textContent).toBe("Haiku"));
+    fireEvent.change(box(), { target: { value: text, selectionStart: text.length } });
+  };
+  beforeEach(() => {
+    agent.askAgent.mockResolvedValue(undefined);
+    ds.getDataset.mockResolvedValue({ preview: [], references: { upstream: [], downstream: [] } });
+  });
+
+  it("starts a conversation from free words, on the sources the model finds", async () => {
+    agent.findSources.mockResolvedValue({ datasetIds: ["d2", "d1", "gone"], open: null, say: null });
+    await write("connect the sewage data to the hospitals");
+    press("Ask");
+    await waitFor(() => expect(agent.askAgent).toHaveBeenCalled());
+    expect(agent.findSources).toHaveBeenCalledWith("mtl", { model: "anthropic/h", request: "connect the sewage data to the hospitals" });
+    expect(agent.askAgent.mock.calls[0]![1]).toMatchObject({ datasetIds: ["d2", "d1"], request: "connect the sewage data to the hospitals" });
+    expect(tabs().getByRole("button", { current: "page" }).textContent).toBe("Wastewater");
+  });
+
+  it("looks for nothing when the source is named", async () => {
+    await write("connect @Wastewater");
+    fireEvent.keyDown(box(), { key: "Escape" });
+    press("Ask");
+    await waitFor(() => expect(agent.askAgent).toHaveBeenCalled());
+    expect(agent.findSources).not.toHaveBeenCalled();
+    expect(agent.askAgent.mock.calls[0]![1].datasetIds).toEqual(["d2"]);
+  });
+
+  it("keeps what was typed when nothing is found, and says what is missing", async () => {
+    agent.findSources.mockResolvedValue({ datasetIds: [], open: null, say: "There is no staff data here." });
+    await write("add the nurses");
+    press("Ask");
+    expect(await screen.findByText("There is no staff data here.")).toBeTruthy();
+    expect(box().value).toBe("add the nurses");
+    agent.findSources.mockRejectedValue(new Error("The model did not answer."));
+    press("Ask");
+    expect(await screen.findByText("The model did not answer.")).toBeTruthy();
+    expect(box().value).toBe("add the nurses");
+    expect(agent.askAgent).not.toHaveBeenCalled();
+  });
+
+  it("opens the page one asks to see, and lets go of an answer that was stopped", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    agent.findSources.mockImplementation(() => new Promise((r) => { answer = r; }));
+    await write("show me the map");
+    press("Ask");
+    press("Stop");
+    await act(async () => answer({ datasetIds: [], open: { page: "network", object: null }, say: null }));
+    expect(nav.url).toBe("/studio/data");
+    press("Ask");
+    await act(async () => answer({ datasetIds: [], open: { page: "network", object: null }, say: null }));
+    expect(nav.url).toBe("/studio/command?env=mtl");
+  });
 });
 
 describe("the tab of a source", () => {
@@ -488,25 +549,25 @@ describe("the pages, in tabs", () => {
   });
 
   it("does not close, to make room, a page in which something was typed", async () => {
-    nav.url = "/studio/manager?view=discover";
+    nav.url = "/studio/manager?view=objectTypes";
     render(<Workspace />);
     await act(async () => undefined);
-    fireEvent.input(screen.getByLabelText("Name in /studio/manager?view=discover"), { target: { value: "x" } });
-    for (const v of ["objectTypes", "linkTypes", "properties", "schema", "instances", "actionTypes", "functions", "rules"]) act(() => go(`/studio/manager?view=${v}`));
+    fireEvent.input(screen.getByLabelText("Name in /studio/manager?view=objectTypes"), { target: { value: "x" } });
+    for (const p of ["/studio/manager?view=instances", "/studio/manager?view=actionTypes", "/studio/manager?view=functions", "/studio/live", "/studio/analysis", "/studio/response", "/studio/lab", "/studio/manager?view=rules"]) act(() => go(p));
     const open = tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
     expect(open).toHaveLength(8);
-    expect(open).toContain("Close Discover");
-    expect(open).not.toContain("Close Object types");
+    expect(open).toContain("Close Object types");
+    expect(open).not.toContain("Close Instances");
   });
 
   it("keeps the row of tabs short: past eight pages the oldest closes, never a source", async () => {
     render(<Workspace />);
     fireEvent.click(await screen.findByRole("button", { name: "Emergency rooms" }));
-    for (const v of ["discover", "objectTypes", "linkTypes", "properties", "schema", "instances", "actionTypes", "functions", "rules"]) act(() => go(`/studio/manager?view=${v}`));
+    for (const p of ["/studio/manager?view=objectTypes", "/studio/manager?view=instances", "/studio/manager?view=actionTypes", "/studio/manager?view=functions", "/studio/live", "/studio/analysis", "/studio/response", "/studio/lab", "/studio/manager?view=rules"]) act(() => go(p));
     const open = tabs().getAllByRole("button", { name: /^Close/ }).map((b) => b.getAttribute("aria-label"));
     expect(open).toHaveLength(9);
     expect(open[0]).toBe("Close Emergency rooms");
-    expect(open).not.toContain("Close Discover");
+    expect(open).not.toContain("Close Object types");
     expect(at()).toBe("Rules");
   });
 

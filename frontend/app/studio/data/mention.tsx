@@ -64,9 +64,9 @@ export function named(choices: readonly Choice[], text: string): Choice[] {
   return hit.filter((c) => !hit.some((o) => o !== c && o.name.length > c.name.length && flat(o.name).startsWith(flat(c.name))));
 }
 
-export function MentionList({ id, choices, at, onPick, onPoint }: { id: string; choices: Choice[]; at: number; onPick: (c: Choice) => void; onPoint: (i: number) => void }) {
+export function MentionList({ id, below, choices, at, onPick, onPoint }: { id: string; below?: boolean; choices: Choice[]; at: number; onPick: (c: Choice) => void; onPoint: (i: number) => void }) {
   return (
-    <ul id={id} role="listbox" aria-label="Sources and folders" className="absolute bottom-full left-0 right-0 z-20 mb-2 max-h-[min(44vh,320px)] overflow-y-auto rounded-2xl border border-line-strong bg-canvas-raised p-1.5 shadow-2xl">
+    <ul id={id} role="listbox" aria-label="Sources and folders" className={cn(below ? "top-full mt-2" : "bottom-full mb-2", "absolute left-0 right-0 z-20 max-h-[min(44vh,320px)] overflow-y-auto rounded-2xl border border-line-strong bg-canvas-raised p-1.5 shadow-2xl")}>
       {choices.map((c, i) => (
         // The text keeps the focus: a list that took it would close the keyboard of a phone.
         <li

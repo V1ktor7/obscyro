@@ -10,6 +10,7 @@ import { recordAudit } from "../services/audit.js";
 import { runAgent, type AgentEvent } from "../services/data-agent.js";
 import { changeOut, columnIn, propose } from "../services/data-assistant.js";
 import { connect, disconnect, MAX_SOURCES, planSchema, testPlans, type Connected, type Part, type Plan } from "../services/data-plan.js";
+import { findSources } from "../services/data-find.js";
 import { readSourceOnce, type Source } from "../services/data-profile.js";
 import { getDataset } from "../services/datasets.js";
 import { resolveUserIdForApiKey } from "../services/login.js";
@@ -193,6 +194,42 @@ const dataAssistantRoutes: FastifyPluginAsync = async (fastify) => {
           write({ type: "failed", message: inWords(err) });
         }
       });
+    },
+  );
+
+  app.post(
+    "/ontology/:env/data-agent/find",
+    {
+      schema: {
+        summary: "Find which sources a sentence is about",
+        description:
+          "For a request typed without naming a source. Returns up to six sources of the project, the main one first, or a page to open, or neither with a sentence that says what is missing. " +
+          "The model is given the names of the sources, their folders, columns and types, and no value. Writes nothing but the audit line, which does not keep the request.",
+        tags: ["datasets"],
+        params: z.object({ env: z.string().min(1) }),
+        body: z.object({ model: z.string().min(1).max(200), request: z.string().trim().min(1).max(1000) }),
+        response: {
+          200: z.object({ datasetIds: z.array(z.string()), open: z.object({ page: z.string(), object: z.string().nullable() }).nullable(), say: z.string().nullable() }),
+          400: errorEnvelope,
+          404: errorEnvelope,
+          429: errorEnvelope,
+          502: errorEnvelope,
+          503: errorEnvelope,
+        },
+      },
+    },
+    async (req) => {
+      const userId = await requireUserId(req);
+      const env = await resolveEnvironment(req.db, userId, req.params.env);
+      const { use, ...found } = await findSources(req.db, env, req.body);
+      await recordAudit(req.db, {
+        projectId: env.id,
+        actorUserId: userId,
+        action: "data_agent.find",
+        resourceType: "model",
+        metadata: { asked: req.body.model, ...use, found: found.datasetIds.length, opened: found.open?.page ?? null },
+      });
+      return found;
     },
   );
 

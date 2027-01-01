@@ -111,6 +111,10 @@ async function stream<E>(path: string, body: unknown, onLine: (line: E) => void,
 export function askAgent(env: string, body: { datasetIds: string[]; model: string; request: string | null; before: string[]; parts: Pick<Part, "datasetId" | "plan">[] }, onLine: (e: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
   return stream(at(env, "ask"), body, onLine, signal);
 }
+/** Which sources a sentence that names none is about, or the page it asks to see. */
+export function findSources(env: string, body: { model: string; request: string }): Promise<{ datasetIds: string[]; open: Opening | null; say: string | null }> {
+  return apiFetch(at(env, "find"), { method: "POST", body });
+}
 /** Each plan is tried as if the others had entered: changing one can change what the test says of another. */
 export async function testPlans(env: string, parts: Pick<Part, "datasetId" | "plan">[]): Promise<Part[]> {
   const { reports } = await apiFetch<{ reports: Report[] }>(at(env, "test"), { method: "POST", body: { parts: parts.map(bare) } });

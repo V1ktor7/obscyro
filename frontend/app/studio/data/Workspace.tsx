@@ -20,7 +20,7 @@
 
 import { Database, FileText, Link2, Maximize2, Menu, Minimize2, Plus, Radio, Search, Table as TableIcon, Trash2, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -40,14 +40,15 @@ import UnattachedSources from "../sources/UnattachedSources";
 import { useStudio } from "../StudioShell";
 import { TabPage } from "../tab-page";
 import { fetchModels, keepModel, keptModel, labelOf, modelToAsk, propose, type Models } from "./data-assistant-api";
-import type { Connected, Opening } from "./data-agent-api";
+import { Composer } from "./Composer";
+import { findSources, type Connected, type Opening } from "./data-agent-api";
 import { Card, Cards, Pill, RoundButton, since } from "./data-ui";
 import { describe as describeColumns, differ, freeName, isIn, newDraft, step, withChanges } from "./import-engine";
 import { feedsOf, feedsText } from "./feeds";
 import { ImportView, type Import } from "./ImportView";
 import { MappingView } from "./MappingView";
 import { ProjectMenu } from "./ProjectMenu";
-import { Dot, num } from "./results";
+import { Dot, num, Rings } from "./results";
 import { Account, isLive, Pages, SidePanel, type At, type MappingLine } from "./SidePanel";
 import { firstStep, hostOf, troubleOf } from "./source-state";
 import { SourceTab } from "./SourceTab";
@@ -273,6 +274,11 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
     setTabs((l) => (l.includes(`s:${first}`) ? l : [...l, `s:${first}`]));
   }, [first]);
 
+  /** The sources named on the first screen, and what its sentence is doing. */
+  const [named, setNamed] = useState<string[]>([]);
+  const [finding, setFinding] = useState(false);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const seeking = useRef(0);
   /** A page whose tab is open is found where it was left; any other opens at its own address. */
   const hrefOf = (id: string) => (id !== page && tabs.includes(`p:${id}`) ? places[id] : undefined) ?? withEnv(id, env);
   const show = (to: At) => {
@@ -462,6 +468,42 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
     }
   };
 
+  /** A sentence typed before any source is open: it starts the conversation about those it names, or that the model finds it means. */
+  const begin = async (request: string, adding: string[]) => {
+    if (!model) return;
+    const turn = ++seeking.current;
+    let ids = [...named, ...adding];
+    setAnswer(null);
+    if (!ids.length) {
+      setFinding(true);
+      try {
+        const found = await findSources(env, { model, request });
+        if (turn !== seeking.current) return;
+        ids = found.datasetIds.filter(of);
+        if (!ids.length) {
+          const seen = found.open && opens(found.open) ? found.open : null;
+          setAnswer(found.say ?? (seen ? null : "I did not find which source you mean. Name it with @."));
+          if (seen && latest.current.at === "new") { setDrafts((d) => ({ ...d, new: "" })); openPage(seen); }
+          return;
+        }
+      } catch (e) {
+        if (turn === seeking.current) setAnswer((e as Error).message);
+        return;
+      } finally {
+        if (turn === seeking.current) setFinding(false);
+      }
+    }
+    const [main, ...others] = ids as [string, ...string[]];
+    const busy = !!talks.of(main).busy;
+    setNamed([]);
+    // A conversation that is working takes the sentence next: it waits in its line.
+    setDrafts((d) => ({ ...d, new: "", ...(busy ? { [main]: request } : {}) }));
+    // Somebody who went elsewhere meanwhile is not called back: the conversation is in the panel.
+    if (latest.current.at === "new") show(`m:${main}`);
+    if (!busy) void talks.ask(main, model, request, others);
+  };
+  const stopFinding = () => { seeking.current += 1; setFinding(false); };
+
   const today = useMemo(() => new Date(now).toISOString().slice(0, 10), [now]);
   const linked = feeds ? (id: string) => feeds.has(id) : null;
   const trouble = (id: string) => troubleOf(id, syncs, pipelines);
@@ -550,7 +592,10 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:px-5">
             {lost ? <p className="mx-auto max-w-[820px] text-[16px] text-ink-muted">This source is no longer there.</p>
-            : at === "new" ? <Start sources={(datasets ?? []).filter((d) => linked && !linked(d.id))} now={now} removed={removed} onFile={() => picker.current?.click()} onLive={() => show("live")} onMap={(id) => show(`m:${id}`)} onPutBack={(i) => { setRemoved((l) => l.filter((x) => x.id !== i.id)); setImports((l) => [i, ...l]); show(`i:${i.id}`); }} onErase={(i) => setRemoved((l) => l.filter((x) => x.id !== i.id))} />
+            : at === "new" ? <Start
+                write={<Composer below sources={datasets ?? []} held={named} added={named.flatMap((id) => of(id) ?? [])} text={drafts.new ?? ""} onText={(t) => { setAnswer(null); setDrafts((d) => ({ ...d, new: t })); }} idle={!finding} placeholder="Describe the data you want, or @ a source" models={models} model={model} onModel={onModel} onTag={(ids) => setNamed((l) => Array.from(new Set([...l, ...ids])))} onRemove={(d) => { setNamed((l) => l.filter((x) => x !== d.id)); setDrafts((l) => ({ ...l, new: (l.new ?? "").split(`@${d.name}`).join(d.name) })); }} onAdd={() => picker.current?.click()} onStop={stopFinding} onSend={(t, adding) => void begin(t, adding)} />}
+                says={finding ? <span className="flex items-center gap-2.5"><Rings />Looking for the sources</span> : answer ?? (models && !model ? "Choose a model to write to the agent. Everything below works without one." : null)}
+                sources={(datasets ?? []).filter((d) => linked && !linked(d.id))} now={now} removed={removed} onFile={() => picker.current?.click()} onLive={() => show("live")} onMap={(id) => show(`m:${id}`)} onPutBack={(i) => { setRemoved((l) => l.filter((x) => x.id !== i.id)); setImports((l) => [i, ...l]); show(`i:${i.id}`); }} onErase={(i) => setRemoved((l) => l.filter((x) => x.id !== i.id))} />
             : at === "live" ? <Live sources={datasets?.filter(live) ?? null} now={now} linked={linked} trouble={trouble} unused={addresses.filter((a) => a.syncCount === 0)} onOpen={(id) => show(`s:${id}`)} onNew={() => void newFeed()} onAdd={addAddress} onDeleted={() => void load()} onError={setError} />
             : <p role="status" className="text-[15px] text-ink-faint">Reading…</p>}
           </div>
@@ -560,15 +605,19 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
   );
 }
 
-const TILE = "flex min-h-[116px] flex-col items-start justify-between gap-3 rounded-2xl bg-canvas-raised p-[18px] text-left text-[17px] text-ink enabled:hover:bg-surface-hover disabled:text-ink-faint [&>svg]:h-6 [&>svg]:w-6 [&>svg]:text-ink-muted";
+const TILE = "flex min-h-[64px] items-center gap-3 rounded-2xl bg-canvas-raised px-[18px] py-3 text-left text-[16px] text-ink enabled:hover:bg-surface-hover disabled:text-ink-faint [&>svg]:h-5 [&>svg]:w-5 [&>svg]:shrink-0 [&>svg]:text-ink-muted";
 
-function Start({ sources, now, removed, onFile, onLive, onMap, onPutBack, onErase }: { sources: Dataset[]; now: number; removed: Import[]; onFile: () => void; onLive: () => void; onMap: (id: string) => void; onPutBack: (i: Import) => void; onErase: (i: Import) => void }) {
+function Start({ write, says, sources, now, removed, onFile, onLive, onMap, onPutBack, onErase }: { write: ReactNode; says: ReactNode; sources: Dataset[]; now: number; removed: Import[]; onFile: () => void; onLive: () => void; onMap: (id: string) => void; onPutBack: (i: Import) => void; onErase: (i: Import) => void }) {
   const [all, setAll] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const some = all ? sources : sources.slice(0, 6);
   return (
     <div className={cn("mx-auto flex max-w-[820px] flex-col gap-7 pt-6", !sources.length && !removed.length && "min-h-full justify-center pb-12 pt-0")}>
       <h2 className="text-center text-[28px] font-light text-ink sm:text-[32px]">What do you want to connect?</h2>
+      <div>
+        {write}
+        {says ? <p role="status" className="px-4 pt-3 text-[15px] text-ink-muted">{says}</p> : null}
+      </div>
       <div>
         <div className="grid gap-3 sm:grid-cols-3">
           <button type="button" onClick={onFile} className={TILE}><FileText aria-hidden="true" />File</button>
@@ -580,7 +629,7 @@ function Start({ sources, now, removed, onFile, onLive, onMap, onPutBack, onEras
       {sources.length ? (
         <section aria-label="Not connected yet">
           <h3 className="flex items-baseline gap-2 pb-2 text-[17px] font-normal text-ink">Not connected yet<span className="tabular-nums text-ink-faint">{num(sources.length)}</span></h3>
-          <ul className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {some.map((d) => (
               <li key={d.id}><button type="button" title={d.name} onClick={() => onMap(d.id)} className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl bg-canvas-raised px-4 text-left text-[15px] text-ink hover:bg-surface-hover"><span className="min-w-0 truncate">{d.name}</span><span className="ml-auto shrink-0 text-[14px] text-ink-faint">{d.lastWrittenAt ? (isLive(d) ? `${since(d.lastWrittenAt, now)} ago` : `${num(d.rowCount)} rows`) : "empty"}</span></button></li>
             ))}

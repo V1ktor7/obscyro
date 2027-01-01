@@ -9,15 +9,14 @@
  * proposal on every row, and nothing enters before a person connects it.
  */
 
-import { ArrowUp, ArrowUpRight, AtSign, ChevronDown, Plus, Square } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { folderOf, getDataset, type Dataset } from "../datasets-api";
 import { isNew, tagsOf, type Opening, type Part, type Step } from "./data-agent-api";
 import type { Models } from "./data-assistant-api";
-import { RoundButton, since } from "./data-ui";
-import { choicesOf, isWritten, matching, MAX_SOURCES, MentionList, named, Tags, typedAt, type Choice } from "./mention";
-import { ModelPicker } from "./ModelPicker";
+import { Composer } from "./Composer";
+import { since } from "./data-ui";
 import { Changes, Checks, Dot, Mapping, Merged, num, Rings, Rows, Tile } from "./results";
 import type { TalksApi } from "./use-talks";
 
@@ -139,40 +138,10 @@ export function MappingView({ dataset, sources, now, talks, models, model, onMod
   };
   const types = Array.from(new Set(parts.map((p) => p.plan.type)));
 
-  // The @ being typed, and the list it opens.
-  const input = useRef<HTMLTextAreaElement>(null);
-  const listId = useId();
-  const [caret, setCaret] = useState(0);
-  const [point, setPoint] = useState(0);
-  const [shut, setShut] = useState(false);
-  const choices = choicesOf(sources.filter((d) => d.id !== id), held);
-  const at = typedAt(text, caret);
-  const written = added.flatMap((d) => [d.name, folderOf(d) ?? []].flat());
-  const offered = at && !shut && idle && !isWritten(at.query, written) ? matching(choices, at.query) : [];
-  const pointed = Math.min(point, offered.length - 1);
-  const write = (t: string, to: number) => { onText(t); setCaret(to); setPoint(0); setShut(false); };
-  const put = (t: string, to: number) => {
-    write(t, to);
-    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(to, to); });
-  };
-  const pick = (c: Choice) => {
-    if (!at || c.full) return;
-    talks.tag(id, c.adds);
-    const said = `${text.slice(0, at.from)}@${c.name} `;
-    put(said + text.slice(caret).replace(/^ /, ""), said.length);
-  };
   /** Its name in the sentence is then a word like another: sent with its @, it would bring the source back. */
   const remove = (d: Dataset) => {
     onText([d.name, folderOf(d) ?? ""].reduce((t, name) => (name ? t.split(`@${name}`).join(name) : t), text));
     talks.untag(id, d.id);
-  };
-  const send = () => {
-    const t = text.trim();
-    if (!t || !model || !idle) return;
-    // A name written out counts as chosen, as far as there is room.
-    const adding = Array.from(new Set(named(choices, t).flatMap((c) => c.adds))).slice(0, MAX_SOURCES - held.length);
-    write("", 0);
-    void talks.ask(id, model, t, adding);
   };
 
   return (
@@ -230,39 +199,11 @@ export function MappingView({ dataset, sources, now, talks, models, model, onMod
       </div>
 
       <div className="shrink-0 px-3 pb-3 sm:px-5">
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative mx-auto max-w-[820px] rounded-[26px] bg-canvas-raised p-1.5 ring-1 ring-transparent focus-within:ring-line-strong">
-          {offered.length ? <MentionList id={listId} choices={offered} at={pointed} onPick={pick} onPoint={setPoint} /> : null}
-          <Tags sources={added} disabled={!idle} onRemove={remove} />
-          <div className="flex flex-wrap items-end gap-1 sm:flex-nowrap">
-            <RoundButton label="Add data" onClick={onAdd} className="bg-surface-hover"><Plus /></RoundButton>
-            <RoundButton label="Add a source to this conversation" disabled={!idle || !choices.length} onClick={() => { const pre = text.slice(0, caret); const t = `${pre}${pre && !/\s$/.test(pre) ? " " : ""}@`; put(t + text.slice(caret), t.length); }}><AtSign /></RoundButton>
-            <textarea
-              ref={input} value={text} maxLength={1000} rows={1} aria-label="Ask the agent" placeholder={parts.length ? "Correct it, or ask for more" : "Describe the data you want"}
-              role="combobox" aria-autocomplete="list" aria-expanded={offered.length > 0} aria-controls={offered.length ? listId : undefined} aria-activedescendant={offered.length ? `${listId}-${pointed}` : undefined}
-              onChange={(e) => write(e.target.value, e.target.selectionStart ?? e.target.value.length)}
-              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-              onBlur={() => setShut(true)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (offered.length) {
-                  const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-                  if (by) { e.preventDefault(); return setPoint((pointed + by + offered.length) % offered.length); }
-                  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return setShut(true); }
-                  if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); return pick(offered[pointed]!); }
-                }
-                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
-              }}
-              className="[field-sizing:content] order-first block max-h-40 min-h-10 min-w-0 basis-full resize-none sm:order-none sm:flex-1 sm:basis-0 bg-transparent px-2 py-2 text-[16px] leading-6 text-ink outline-none placeholder:text-ink-faint"
-            />
-            <span className="ml-auto sm:hidden" />
-            <ModelPicker models={models} chosen={model} onChoose={onModel} disabled={!idle} />
-            {!idle && talks.canStop(id) ? (
-              <button type="button" aria-label="Stop" onClick={() => talks.stop(id)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-inverse hover:bg-ink-muted"><Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" /></button>
-            ) : (
-              <button type="submit" aria-label="Ask" disabled={!text.trim() || !model || !idle} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-inverse hover:bg-ink-muted disabled:opacity-40"><ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" /></button>
-            )}
-          </div>
-        </form>
+        <Composer
+          sources={sources.filter((d) => d.id !== id)} held={held} added={added} text={text} onText={onText} idle={idle} placeholder={parts.length ? "Correct it, or ask for more" : "Describe the data you want"}
+          models={models} model={model} onModel={onModel} onTag={(ids) => talks.tag(id, ids)} onRemove={remove} onAdd={onAdd} onStop={talks.canStop(id) ? () => talks.stop(id) : undefined}
+          onSend={(t, adding) => { onText(""); void talks.ask(id, model!, t, adding); }}
+        />
         <p className="mx-auto mt-2 flex max-w-[820px] flex-wrap gap-x-4 px-4 text-[14px] text-ink-faint"><span className="min-w-0 truncate">@{dataset.name}</span><span className="ml-auto">People are hidden from the agent</span></p>
       </div>
     </>
