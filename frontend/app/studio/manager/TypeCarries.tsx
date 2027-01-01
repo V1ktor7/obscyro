@@ -227,9 +227,8 @@ function Rests({ title, unread, children }: { title: string; unread: boolean; ch
   );
 }
 
-/** What was declared of a property: what kind of value it is, and how a simulation may move it. */
+/** How a simulation may move a property, when that was declared or is missing. Its type is in the next column. */
 function Declared({ def }: { def?: PropertyDefinition }) {
-  if (!def) return null;
-  const said = describeProperty(def);
-  return <span className={cn("block text-[14px]", behaviourOf(def) === null ? "text-warn-ink" : "text-ink-faint")}>{[def.type, said].filter(Boolean).join(" · ")}</span>;
+  const said = def ? describeProperty(def) : "";
+  return def && said ? <span className={cn("block text-[14px]", behaviourOf(def) === null ? "text-warn-ink" : "text-ink-faint")}>{said}</span> : null;
 }

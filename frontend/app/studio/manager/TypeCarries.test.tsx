@@ -81,7 +81,7 @@ describe("TypeCarries", () => {
     expect(rows[0].textContent).toContain("civieres_occupees");
     expect(rows[0].textContent).toContain("Property");
     // What the Properties page said: a number nobody declared how to move.
-    expect(rows[0].textContent).toContain("number · no behaviour");
+    expect(rows[0].textContent).toContain("no behaviour");
     expect(rows[1].textContent).toContain("Occupation des civières");
     expect(rows[1].textContent).toContain("Computed");
     expect(rows[1].textContent).toContain("property civieres_occupees ÷ property civieres_fonctionnelles");
