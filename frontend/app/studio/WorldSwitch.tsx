@@ -23,7 +23,7 @@ export default function WorldSwitch({ world, onPick }: { world: World; onPick: (
   const on = (w: World) => (w === "scenario" ? "bg-teal font-medium text-inverse" : "bg-brand font-medium text-inverse");
   const off = "text-ink-muted hover:bg-surface-hover hover:text-ink";
   return (
-    <span role="group" aria-label="What the map shows" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
+    <span role="group" aria-label="What the map shows" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface p-1">
       {WORLDS.map((w) => (
         <button key={w.key} type="button" aria-pressed={w.key === world} title={w.title} onClick={() => onPick(w.key)} className={cn("rounded-full px-4 text-[14px]", w.key === world ? on(w.key) : off)}>
           {w.label}

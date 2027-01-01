@@ -147,12 +147,12 @@ const TYPE_ICONS: [RegExp, LucideIcon][] = [
  * that is not there.
  */
 const TYPE_TINTS = [
-  { bg: "bg-[#262b28]", text: "text-[#c9ddf0]", bgHex: "#262b28", fgHex: "#c9ddf0" },
-  { bg: "bg-[#262b28]", text: "text-[#b9d3b0]", bgHex: "#262b28", fgHex: "#b9d3b0" },
-  { bg: "bg-[#262b28]", text: "text-[#e0d0ab]", bgHex: "#262b28", fgHex: "#e0d0ab" },
-  { bg: "bg-[#262b28]", text: "text-[#c4bde6]", bgHex: "#262b28", fgHex: "#c4bde6" },
-  { bg: "bg-[#262b28]", text: "text-[#dcbcb9]", bgHex: "#262b28", fgHex: "#dcbcb9" },
-  { bg: "bg-[#262b28]", text: "text-[#a9d8c4]", bgHex: "#262b28", fgHex: "#a9d8c4" },
+  { bg: "bg-surface-hover", text: "text-tint-1" },
+  { bg: "bg-surface-hover", text: "text-tint-2" },
+  { bg: "bg-surface-hover", text: "text-tint-3" },
+  { bg: "bg-surface-hover", text: "text-tint-4" },
+  { bg: "bg-surface-hover", text: "text-tint-5" },
+  { bg: "bg-surface-hover", text: "text-tint-6" },
 ];
 
 function typeVisual(name: string): { Icon: LucideIcon; tint: (typeof TYPE_TINTS)[number] } {
@@ -489,7 +489,7 @@ export default function ManagerView() {
       {/* Search, the project, the primary action. The page's own title stands under them. */}
       <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 pb-1">
         <div className="flex flex-1">
-          {view === "discover" ? <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface/85 px-4 focus-within:ring-1 focus-within:ring-brand-edge">
+          {view === "discover" ? <div className="flex h-9 w-full max-w-md items-center gap-2 rounded-full bg-surface px-4 focus-within:ring-1 focus-within:ring-brand-edge">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
             <input
               ref={searchRef}
@@ -503,7 +503,7 @@ export default function ManagerView() {
             </kbd>
           </div> : null}
         </div>
-        <span className="hidden h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body md:flex">
+        <span className="hidden h-9 items-center gap-2 rounded-full bg-surface px-4 text-[14px] text-ink-body md:flex">
           <GitFork className="h-3 w-3 text-ink-muted" />
           {env ?? "no environment"}
         </span>
@@ -560,7 +560,7 @@ export default function ManagerView() {
         {view === "schema" || view === "instances" ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-3 pt-2">
           <h2 className={TITLE}>{view === "schema" ? "Schema graph" : "Instances"}</h2>
-          <div className="mr-auto flex rounded-full bg-surface/85 p-1">
+          <div className="mr-auto flex rounded-full bg-surface p-1">
             {(["schema", "instances"] as const).map((v) => (
               <button
                 key={v}
@@ -911,7 +911,7 @@ function TypeCard({
     <button
       type="button"
       onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl bg-surface/85 p-4 text-left transition-colors hover:bg-surface-hover"
+      className="flex flex-col gap-2.5 rounded-xl bg-surface p-4 text-left transition-colors hover:bg-surface-hover"
     >
       <div className="flex items-start gap-2.5">
         <span
@@ -1064,7 +1064,7 @@ function DiscoverView({
           {summary && !q ? (
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {TOTALS.map((t) => (
-                <button key={t.key} type="button" onClick={() => onNavigate(t.view)} className="flex flex-col gap-2 rounded-xl bg-surface/85 px-5 py-3.5 text-left transition-colors hover:bg-surface-hover">
+                <button key={t.key} type="button" onClick={() => onNavigate(t.view)} className="flex flex-col gap-2 rounded-xl bg-surface px-5 py-3.5 text-left transition-colors hover:bg-surface-hover">
                   <span className="text-[14px] text-ink-muted">{t.label}</span>
                   <span className="text-[34px] font-light leading-none tabular-nums text-ink">{summary.totals[t.key].toLocaleString()}</span>
                 </button>
@@ -1545,7 +1545,7 @@ function FunctionsView({ env }: { env: string | null }) {
   ] as const;
   return (
     <PageShell title="Functions">
-      <div role="tablist" aria-label="Functions" className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-surface/85 p-1">
+      <div role="tablist" aria-label="Functions" className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-surface p-1">
         {PARTS.map((p) => (
           <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setPart(p.key)} className={cn("rounded-full px-4 py-1 text-[14px]", part === p.key ? "bg-brand text-inverse" : "text-ink-muted hover:text-ink")}>
             {p.label}

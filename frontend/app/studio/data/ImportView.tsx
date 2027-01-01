@@ -326,7 +326,7 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
           </div>
 
           {table ? (
-            <div tabIndex={0} role="region" aria-label="First rows of the file" className="overflow-x-auto rounded-xl bg-surface/85 px-2 py-2.5">
+            <div tabIndex={0} role="region" aria-label="First rows of the file" className="overflow-x-auto rounded-xl bg-surface px-2 py-2.5">
               <table className="w-full border-separate border-spacing-0 whitespace-nowrap text-left font-mono text-[13px]">
                 <thead>
                   <tr>
@@ -359,7 +359,7 @@ export function ImportView({ imp, models, model, onModel, onChange, onAsk, onSto
                 {side.map((b) => {
                   const live = b.list.filter((c) => isIn(d.fields[c.name]!)).map((c) => c.name);
                   return (
-                    <section key={b.title} aria-label={b.title} className="rounded-xl bg-surface/85 px-1.5 pb-2 pt-3">
+                    <section key={b.title} aria-label={b.title} className="rounded-xl bg-surface px-1.5 pb-2 pt-3">
                       <div className="flex items-center gap-3 px-2.5 pb-1.5 text-[17px] text-ink">
                         <Disc>{b.icon}</Disc>
                         <h3 className="font-normal">{b.title}</h3>

@@ -49,7 +49,7 @@ export const SITES_MOST = 6;
  * nothing but "this one": checked for their contrast on the dark ground and for
  * eyes that do not tell red from green, each beside the next.
  */
-export const TINTS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"] as const;
+export const TINTS = ["#1f6fc9", "#cf4f12", "#00806a", "#9c6700", "#c42f70", "#15803a"] as const;
 
 export const PERIODS = [
   { days: 1, label: "24 h" },

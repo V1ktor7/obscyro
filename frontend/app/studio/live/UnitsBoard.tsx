@@ -308,7 +308,7 @@ export default function UnitsBoard({
               type="button"
               aria-pressed={on}
               onClick={() => setFilter(chip.filter)}
-              className={cn("rounded-xl px-5 py-3 text-left transition-colors", on ? "picked" : "bg-surface/85 hover:bg-surface-hover")}
+              className={cn("rounded-xl px-5 py-3 text-left transition-colors", on ? "picked" : "bg-surface hover:bg-surface-hover")}
             >
               <span className="flex flex-row-reverse items-baseline justify-between gap-2 text-[14px] text-ink-body">
                 <b className={cn("text-[34px] font-light leading-none tabular-nums", alarm ? "text-danger-ink" : "text-ink")}>{counts[chip.filter]}</b>

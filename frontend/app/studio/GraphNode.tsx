@@ -22,8 +22,8 @@ import { cn } from "@/lib/cn";
 
 export const GRAPH_NODE_W = 168;
 
-/** Edge stroke and arrowhead. Reads on white without competing with the nodes. */
-export const GRAPH_EDGE = "#a3aba6";
+/** Edge stroke and arrowhead. Reads on a panel without competing with the nodes. */
+export const GRAPH_EDGE = "rgb(var(--s-ink-faint))";
 
 type GraphNodeProps = {
   name: string;

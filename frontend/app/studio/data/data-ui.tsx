@@ -38,7 +38,7 @@ export function RoundButton({ label, className, children, ...rest }: ButtonHTMLA
   );
 }
 
-const CARD = "flex h-full w-full flex-col gap-2 rounded-xl bg-surface/85 p-4 text-left";
+const CARD = "flex h-full w-full flex-col gap-2 rounded-xl bg-surface p-4 text-left";
 
 export function Card({ icon, title, big, unit, says, faint, onOpen, children }: { icon: ReactNode; title: ReactNode; big?: string; unit?: string; says?: string; faint?: boolean; onOpen?: () => void; children?: ReactNode }) {
   const inside = (

@@ -43,7 +43,7 @@ export function SiteThen({
   onClose: () => void;
 }) {
   return (
-    <aside aria-label={`${now.name}, as it was`} className={cn(OVERLAY_BAR, "flex max-h-full w-[344px] shrink flex-col gap-4 overflow-y-auto bg-surface-glass/80 px-5 py-4")}>
+    <aside aria-label={`${now.name}, as it was`} className={cn(OVERLAY_BAR, "flex max-h-full w-[344px] shrink flex-col gap-4 overflow-y-auto bg-surface-glass px-5 py-4")}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[17px] leading-snug text-ink">{calmName(now.name)}</p>

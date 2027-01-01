@@ -27,12 +27,12 @@ import { SavedViews } from "./SavedViews";
 import { useAnalysis, useRule } from "./use-analysis";
 import { useOnScreen, usePageParams } from "../tab-page";
 
-const FIELD = "h-9 rounded-full border border-line bg-surface/85 px-3 text-[14px] text-ink focus:border-brand focus:outline-none";
+const FIELD = "h-9 rounded-full border border-line bg-surface px-3 text-[14px] text-ink focus:border-brand focus:outline-none";
 const pill = (on: boolean) => cn("h-7 rounded-full px-3 text-[13px]", on ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink");
 
 function Panel({ title, note, actions, children, className }: { title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-2xl bg-surface/85 px-5 py-4", className)}>
+    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-2xl bg-surface px-5 py-4", className)}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="m-0 text-[16px] font-normal text-ink">{title}</h2>
         {note ? <span className="text-[13px] text-ink-muted">{note}</span> : null}
@@ -134,7 +134,7 @@ export default function AnalysisView() {
             </option>
           ))}
         </select>
-        <div role="group" aria-label="Period" className="flex items-center rounded-full bg-surface/85 p-1">
+        <div role="group" aria-label="Period" className="flex items-center rounded-full bg-surface p-1">
           {PERIODS.map((p) => (
             <button key={p.days} type="button" aria-pressed={!fixed && (q.period as { days: number }).days === p.days} onClick={() => setQ((x) => ({ ...x, period: { days: p.days }, step: stepFor(p.days) }))} className={pill(!fixed && (q.period as { days: number }).days === p.days)}>
               {p.label}
@@ -149,7 +149,7 @@ export default function AnalysisView() {
             </button>
           </span>
         ) : null}
-        <div role="group" aria-label="Step" className="flex items-center rounded-full bg-surface/85 p-1">
+        <div role="group" aria-label="Step" className="flex items-center rounded-full bg-surface p-1">
           {(["hour", "day"] as const).map((s) => (
             <button key={s} type="button" aria-pressed={q.step === s} disabled={s === "day" && !fixed && (q.period as { days: number }).days < 3} onClick={() => setQ((x) => ({ ...x, step: s }))} className={cn(pill(q.step === s), "disabled:text-ink-ghost")}>
               By {s}

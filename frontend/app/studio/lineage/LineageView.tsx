@@ -343,10 +343,10 @@ export default function LineageView() {
                       <path
                         d={elbow(a.x + NODE_W, a.y + NODE_H / 2, b.x, b.y + NODE_H / 2)}
                         fill="none"
-                        stroke="#8caac8"
+                        stroke="rgb(var(--s-brand-edge))"
                         strokeWidth={1.5}
                       />
-                      <circle cx={b.x} cy={b.y + NODE_H / 2} r={3} fill="#8caac8" />
+                      <circle cx={b.x} cy={b.y + NODE_H / 2} r={3} fill="rgb(var(--s-brand-edge))" />
                     </g>
                   );
                 })}

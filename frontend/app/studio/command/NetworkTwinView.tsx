@@ -398,7 +398,7 @@ const NO_HITS: Hits = {};
 const NO_TAGS: ReadonlyMap<string, SiteTag> = new Map();
 
 /** A round control laid on the map. */
-const ROUND = "flex h-10 w-10 items-center justify-center rounded-full bg-surface-hover/85 text-ink-body backdrop-blur hover:text-ink disabled:text-ink-ghost";
+const ROUND = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-body hover:text-ink disabled:text-ink-ghost";
 
 export default function NetworkTwinView() {
   const { hasKey, selectedEnv } = useStudio();
@@ -2661,7 +2661,7 @@ export default function NetworkTwinView() {
     <>
       {/* The map is the page, and runs under the tabs too. Everything else floats
           on it: the layer above lets clicks through to the map, each panel takes them back. */}
-      <div className="absolute inset-0 isolate">
+      <div className="night absolute inset-0 isolate">
         {!MAPBOX_TOKEN ? (
             <div className="flex h-full items-center justify-center p-6">
               <div className="max-w-md rounded-md border border-line bg-surface p-5 text-sm text-ink-body">
@@ -2729,7 +2729,7 @@ export default function NetworkTwinView() {
             from a panel being read. On a narrow screen the timeline keeps a row of its own. */}
         <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3">
         <div className="col-start-1 row-start-1 flex md:col-span-3 min-w-0 flex-wrap items-center gap-2 xl:col-span-1 xl:col-start-2">
-        <h1 className="pointer-events-none w-full truncate text-[30px] font-light sm:text-[46px] leading-[1.05] tracking-[-0.02em] text-ink">
+        <h1 className="night pointer-events-none w-full truncate text-[30px] font-light sm:text-[46px] leading-[1.05] tracking-[-0.02em] text-ink">
           {inScenario ? "Scenario" : "Network"}
           {inScenario ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-teal">a copy of the network</span> : null}
           {pastShown !== null ? <span className="ml-3 align-middle text-[15px] font-normal tracking-normal text-ink-body">as it was, {pastSaid(pastShown)}</span> : null}
@@ -2738,7 +2738,7 @@ export default function NetworkTwinView() {
         <WorldSwitch world={world} onPick={pickWorld} />
         {/* The moment the map is painted at: the last reading, or so many hours ahead
             from the forecast of a shown model. */}
-        <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface/85 p-1 backdrop-blur-xl">
+        <span role="group" aria-label="Moment the map is painted at" className="flex h-9 shrink-0 overflow-hidden rounded-full bg-surface p-1">
           {/* Behind now, what was measured. A scenario can start there too. */}
           {(
             PAST_JUMPS.map((h) => {
@@ -2784,7 +2784,7 @@ export default function NetworkTwinView() {
           ))}
         </span>
         {pastShown !== null ? (
-          <span role="status" className={cn("flex h-9 items-center gap-2 rounded-full bg-surface/85 pr-4 text-[14px] text-ink-body backdrop-blur-xl", inScenario ? "pl-4" : "pl-1")}>
+          <span role="status" className={cn("flex h-9 items-center gap-2 rounded-full bg-surface pr-4 text-[14px] text-ink-body", inScenario ? "pl-4" : "pl-1")}>
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
@@ -2799,18 +2799,18 @@ export default function NetworkTwinView() {
           </span>
         ) : null}
         {momentSentence ? (
-          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] backdrop-blur-xl text-scenario">
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface px-4 text-[14px] text-scenario">
             {momentSentence}
           </span>
         ) : null}
         {inScenario ? (
-          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] backdrop-blur-xl text-ink-body">
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface px-4 text-[14px] text-ink-body">
             <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
             nothing here is done
           </span>
         ) : null}
         {inScenario && !scenarioBlocked ? (
-          <span role="group" aria-label="Scenario shown" className="flex min-h-9 shrink-0 flex-wrap overflow-hidden rounded-[18px] bg-surface/85 p-1 backdrop-blur-xl">
+          <span role="group" aria-label="Scenario shown" className="flex min-h-9 shrink-0 flex-wrap overflow-hidden rounded-[18px] bg-surface p-1">
             {whatIf.drafts.map((d, i) => {
               const title = scenarioTitle(i, d, scenarioCounted?.options ?? []);
               return (
@@ -2839,7 +2839,7 @@ export default function NetworkTwinView() {
           </span>
         ) : null}
         {network && !inScenario && pastShown === null ? (
-          <span className="flex h-9 items-center gap-2 rounded-full bg-surface/85 px-4 text-[14px] text-ink-body backdrop-blur-xl">
+          <span className="flex h-9 items-center gap-2 rounded-full bg-surface px-4 text-[14px] text-ink-body">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             live · {hiddenIds.size > 0 || quietIds.size > 0 ? `${network.sites.filter((s) => !isSiteHidden(s, hiddenIds) && !quietIds.has(s.id)).length} of ` : ""}
             {network.sites.length} site{network.sites.length === 1 ? "" : "s"}
@@ -2862,7 +2862,7 @@ export default function NetworkTwinView() {
           </span>
         ) : null}
         {pickingHere ? (
-          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface/85 pl-4 pr-1.5 text-[14px] text-ink backdrop-blur-xl">
+          <span role="status" className="flex h-9 items-center gap-2 rounded-full bg-surface pl-4 pr-1.5 text-[14px] text-ink">
             <MapPin className="h-3.5 w-3.5 text-warn-ink" aria-hidden="true" />
             {pickSaid ?? `Click the sites “${pickingHere.name}” hits · ${Object.keys(pickingHere.at ?? {}).length}`}
             <button type="button" onClick={stopPicking} className="h-6 rounded-full bg-line-strong px-3 text-[13px] text-ink">
@@ -2915,7 +2915,7 @@ export default function NetworkTwinView() {
             "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             placing?.mode === "add"
               ? "bg-brand-soft text-brand-deep"
-              : "bg-brand text-inverse hover:bg-brand-deep disabled:bg-ink-ghost",
+              : "night bg-brand !text-inverse hover:bg-brand-deep disabled:bg-ink-ghost",
           )}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -2937,7 +2937,7 @@ export default function NetworkTwinView() {
             "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             drawing
               ? "bg-brand-soft text-brand-deep"
-              : "border border-line bg-surface text-ink-body hover:border-brand disabled:text-ink-ghost",
+              : "bg-surface text-ink-body hover:bg-surface-hover disabled:text-ink-ghost",
           )}
         >
           <Spline className="h-3.5 w-3.5" />
@@ -2972,7 +2972,7 @@ export default function NetworkTwinView() {
             "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px]",
             drawArea
               ? "bg-brand-soft text-brand-deep"
-              : "border border-line bg-surface text-ink-body hover:border-brand disabled:text-ink-ghost",
+              : "bg-surface text-ink-body hover:bg-surface-hover disabled:text-ink-ghost",
           )}
         >
           <Hexagon className="h-3.5 w-3.5" />
@@ -2983,7 +2983,7 @@ export default function NetworkTwinView() {
           disabled={!env || !MAPBOX_TOKEN}
           onClick={() => setShowCoverage(true)}
           title="Overlaps between areas, and sites covered by none"
-          className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[14px] text-ink-body hover:border-brand disabled:text-ink-ghost"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[14px] text-ink-body hover:bg-surface-hover disabled:text-ink-ghost"
         >
           <Shapes className="h-3.5 w-3.5" />
           Coverage
@@ -3123,8 +3123,8 @@ export default function NetworkTwinView() {
                 type="button"
                 onClick={() => setPanelTab(id)}
                 className={cn(
-                  "h-9 shrink-0 rounded-full px-3.5 text-[14px] backdrop-blur-xl",
-                  panelTab === id ? "bg-line-strong text-ink" : "bg-surface/85 text-ink-muted hover:text-ink",
+                  "h-9 shrink-0 rounded-full px-3.5 text-[14px]",
+                  panelTab === id ? "bg-line-strong text-ink" : "bg-surface text-ink-muted hover:text-ink",
                 )}
               >
                 {label}
@@ -3136,7 +3136,7 @@ export default function NetworkTwinView() {
               onClick={() => setRailOpen(false)}
               aria-label="Hide the panel"
               title="Hide the panel"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface/85 text-ink-faint hover:text-ink"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink-faint hover:text-ink"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -3154,7 +3154,7 @@ export default function NetworkTwinView() {
               {siteCards()}
             </NetworkOverview>
           ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface/90 p-2 backdrop-blur-xl">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface p-2">
           {panelTab === "alerts" && alertShown && alertMeasure && watchesFormula(alertShown.metric) ? (
             <FormulaAlert
               key={alertShown.id}
@@ -3254,7 +3254,7 @@ export default function NetworkTwinView() {
                 >
                   <span
                     className="h-[3px] w-4 shrink-0 rounded"
-                    style={{ background: on ? style.color : "#2c322f" }}
+                    style={{ background: on ? style.color : "rgb(var(--s-line-strong))" }}
                   />
                   <span className="min-w-0 flex-1 truncate">{linkType}</span>
                   <span className="shrink-0 text-[12px] tabular-nums text-ink-faint">{count}</span>
@@ -3719,7 +3719,7 @@ export default function NetworkTwinView() {
           </div>
           </div>
 
-                <div className={cn("pointer-events-auto col-start-1 row-start-2 flex items-end gap-1.5 self-end justify-self-end md:col-start-2 md:justify-self-auto", (leftOpen || siteOpen) && "max-md:hidden")}>
+                <div className={cn("pointer-events-auto col-start-1 row-start-2 flex flex-wrap items-end gap-1.5 self-end justify-self-end md:col-start-2 md:justify-self-auto", (leftOpen || siteOpen) && "max-md:hidden")}>
                 <button type="button" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in" className={ROUND}>
                   <Plus className="h-4 w-4" />
                 </button>

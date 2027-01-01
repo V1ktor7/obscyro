@@ -136,7 +136,7 @@ export function SiteHover({
       ref={ref}
       role="tooltip"
       style={{ left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? "visible" : "hidden" }}
-      className="pointer-events-none absolute z-[5] flex w-[248px] flex-col gap-3 rounded-xl border border-line bg-surface/90 px-4 py-3.5 shadow-lg shadow-black/40 backdrop-blur-xl"
+      className="pointer-events-none absolute z-[5] flex w-[248px] flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 shadow-lg shadow-black/40"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 text-[16px] font-medium leading-tight text-ink">{calmName(name)}</span>

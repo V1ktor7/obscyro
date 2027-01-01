@@ -5,7 +5,7 @@ type Tone = "default" | "method-get" | "method-post" | "method-head" | "success"
 
 const TONE: Record<Tone, string> = {
   default: "bg-bg-tertiary text-fg-secondary border-border-subtle",
-  "method-get": "bg-sky-500/10 text-sky-300 border-sky-400/20",
+  "method-get": "bg-brand-soft text-brand border-brand-line",
   "method-post": "bg-ok/10 text-ok-ink border-ok/20",
   "method-head": "bg-warn/10 text-warn-ink border-warn/20",
   success: "bg-ok/10 text-ok-ink border-ok/20",

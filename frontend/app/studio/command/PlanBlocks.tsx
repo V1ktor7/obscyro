@@ -154,7 +154,7 @@ export function PlanBlocks({
               onPointerCancel={() => setHeld(null)}
               className="absolute inset-y-0 right-0 flex w-3.5 cursor-ew-resize touch-none items-center justify-center rounded-r-full hover:bg-ink/20"
             >
-              <span className={cn("h-2.5 w-[2px] rounded-full", on ? "bg-inverse/60" : "bg-ink/50")} />
+              <span className={cn("h-2.5 w-[2px] rounded-full", on ? "bg-canvas/60" : "bg-ink/50")} />
             </span>
           </div>
         );

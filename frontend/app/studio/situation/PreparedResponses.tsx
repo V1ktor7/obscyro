@@ -205,7 +205,7 @@ export default function PreparedResponses({
                   onClick={() => void go(r)}
                   title={engage.why ?? undefined}
                   className={cn(
-                    "flex h-7 items-center gap-1 px-3 text-[13px] font-semibold text-white disabled:opacity-60",
+                    "flex h-7 items-center gap-1 px-3 text-[13px] font-semibold text-inverse disabled:opacity-60",
                     caution ? "bg-warn" : "bg-brand hover:bg-brand-deep",
                   )}
                 >

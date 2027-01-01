@@ -138,7 +138,7 @@ export function AlertPill({ env }: { env: string | null }) {
           <div
             role="dialog"
             aria-label="Open alerts"
-            className="absolute right-0 top-full z-50 mt-1.5 flex max-h-[70vh] w-[440px] max-w-[calc(100vw-5rem)] flex-col rounded-md border border-line bg-surface shadow-lg"
+            className="day absolute right-0 top-full z-50 mt-1.5 flex max-h-[70vh] w-[440px] max-w-[calc(100vw-5rem)] flex-col rounded-md border border-line bg-surface shadow-lg"
           >
             <div className="flex flex-col gap-1 border-b border-line-soft px-3 py-2">
               <p className="text-[14px] font-semibold text-ink">

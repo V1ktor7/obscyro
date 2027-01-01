@@ -333,7 +333,7 @@ export default function NetworkTimeline({
     else if (lane && lane.low !== null && lane.high !== null) {
       said.push(`Lowest ${format(lane.low)}, highest ${format(lane.high)} ${frame ? "over the hours drawn" : `over the last ${spanLabel(windowHours)}`}.`);
       how.push("Each value holds until the next reading.");
-      if (frame) said.push("In white, what was measured. The scenario is an estimate of what did not happen.");
+      if (frame) said.push("In black, what was measured. The scenario is an estimate of what did not happen.");
     } else if (series.history?.since) said.push(`No reading of ${series.label} was kept at ${series.unitName} over the last ${spanLabel(windowHours)}.`);
     else said.push(`No reading of ${series.label} has been kept at ${series.unitName} yet.`);
     if (series.state === "read" && lane && series.threshold !== null && lane.thresholdY === null && lane.low !== null) {
@@ -444,8 +444,8 @@ export default function NetworkTimeline({
                 : "Timeline lanes for alerts and feed events"
             }
           >
-            <line x1={LEFT} y1={ALERTS_Y} x2={RIGHT} y2={ALERTS_Y} stroke="#262b28" strokeWidth="1" />
-            {feedsLane ? <line x1={LEFT} y1={FEEDS_Y} x2={RIGHT} y2={FEEDS_Y} stroke="#262b28" strokeWidth="1" /> : null}
+            <line x1={LEFT} y1={ALERTS_Y} x2={RIGHT} y2={ALERTS_Y} stroke="rgb(var(--s-line))" strokeWidth="1" />
+            {feedsLane ? <line x1={LEFT} y1={FEEDS_Y} x2={RIGHT} y2={FEEDS_Y} stroke="rgb(var(--s-line))" strokeWidth="1" /> : null}
             <text x={0} y={ALERTS_Y + 4} fontSize="12" className="fill-ink-muted">
               Alerts
             </text>
@@ -460,14 +460,14 @@ export default function NetworkTimeline({
                 cx={x(a.createdAt!)}
                 cy={ALERTS_Y}
                 r={a.severity === "critical" ? 5 : 4}
-                fill={a.severity === "critical" ? "#ff4a3d" : a.severity === "warn" ? "#f5a04a" : "#8caac8"}
+                fill={a.severity === "critical" ? "rgb(var(--s-danger))" : a.severity === "warn" ? "rgb(var(--s-warn))" : "rgb(var(--s-brand-edge))"}
                 opacity="0.85"
               >
                 <title>{a.message}</title>
               </circle>
             ))}
             {feeds.map((e) => (
-              <rect key={e.id} x={x(e.receivedAt) - 1} y={FEEDS_Y - 5} width={2} height={10} fill="#8caac8" opacity="0.6">
+              <rect key={e.id} x={x(e.receivedAt) - 1} y={FEEDS_Y - 5} width={2} height={10} fill="rgb(var(--s-brand-edge))" opacity="0.6">
                 <title>ingest event · {new Date(e.receivedAt).toLocaleString()}</title>
               </rect>
             ))}

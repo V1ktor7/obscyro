@@ -97,11 +97,11 @@ export interface OccTone {
   border: string;
 }
 
-const TONE_OK: OccTone = { bg: "#122c1a", text: "#8fe09b", bar: "#4fcb5c", border: "#245430" };
-const TONE_WARN: OccTone = { bg: "#30200e", text: "#f9c98f", bar: "#f5a04a", border: "#684418" };
-const TONE_CRIT: OccTone = { bg: "#3e1815", text: "#ff8a80", bar: "#ff4a3d", border: "#742a24" };
-const TONE_NONE: OccTone = { bg: "#1e2421", text: "#c9d0cb", bar: "#78807b", border: "#2c322f" };
-const TONE_INFO: OccTone = { bg: "#262b28", text: "#a8c7e6", bar: "#8caac8", border: "#454d48" };
+const TONE_OK: OccTone = { bg: "rgb(var(--s-ok-soft))", text: "rgb(var(--s-ok-ink))", bar: "rgb(var(--s-ok))", border: "rgb(var(--s-ok-line))" };
+const TONE_WARN: OccTone = { bg: "rgb(var(--s-warn-soft))", text: "rgb(var(--s-warn-ink))", bar: "rgb(var(--s-warn))", border: "rgb(var(--s-warn-line))" };
+const TONE_CRIT: OccTone = { bg: "rgb(var(--s-danger-soft))", text: "rgb(var(--s-danger-ink))", bar: "rgb(var(--s-danger))", border: "rgb(var(--s-danger-line))" };
+const TONE_NONE: OccTone = { bg: "rgb(var(--s-canvas-raised))", text: "rgb(var(--s-ink-muted))", bar: "rgb(var(--s-ink-ghost))", border: "rgb(var(--s-line))" };
+const TONE_INFO: OccTone = { bg: "rgb(var(--s-brand-soft))", text: "rgb(var(--s-brand-text))", bar: "rgb(var(--s-brand-edge))", border: "rgb(var(--s-brand-line))" };
 
 /** Color a unit by occupancy: green <80, amber 80–95, red ≥95, neutral if none. */
 export function occTone(node: TwinUnitNode): OccTone {

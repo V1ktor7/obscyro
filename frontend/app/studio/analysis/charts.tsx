@@ -141,7 +141,7 @@ export function LinesChart({
     e.preventDefault();
     setAt((i) => (e.key === "Escape" ? null : Math.max(0, Math.min(n - 1, (i ?? (e.key === "ArrowLeft" ? n : -1)) + (e.key === "ArrowLeft" ? -1 : 1)))));
   };
-  const inkOf = (l: Line) => l.tint ?? "#a3aba6";
+  const inkOf = (l: Line) => l.tint ?? "rgb(var(--s-ink-faint))";
   const endsAt = ends
     ? endLabels(
         lines.flatMap((l) => {

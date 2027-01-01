@@ -90,6 +90,8 @@ const config: Config = {
         scenario: { DEFAULT: studio("scenario"), soft: studio("scenario-soft"), line: studio("scenario-line") },
         // Capacity an option adds. Not a severity either.
         teal: { DEFAULT: studio("teal"), soft: studio("teal-soft") },
+        // One of six, given to a type by its name. They mean nothing.
+        tint: { 1: studio("tint-1"), 2: studio("tint-2"), 3: studio("tint-3"), 4: studio("tint-4"), 5: studio("tint-5"), 6: studio("tint-6") },
 
         bg: {
           DEFAULT: "var(--bg-primary)",

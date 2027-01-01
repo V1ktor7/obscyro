@@ -5,7 +5,7 @@
  * of the threshold, and how many are forecast past it hour by hour. The cards
  * of sites stand under them (SiteCards.tsx).
  *
- * What is measured is drawn in white and what a model says in its own colour.
+ * What is measured is drawn in ink and what a model says in its own colour.
  */
 
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import { clockText } from "./site-levers";
 import type { BandRule } from "./site-metric";
 
 type Unit = TwinMetric["unit"];
-const CARD = "rounded-xl bg-surface/85 backdrop-blur-xl";
+const CARD = "rounded-xl bg-surface";
 
 export function NetworkOverview({
   sites,

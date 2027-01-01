@@ -29,7 +29,7 @@ export function PaintKey({
   hoursAhead: number;
 }) {
   const dot = (colour: string) => (
-    <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour }} />
+    <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-ink/30" style={{ background: colour }} />
   );
   return (
     <div data-paint-key="true" className="mt-1.5">

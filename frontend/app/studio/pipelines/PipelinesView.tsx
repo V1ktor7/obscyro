@@ -533,7 +533,7 @@ const Canvas = function Canvas({
     <div
       className="relative min-w-0 flex-1 overflow-auto bg-canvas"
       style={{
-        backgroundImage: "radial-gradient(#2c322f 1px, transparent 1px)",
+        backgroundImage: "radial-gradient(rgb(var(--s-line)) 1px, transparent 1px)",
         backgroundSize: "16px 16px",
       }}
       onClick={() => connecting && onCancelConnect()}
@@ -550,7 +550,7 @@ const Canvas = function Canvas({
             markerHeight="5"
             orient="auto"
           >
-            <path d="M0,0 L10,5 L0,10 z" fill="#a3aba6" />
+            <path d="M0,0 L10,5 L0,10 z" fill="rgb(var(--s-ink-faint))" />
           </marker>
         </defs>
         {edges.map((e, i) => {
@@ -567,7 +567,7 @@ const Canvas = function Canvas({
               key={i}
               d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 8},${y2}`}
               fill="none"
-              stroke="#a3aba6"
+              stroke="rgb(var(--s-ink-faint))"
               strokeWidth={1.6}
               markerEnd="url(#pipe-arrow)"
             />

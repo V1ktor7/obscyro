@@ -362,7 +362,7 @@ export default function DataHealthView() {
               {LAYER_META.map((l) => {
                 const count = byLayer.get(l.layer) ?? 0;
                 return (
-                  <div key={l.layer} className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
+                  <div key={l.layer} className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_rgb(var(--s-line))]">
                     <p className="text-[12px] font-medium uppercase tracking-wide text-ink-faint">
                       L{l.layer} {l.label.split(" ")[0]}
                     </p>
@@ -454,7 +454,7 @@ export default function DataHealthView() {
 
 function StatCard({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_#262b28]">
+    <div className="rounded-md bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_rgb(var(--s-line))]">
       <p
         className={cn(
           "text-[12px] font-medium uppercase tracking-wide",
@@ -508,32 +508,32 @@ function FlowDiagram({
       <path
         d="M112,48 H 208"
         fill="none"
-        stroke={stalled ? "#ff4a3d" : "#8caac8"}
+        stroke={stalled ? "rgb(var(--s-danger))" : "rgb(var(--s-brand-edge))"}
         strokeWidth="1.5"
         strokeDasharray={stalled ? "2 5" : "5 4"}
       />
-      <path d="M338,48 H 448" fill="none" stroke="#4fcb5c" strokeWidth="1.5" strokeDasharray="5 4" />
-      <path d="M300,30 Q 330,10 388,10" fill="none" stroke="#f5a04a" strokeWidth="1.2" strokeDasharray="2 4" />
-      <rect x="8" y="28" width="104" height="40" rx="7" fill={stalled ? "#3e1815" : "#262b28"} />
-      <text x="60" y="45" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8a80" : "#a8c7e6"}>
+      <path d="M338,48 H 448" fill="none" stroke="rgb(var(--s-ok))" strokeWidth="1.5" strokeDasharray="5 4" />
+      <path d="M300,30 Q 330,10 388,10" fill="none" stroke="rgb(var(--s-warn))" strokeWidth="1.2" strokeDasharray="2 4" />
+      <rect x="8" y="28" width="104" height="40" rx="7" fill={stalled ? "rgb(var(--s-danger-soft))" : "rgb(var(--s-surface-hover))"} />
+      <text x="60" y="45" textAnchor="middle" fontSize="10" fill={stalled ? "rgb(var(--s-danger-ink))" : "rgb(var(--s-brand-text))"}>
         {feed ? (feed.name.length > 16 ? `${feed.name.slice(0, 15)}…` : feed.name) : "feed"}
       </text>
-      <text x="60" y="58" textAnchor="middle" fontSize="10" fill={stalled ? "#ff8a80" : "#a8c7e6"}>
+      <text x="60" y="58" textAnchor="middle" fontSize="10" fill={stalled ? "rgb(var(--s-danger-ink))" : "rgb(var(--s-brand-text))"}>
         {feed ? (stalled ? "stalled" : feed.detail.length > 22 ? `${feed.detail.slice(0, 21)}…` : feed.detail) : ""}
       </text>
-      <rect x="208" y="28" width="130" height="40" rx="7" fill="#30200e" />
-      <text x="273" y="45" textAnchor="middle" fontSize="10" fill="#f9c98f">
+      <rect x="208" y="28" width="130" height="40" rx="7" fill="rgb(var(--s-warn-soft))" />
+      <text x="273" y="45" textAnchor="middle" fontSize="10" fill="rgb(var(--s-warn-ink))">
         quality gate · L1–L6
       </text>
-      <text x="273" y="58" textAnchor="middle" fontSize="10" fill="#f9c98f">
+      <text x="273" y="58" textAnchor="middle" fontSize="10" fill="rgb(var(--s-warn-ink))">
         {openFlags} held back
       </text>
-      <rect x="448" y="28" width="130" height="40" rx="7" fill="#232232" />
-      <text x="513" y="52" textAnchor="middle" fontSize="10" fill="#b8b0e0">
+      <rect x="448" y="28" width="130" height="40" rx="7" fill="rgb(var(--s-scenario-soft))" />
+      <text x="513" y="52" textAnchor="middle" fontSize="10" fill="rgb(var(--s-scenario))">
         ontology
       </text>
-      <rect x="388" y="2" width="118" height="17" rx="5" fill="#30200e" />
-      <text x="447" y="14" textAnchor="middle" fontSize="10" fill="#f9c98f">
+      <rect x="388" y="2" width="118" height="17" rx="5" fill="rgb(var(--s-warn-soft))" />
+      <text x="447" y="14" textAnchor="middle" fontSize="10" fill="rgb(var(--s-warn-ink))">
         flags → findings inbox
       </text>
     </svg>

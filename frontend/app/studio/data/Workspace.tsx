@@ -449,11 +449,11 @@ function Frame({ env, capabilities = null, email = null, role = null, onSearch }
       </nav>
 
       <section aria-label="Open tab" className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl", !page && "bg-surface", over && "ring-2 ring-ink")}>
-        <div className="relative z-30 flex shrink-0 items-center gap-1.5 px-2.5 py-2">
+        <div className={cn("relative z-30 flex shrink-0 items-center gap-1.5 px-2.5 py-2", onMap && "night")}>
           <RoundButton label="Menu" aria-expanded={side || !(fullScreen || away)} onClick={callPanel}><Menu /></RoundButton>
           <div ref={row} role="group" aria-label="Tabs" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto ![scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {shown.map((t) => (
-              <div key={t} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? "bg-surface-hover text-ink" : "text-ink-muted hover:text-ink")}>
+              <div key={t} className={cn("flex shrink-0 items-center rounded-[10px]", t === at ? cn("text-ink", page && !onMap ? "bg-surface" : "bg-surface-hover") : "text-ink-muted hover:text-ink")}>
                 <button type="button" aria-current={t === at ? "page" : undefined} title={nameOf(t)} onClick={() => show(t)} className="flex min-h-[38px] max-w-[220px] items-center gap-2 pl-3.5 pr-1 text-[15px]">
                   {t.startsWith("p:") ? null : t.startsWith("s:") ? <TableIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> : t.startsWith("m:") && talks.of(t.slice(2)).connected ? <Dot is="green" /> : <Dot is="white" />}
                   <span className="min-w-0 truncate">{nameOf(t) ?? "…"}</span>

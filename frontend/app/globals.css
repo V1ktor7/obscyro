@@ -22,7 +22,8 @@
  * Text sizes in the Studio are small, so the greys used for text are the ones
  * that keep a 4.5:1 contrast on a panel: #a3aba6 is the faintest text there is.
  */
-:root {
+:root,
+.night {
   color-scheme: dark;
 
   --s-ink: 242 245 243;
@@ -31,6 +32,7 @@
   --s-ink-faint: 163 171 166;
   --s-ink-ghost: 120 128 123;
   --s-inverse: 11 13 12;
+  --s-field: 11 13 12;
   --s-line: 38 44 41;
   --s-line-soft: 32 38 35;
   --s-line-faint: 28 33 30;
@@ -40,6 +42,7 @@
   --s-surface: 20 24 22;
   --s-surface-hover: 38 43 40;
   --s-glass: 30 37 33;
+  --s-glow: 69 77 72;
   --s-brand: 242 245 243;
   --s-brand-deep: 201 208 203;
   --s-brand-soft: 38 43 40;
@@ -65,6 +68,12 @@
   --s-scenario-line: 52 50 74;
   --s-teal: 154 216 191;
   --s-teal-soft: 28 48 41;
+  --s-tint-1: 201 221 240;
+  --s-tint-2: 185 211 176;
+  --s-tint-3: 224 208 171;
+  --s-tint-4: 196 189 230;
+  --s-tint-5: 220 188 185;
+  --s-tint-6: 169 216 196;
 
   /* What the public pages and the shared components (Button, Card, the prose
      styles) read. The same greys and the same blue, under their older names. */
@@ -106,6 +115,86 @@
   --radius-3xl: 28px;
 }
 
+/*
+ * Porcelain: the Studio in the light, its map at night.
+ *
+ * Panels are porcelain on a cool grey, so a box needs no outline. The map is
+ * the one dark thing on the screen, which is what makes the eye go there.
+ * What is drawn straight on it stands in `.night`, which takes the dark values
+ * of `:root` back, and a window opened from there stands in `.day`. Set on the document, so that a window drawn outside the
+ * Studio's own element follows.
+ */
+:root:has(.studio),
+.day {
+  color-scheme: light;
+
+  --s-ink: 20 23 28;
+  --s-ink-body: 40 45 53;
+  --s-ink-muted: 72 80 91;
+  --s-ink-faint: 86 94 106;
+  --s-ink-ghost: 139 147 159;
+  --s-inverse: 248 249 251;
+  --s-field: 231 234 239;
+  --s-line: 209 214 221;
+  --s-line-soft: 220 224 230;
+  --s-line-faint: 229 232 237;
+  --s-line-strong: 185 192 202;
+  --s-canvas: 223 227 232;
+  --s-canvas-raised: 237 239 243;
+  --s-surface: 248 249 251;
+  --s-surface-hover: 230 233 238;
+  --s-glass: 248 249 251;
+  --s-glow: 255 255 255;
+  --s-brand: 20 23 28;
+  --s-brand-deep: 58 65 76;
+  --s-brand-soft: 222 226 232;
+  --s-brand-line: 176 184 195;
+  --s-brand-text: 34 78 126;
+  --s-brand-text-deep: 20 23 28;
+  --s-brand-edge: 78 110 148;
+  --s-ok: 27 127 50;
+  --s-ok-soft: 220 239 225;
+  --s-ok-line: 176 214 185;
+  --s-ok-ink: 20 88 38;
+  --s-warn: 176 92 8;
+  --s-warn-soft: 250 235 213;
+  --s-warn-line: 236 207 163;
+  --s-warn-ink: 124 62 2;
+  --s-danger: 208 49 42;
+  --s-danger-soft: 250 225 222;
+  --s-danger-line: 239 185 179;
+  --s-danger-ink: 148 27 21;
+  --s-scenario: 88 74 168;
+  --s-scenario-fill: 88 74 168;
+  --s-scenario-soft: 230 227 245;
+  --s-scenario-line: 199 193 228;
+  --s-teal: 12 112 96;
+  --s-teal-soft: 212 236 230;
+  --s-tint-1: 38 88 140;
+  --s-tint-2: 62 104 46;
+  --s-tint-3: 122 88 14;
+  --s-tint-4: 92 76 162;
+  --s-tint-5: 146 66 58;
+  --s-tint-6: 20 108 84;
+
+  --bg-primary: #dfe3e8;
+  --bg-secondary: #f8f9fb;
+  --bg-tertiary: #e6e9ee;
+  --text-primary: #14171c;
+  --text-secondary: #48505b;
+  --border-subtle: #d1d6dd;
+  --accent: #14171c;
+  --accent-fg: #f8f9fb;
+  --card-bg: #f8f9fb;
+  --code-bg: #e7eaef;
+  --code-fg: #14171c;
+  --pressure: #d0312a;
+}
+.night,
+.day {
+  color: rgb(var(--s-ink));
+}
+
 * {
   border-color: var(--border-subtle);
 }
@@ -113,7 +202,7 @@
 html {
   scroll-behavior: smooth;
   /* What shows when a page is pulled past its edge. */
-  background-color: #080a09;
+  background-color: var(--bg-primary);
 }
 
 body {
@@ -127,14 +216,14 @@ body {
 }
 
 ::selection {
-  background-color: #f2f5f3;
-  color: #0b0d0c;
+  background-color: rgb(var(--s-brand));
+  color: rgb(var(--s-inverse));
 }
 
 /* The focus ring: white, inside the control. A control that draws its own
    (`focus:outline-none` with a border) keeps its own. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid rgb(var(--s-ink));
   outline-offset: -2px;
 }
 /* A field one types in shows its caret, which is enough to say where one is:
@@ -263,14 +352,14 @@ body {
  */
 .studio :is(button, a, summary).border-line:not(.border-dashed) {
   border-color: transparent;
-  background-color: rgb(var(--s-surface-hover) / 0.85);
+  background-color: rgb(var(--s-surface-hover));
 }
 .studio :is(button, a, summary).border-line:not(.border-dashed):not(:disabled):hover {
   background-color: rgb(var(--s-line-strong) / 0.8);
 }
 /* A little light behind the glass, on the pages that have no map. A page's own ground lets it through. */
 .studio {
-  background-image: radial-gradient(1200px 640px at 82% -14%, rgb(var(--s-line-strong) / 0.42), transparent 70%);
+  background-image: radial-gradient(1200px 640px at 82% -14%, rgb(var(--s-glow) / 0.42), transparent 70%);
 }
 .studio :is(div, main, section).min-h-0.flex-1.bg-canvas {
   background-color: transparent;
@@ -291,7 +380,7 @@ body {
 }
 /* What a person picked among cards. */
 .studio .picked {
-  background-image: linear-gradient(165deg, rgb(124 138 128) 0%, rgb(58 68 61) 46%, rgb(23 28 25) 100%);
+  background-image: linear-gradient(165deg, rgb(var(--s-line-strong)) 0%, rgb(var(--s-brand-soft)) 100%);
 }
 /* One voice: size and shade say what matters, never bold nor capitals. */
 :where(.studio) :is(b, strong, th, h1, h2, h3, h4) {
@@ -323,7 +412,7 @@ body {
 }
 .studio :is(input, select, textarea).border-line {
   border-color: transparent;
-  background-color: rgb(var(--s-inverse) / 0.6);
+  background-color: rgb(var(--s-field) / 0.6);
 }
 .studio :is(input, select, textarea).border-line:focus {
   border-color: rgb(var(--s-brand-edge));

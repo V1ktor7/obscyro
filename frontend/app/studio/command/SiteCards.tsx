@@ -155,8 +155,8 @@ function Widget({
       {...drop.props}
     >
       <div className={cn("flex items-center gap-2 pl-2", onGroup && "cursor-grab")} {...(onGroup ? dragged({ kind: "group", id: w.id, label: orderLabel(w.order) }) : {})}>
-        {onGroup ? <GripVertical className="-mr-1 h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" /> : null}
-        <span className="flex min-w-0 flex-1 flex-col">
+        {onGroup ? <GripVertical className="night -mr-1 h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" /> : null}
+        <span className="night flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-[14px] leading-tight text-ink">
             {past ? orderLabelThen(w.order) : orderLabel(w.order)}
             {own ? ` · ${own.label}` : ""}
@@ -174,7 +174,7 @@ function Widget({
           aria-label="Choose what these cards show"
           title="Choose what these cards show"
           onClick={() => setOpen((o) => !o)}
-          className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full backdrop-blur-xl", open ? "bg-brand text-inverse" : "bg-surface/85 text-ink-muted hover:text-ink")}
+          className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", open ? "bg-brand text-inverse" : "bg-surface text-ink-muted hover:text-ink")}
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -187,7 +187,7 @@ function Widget({
           ))}
         </div>
       ) : (
-        <p className="rounded-xl bg-surface/85 p-4 text-[13px] text-ink-muted backdrop-blur-xl">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : counting ? (past ? "Reading the past…" : "Computing…") : past && measure.formula ? "A formula is not computed for the past." : nowhereText(measure)}</p>
+        <p className="rounded-xl bg-surface p-4 text-[13px] text-ink-muted">{w.order === "chosen" ? "No site chosen yet. Open the settings above to choose some." : counting ? (past ? "Reading the past…" : "Computing…") : past && measure.formula ? "A formula is not computed for the past." : nowhereText(measure)}</p>
       )}
     </section>
   );
@@ -211,7 +211,7 @@ function Settings({
   const found = q ? sites.filter((s) => !w.ids.includes(s.id) && s.name.toLowerCase().includes(q)).slice(0, 6) : [];
   const chosen = w.ids.flatMap((id) => sites.find((s) => s.id === id) ?? []);
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-surface/95 p-4 text-[13px] text-ink-muted backdrop-blur-xl">
+    <div className="flex flex-col gap-3 rounded-xl bg-surface p-4 text-[13px] text-ink-muted">
       <label className="flex flex-col gap-1">
         Sites
         <select className={SELECT} value={w.order} onChange={(e) => onChange({ ...w, order: e.target.value as CardsWidget["order"] })}>
@@ -328,7 +328,7 @@ function Card({ card: c, measure, rule, shifts, top, selected, now, then, onPick
       title={c.shifts.length > 0 && shifts ? `${then !== null ? "Measured" : measure.formula ? "Computed" : "Forecast"} peak by shift: ${c.shifts.map((s) => `${SHIFT_WORD[s.key]} ${s.peak === null ? "unknown" : figureText(s.peak, measure)}`).join(", ")}` : undefined}
       {...dragged({ kind: "site", id: c.id, from, label: calmName(c.name) })}
       {...drop.props}
-      className={cn("flex min-h-[166px] cursor-grab flex-col gap-1 rounded-xl px-4 py-3.5 text-left transition-colors active:cursor-grabbing", drop.over && "ring-2 ring-brand", selected ? "picked text-ink" : "bg-surface/85 backdrop-blur-xl hover:bg-surface-hover")}
+      className={cn("flex min-h-[166px] cursor-grab flex-col gap-1 rounded-xl px-4 py-3.5 text-left transition-colors active:cursor-grabbing", drop.over && "ring-2 ring-brand", selected ? "picked text-ink" : "bg-surface hover:bg-surface-hover")}
     >
       <span className="line-clamp-2 text-[15px] leading-tight text-ink">{calmName(c.name)}</span>
       {read ? <span className={cn("text-[12px] leading-none first-letter:uppercase", selected ? "text-ink-body" : "text-ink-muted")}>{read}</span> : null}

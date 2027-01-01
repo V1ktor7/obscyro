@@ -50,7 +50,7 @@ export function OverlayPanel({
   return (
     <section
       className={cn(
-        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl bg-surface-glass/80 shadow-lg shadow-black/30 backdrop-blur-xl",
+        "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl bg-surface-glass shadow-lg shadow-black/30",
         // Folded, a panel is its title bar and keeps its height. In a column
         // that runs out of room only the open panels give way, and scroll
         // inside themselves: otherwise a long answer in one panel squeezes the
@@ -83,4 +83,4 @@ export function OverlayPanel({
 
 /** The same frame without a fold, for bars that are always there. */
 export const OVERLAY_BAR =
-  "pointer-events-auto rounded-xl bg-surface/85 shadow-lg shadow-black/30 backdrop-blur-xl";
+  "pointer-events-auto rounded-xl bg-surface shadow-lg shadow-black/30";

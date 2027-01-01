@@ -59,7 +59,7 @@ export function SavedViews({ env, series, q, title, onOpen }: { env: string; ser
     }
   };
   const panel = (label: string, children: ReactNode) => (
-    <div role="dialog" aria-label={label} className="absolute right-0 top-11 z-20 w-80 max-w-[90vw] rounded-xl border border-line bg-surface p-3 shadow-xl shadow-black/50">
+    <div role="dialog" aria-label={label} className="absolute right-0 top-11 z-20 w-80 max-w-[90vw] rounded-xl border border-line bg-surface p-3 shadow-xl shadow-black/15">
       {children}
     </div>
   );
